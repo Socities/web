@@ -23,7 +23,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const ANDROID_APK_DOWNLOAD_URL = "https://socities.github.io/web/GVH-Society.apk";
+const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/GVH-Society.apk";
 const IOS_APP_DOWNLOAD_URL = ""; // Optional: paste Apple App Store / TestFlight link; leave blank for free iOS Home Screen App guide
 
 // Firebase Web App config (Firebase Console -> Project Settings -> Web App)
