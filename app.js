@@ -10,12 +10,12 @@ let NOTIF_POLL_TIMER = null;
 
 // Paste your Firebase Web App config (Firebase Console -> Project Settings -> Web App)
 const FIREBASE_WEB_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyC7-TCYLbD2cL7ZUknmg4F5--TV-laYBTk",
+  authDomain: "gvh-society.firebaseapp.com",
+  projectId: "gvh-society",
+  storageBucket: "gvh-society.firebasestorage.app",
+  messagingSenderId: "30756769888",
+  appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 const FIREBASE_VAPID_KEY = ""; // Firebase Console -> Cloud Messaging -> Web Push Certificates
 
