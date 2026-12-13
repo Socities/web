@@ -1,5 +1,5 @@
 /* Golden Valley Heights PWA & Background Push Notification Service Worker */
-const CACHE_NAME = "gvh-society-v7";
+const CACHE_NAME = "gvh-society-v9";
 const APP_SHELL = ["./index.html", "./styles.css", "./app.js", "./manifest.json"];
 
 self.addEventListener("install", event => {
@@ -28,27 +28,39 @@ self.addEventListener("push", event => {
   let data = {};
   try {
     const payload = event.data ? event.data.json() : {};
-    const notif = payload.notification || payload.data || {};
-    title = notif.title || title;
-    body = notif.body || body;
     data = payload.data || {};
+    const notif = payload.notification || {};
+    title = notif.title || data.title || title;
+    body = notif.body || data.body || body;
   } catch (e) {
     if (event.data) body = event.data.text();
   }
 
-  const isVisitor = String(data.type || "").toUpperCase() === "VISITOR_ENTRY";
-  const isPendency = String(data.type || "").toUpperCase() === "PENDENCY";
+  const pushType = String(data.type || "").toUpperCase();
+  const isVisitor = pushType === "VISITOR_ENTRY";
+  const isPendency = pushType === "PENDENCY";
 
   const options = {
     body,
     icon: "./Header.jpg",
     badge: "./Header.jpg",
-    vibrate: isVisitor ? [450, 150, 450, 150, 450, 150, 450] : [250, 100, 250],
+    silent: false,
+    vibrate: isVisitor ? [500, 150, 500, 150, 500, 150, 500, 150, 500] : [250, 100, 250],
     requireInteraction: true,
     renotify: true,
-    tag: isVisitor ? ("visitor-" + (data.requestId || Date.now())) : (isPendency ? ("pendency-" + (data.flatNo || "all")) : "gvh-alert"),
+    tag: isVisitor
+      ? ("visitor-" + (data.requestId || Date.now()))
+      : (isPendency ? ("pendency-" + (data.flatNo || "all")) : ("gvh-" + Date.now())),
     data
   };
+
+  if (isVisitor) {
+    if (data.photoUrl) options.image = data.photoUrl;
+    options.actions = [
+      { action: "approve", title: "✅ Approve Entry" },
+      { action: "reject", title: "❌ Reject Entry" }
+    ];
+  }
 
   event.waitUntil(
     Promise.all([
@@ -61,18 +73,26 @@ self.addEventListener("push", event => {
 });
 
 self.addEventListener("notificationclick", event => {
-  event.notification.close();
+  const action = event.action || "";
   const data = event.notification.data || {};
+  event.notification.close();
+
+  const quickAction = action === "approve" ? "Approved" : (action === "reject" ? "Rejected" : "");
+
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
       for (const client of clientList) {
         if ("focus" in client) {
-          client.postMessage({ type: "GVH_PUSH_CLICKED", data });
+          client.postMessage({ type: "GVH_PUSH_CLICKED", data, quickAction });
           return client.focus();
         }
       }
       if (clients.openWindow) {
-        const q = data.type ? `?pushType=${encodeURIComponent(data.type)}&reqId=${encodeURIComponent(data.requestId || "")}` : "";
+        const params = new URLSearchParams();
+        if (data.type) params.set("pushType", data.type);
+        if (data.requestId) params.set("reqId", data.requestId);
+        if (quickAction) params.set("quickAction", quickAction);
+        const q = params.toString() ? ("?" + params.toString()) : "";
         return clients.openWindow("./index.html" + q);
       }
     })
