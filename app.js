@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // <-- PASTE YOUR DEPLOYED APPS SCRIPT WEB APP URL HERE
+const API_URL = "https://script.google.com/macros/s/AKfycbyqHc9agxNFHolgM-0JJRi6LZ1FinQhW5P_Q9NoMFcRCOfAdfzh2nDRh1AfAldftogD/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -15,6 +15,10 @@ let ACTIVE_VISITOR_MODAL_REQ = null;
 let CAPTURED_VISITOR_PHOTO_B64 = "";
 let LAST_GUARD_STATUS_MAP = {};
 let FORCE_PW_STATE = null;
+let VISITOR_BG_NOTIF_TIMER = null;
+let TAB_TITLE_FLASH_TIMER = null;
+let ORIGINAL_DOC_TITLE = document.title || "Golden Valley Heights — Society Management Portal";
+let LAST_TAB_BADGE_SIG = "";
 
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
@@ -676,6 +680,7 @@ async function logout(reasonMessage = "") {
   CAPTURED_VISITOR_PHOTO_B64 = "";
   LAST_GUARD_STATUS_MAP = {};
   stopVisitorRingtone();
+  stopBackgroundVisitorAlertLoop();
   if (NOTIF_POLL_TIMER) { clearInterval(NOTIF_POLL_TIMER); NOTIF_POLL_TIMER = null; }
   if (SECURITY_POLL_TIMER) { clearInterval(SECURITY_POLL_TIMER); SECURITY_POLL_TIMER = null; }
   if (SESSION_WATCH_TIMER) { clearInterval(SESSION_WATCH_TIMER); SESSION_WATCH_TIMER = null; }
@@ -929,6 +934,8 @@ function buildTabs() {
     const submittedCnt = (STATE.dashData?.kysmRoster || []).filter(r => r.status === "Submitted").length;
     const totalCnt = (STATE.dashData?.kysmRoster || []).length;
     tabs.push({ id: "kysmAdmin", label: `📋 KYSM Forms (${submittedCnt}/${totalCnt})` });
+    const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
+    tabs.push({ id: "gateEntriesReport", label: `🛡️ Gate Entries (${gateTotal})` });
   }
   if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
     const oc = (STATE.dashData?.ownerPendingTenants || []).length;
@@ -960,6 +967,7 @@ function renderActiveTab() {
     case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptFlatChange(); onReceiptScenarioChange(); onCashBankTypeChange(); break;
     case "prevPendency": el.innerHTML = viewPrevPendency(); onPrevPendFlatChange(true); break;
     case "kysmAdmin": el.innerHTML = viewKysmAdmin(); renderKysmAdminTable(); break;
+    case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); break;
     case "tenants": el.innerHTML = viewTenants(); break;
     case "adminCms": el.innerHTML = viewAdminCms(); break;
     case "adminApprovals": el.innerHTML = viewAdminApprovals(); break;
@@ -4430,7 +4438,9 @@ async function enableMobilePushNotifications(silent = false) {
     messaging.onMessage(payload => {
       const n = payload.notification || {};
       const d = payload.data || {};
-      showLiveFlashToast(n.title || "Golden Valley Heights", n.body || "");
+      const title = n.title || d.title || "Golden Valley Heights";
+      const body = n.body || d.body || "";
+      showLiveFlashToast(title, body);
       handleIncomingPushData(d);
     });
   } catch (err) {
@@ -4563,10 +4573,41 @@ function startSessionExpiryWatch() {
   }, 60000);
 }
 
-function handleLaunchPushParams() {
+function unlockVisitorAudioContext() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!VISITOR_AUDIO_CTX) VISITOR_AUDIO_CTX = new Ctx();
+    if (VISITOR_AUDIO_CTX.state === "suspended") VISITOR_AUDIO_CTX.resume().catch(() => {});
+    const buf = VISITOR_AUDIO_CTX.createBuffer(1, 1, 22050);
+    const src = VISITOR_AUDIO_CTX.createBufferSource();
+    src.buffer = buf;
+    src.connect(VISITOR_AUDIO_CTX.destination);
+    src.start(0);
+  } catch (e) {}
+}
+
+["pointerdown", "touchstart", "click", "keydown"].forEach(evtName => {
+  document.addEventListener(evtName, unlockVisitorAudioContext, { passive: true, once: true });
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && STATE.token && STATE.user) {
+    if (VISITOR_AUDIO_CTX && VISITOR_AUDIO_CTX.state === "suspended") {
+      VISITOR_AUDIO_CTX.resume().catch(() => {});
+    }
+    if (STATE.user.role === "Member" || STATE.user.role === "Tenant" || STATE.user.role === "Securities") {
+      pollSecurityUpdatesNow();
+    }
+  }
+});
+
+async function handleLaunchPushParams() {
   try {
     const params = new URLSearchParams(window.location.search);
     const pushType = String(params.get("pushType") || "").toUpperCase();
+    const reqId = String(params.get("reqId") || "").trim();
+    const quickAction = String(params.get("quickAction") || "").trim();
     if (!pushType) return;
     if (window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -4575,7 +4616,11 @@ function handleLaunchPushParams() {
       const mp = STATE.dashData?.accounts?.myPendency;
       if (mp && Number(mp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(mp);
     } else if (pushType === "VISITOR_ENTRY") {
-      pollSecurityUpdatesNow();
+      if (reqId && (quickAction === "Approved" || quickAction === "Rejected")) {
+        await submitQuickVisitorDecision(reqId, quickAction);
+      } else {
+        await pollSecurityUpdatesNow();
+      }
     }
   } catch (e) {}
 }
@@ -4584,15 +4629,33 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", ev => {
     const msg = ev.data || {};
     if (msg.type === "GVH_PUSH_RECEIVED" || msg.type === "GVH_PUSH_CLICKED") {
-      handleIncomingPushData(msg.data || {});
+      handleIncomingPushData(msg.data || {}, msg.quickAction || "");
     }
   });
 }
 
-async function handleIncomingPushData(data = {}) {
+async function submitQuickVisitorDecision(reqId, decision) {
+  stopVisitorRingtone();
+  stopBackgroundVisitorAlertLoop();
+  const res = await apiCall({ action: "respondVisitorRequest", requestId: reqId, decision });
+  $("visitorCallModal")?.classList.add("hidden");
+  ACTIVE_VISITOR_MODAL_REQ = null;
+  showLiveFlashToast(decision === "Approved" ? "✅ Visitor Approved" : "❌ Visitor Rejected", res.ok ? res.message : res.error);
+  await pollSecurityUpdatesNow();
+}
+
+async function handleIncomingPushData(data = {}, quickAction = "") {
   const t = String(data.type || "").toUpperCase();
   if (!STATE.token || !STATE.user) return;
-  if (t === "VISITOR_ENTRY" || t === "VISITOR_DECISION" || t === "GUEST_PREAPPROVED" || t === "GUEST_ARRIVED") {
+  if (t === "VISITOR_ENTRY") {
+    if (data.requestId && (quickAction === "Approved" || quickAction === "Rejected")) {
+      await submitQuickVisitorDecision(data.requestId, quickAction);
+      return;
+    }
+    await pollSecurityUpdatesNow();
+    return;
+  }
+  if (t === "VISITOR_DECISION" || t === "GUEST_PREAPPROVED" || t === "GUEST_ARRIVED") {
     await pollSecurityUpdatesNow();
     return;
   }
@@ -5008,26 +5071,63 @@ async function checkInGateGuest(passId) {
 
 /* ==================== MEMBER & TENANT: PRE-APPROVE GUEST TAB ==================== */
 
-function viewGuestPreapprove() {
-  const today = new Date().toISOString().slice(0, 10);
-  const myGuests = STATE.dashData?.myPreapprovedGuests || [];
-  const myVis = STATE.dashData?.myVisitorHistory || [];
-  const pendingVis = STATE.dashData?.myPendingVisitors || [];
+function getLocalTodayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
-  const gRows = myGuests.map(g => {
+function formatExpectedTime12h(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return s;
+  let hr = Number(m[1]);
+  const min = m[2];
+  const ampm = hr >= 12 ? "PM" : "AM";
+  hr = hr % 12 || 12;
+  return `${String(hr).padStart(2, "0")}:${min} ${ampm}`;
+}
+
+function renderGpPendingBannerHtml() {
+  const pendingVis = STATE.dashData?.myPendingVisitors || [];
+  if (!pendingVis.length) return "";
+  return `
+    <div class="card" style="background:#fef2f2;border:2px solid #dc2626;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;">
+        <div>
+          <strong style="color:#991b1b;">🔔 ${pendingVis.length} Visitor Waiting at Main Gate for Flat ${esc(STATE.user.flatNo)}!</strong>
+          <div style="font-size:0.84rem;color:#7f1d1d;">${esc(pendingVis[0].visitorName)} (${esc(pendingVis[0].category)})</div>
+        </div>
+        <button type="button" class="btn btn-danger" onclick="openVisitorCallModalById('${esc(pendingVis[0].requestId)}')">Open Approval Popup</button>
+      </div>
+    </div>`;
+}
+
+function renderGpMyGuestsRowsHtml() {
+  const myGuests = STATE.dashData?.myPreapprovedGuests || [];
+  if (!myGuests.length) return "<tr><td colspan='6'>No prior guest requests submitted yet.</td></tr>";
+  return myGuests.map(g => {
     const stCls = g.status === "Checked In" ? "sec-st-approved" : g.status === "Cancelled" ? "sec-st-rejected" : "sec-st-pending";
+    const timeTxt = formatExpectedTime12h(g.expectedTime);
     return `
       <tr>
         <td><span class="guest-code-chip">${esc(g.passCode)}</span></td>
         <td><b>${esc(g.guestName)}</b> (${Number(g.guestCount || 1)})<br><span class="badge">${esc(g.category)}</span></td>
-        <td>${esc(g.expectedDate)} ${esc(g.expectedTime)}</td>
+        <td>${esc(g.expectedDate)}${timeTxt ? " • " + esc(timeTxt) : ""}</td>
         <td><small>${g.vehicleNo ? "🚗 " + esc(g.vehicleNo) + "<br>" : ""}${esc(g.notes || "—")}</small></td>
         <td><span class="sec-status-pill ${stCls}">${esc(g.status)}</span></td>
         <td>${g.status === "Expected" ? `<button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="cancelMyGuestPass('${esc(g.passId)}')">Cancel</button>` : `<small class="muted-text">${g.checkedInAt ? new Date(g.checkedInAt).toLocaleTimeString("en-IN") : "—"}</small>`}</td>
       </tr>`;
   }).join("");
+}
 
-  const vRows = myVis.map(v => {
+function renderGpMyVisitorsRowsHtml() {
+  const myVis = STATE.dashData?.myVisitorHistory || [];
+  if (!myVis.length) return "<tr><td colspan='6'>No gate visitor logs for your flat yet.</td></tr>";
+  return myVis.map(v => {
     const stCls = v.status === "Approved" ? "sec-st-approved" : v.status === "Rejected" ? "sec-st-rejected" : v.status === "Exited" ? "sec-st-exited" : "sec-st-pending";
     return `
       <tr>
@@ -5039,26 +5139,41 @@ function viewGuestPreapprove() {
         <td>${v.status === "Pending" ? `<button type="button" class="btn btn-success" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="openVisitorCallModalById('${esc(v.requestId)}')">🔔 Respond</button>` : `<small class="muted-text">${esc(v.actionBy || "—")}</small>`}</td>
       </tr>`;
   }).join("");
+}
+
+function updateGuestPreapproveLiveSections() {
+  const bWrap = $("gpPendingBannerWrap");
+  if (bWrap) bWrap.innerHTML = renderGpPendingBannerHtml();
+  const gBody = $("gpMyGuestsTbody");
+  if (gBody) gBody.innerHTML = renderGpMyGuestsRowsHtml();
+  const vBody = $("gpMyVisTbody");
+  if (vBody) vBody.innerHTML = renderGpMyVisitorsRowsHtml();
+}
+
+function viewGuestPreapprove() {
+  const today = getLocalTodayIso();
+  const notifNotGranted = typeof Notification !== "undefined" && Notification.permission !== "granted";
 
   return `
-    ${pendingVis.length ? `
-    <div class="card" style="background:#fef2f2;border:2px solid #dc2626;">
-      <div class="flex-between">
-        <div>
-          <strong style="color:#991b1b;">🔔 ${pendingVis.length} Visitor Waiting at Main Gate for Flat ${esc(STATE.user.flatNo)}!</strong>
-          <div style="font-size:0.84rem;color:#7f1d1d;">${esc(pendingVis[0].visitorName)} (${esc(pendingVis[0].category)})</div>
+    <div id="gpPendingBannerWrap">${renderGpPendingBannerHtml()}</div>
+
+    ${notifNotGranted ? `
+    <div class="card" style="background:#fffbeb;border:1.5px solid #f59e0b;padding:0.85rem 1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;">
+        <div style="font-size:0.85rem;color:#92400e;">
+          <b>🔔 Enable Background Gate Alerts:</b> Turn on Mobile Alerts so visitor approvals pop up &amp; ring even when your browser is minimized or in the background.
         </div>
-        <button type="button" class="btn btn-danger" onclick="openVisitorCallModalById('${esc(pendingVis[0].requestId)}')">Open Approval Popup</button>
+        <button type="button" class="btn" style="padding:0.42rem 0.85rem;font-size:0.82rem;" onclick="enableMobilePushNotifications()">🔔 Enable Mobile Alerts</button>
       </div>
     </div>` : ""}
 
-    <div class="card">
+    <div class="card" id="gpFormCard">
       <h3>🚪 Inform Security in Advance — Pre-Approve Your Guest (Flat ${esc(STATE.user.flatNo)})</h3>
       <p class="muted-text" style="font-size:0.84rem;margin-top:0;">Submit your expected guest details so Security allows them smoothly at the gate and notifies you on arrival.</p>
-      <form onsubmit="submitPreapprovedGuest(event)" class="grid grid-2">
-        <div><label>Guest Full Name *</label><input id="gpName" required placeholder="e.g. Rajesh Sharma" /></div>
+      <form id="gpPreapproveForm" onsubmit="submitPreapprovedGuest(event)" class="grid grid-2">
+        <div><label for="gpName">Guest Full Name *</label><input id="gpName" required placeholder="e.g. Rajesh Sharma" /></div>
         <div>
-          <label>Category / Relation</label>
+          <label for="gpCategory">Category / Relation</label>
           <select id="gpCategory">
             <option>Family / Relative</option>
             <option>Friend</option>
@@ -5068,11 +5183,11 @@ function viewGuestPreapprove() {
             <option>Other</option>
           </select>
         </div>
-        <div><label>Expected Date *</label><input id="gpDate" type="date" value="${today}" required /></div>
-        <div><label>Expected Time</label><input id="gpTime" type="time" /></div>
-        <div><label>Number of Guests</label><input id="gpCount" type="number" min="1" max="30" value="1" /></div>
-        <div><label>Vehicle Number (Optional)</label><input id="gpVehicle" placeholder="e.g. RJ14 XY 9876" /></div>
-        <div style="grid-column:1 / -1;"><label>Instructions for Security</label><input id="gpNotes" placeholder="e.g. Please allow directly to Flat ${esc(STATE.user.flatNo)}" /></div>
+        <div><label for="gpDate">Expected Date *</label><input id="gpDate" type="date" value="${today}" required /></div>
+        <div><label for="gpTime">Expected Time</label><input id="gpTime" type="time" step="60" /></div>
+        <div><label for="gpCount">Number of Guests</label><input id="gpCount" type="number" min="1" max="30" value="1" /></div>
+        <div><label for="gpVehicle">Vehicle Number (Optional)</label><input id="gpVehicle" placeholder="e.g. RJ14 XY 9876" /></div>
+        <div style="grid-column:1 / -1;"><label for="gpNotes">Instructions for Security</label><input id="gpNotes" placeholder="e.g. Please allow directly to Flat ${esc(STATE.user.flatNo)}" /></div>
         <div style="grid-column:1 / -1;"><button id="gpSubmitBtn" type="submit" class="btn btn-success">✓ Send Prior Request to Security &amp; Generate Gate Pass</button></div>
       </form>
     </div>
@@ -5082,7 +5197,7 @@ function viewGuestPreapprove() {
       <div style="overflow-x:auto;">
         <table>
           <thead><tr><th>Pass Code</th><th>Guest</th><th>Expected</th><th>Vehicle / Notes</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>${gRows || "<tr><td colspan='6'>No prior guest requests submitted yet.</td></tr>"}</tbody>
+          <tbody id="gpMyGuestsTbody">${renderGpMyGuestsRowsHtml()}</tbody>
         </table>
       </div>
     </div>
@@ -5092,7 +5207,7 @@ function viewGuestPreapprove() {
       <div style="overflow-x:auto;">
         <table>
           <thead><tr><th>Photo</th><th>Visitor</th><th>ID / Vehicle / Purpose</th><th>Entry Time</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>${vRows || "<tr><td colspan='6'>No gate visitor logs for your flat yet.</td></tr>"}</tbody>
+          <tbody id="gpMyVisTbody">${renderGpMyVisitorsRowsHtml()}</tbody>
         </table>
       </div>
     </div>`;
@@ -5101,20 +5216,32 @@ function viewGuestPreapprove() {
 async function submitPreapprovedGuest(e) {
   e.preventDefault();
   const btn = $("gpSubmitBtn");
+  const guestName = ($("gpName")?.value || "").trim();
+  const expectedDate = ($("gpDate")?.value || "").trim();
+  const rawTime = ($("gpTime")?.value || "").trim();
+  if (!guestName || !expectedDate) {
+    alert("Please enter Guest Full Name and Expected Date.");
+    return;
+  }
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Sending to Security..."; }
   try {
     const res = await apiCall({
       action: "createPreapprovedGuest",
-      guestName: $("gpName").value.trim(),
-      category: $("gpCategory").value,
-      expectedDate: $("gpDate").value,
-      expectedTime: $("gpTime").value,
-      guestCount: Number($("gpCount").value || 1),
-      vehicleNo: $("gpVehicle").value.trim(),
-      notes: $("gpNotes").value.trim()
+      guestName,
+      category: $("gpCategory")?.value || "Family / Relative",
+      expectedDate,
+      expectedTime: rawTime ? formatExpectedTime12h(rawTime) : "",
+      guestCount: Number($("gpCount")?.value || 1),
+      vehicleNo: ($("gpVehicle")?.value || "").trim(),
+      notes: ($("gpNotes")?.value || "").trim()
     });
     alert(res.ok ? res.message : res.error);
-    if (res.ok) await pollSecurityUpdatesNow();
+    if (res.ok) {
+      $("gpPreapproveForm")?.reset();
+      if ($("gpDate")) $("gpDate").value = getLocalTodayIso();
+      if ($("gpCount")) $("gpCount").value = "1";
+      await pollSecurityUpdatesNow();
+    }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✓ Send Prior Request to Security & Generate Gate Pass"; }
   }
@@ -5165,6 +5292,105 @@ function stopVisitorRingtone() {
   if (navigator.vibrate) try { navigator.vibrate(0); } catch (e) {}
 }
 
+function startTabTitleFlash(vis) {
+  stopTabTitleFlash();
+  let flip = false;
+  const msg1 = `🔔 GATE APPROVAL — Flat ${vis.flatNo}!`;
+  const msg2 = `⚠️ ${vis.visitorName} (${vis.category}) Waiting!`;
+  document.title = msg1;
+  TAB_TITLE_FLASH_TIMER = setInterval(() => {
+    flip = !flip;
+    document.title = flip ? msg2 : msg1;
+  }, 1100);
+}
+
+function stopTabTitleFlash() {
+  if (TAB_TITLE_FLASH_TIMER) {
+    clearInterval(TAB_TITLE_FLASH_TIMER);
+    TAB_TITLE_FLASH_TIMER = null;
+  }
+  document.title = ORIGINAL_DOC_TITLE;
+}
+
+async function fireOsVisitorNotification(vis) {
+  if (!vis || !vis.requestId || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const title = `🔔 Gate Approval Needed — Flat ${vis.flatNo}`;
+  const detailBits = [
+    `${vis.visitorName} (${vis.category})`,
+    vis.idNumber ? `ID: ${vis.idType ? vis.idType + " " : ""}${vis.idNumber}` : "",
+    vis.vehicleNo ? `Vehicle: ${vis.vehicleNo}` : "",
+    vis.purpose ? `Note: ${vis.purpose}` : ""
+  ].filter(Boolean).join(" • ");
+  const body = `${detailBits}. Tap to Approve or Reject entry.`;
+  const opts = {
+    body,
+    icon: "./Header.jpg",
+    badge: "./Header.jpg",
+    silent: false,
+    requireInteraction: true,
+    renotify: true,
+    vibrate: [500, 150, 500, 150, 500, 150, 500],
+    tag: "visitor-" + vis.requestId,
+    data: { type: "VISITOR_ENTRY", requestId: vis.requestId, flatNo: vis.flatNo, photoUrl: vis.photoUrl || "" },
+    actions: [
+      { action: "approve", title: "✅ Approve Entry" },
+      { action: "reject", title: "❌ Reject Entry" }
+    ]
+  };
+  if (vis.photoUrl) opts.image = vis.photoUrl;
+
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && typeof reg.showNotification === "function") {
+        await reg.showNotification(title, opts);
+        return;
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const n = new Notification(title, {
+      body,
+      icon: "./Header.jpg",
+      requireInteraction: true,
+      renotify: true,
+      tag: "visitor-" + vis.requestId
+    });
+    n.onclick = () => {
+      try { window.focus(); } catch (e) {}
+      showIncomingVisitorModal(vis);
+    };
+  } catch (e) {}
+}
+
+function startBackgroundVisitorAlertLoop(vis) {
+  stopBackgroundVisitorAlertLoop();
+  startTabTitleFlash(vis);
+  if (document.hidden) {
+    fireOsVisitorNotification(vis);
+  }
+  let pulses = 0;
+  VISITOR_BG_NOTIF_TIMER = setInterval(() => {
+    if (!ACTIVE_VISITOR_MODAL_REQ || ACTIVE_VISITOR_MODAL_REQ.requestId !== vis.requestId) {
+      stopBackgroundVisitorAlertLoop();
+      return;
+    }
+    if (document.hidden && pulses < 6) {
+      pulses++;
+      fireOsVisitorNotification(vis);
+    }
+  }, 12000);
+}
+
+function stopBackgroundVisitorAlertLoop() {
+  if (VISITOR_BG_NOTIF_TIMER) {
+    clearInterval(VISITOR_BG_NOTIF_TIMER);
+    VISITOR_BG_NOTIF_TIMER = null;
+  }
+  stopTabTitleFlash();
+}
+
 function muteVisitorRingtone() {
   stopVisitorRingtone();
   if ($("visitorCallSub")) $("visitorCallSub").textContent = "Ring muted — Please Approve or Reject entry";
@@ -5209,6 +5435,7 @@ function showIncomingVisitorModal(vis) {
 
   $("visitorCallModal").classList.remove("hidden");
   startVisitorRingtone();
+  startBackgroundVisitorAlertLoop(vis);
 }
 
 function openVisitorCallModalById(reqId) {
@@ -5223,6 +5450,7 @@ function checkPendingVisitorsFromState() {
   if (!pending.length) {
     if (ACTIVE_VISITOR_MODAL_REQ) {
       stopVisitorRingtone();
+      stopBackgroundVisitorAlertLoop();
       $("visitorCallModal")?.classList.add("hidden");
       ACTIVE_VISITOR_MODAL_REQ = null;
     }
@@ -5238,6 +5466,7 @@ async function respondToIncomingVisitor(decision) {
   if (!ACTIVE_VISITOR_MODAL_REQ) return;
   const reqId = ACTIVE_VISITOR_MODAL_REQ.requestId;
   stopVisitorRingtone();
+  stopBackgroundVisitorAlertLoop();
   const b1 = $("visApproveBtn"), b2 = $("visRejectBtn");
   if (b1) b1.disabled = true;
   if (b2) b2.disabled = true;
@@ -5295,8 +5524,12 @@ async function pollSecurityUpdatesNow() {
     STATE.dashData.myPendingVisitors = res.myPendingVisitors || [];
     STATE.dashData.myVisitorHistory = res.myVisitorHistory || [];
     STATE.dashData.myPreapprovedGuests = res.myPreapprovedGuests || [];
-    buildTabs();
-    if (STATE.activeTab === "guestPreapprove") renderActiveTab();
+    const badgeSig = `${STATE.activeTab}:${STATE.dashData.myPendingVisitors.length}:${STATE.dashData.securitiesEnabled}`;
+    if (badgeSig !== LAST_TAB_BADGE_SIG) {
+      LAST_TAB_BADGE_SIG = badgeSig;
+      buildTabs();
+    }
+    if (STATE.activeTab === "guestPreapprove") updateGuestPreapproveLiveSections();
     checkPendingVisitorsFromState();
 
     // Instant red Maintenance Pendency Alert popup when Admin/Head/Account triggers one
@@ -5324,4 +5557,509 @@ function startSecurityLivePolling() {
     if (!STATE.token || !STATE.user) return;
     pollSecurityUpdatesNow();
   }, intervalMs);
+}
+/* ==================== GATE ENTRIES RECORD & EXCEL EXPORT (ADMIN, MASTER ADMIN & HEAD) ==================== */
+
+function toLocalYmd(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function toLocalDateTimeStr(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s;
+  return d.toLocaleString("en-IN", {
+    year: "numeric", month: "short", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: true
+  });
+}
+
+function normalizeGateFlatKey(f) {
+  return String(f || "").replace(/^flat\s*/i, "").trim().toLowerCase();
+}
+
+function getUnifiedGateEntries() {
+  const visitors = STATE.dashData?.gateVisitorEntries || [];
+  const guests = STATE.dashData?.gateGuestEntries || [];
+  const rows = [];
+
+  visitors.forEach(v => {
+    const dateYmd = toLocalYmd(v.entryTime);
+    const sortTs = v.entryTime ? (Date.parse(v.entryTime) || 0) : 0;
+    rows.push({
+      recordId: v.requestId || "",
+      entryType: "Unknown Visitor",
+      dateYmd,
+      sortTs,
+      displayTime: toLocalDateTimeStr(v.entryTime) || dateYmd,
+      flatNo: String(v.flatNo || "").trim(),
+      personName: String(v.visitorName || "").trim(),
+      category: String(v.category || "Visitor").trim(),
+      guestCount: 1,
+      idOrPass: v.idNumber ? `${v.idType || "ID"}: ${v.idNumber}` : (v.idType || "—"),
+      vehicleNo: String(v.vehicleNo || "").trim(),
+      purposeNotes: String(v.purpose || "").trim(),
+      photoUrl: String(v.photoUrl || "").trim(),
+      loggedOrRequestedBy: v.loggedBy ? `Guard: ${v.loggedBy}` : "Security",
+      status: String(v.status || "Pending").trim(),
+      actionBy: v.actionBy ? `${v.actionBy}${v.actionRole ? " (" + v.actionRole + ")" : ""}` : "",
+      actionTime: toLocalDateTimeStr(v.actionTime),
+      exitTime: toLocalDateTimeStr(v.exitTime)
+    });
+  });
+
+  guests.forEach(g => {
+    const dateYmd = toLocalYmd(g.expectedDate || g.checkedInAt || g.createdAt);
+    const sortTs = g.checkedInAt
+      ? (Date.parse(g.checkedInAt) || 0)
+      : (g.createdAt ? (Date.parse(g.createdAt) || 0) : (dateYmd ? Date.parse(dateYmd) || 0 : 0));
+    const timeLabel = formatExpectedTime12h(g.expectedTime);
+    rows.push({
+      recordId: g.passId || "",
+      entryType: "Pre-Approved Guest",
+      dateYmd,
+      sortTs,
+      displayTime: `${g.expectedDate || dateYmd}${timeLabel ? " • " + timeLabel : ""}`,
+      flatNo: String(g.flatNo || "").trim(),
+      personName: String(g.guestName || "").trim(),
+      category: String(g.category || "Guest").trim(),
+      guestCount: Number(g.guestCount || 1),
+      idOrPass: g.passCode ? `Pass Code: ${g.passCode}` : "—",
+      vehicleNo: String(g.vehicleNo || "").trim(),
+      purposeNotes: String(g.notes || "").trim(),
+      photoUrl: "",
+      loggedOrRequestedBy: g.requestedBy ? `${g.requestedBy} (${g.role || "Resident"})` : "Resident",
+      status: String(g.status || "Expected").trim(),
+      actionBy: g.checkedInBy ? `Gate: ${g.checkedInBy}` : "",
+      actionTime: toLocalDateTimeStr(g.checkedInAt),
+      exitTime: ""
+    });
+  });
+
+  return rows.sort((a, b) => (b.sortTs - a.sortTs) || b.dateYmd.localeCompare(a.dateYmd));
+}
+
+function viewGateEntriesReport() {
+  if (!(STATE.user?.role === "Admin" || STATE.user?.subRole === "Head")) {
+    return `<div class="card"><h3>🔒 Restricted</h3><p class="muted-text">Gate Entries Report is available only to Admin, Master Admin, and Head.</p></div>`;
+  }
+
+  const all = getUnifiedGateEntries();
+  const flatsMap = new Map();
+  (STATE.dashData?.flats || []).forEach(f => {
+    const k = normalizeGateFlatKey(f.flatNo);
+    if (k) flatsMap.set(k, { flatNo: String(f.flatNo).trim(), label: `${f.flatNo} — ${f.ownerName || ""}`.trim() });
+  });
+  all.forEach(r => {
+    const k = normalizeGateFlatKey(r.flatNo);
+    if (k && !flatsMap.has(k)) flatsMap.set(k, { flatNo: r.flatNo, label: `Flat ${r.flatNo}` });
+  });
+  const flatOpts = [...flatsMap.values()]
+    .sort((a, b) => a.flatNo.localeCompare(b.flatNo, undefined, { numeric: true }))
+    .map(f => `<option value="${esc(f.flatNo)}">${esc(f.label)}</option>`).join("");
+
+  const curYear = new Date().getFullYear();
+  const curMonth = `${curYear}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+  const todayIso = getLocalTodayIso();
+  const yearSet = new Set([curYear - 2, curYear - 1, curYear, curYear + 1]);
+  all.forEach(r => {
+    const y = Number(String(r.dateYmd || "").slice(0, 4));
+    if (y >= 2020 && y <= 2100) yearSet.add(y);
+  });
+  const yearsSorted = [...yearSet].sort((a, b) => b - a);
+  const yearOpts = yearsSorted.map(y => `<option value="${y}" ${y === curYear ? "selected" : ""}>${y}</option>`).join("");
+
+  return `
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.9rem;">
+        <div>
+          <h3 style="margin:0;">🛡️ Gate Entries Record &amp; Excel Export</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+            Complete log of all Security Unknown Visitors &amp; Pre-Approved Guests — filter by Date Range, Month Range, Year Range, or Flat No.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button id="geRefreshBtn" class="btn btn-outline" type="button" onclick="refreshGateEntriesReport(this)">🔄 Refresh Gate Logs</button>
+          <button class="btn btn-success" type="button" onclick="exportGateEntriesExcel()">📥 Export Filtered Excel (.xlsx)</button>
+        </div>
+      </div>
+
+      <div class="report-filter-bar gate-filter-grid">
+        <div>
+          <label for="geFilterMode">Period Filter</label>
+          <select id="geFilterMode" onchange="toggleGateFilterInputs();renderGateEntriesTable();" style="margin:0;">
+            <option value="all">All Dates</option>
+            <option value="date">Date Range (From – To)</option>
+            <option value="month">Month Range (From – To)</option>
+            <option value="year">Year Range (From – To)</option>
+          </select>
+        </div>
+
+        <div id="geDateFromWrap" class="hidden">
+          <label for="geFromDate">From Date</label>
+          <input type="date" id="geFromDate" value="${todayIso}" onchange="renderGateEntriesTable()" style="margin:0;" />
+        </div>
+        <div id="geDateToWrap" class="hidden">
+          <label for="geToDate">To Date</label>
+          <input type="date" id="geToDate" value="${todayIso}" onchange="renderGateEntriesTable()" style="margin:0;" />
+        </div>
+
+        <div id="geMonthFromWrap" class="hidden">
+          <label for="geFromMonth">From Month</label>
+          <input type="month" id="geFromMonth" value="${curMonth}" onchange="renderGateEntriesTable()" style="margin:0;" />
+        </div>
+        <div id="geMonthToWrap" class="hidden">
+          <label for="geToMonth">To Month</label>
+          <input type="month" id="geToMonth" value="${curMonth}" onchange="renderGateEntriesTable()" style="margin:0;" />
+        </div>
+
+        <div id="geYearFromWrap" class="hidden">
+          <label for="geFromYear">From Year</label>
+          <select id="geFromYear" onchange="renderGateEntriesTable()" style="margin:0;">${yearOpts}</select>
+        </div>
+        <div id="geYearToWrap" class="hidden">
+          <label for="geToYear">To Year</label>
+          <select id="geToYear" onchange="renderGateEntriesTable()" style="margin:0;">${yearOpts}</select>
+        </div>
+
+        <div>
+          <label for="geFlat">Flat No.</label>
+          <select id="geFlat" onchange="renderGateEntriesTable()" style="margin:0;">
+            <option value="">All Flats</option>
+            ${flatOpts}
+          </select>
+        </div>
+
+        <div>
+          <label for="geType">Entry Type</label>
+          <select id="geType" onchange="renderGateEntriesTable()" style="margin:0;">
+            <option value="">All Types</option>
+            <option value="Unknown Visitor">Unknown Visitor (Gate)</option>
+            <option value="Pre-Approved Guest">Pre-Approved Guest</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="geStatus">Status</label>
+          <select id="geStatus" onchange="renderGateEntriesTable()" style="margin:0;">
+            <option value="">All Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Exited">Exited</option>
+            <option value="Expected">Expected</option>
+            <option value="Checked In">Checked In</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="geSearch">Search</label>
+          <input id="geSearch" placeholder="Name, Vehicle, ID, Pass, Guard..." oninput="renderGateEntriesTable()" style="margin:0;" />
+        </div>
+
+        <div style="align-self:end;">
+          <button type="button" class="btn btn-outline full-width" style="padding:0.5rem 0.7rem;" onclick="resetGateEntriesFilters()">↺ Reset Filters</button>
+        </div>
+      </div>
+
+      <div id="geKpis" class="report-kpi-row"></div>
+
+      <div class="dash-scroll-table" style="max-height:500px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Date &amp; Time</th>
+              <th>Type</th>
+              <th>Flat No.</th>
+              <th>Visitor / Guest</th>
+              <th>ID / Pass &amp; Vehicle</th>
+              <th>Purpose / Notes</th>
+              <th>Logged / Requested By</th>
+              <th>Status &amp; Action By</th>
+              <th>Exit Time</th>
+            </tr>
+          </thead>
+          <tbody id="geTbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function toggleGateFilterInputs() {
+  const mode = $("geFilterMode")?.value || "all";
+  $("geDateFromWrap")?.classList.toggle("hidden", mode !== "date");
+  $("geDateToWrap")?.classList.toggle("hidden", mode !== "date");
+  $("geMonthFromWrap")?.classList.toggle("hidden", mode !== "month");
+  $("geMonthToWrap")?.classList.toggle("hidden", mode !== "month");
+  $("geYearFromWrap")?.classList.toggle("hidden", mode !== "year");
+  $("geYearToWrap")?.classList.toggle("hidden", mode !== "year");
+}
+
+function resetGateEntriesFilters() {
+  if ($("geFilterMode")) $("geFilterMode").value = "all";
+  if ($("geFlat")) $("geFlat").value = "";
+  if ($("geType")) $("geType").value = "";
+  if ($("geStatus")) $("geStatus").value = "";
+  if ($("geSearch")) $("geSearch").value = "";
+  toggleGateFilterInputs();
+  renderGateEntriesTable();
+}
+
+function getGateFilterMeta() {
+  const mode = $("geFilterMode")?.value || "all";
+  const fromDate = $("geFromDate")?.value || "";
+  const toDate = $("geToDate")?.value || "";
+  const fromMonth = $("geFromMonth")?.value || "";
+  const toMonth = $("geToMonth")?.value || "";
+  const fromYear = String($("geFromYear")?.value || "").trim();
+  const toYear = String($("geToYear")?.value || "").trim();
+  const flat = $("geFlat")?.value || "";
+  const type = $("geType")?.value || "";
+  const status = $("geStatus")?.value || "";
+  const q = ($("geSearch")?.value || "").toLowerCase().trim();
+
+  let periodLabel = "All Dates";
+  if (mode === "date") periodLabel = `Date Range: ${fromDate || "Start"} to ${toDate || "End"}`;
+  else if (mode === "month") periodLabel = `Month Range: ${fromMonth || "Start"} to ${toMonth || "End"}`;
+  else if (mode === "year") periodLabel = `Year Range: ${fromYear || "Start"} to ${toYear || "End"}`;
+
+  return { mode, fromDate, toDate, fromMonth, toMonth, fromYear, toYear, flat, type, status, q, periodLabel };
+}
+
+function getFilteredGateEntries() {
+  const all = getUnifiedGateEntries();
+  const f = getGateFilterMeta();
+  const targetFlatKey = normalizeGateFlatKey(f.flat);
+
+  return all.filter(r => {
+    const d = String(r.dateYmd || "").trim();
+    if (f.mode === "date") {
+      if (!d) return false;
+      if (f.fromDate && d < f.fromDate) return false;
+      if (f.toDate && d > f.toDate) return false;
+    } else if (f.mode === "month") {
+      const ym = d.slice(0, 7);
+      if (!ym) return false;
+      const mMin = (f.fromMonth && f.toMonth && f.fromMonth > f.toMonth) ? f.toMonth : f.fromMonth;
+      const mMax = (f.fromMonth && f.toMonth && f.fromMonth > f.toMonth) ? f.fromMonth : f.toMonth;
+      if (mMin && ym < mMin) return false;
+      if (mMax && ym > mMax) return false;
+    } else if (f.mode === "year") {
+      const yr = d.slice(0, 4);
+      if (!yr) return false;
+      const yMin = (f.fromYear && f.toYear && f.fromYear > f.toYear) ? f.toYear : f.fromYear;
+      const yMax = (f.fromYear && f.toYear && f.fromYear > f.toYear) ? f.fromYear : f.toYear;
+      if (yMin && yr < yMin) return false;
+      if (yMax && yr > yMax) return false;
+    }
+
+    if (targetFlatKey && normalizeGateFlatKey(r.flatNo) !== targetFlatKey) return false;
+    if (f.type && r.entryType !== f.type) return false;
+    if (f.status && r.status.toLowerCase() !== f.status.toLowerCase()) return false;
+    if (f.q) {
+      const hay = `${r.recordId} ${r.flatNo} ${r.personName} ${r.category} ${r.idOrPass} ${r.vehicleNo} ${r.purposeNotes} ${r.loggedOrRequestedBy} ${r.actionBy} ${r.status}`.toLowerCase();
+      if (!hay.includes(f.q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderGateEntriesTable() {
+  const list = getFilteredGateEntries();
+  const visCnt = list.filter(r => r.entryType === "Unknown Visitor").length;
+  const guestCnt = list.filter(r => r.entryType === "Pre-Approved Guest").length;
+  const approvedCnt = list.filter(r => ["Approved", "Checked In", "Exited"].includes(r.status)).length;
+  const pendingCnt = list.filter(r => ["Pending", "Expected"].includes(r.status)).length;
+  const rejectedCnt = list.filter(r => ["Rejected", "Cancelled"].includes(r.status)).length;
+
+  const kpiEl = $("geKpis");
+  if (kpiEl) {
+    kpiEl.innerHTML = `
+      <div class="stat-box"><h4>Total Entries</h4><p>${list.length}</p></div>
+      <div class="stat-box"><h4>Unknown Visitors</h4><p style="color:#b45309;">${visCnt}</p></div>
+      <div class="stat-box"><h4>Pre-Approved Guests</h4><p style="color:#2563eb;">${guestCnt}</p></div>
+      <div class="stat-box"><h4>Allowed / Checked In</h4><p style="color:#16a34a;">${approvedCnt}</p></div>
+      <div class="stat-box"><h4>Pending / Expected</h4><p style="color:#d97706;">${pendingCnt}</p></div>
+      <div class="stat-box"><h4>Rejected / Cancelled</h4><p style="color:#dc2626;">${rejectedCnt}</p></div>`;
+  }
+
+  const tbody = $("geTbody");
+  if (!tbody) return;
+  tbody.innerHTML = list.length ? list.map(r => {
+    const stCls = (r.status === "Approved" || r.status === "Checked In")
+      ? "sec-st-approved"
+      : (r.status === "Rejected" || r.status === "Cancelled")
+        ? "sec-st-rejected"
+        : r.status === "Exited" ? "sec-st-exited" : "sec-st-pending";
+    const typeStyle = r.entryType === "Unknown Visitor"
+      ? "background:#ffedd5;color:#9a3412;"
+      : "background:#dbeafe;color:#1e40af;";
+    return `
+      <tr>
+        <td>${r.photoUrl ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener"><img src="${esc(r.photoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>` : (r.entryType === "Pre-Approved Guest" ? "🎫" : "👤")}</td>
+        <td><b>${esc(r.dateYmd || "—")}</b><br><small class="muted-text">${esc(r.displayTime)}</small></td>
+        <td><span class="badge" style="${typeStyle}">${esc(r.entryType)}</span></td>
+        <td><b>Flat ${esc(r.flatNo || "—")}</b></td>
+        <td><b>${esc(r.personName)}</b>${r.guestCount > 1 ? ` (${r.guestCount})` : ""}<br><span class="badge">${esc(r.category)}</span></td>
+        <td><small>${esc(r.idOrPass)}${r.vehicleNo ? `<br>🚗 ${esc(r.vehicleNo)}` : ""}</small></td>
+        <td><small>${esc(r.purposeNotes || "—")}</small></td>
+        <td><small>${esc(r.loggedOrRequestedBy)}</small></td>
+        <td>
+          <span class="sec-status-pill ${stCls}">${esc(r.status)}</span>
+          ${r.actionBy ? `<br><small class="muted-text">${esc(r.actionBy)}</small>` : ""}
+          ${r.actionTime ? `<br><small class="muted-text">${esc(r.actionTime)}</small>` : ""}
+        </td>
+        <td><small class="muted-text">${esc(r.exitTime || "—")}</small></td>
+      </tr>`;
+  }).join("") : "<tr><td colspan='10' style='text-align:center;padding:1.4rem;'>No gate entry records match the selected filters.</td></tr>";
+}
+
+async function refreshGateEntriesReport(btnEl) {
+  const btn = btnEl || $("geRefreshBtn");
+  const orig = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Refreshing..."; }
+  try {
+    const res = await apiCall({ action: "getGateEntriesReport" });
+    if (!res.ok) { alert(res.error || "Could not refresh gate entries."); return; }
+    STATE.dashData = STATE.dashData || {};
+    STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
+    STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
+    buildTabs();
+    renderGateEntriesTable();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
+function exportGateEntriesExcel() {
+  const list = getFilteredGateEntries();
+  const f = getGateFilterMeta();
+  const flatTag = f.flat ? `Flat_${String(f.flat).replace(/[^a-zA-Z0-9_-]/g, "")}` : "AllFlats";
+  const periodTag = f.mode === "date"
+    ? `${f.fromDate || "start"}_to_${f.toDate || "end"}`
+    : f.mode === "month"
+      ? `${f.fromMonth || "start"}_to_${f.toMonth || "end"}`
+      : f.mode === "year"
+        ? `${f.fromYear || "start"}_to_${f.toYear || "end"}`
+        : "AllDates";
+  const fn = `GVH_Gate_Entries_${flatTag}_${periodTag}_${getLocalTodayIso()}.xlsx`;
+
+  const flatRowsObj = list.map((r, idx) => ({
+    "Sr. No.": idx + 1,
+    "Record ID": sanitizeExcelCell(r.recordId),
+    "Date": sanitizeExcelCell(r.dateYmd),
+    "Entry / Expected Time": sanitizeExcelCell(r.displayTime),
+    "Entry Type": sanitizeExcelCell(r.entryType),
+    "Flat No.": sanitizeExcelCell(r.flatNo),
+    "Visitor / Guest Name": sanitizeExcelCell(r.personName),
+    "Category": sanitizeExcelCell(r.category),
+    "Count": Number(r.guestCount || 1),
+    "ID Proof / Pass Code": sanitizeExcelCell(r.idOrPass),
+    "Vehicle No.": sanitizeExcelCell(r.vehicleNo),
+    "Purpose / Notes": sanitizeExcelCell(r.purposeNotes),
+    "Logged / Requested By": sanitizeExcelCell(r.loggedOrRequestedBy),
+    "Status": sanitizeExcelCell(r.status),
+    "Approved / Checked In By": sanitizeExcelCell(r.actionBy),
+    "Action / Check-In Time": sanitizeExcelCell(r.actionTime),
+    "Exit Time": sanitizeExcelCell(r.exitTime),
+    "Photo URL": sanitizeExcelCell(r.photoUrl)
+  }));
+
+  if (typeof XLSX === "undefined") {
+    return downloadCsvFallback(flatRowsObj, fn.replace(/\.xlsx$/i, ".csv"));
+  }
+
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Gate Entries
+  const aoa = [
+    ["GOLDEN VALLEY HEIGHTS RESIDENTIAL WELFARE SOCIETY — GATE ENTRIES REPORT"],
+    [
+      `Filter: ${f.periodLabel} | Flat: ${f.flat || "All Flats"} | Type: ${f.type || "All"} | Status: ${f.status || "All"} | Exported By: ${STATE.user?.name || "Admin"} (${new Date().toLocaleString("en-IN")})`
+    ],
+    [],
+    [
+      "Sr. No.", "Record ID", "Date", "Entry / Expected Time", "Entry Type", "Flat No.",
+      "Visitor / Guest Name", "Category", "Count", "ID Proof / Pass Code", "Vehicle No.",
+      "Purpose / Notes", "Logged / Requested By", "Status", "Approved / Checked In By",
+      "Action / Check-In Time", "Exit Time", "Photo URL"
+    ]
+  ];
+
+  if (list.length) {
+    list.forEach((r, idx) => {
+      aoa.push([
+        idx + 1,
+        sanitizeExcelCell(r.recordId),
+        sanitizeExcelCell(r.dateYmd),
+        sanitizeExcelCell(r.displayTime),
+        sanitizeExcelCell(r.entryType),
+        sanitizeExcelCell(r.flatNo),
+        sanitizeExcelCell(r.personName),
+        sanitizeExcelCell(r.category),
+        Number(r.guestCount || 1),
+        sanitizeExcelCell(r.idOrPass),
+        sanitizeExcelCell(r.vehicleNo),
+        sanitizeExcelCell(r.purposeNotes),
+        sanitizeExcelCell(r.loggedOrRequestedBy),
+        sanitizeExcelCell(r.status),
+        sanitizeExcelCell(r.actionBy),
+        sanitizeExcelCell(r.actionTime),
+        sanitizeExcelCell(r.exitTime),
+        sanitizeExcelCell(r.photoUrl)
+      ]);
+    });
+  } else {
+    aoa.push(["", "", "", "", "", "", "No matching gate entries for selected filter", "", "", "", "", "", "", "", "", "", "", ""]);
+  }
+
+  const wsMain = XLSX.utils.aoa_to_sheet(aoa);
+  wsMain["!cols"] = [
+    { wch: 8 }, { wch: 22 }, { wch: 12 }, { wch: 22 }, { wch: 18 }, { wch: 10 },
+    { wch: 22 }, { wch: 18 }, { wch: 7 }, { wch: 22 }, { wch: 16 },
+    { wch: 28 }, { wch: 22 }, { wch: 13 }, { wch: 22 },
+    { wch: 22 }, { wch: 22 }, { wch: 42 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsMain, "Gate Entries");
+
+  // Sheet 2: Summary Breakdown
+  const flatCounts = {};
+  const statusCounts = {};
+  list.forEach(r => {
+    const fl = r.flatNo || "Unknown";
+    flatCounts[fl] = (flatCounts[fl] || 0) + 1;
+    statusCounts[r.status] = (statusCounts[r.status] || 0) + 1;
+  });
+
+  const sumAoA = [
+    ["Gate Entries Summary"],
+    ["Period Filter", f.periodLabel],
+    ["Flat Filter", f.flat || "All Flats"],
+    ["Entry Type Filter", f.type || "All Types"],
+    ["Status Filter", f.status || "All Statuses"],
+    ["Total Matching Entries", list.length],
+    ["Unknown Visitors", list.filter(r => r.entryType === "Unknown Visitor").length],
+    ["Pre-Approved Guests", list.filter(r => r.entryType === "Pre-Approved Guest").length],
+    [],
+    ["Status Breakdown", "Count"],
+    ...Object.keys(statusCounts).sort().map(k => [sanitizeExcelCell(k), statusCounts[k]]),
+    [],
+    ["Flat-Wise Gate Entries", "Count"],
+    ...Object.keys(flatCounts)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map(fl => [sanitizeExcelCell("Flat " + fl), flatCounts[fl]])
+  ];
+  const wsSum = XLSX.utils.aoa_to_sheet(sumAoA);
+  wsSum["!cols"] = [{ wch: 28 }, { wch: 36 }];
+  XLSX.utils.book_append_sheet(wb, wsSum, "Summary");
+
+  XLSX.writeFile(wb, fn);
 }
