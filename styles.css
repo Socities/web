@@ -1307,3 +1307,10 @@ body {
   padding: 0.25rem 0.65rem;
   border-radius: 8px;
 }
+
+.gate-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
