@@ -1997,18 +1997,19 @@ function viewAccountEntry() {
                 ${cashHolders.map(h => `<option value="HANDOVER_FROM::${esc(h.name)}" data-bal="${h.amount}">🤝 Handover from: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
               </select>
             </div>
-            <div id="cbFromWrap" class="hidden"><label for="cbFrom">Fund Deposited By</label><select id="cbFrom"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
+            <div id="cbFromWrap" class="hidden"><label for="cbFrom">Fund Deposited By</label><select id="cbFrom" onchange="onCashFromChange()"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}" data-bal="${h.amount}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
             <div id="cbToRoleWrap">
               <label for="cbToRole">Handover Recipient Role *</label>
               <select id="cbToRole" onchange="onCashRecipientRoleChange()">
-                <option value="Committee">🏛️ Committee Members (Society Positions)</option>
+                <option value="SOCIETY_BANK" id="cbRoleSocietyBankOpt">🏦 Deposit Back to Society Bank Account</option>
+                <option value="Committee" selected>🏛️ Committee Members (Society Positions)</option>
                 <option value="Member">🔑 Flat Owners (Members)</option>
                 <option value="Tenant">🏠 Active Tenants</option>
                 <option value="Securities">🛡️ Securities (Gate Staff)</option>
                 <option value="ALL">👥 All Society Members &amp; Staff</option>
               </select>
             </div>
-            <div id="cbToWrap"><label for="cbTo">Cash Handed Over To (Holder Name) *</label><select id="cbTo" required></select></div>
+            <div id="cbToWrap"><label for="cbTo">Cash Handed Over To (Holder Name) *</label><select id="cbTo" onchange="onCashToChange()" required></select></div>
             <div>
               <label for="cbMode">Handover Payment Mode *</label>
               <select id="cbMode" onchange="updateRefPlaceholder('cbMode','cbRef')" required>
@@ -2112,7 +2113,15 @@ function getHandoverCandidatesByRole(roleVal) {
 function populateCashToDropdown(ex = "") {
   const s = $("cbTo");
   if (!s) return;
+  const txVal = $("cbType")?.value || "";
+  const isFromHolder = txVal.startsWith("HANDOVER_FROM::");
   const roleVal = $("cbToRole")?.value || "Committee";
+
+  if (isFromHolder && roleVal === "SOCIETY_BANK") {
+    s.innerHTML = `<option value="__SOCIETY_BANK__" selected>🏦 Society Bank Account (Deposit Back to Bank)</option>`;
+    return;
+  }
+
   const exL = String(ex || "").trim().toLowerCase();
   const candidates = getHandoverCandidatesByRole(roleVal).filter(c => c.value.toLowerCase() !== exL);
   const roleNames = {
@@ -2122,7 +2131,11 @@ function populateCashToDropdown(ex = "") {
     Securities: "Security Staff",
     ALL: "Member / Staff"
   };
+  const bankBackOpt = isFromHolder
+    ? `<option value="__SOCIETY_BANK__">🏦 Deposit Back to Society Bank Account</option>`
+    : "";
   s.innerHTML = `<option value="">-- Select ${esc(roleNames[roleVal] || "Holder")} (${candidates.length}) --</option>` +
+    bankBackOpt +
     candidates.map(c => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join("");
 }
 
@@ -2132,13 +2145,46 @@ function onCashRecipientRoleChange() {
   populateCashToDropdown(ex);
 }
 
+function onCashToChange() {
+  const toVal = $("cbTo")?.value || "";
+  const roleSel = $("cbToRole");
+  if (toVal === "__SOCIETY_BANK__" && roleSel && roleSel.value !== "SOCIETY_BANK") {
+    roleSel.value = "SOCIETY_BANK";
+    populateCashToDropdown("");
+  }
+}
+
+function onCashFromChange() {
+  const fs = $("cbFrom"), ai = $("cbAmt"), mh = $("cbMaxHint");
+  if (!fs) return;
+  const bal = Number(fs.options[fs.selectedIndex]?.dataset.bal || 0);
+  if (ai) {
+    if (bal > 0) ai.max = bal;
+    else ai.removeAttribute("max");
+  }
+  if (mh) {
+    mh.textContent = bal > 0 ? `(Max: ₹${bal.toLocaleString("en-IN")})` : "";
+  }
+}
+
 function onCashBankTypeChange() {
   const ts = $("cbType"), t = ts?.value || "", fw = $("cbFromWrap"), rw = $("cbToRoleWrap"), tw = $("cbToWrap");
   const fs = $("cbFrom"), toS = $("cbTo"), ai = $("cbAmt"), mh = $("cbMaxHint");
+  const roleSel = $("cbToRole"), bankRoleOpt = $("cbRoleSocietyBankOpt");
   if (!fw || !tw) return;
   if (mh) mh.textContent = "";
   if (ai) ai.removeAttribute("max");
-  if (t.startsWith("HANDOVER_FROM::")) {
+
+  const isFromHolder = t.startsWith("HANDOVER_FROM::");
+  if (bankRoleOpt) {
+    bankRoleOpt.disabled = !isFromHolder;
+    bankRoleOpt.hidden = !isFromHolder;
+  }
+  if (!isFromHolder && roleSel && roleSel.value === "SOCIETY_BANK") {
+    roleSel.value = "Committee";
+  }
+
+  if (isFromHolder) {
     const h = t.replace("HANDOVER_FROM::", ""), bal = Number(ts.options[ts.selectedIndex]?.dataset.bal || 0);
     fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
@@ -2148,6 +2194,7 @@ function onCashBankTypeChange() {
   } else if (t === "Cash Deposit to Bank") {
     fw.classList.remove("hidden"); rw?.classList.add("hidden"); tw.classList.add("hidden");
     if (fs) fs.required = true; if (toS) toS.required = false;
+    onCashFromChange();
   } else {
     fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
@@ -3992,16 +4039,30 @@ async function submitCashBank(e) {
   const btn = e.target.querySelector("button[type='submit']");
   if (btn?.disabled) return;
   const rt = $("cbType").value;
+  const roleSel = $("cbToRole");
   let tx = rt, fp = $("cbFrom")?.value.trim() || "", tp = $("cbTo")?.value.trim() || "";
-  if (rt.startsWith("HANDOVER_FROM::")) { tx = "Cash Handover (Member to Member)"; fp = rt.replace("HANDOVER_FROM::", ""); }
-  else if (rt === "Bank Withdrawal (Handover Cash)") fp = "";
-  else if (rt === "Cash Deposit to Bank") tp = "";
+  let isDepositBackToBank = rt === "Cash Deposit to Bank";
+
+  if (rt.startsWith("HANDOVER_FROM::")) {
+    fp = rt.replace("HANDOVER_FROM::", "");
+    if (tp === "__SOCIETY_BANK__" || roleSel?.value === "SOCIETY_BANK") {
+      tx = "Cash Deposit to Bank";
+      tp = "";
+      isDepositBackToBank = true;
+    } else {
+      tx = "Cash Handover (Member to Member)";
+    }
+  } else if (rt === "Bank Withdrawal (Handover Cash)") {
+    fp = "";
+  } else if (rt === "Cash Deposit to Bank") {
+    tp = "";
+  }
+
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
-    const roleSel = $("cbToRole");
-    const roleText = (rt === "Cash Deposit to Bank" || !roleSel)
-      ? ""
-      : (roleSel.options[roleSel.selectedIndex]?.textContent || roleSel.value).replace(/^[^\w]+/, "").trim();
+    const roleText = isDepositBackToBank
+      ? "Society Bank Account"
+      : (!roleSel ? "" : (roleSel.options[roleSel.selectedIndex]?.textContent || roleSel.value).replace(/^[^\w]+/, "").trim());
     const res = await apiCall({
       action: "addCashBankEntry",
       date: $("cbDate").value,
