@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwr6pwxgWmrfXYJQ4o_krLSIEiQvG0w1y8EBB4e9Jz7MAW-EYoEwEP7Z_tcATp7VCh2/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxAt7sOVNswjq9f1cqPTYcUOerCGhurfIMO9HFtwu9VdhYN9hQ3F4VwRo3QF-pNzR_X/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -832,6 +832,7 @@ async function enterPortal() {
     startNotificationPolling();
     startSecurityLivePolling();
     tryAutoSyncNativePush();
+    handleLaunchPushParams();
   } else {
     $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2.2rem;color:#64748b;"><strong>Loading ${esc(STATE.user.role)} Portal...</strong></div>`;
   }
@@ -5073,9 +5074,21 @@ async function handleIncomingPushData(data = {}, quickAction = "") {
     return;
   }
   if (t === "PENDENCY" && (STATE.user.role === "Member" || STATE.user.role === "Tenant")) {
-    await refreshDashboard(true);
-    const mp = STATE.dashData?.accounts?.myPendency;
-    if (mp && Number(mp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(mp);
+    let mp = null;
+    if (data.pendencyJson) {
+      try { mp = typeof data.pendencyJson === "string" ? JSON.parse(data.pendencyJson) : data.pendencyJson; } catch (e) {}
+    }
+    if (!mp || Number(mp.flatPendingTotal || 0) <= 0) {
+      mp = STATE.dashData?.accounts?.myPendency || null;
+    }
+    if (mp && Number(mp.flatPendingTotal || 0) > 0) {
+      showPendencyLoginPopup(mp);
+      refreshDashboard(false); // Silent background sync only
+      return;
+    }
+    await refreshDashboard(false);
+    const freshMp = STATE.dashData?.accounts?.myPendency;
+    if (freshMp && Number(freshMp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(freshMp);
     return;
   }
   refreshDashboard(false);
@@ -6012,11 +6025,24 @@ async function pollSecurityUpdatesNow() {
     if (res.latestPendencyNotif && res.latestPendencyNotif.notifId) {
       const seenKey = "gvh_last_pendency_popup_" + STATE.user.role + "_" + STATE.user.flatNo;
       const lastShown = localStorage.getItem(seenKey) || "";
-      if (lastShown && res.latestPendencyNotif.notifId !== lastShown) {
+      const createdMs = Date.parse(res.latestPendencyNotif.createdAt || "") || 0;
+      const isRecent = createdMs > 0 && (Date.now() - createdMs) < 180000;
+      const shouldShow = (lastShown && res.latestPendencyNotif.notifId !== lastShown) || (!lastShown && isRecent);
+
+      if (shouldShow) {
         localStorage.setItem(seenKey, res.latestPendencyNotif.notifId);
-        await refreshDashboard(true);
-        const mp = STATE.dashData?.accounts?.myPendency;
-        if (mp && Number(mp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(mp);
+        const instantMp = res.myPendency || STATE.dashData?.accounts?.myPendency || null;
+        if (instantMp && Number(instantMp.flatPendingTotal || 0) > 0) {
+          if (STATE.dashData?.accounts && res.myPendency) {
+            STATE.dashData.accounts.myPendency = res.myPendency;
+          }
+          showPendencyLoginPopup(instantMp);
+          refreshDashboard(false); // Refresh silently in background without delaying the popup!
+        } else {
+          await refreshDashboard(false);
+          const freshMp = STATE.dashData?.accounts?.myPendency;
+          if (freshMp && Number(freshMp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(freshMp);
+        }
       } else if (!lastShown) {
         localStorage.setItem(seenKey, res.latestPendencyNotif.notifId);
       }
@@ -6617,6 +6643,16 @@ window.onGvhNativeFcmToken = async function(fcmToken) {
       $("enablePushBtn").textContent = "✓ Lock-Screen Ring ON";
     }
   } catch (e) {}
+};
+
+window.onGvhNativePushEvent = function(pushType, payloadJson) {
+  const t = String(pushType || "").trim().toUpperCase();
+  if (!t || !STATE.token || !STATE.user) return;
+  let parsed = null;
+  if (payloadJson) {
+    try { parsed = typeof payloadJson === "string" ? JSON.parse(payloadJson) : payloadJson; } catch (e) {}
+  }
+  handleIncomingPushData({ type: t, pendencyJson: parsed || "" });
 };
 
 window.onGvhNativeVisitorAction = function(reqId, decision) {
