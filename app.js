@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyGZi2qjTdfi5rAkntQYMGwKoyy1XTsc6YIEWYsqR_212PmUc5foFen3YiAwVPelBA7/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwr6pwxgWmrfXYJQ4o_krLSIEiQvG0w1y8EBB4e9Jz7MAW-EYoEwEP7Z_tcATp7VCh2/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -27,6 +27,7 @@ const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/lates
 let ACTIVE_DOC_PREVIEW_HTML = "";
 let ACTIVE_DOC_PREVIEW_TITLE = "GVH_Document";
 const TAB_HISTORY = [];
+let PENDING_NATIVE_FCM_TOKEN = "";
 const IOS_APP_DOWNLOAD_URL = ""; // Optional: paste Apple App Store / TestFlight link; leave blank for free iOS Home Screen App guide
 
 // Firebase Web App config (Firebase Console -> Project Settings -> Web App)
@@ -762,6 +763,7 @@ async function enterPortal() {
         return logout();
       }
       if (String(res?.error || "").toLowerCase().includes("session")) return logout();
+      showApiBanner("Could not sync latest data from server: " + esc(res?.error || "Check Apps Script deployment"));
       return;
     }
     updateNotifBellUI(false);
@@ -945,6 +947,7 @@ function buildTabs() {
     const secTabs = [
       { id: "secEntry", label: "🚧 Unknown Visitor Entry" },
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
+      { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
     if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
@@ -981,12 +984,14 @@ function buildTabs() {
     const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
+  tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: "🚗 Vehicle Search" });
   if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
     const oc = (STATE.dashData?.ownerPendingTenants || []).length;
     tabs.push({ id: "tenants", label: `Tenant & Police Verification${oc ? ` (${oc})` : ""}` });
   }
   if (u.role === "Admin") {
+    tabs.push({ id: "committeePositions", label: "🏛️ Committee Positions" });
     tabs.push({ id: "adminCms", label: "Admin CMS & Styling" });
     tabs.push({ id: "adminApprovals", label: `Approvals (${(STATE.dashData?.pendingSignups || []).length})` });
   }
@@ -1012,8 +1017,9 @@ function renderActiveTab() {
     case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptFlatChange(); onReceiptScenarioChange(); onCashBankTypeChange(); break;
     case "prevPendency": el.innerHTML = viewPrevPendency(); onPrevPendFlatChange(true); break;
     case "kysmAdmin": el.innerHTML = viewKysmAdmin(); renderKysmAdminTable(); break;
-    case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); break;
+    case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); autoRefreshGateEntriesIfNeeded(); break;
     case "tenants": el.innerHTML = viewTenants(); break;
+    case "committeePositions": el.innerHTML = viewCommitteePositions(); break;
     case "adminCms": el.innerHTML = viewAdminCms(); break;
     case "adminApprovals": el.innerHTML = viewAdminApprovals(); break;
     case "allSheetsViewer":
@@ -1023,7 +1029,8 @@ function renderActiveTab() {
       break;
     case "secEntry": el.innerHTML = viewSecuritiesEntry(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
-    case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); break;
+    case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
+    case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
     case "passwords":
       if (STATE.user.role === "Securities") { STATE.activeTab = "secEntry"; el.innerHTML = viewSecuritiesEntry(); break; }
@@ -2497,6 +2504,7 @@ function viewTenants() {
         <form onsubmit="submitTenant(event)" class="grid grid-2" style="margin-top:0.75rem;">
           ${STATE.user.role === "Admin" ? `<div><label>Flat No.</label><input id="tFlat" required /></div><div><label>Flat Owner</label><input id="tOwner" required /></div>` : ""}
           <div><label>Tenant Full Name</label><input id="tName" required /></div>
+          <div><label>Tenant Mobile No. (10 Digits)</label><input id="tMobile" type="tel" maxlength="10" inputmode="numeric" placeholder="Optional 10-digit mobile" /></div>
           <div><label>Tenant Login Password</label><input id="tPass" type="password" required /></div>
           <div><label>Rent Deed Start Date</label><input id="tStart" type="date" required /></div>
           <div><label>Rent Deed End Date (Optional)</label><input id="tEnd" type="date" /></div>
@@ -3462,6 +3470,7 @@ async function submitTenant(e) {
       flatNo: $("tFlat")?.value || STATE.user.flatNo,
       flatOwner: $("tOwner")?.value || STATE.user.name,
       tenantName: $("tName").value.trim(),
+      tenantMobile: ($("tMobile")?.value || "").replace(/\D/g, "").slice(-10),
       tenantPassword: $("tPass").value,
       startDate: $("tStart").value,
       endDate: $("tEnd")?.value || "",
@@ -4764,7 +4773,7 @@ async function enableMobilePushNotifications(silent = false) {
   if (isInsideNativeAndroidApp()) {
     try {
       syncSessionToNativeAndroidApp();
-      const nativeTok = String(window.GvhAndroid.getFcmToken ? window.GvhAndroid.getFcmToken() : "").trim();
+      const nativeTok = String((window.GvhAndroid.getFcmToken ? window.GvhAndroid.getFcmToken() : "") || PENDING_NATIVE_FCM_TOKEN || "").trim();
       if (nativeTok && nativeTok.length >= 20) {
         const res = await apiCall({ action: "registerPushDevice", fcmToken: nativeTok, platform: "android-native" });
         if (res.ok && btn) { btn.textContent = "✓ Lock-Screen Ring ON"; }
@@ -6391,21 +6400,37 @@ function renderGateEntriesTable() {
   }).join("") : "<tr><td colspan='10' style='text-align:center;padding:1.4rem;'>No gate entry records match the selected filters.</td></tr>";
 }
 
-async function refreshGateEntriesReport(btnEl, includeCleared = false) {
+let LAST_GATE_FETCH_TS = 0;
+
+function autoRefreshGateEntriesIfNeeded() {
+  const now = Date.now();
+  if (now - LAST_GATE_FETCH_TS < 4000) return;
+  LAST_GATE_FETCH_TS = now;
+  refreshGateEntriesReport(null, false, true);
+}
+
+async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = false) {
   const btn = btnEl || $("geRefreshBtn");
   const orig = btn ? btn.textContent : "";
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Refreshing..."; }
   try {
     const res = await apiCall({ action: "getGateEntriesReport", includeCleared });
-    if (!res.ok) { alert(res.error || "Could not refresh gate entries."); return; }
+    if (!res.ok) {
+      if (!silent) alert(res.error || "Could not refresh gate entries.");
+      return;
+    }
     STATE.dashData = STATE.dashData || {};
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
+    const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
-    renderActiveTab();
+    if (STATE.activeTab === "gateEntriesReport") {
+      renderGateEntriesTable();
+    }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = orig; }
+    if (btn) { btn.disabled = false; btn.textContent = orig || "🔄 Refresh Gate Logs"; }
   }
 }
 
@@ -6583,7 +6608,9 @@ function clearNativeAndroidSession() {
 
 window.onGvhNativeFcmToken = async function(fcmToken) {
   const tok = String(fcmToken || "").trim();
-  if (!tok || tok.length < 20 || !STATE.token || !STATE.user) return;
+  if (!tok || tok.length < 20) return;
+  PENDING_NATIVE_FCM_TOKEN = tok;
+  if (!STATE.token || !STATE.user) return;
   try {
     const res = await apiCall({ action: "registerPushDevice", fcmToken: tok, platform: "android-native" });
     if (res && res.ok && $("enablePushBtn")) {
@@ -6732,8 +6759,118 @@ window.handleGvhBackPress = function() {
 };
 /* ==================== VEHICLE OWNER SEARCH ACROSS ALL PORTALS + COPY & DIALER ==================== */
 
+let LAST_VEH_FETCH_TS = 0;
+
+function getMergedVehicleDirectory() {
+  const base = Array.isArray(STATE.dashData?.vehicleDirectory) ? STATE.dashData.vehicleDirectory.slice() : [];
+  const seen = new Set(base.map(v =>
+    `${String(v.source || "").toLowerCase()}|${String(v.regNo || "").toUpperCase()}|${String(v.flatNo || "").toLowerCase()}|${String(v.ownerName || "").toLowerCase()}`
+  ));
+
+  const addIfNew = item => {
+    const key = `${String(item.source || "").toLowerCase()}|${String(item.regNo || "").toUpperCase()}|${String(item.flatNo || "").toLowerCase()}|${String(item.ownerName || "").toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    base.push(item);
+  };
+
+  const visPool = [
+    ...(STATE.dashData?.visitorRequests || []),
+    ...(STATE.dashData?.gateVisitorEntries || [])
+  ];
+  visPool.forEach(v => {
+    const regNo = String(v.vehicleNo || "").trim().toUpperCase();
+    if (!regNo || /^(on foot|none|na|n\/a|-)$/i.test(regNo)) return;
+    addIfNew({
+      source: "Gate Visitor Log",
+      regNo,
+      model: v.category || "Visitor Vehicle",
+      vehicleType: v.category || "Visitor",
+      fuel: "",
+      rtoType: "",
+      flatNo: String(v.flatNo || "").trim(),
+      ownerName: String(v.visitorName || "Visitor").trim(),
+      roleLabel: "Visitor",
+      contactNo: "",
+      loggedAt: String(v.entryTime || "").slice(0, 10),
+      status: String(v.status || "Pending").trim(),
+      extraNote: [v.purpose, v.loggedBy ? `Guard: ${v.loggedBy}` : ""].filter(Boolean).join(" • ")
+    });
+  });
+
+  const guestPool = [
+    ...(STATE.dashData?.preapprovedGuests || []),
+    ...(STATE.dashData?.gateGuestEntries || [])
+  ];
+  guestPool.forEach(g => {
+    const regNo = String(g.vehicleNo || "").trim().toUpperCase();
+    if (!regNo || /^(on foot|none|na|n\/a|-)$/i.test(regNo)) return;
+    addIfNew({
+      source: "Pre-Approved Guest",
+      regNo,
+      model: g.category || "Guest Vehicle",
+      vehicleType: g.category || "Guest",
+      fuel: "",
+      rtoType: "",
+      flatNo: String(g.flatNo || "").trim(),
+      ownerName: String(g.guestName || "Guest").trim(),
+      roleLabel: `Guest (Flat ${g.flatNo || ""})`,
+      contactNo: "",
+      loggedAt: String(g.expectedDate || "").slice(0, 10),
+      status: String(g.status || "Expected").trim(),
+      extraNote: g.requestedBy ? `Invited by ${g.requestedBy} (${g.role || "Resident"})` : ""
+    });
+  });
+
+  return base;
+}
+
+function autoRefreshVehiclesIfNeeded() {
+  const now = Date.now();
+  if (now - LAST_VEH_FETCH_TS < 4000) return;
+  LAST_VEH_FETCH_TS = now;
+  refreshVehicleDirectory(null, true);
+}
+
+async function refreshVehicleDirectory(btnEl = null, silent = false) {
+  const btn = btnEl || $("vsRefreshBtn");
+  const orig = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Loading..."; }
+  try {
+    const res = await apiCall({ action: "getVehicleDirectory" });
+    if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
+      STATE.dashData = STATE.dashData || {};
+      STATE.dashData.vehicleDirectory = res.vehicleDirectory;
+      const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
+      if (STATE.activeTab === "vehicleSearch") {
+        updateVehicleCountsUI();
+        renderVehicleSearchTable();
+      }
+    } else if (!silent && res?.error) {
+      alert(res.error);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig || "🔄 Refresh Vehicles"; }
+  }
+}
+
+function updateVehicleCountsUI() {
+  const list = getMergedVehicleDirectory();
+  const residentCnt = list.filter(v => v.source === "KYSM Resident").length;
+  const gateCnt = list.length - residentCnt;
+  if ($("vsResBadge")) $("vsResBadge").textContent = `🏠 Resident Vehicles: ${residentCnt}`;
+  if ($("vsGateBadge")) $("vsGateBadge").textContent = `🚧 Visitor / Guest Vehicles: ${gateCnt}`;
+  const sel = $("vsSourceFilter");
+  if (sel && sel.options.length >= 3) {
+    sel.options[0].textContent = `All Vehicles (${list.length})`;
+    sel.options[1].textContent = `Resident Vehicles — KYSM (${residentCnt})`;
+    sel.options[2].textContent = `Visitor & Guest Vehicles (${gateCnt})`;
+  }
+}
+
 function viewVehicleSearch() {
-  const list = STATE.dashData?.vehicleDirectory || [];
+  const list = getMergedVehicleDirectory();
   const residentCnt = list.filter(v => v.source === "KYSM Resident").length;
   const gateCnt = list.length - residentCnt;
 
@@ -6746,9 +6883,10 @@ function viewVehicleSearch() {
             Search resident vehicles (from KYSM forms) and visitor/guest vehicles — tap any owner's contact number to copy &amp; open your mobile dialer immediately.
           </p>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <span class="badge" style="background:#dcfce7;color:#166534;">🏠 Resident Vehicles: ${residentCnt}</span>
-          <span class="badge" style="background:#ffedd5;color:#9a3412;">🚧 Visitor / Guest Vehicles: ${gateCnt}</span>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <span id="vsResBadge" class="badge" style="background:#dcfce7;color:#166534;">🏠 Resident Vehicles: ${residentCnt}</span>
+          <span id="vsGateBadge" class="badge" style="background:#ffedd5;color:#9a3412;">🚧 Visitor / Guest Vehicles: ${gateCnt}</span>
+          <button id="vsRefreshBtn" type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Refresh Vehicles</button>
         </div>
       </div>
 
@@ -6795,7 +6933,7 @@ function viewVehicleSearch() {
 }
 
 function renderVehicleSearchTable() {
-  const list = STATE.dashData?.vehicleDirectory || [];
+  const list = getMergedVehicleDirectory();
   const qRaw = ($("vsSearchInput")?.value || "").trim().toLowerCase();
   const qCompact = qRaw.replace(/[^a-z0-9]/g, "");
   const srcFilter = $("vsSourceFilter")?.value || "ALL";
@@ -6880,4 +7018,307 @@ async function copyAndDialPhone(phoneRaw, ownerName = "") {
   setTimeout(() => {
     window.location.href = `tel:${digits}`;
   }, 180);
+}
+/* ==================== MEMBER & TENANT CONTACT DIRECTORY (ALL PORTALS) ==================== */
+
+let LAST_CONTACT_FETCH_TS = 0;
+
+function autoRefreshContactsIfNeeded() {
+  const now = Date.now();
+  if (now - LAST_CONTACT_FETCH_TS < 4000) return;
+  LAST_CONTACT_FETCH_TS = now;
+  refreshContactDirectory(null, true);
+}
+
+async function refreshContactDirectory(btnEl = null, silent = false) {
+  const btn = btnEl || $("cdRefreshBtn");
+  const orig = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Loading..."; }
+  try {
+    const res = await apiCall({ action: "getContactDirectory" });
+    if (res && res.ok && Array.isArray(res.contactDirectory)) {
+      STATE.dashData = STATE.dashData || {};
+      STATE.dashData.contactDirectory = res.contactDirectory;
+      const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
+      if (STATE.activeTab === "contactDirectory") {
+        updateContactCountsUI();
+        renderContactDirectoryTable();
+      }
+    } else if (!silent && res?.error) {
+      alert(res.error);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig || "🔄 Refresh Contacts"; }
+  }
+}
+
+function updateContactCountsUI() {
+  const list = STATE.dashData?.contactDirectory || [];
+  const memCnt = list.filter(c => c.role === "Member").length;
+  const tenCnt = list.filter(c => c.role === "Tenant").length;
+  if ($("cdMemBadge")) $("cdMemBadge").textContent = `🔑 Members: ${memCnt}`;
+  if ($("cdTenBadge")) $("cdTenBadge").textContent = `🏠 Tenants: ${tenCnt}`;
+  const sel = $("cdRoleFilter");
+  if (sel && sel.options.length >= 3) {
+    sel.options[0].textContent = `All Residents (${list.length})`;
+    sel.options[1].textContent = `Members / Flat Owners (${memCnt})`;
+    sel.options[2].textContent = `Tenants (${tenCnt})`;
+  }
+}
+
+function viewContactDirectory() {
+  const list = STATE.dashData?.contactDirectory || [];
+  const memCnt = list.filter(c => c.role === "Member").length;
+  const tenCnt = list.filter(c => c.role === "Tenant").length;
+
+  return `
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0;">📞 Member &amp; Tenant Contact Directory</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
+            Search any Flat Owner (Member) or Tenant by Flat No., Name, or Mobile — tap any contact number to copy &amp; open your phone dialer directly.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <span id="cdMemBadge" class="badge" style="background:#fef3c7;color:#92400e;">🔑 Members: ${memCnt}</span>
+          <span id="cdTenBadge" class="badge" style="background:#dbeafe;color:#1e40af;">🏠 Tenants: ${tenCnt}</span>
+          <button id="cdRefreshBtn" type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshContactDirectory(this, false)">🔄 Refresh Contacts</button>
+        </div>
+      </div>
+
+      <div class="report-filter-bar" style="margin-bottom:0.85rem;">
+        <div style="grid-column:span 2;">
+          <label for="cdSearchInput">Search Flat No., Member / Tenant Name, Position, or Mobile Number</label>
+          <input id="cdSearchInput" placeholder="e.g. 401, Kapil, Tenant, President, 9829..." oninput="renderContactDirectoryTable()" style="margin:0;" />
+        </div>
+        <div>
+          <label for="cdRoleFilter">Resident Type</label>
+          <select id="cdRoleFilter" onchange="renderContactDirectoryTable()" style="margin:0;">
+            <option value="ALL">All Residents (${list.length})</option>
+            <option value="Member">Members / Flat Owners (${memCnt})</option>
+            <option value="Tenant">Tenants (${tenCnt})</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dash-scroll-table" style="max-height:520px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Flat No.</th>
+              <th>Type</th>
+              <th>Resident Name</th>
+              <th>Details</th>
+              <th>Contact Number (Tap to Copy &amp; Call)</th>
+            </tr>
+          </thead>
+          <tbody id="cdTbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderContactDirectoryTable() {
+  const list = STATE.dashData?.contactDirectory || [];
+  const q = ($("cdSearchInput")?.value || "").trim().toLowerCase();
+  const roleFilter = $("cdRoleFilter")?.value || "ALL";
+
+  const filtered = list.filter(c => {
+    if (roleFilter !== "ALL" && c.role !== roleFilter) return false;
+    if (q) {
+      const hay = `${c.flatNo} ${c.tower} ${c.name} ${c.role} ${c.mobile} ${c.ownerName} ${c.positionBadge}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const tbody = $("cdTbody");
+  if (!tbody) return;
+  tbody.innerHTML = filtered.length ? filtered.map(c => {
+    const isTenant = c.role === "Tenant";
+    const roleStyle = isTenant ? "background:#dbeafe;color:#1e40af;" : "background:#fef3c7;color:#92400e;";
+    const digits = String(c.mobile || "").replace(/\D/g, "");
+    const phoneHtml = digits
+      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(c.name)}')">📞 ${esc(digits)}</button>`
+      : `<small class="muted-text">Not available</small>`;
+    const detailHtml = isTenant
+      ? `<small class="muted-text">Owner: ${esc(c.ownerName || "—")}</small>`
+      : (c.positionBadge
+          ? `<span class="badge" style="background:#dcfce7;color:#166534;">🏛️ ${esc(c.positionBadge)}</span>`
+          : `<small class="muted-text">${esc(c.tower ? "Tower " + c.tower : "Flat Owner")}</small>`);
+    return `
+      <tr>
+        <td><b>Flat ${esc(c.flatNo)}</b>${c.tower ? `<br><small class="muted-text">${esc(c.tower)}</small>` : ""}</td>
+        <td><span class="badge" style="${roleStyle}">${esc(c.role)}</span></td>
+        <td><b>${esc(c.name)}</b></td>
+        <td>${detailHtml}</td>
+        <td>${phoneHtml}</td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="5" style="text-align:center;padding:1.4rem;">No contacts match your search.</td></tr>`;
+}
+
+/* ==================== ADMIN & MASTER ADMIN: COMMITTEE POSITIONS ASSIGNMENT ==================== */
+
+let EDITING_COMMITTEE_POS = null;
+
+function viewCommitteePositions() {
+  if (STATE.user?.role !== "Admin") {
+    return `<div class="card"><h3>🔒 Restricted</h3><p class="muted-text">Only Admin and Master Admin can assign Committee Positions.</p></div>`;
+  }
+  const positions = STATE.dashData?.allPositions || [];
+  const flats = STATE.dashData?.flats || [];
+  const ed = EDITING_COMMITTEE_POS;
+
+  const flatDatalist = flats.map(f =>
+    `<option value="${esc(f.flatNo)}">Flat ${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`
+  ).join("");
+
+  const posSuggestions = [
+    "President", "Vice President", "Secretary", "Treasurer", "Joint Secretary",
+    "Executive Member", "Maintenance Head", "Security In-Charge"
+  ].map(p => `<option value="${esc(p)}"></option>`).join("");
+
+  const rowsHtml = positions.map((p, idx) => `
+    <tr>
+      <td><b>${esc(p.position)}</b></td>
+      <td><span class="badge" style="background:${/head/i.test(p.service) ? "#fef3c7;color:#92400e" : /account/i.test(p.service) ? "#dcfce7;color:#166534" : "#e0e7ff;color:#3730a3"};">${esc(p.service || "Committee")}</span></td>
+      <td><b>${p.flatNo ? "Flat " + esc(p.flatNo) : "—"}</b></td>
+      <td><b>${esc(p.name || "—")}</b></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="editCommitteePosition(${idx})">✏️ Edit / Re-assign</button>
+        <button type="button" class="btn btn-danger" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="removeCommitteePosition(${idx})">🗑️ Remove</button>
+      </td>
+    </tr>`).join("");
+
+  return `
+    <div class="acct-form-card">
+      <div class="acct-card-header acct-header-bank">
+        <div class="acct-header-icon">🏛️</div>
+        <div>
+          <h3>${ed ? `Edit Committee Position — ${esc(ed.position)}` : "Assign Committee Member Position"}</h3>
+          <p>Assign any position, Flat No., and Committee Member Name freely (Name is NOT restricted by dropdown so family members or non-owner representatives can be entered directly).</p>
+        </div>
+      </div>
+      <div class="acct-card-body">
+        <form onsubmit="submitCommitteePosition(event)">
+          <div class="grid grid-2">
+            <div>
+              <label for="cpPosition">Position Title *</label>
+              <input id="cpPosition" list="cpPositionSuggestions" value="${ed ? esc(ed.position) : ""}" required placeholder="e.g., President, Secretary, Treasurer, Executive Member" />
+              <datalist id="cpPositionSuggestions">${posSuggestions}</datalist>
+            </div>
+            <div>
+              <label for="cpService">Portal Access / Service Role *</label>
+              <select id="cpService" required>
+                <option value="Head" ${ed && /head/i.test(ed.service) ? "selected" : ""}>Head (Notices, Polls, KYSM, Pendency &amp; Gate Entries)</option>
+                <option value="Account" ${ed && /account/i.test(ed.service) ? "selected" : ""}>Account (Receipts, Expenses, Bank Balance &amp; Pendency)</option>
+                <option value="Committee" ${!ed || (!/head/i.test(ed.service) && !/account/i.test(ed.service)) ? "selected" : ""}>Committee Member (Standard Committee Portal)</option>
+              </select>
+            </div>
+            <div>
+              <label for="cpFlatNo">Flat No. *</label>
+              <input id="cpFlatNo" list="cpFlatSuggestions" value="${ed ? esc(ed.flatNo) : ""}" required placeholder="Enter or pick Flat No. (e.g., 401)" />
+              <datalist id="cpFlatSuggestions">${flatDatalist}</datalist>
+            </div>
+            <div>
+              <label for="cpMemberName">Committee Member Full Name * (Free Text — Any Name Allowed)</label>
+              <input id="cpMemberName" type="text" value="${ed ? esc(ed.name) : ""}" required placeholder="Type member's full name freely..." />
+              <small class="muted-text" style="font-size:0.75rem;display:block;margin-top:2px;">Not restricted to Flat Owner or Tenant name — type the exact person holding this position.</small>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="cpPassword">${ed ? "Change Login Password (Optional — Leave blank to keep existing password)" : "Initial Login Password (Optional — Defaults to Society@123 if blank)"}</label>
+              <input id="cpPassword" type="text" minlength="4" placeholder="${ed ? "Leave blank to keep current password" : "Min 4 chars (or leave blank for Society@123)"}" style="max-width:380px;" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.7rem;flex-wrap:wrap;margin-top:0.85rem;">
+            <button id="cpSaveBtn" type="submit" class="btn btn-success">${ed ? "✓ Update Position Assignment" : "✓ Assign Committee Position"}</button>
+            ${ed ? `<button type="button" class="btn btn-outline" onclick="cancelEditCommitteePosition()">Cancel Edit</button>` : ""}
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex-between" style="margin-bottom:0.65rem;">
+        <h3>📋 Current Committee Members (Society Positions Sheet — ${positions.length})</h3>
+        <span class="badge">Syncs Live to Home Page, Login &amp; Notices</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Position</th><th>Service / Portal Role</th><th>Flat No.</th><th>Assigned Member Name</th><th>Actions</th></tr></thead>
+          <tbody>${rowsHtml || "<tr><td colspan='5'>No committee positions assigned yet.</td></tr>"}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function editCommitteePosition(idx) {
+  const list = STATE.dashData?.allPositions || [];
+  if (!list[idx]) return;
+  EDITING_COMMITTEE_POS = Object.assign({}, list[idx]);
+  renderActiveTab();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelEditCommitteePosition() {
+  EDITING_COMMITTEE_POS = null;
+  renderActiveTab();
+}
+
+async function submitCommitteePosition(e) {
+  e.preventDefault();
+  const btn = $("cpSaveBtn");
+  const ed = EDITING_COMMITTEE_POS;
+  const position = ($("cpPosition")?.value || "").trim();
+  const service = ($("cpService")?.value || "Committee").trim();
+  const flatNo = ($("cpFlatNo")?.value || "").trim();
+  const memberName = ($("cpMemberName")?.value || "").trim();
+  const password = ($("cpPassword")?.value || "").trim();
+
+  if (!position || !memberName) {
+    alert("Position Title and Committee Member Name are required.");
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveCommitteePosition",
+      rowIndex: ed ? ed.rowIndex : 0,
+      originalPosition: ed ? ed.position : "",
+      position,
+      service,
+      flatNo,
+      memberName,
+      password
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      EDITING_COMMITTEE_POS = null;
+      localStorage.removeItem("gvh_public_cache");
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = ed ? "✓ Update Position Assignment" : "✓ Assign Committee Position"; }
+  }
+}
+
+async function removeCommitteePosition(idx) {
+  const p = (STATE.dashData?.allPositions || [])[idx];
+  if (!p) return;
+  if (!confirm(`Remove "${p.position}" (${p.name || "Unassigned"}) from Society Positions?`)) return;
+  const res = await apiCall({
+    action: "deleteCommitteePosition",
+    rowIndex: p.rowIndex,
+    position: p.position
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    if (EDITING_COMMITTEE_POS && EDITING_COMMITTEE_POS.rowIndex === p.rowIndex) EDITING_COMMITTEE_POS = null;
+    localStorage.removeItem("gvh_public_cache");
+    await refreshDashboard(true);
+  }
 }
