@@ -1,5 +1,5 @@
 /* Golden Valley Heights PWA & Background Push Notification Service Worker */
-const CACHE_NAME = "gvh-society-v14";
+const CACHE_NAME = "gvh-society-v16";
 const APP_SHELL = ["./index.html", "./styles.css", "./app.js", "./manifest.json"];
 
 self.addEventListener("install", event => {
