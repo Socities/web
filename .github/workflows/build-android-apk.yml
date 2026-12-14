@@ -53,8 +53,8 @@ jobs:
       - name: Publish GVH-Society.apk to Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2-android
-          name: "Dixit Society App v1.2.0 (by Dixit Softwares - Kapil Dixit)"
+          tag_name: v1.3-android
+          name: "Dixit Society App v1.3.0 (by Dixit Softwares - Kapil Dixit)"
           body: "Lightweight Android app (~5 MB) for Golden Valley Heights Society Portal with full locked-screen Gate Visitor ringing & direct Approve/Reject."
           files: GVH-Society.apk
           make_latest: true
