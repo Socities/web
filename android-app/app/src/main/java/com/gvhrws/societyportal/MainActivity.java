@@ -351,7 +351,6 @@ public class MainActivity extends AppCompatActivity {
                         } else {
                             Toast.makeText(getApplicationContext(), "Print service unavailable on this device.", Toast.LENGTH_LONG).show();
                         }
-                        activePrintWebView = null;
                     }
                 });
                 activePrintWebView = printWv;

@@ -7,10 +7,10 @@
         <item name="android:statusBarColor">#92400E</item>
     </style>
 
-    <style name="Theme.GvhSociety.IncomingCall" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="colorPrimary">#B91C1C</item>
-        <item name="colorPrimaryDark">#7F1D1D</item>
-        <item name="android:statusBarColor">#7F1D1D</item>
+    <style name="Theme.GvhSociety.IncomingCall" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#16A34A</item>
+        <item name="colorPrimaryDark">#0F172A</item>
+        <item name="android:statusBarColor">#0F172A</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
 </resources>
