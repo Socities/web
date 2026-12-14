@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwaIhMkbLvtYPlyhUOQopNo7gtHldNhHAV5yVdLZA4nTNIUJsSvPslAEXnlOGODwg2x/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwSzZxsME3pA2TQ1h0OxsD-MBFCwfXHQtoclWxWLPTSF_F8TP2KrT_Anqkkyhlb62g/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1015,7 +1015,7 @@ function renderActiveTab() {
     case "receiptsReport": el.innerHTML = viewReceiptsReport(); renderReceiptsTable(); break;
     case "expensesReport": el.innerHTML = viewExpensesReport(); renderExpensesTable(); break;
     case "headTools": el.innerHTML = viewHeadTools(); onNoticeTargetChange(); buildPollQuestionsUI(); break;
-    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptSourceChange(); onReceiptFlatChange(); onReceiptScenarioChange(); onExpensePayTypeChange(); onCashBankTypeChange(); break;
+    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptSourceChange(); onReceiptFlatChange(); onReceiptScenarioChange(); onReceiptModeChange(); onReceiptReceivedInChange(); onExpensePayTypeChange(); onCashBankTypeChange(); break;
     case "prevPendency": el.innerHTML = viewPrevPendency(); onPrevPendFlatChange(true); break;
     case "kysmAdmin": el.innerHTML = viewKysmAdmin(); renderKysmAdminTable(); break;
     case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); autoRefreshGateEntriesIfNeeded(); break;
@@ -1277,13 +1277,15 @@ function viewOverview() {
       </button>
     </div>` : "";
 
+  const bankInAfter = Number(a.bankReceiptsAfter || 0) + Number(a.bankDepositsAfter || 0);
+  const bankOutAfter = Number(a.bankExpensesAfter || 0) + Number(a.bankWithdrawalsAfter || 0);
   const bankFlashBanner = `
     <div class="bank-flash-banner">
       <div>
         <span class="bank-live-pill">🏦 LIVE SOCIETY BANK BALANCE</span>
         <div style="font-size:0.86rem;opacity:0.92;margin-top:0.4rem;">
           ${a.hasSharedBank
-            ? `Published by <b>${esc(a.bankUpdatedBy)}</b> on <b>${esc(a.bankUpdatedAt)}</b>${a.bankNote ? ` • ${esc(a.bankNote)}` : ""}`
+            ? `Verified Base: <b>₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")}</b> (${esc(a.bankUpdatedBy)} • ${esc(a.bankUpdatedAt)})${(bankInAfter > 0 || bankOutAfter > 0) ? ` &nbsp;|&nbsp; Auto-Synced: <b>+₹${bankInAfter.toLocaleString("en-IN")}</b> In / <b>−₹${bankOutAfter.toLocaleString("en-IN")}</b> Out` : ""}${a.bankNote ? ` • ${esc(a.bankNote)}` : ""}`
             : "Synced live from Society Accounts (Update anytime from Account Entries)"}
         </div>
       </div>
@@ -1428,7 +1430,9 @@ function viewOverview() {
       <div class="dash-kpi-card kpi-bank">
         <div class="dash-kpi-label">🏦 Society Bank Account</div>
         <div class="dash-kpi-value">₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</div>
-        <div class="dash-kpi-sub">Opening ₹${Number(a.openingBalance || 0).toLocaleString("en-IN")} + Rec ₹${Number(a.totalReceived || 0).toLocaleString("en-IN")}</div>
+        <div class="dash-kpi-sub">${a.hasSharedBank
+          ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} + In ₹${bankInAfter.toLocaleString("en-IN")} − Out ₹${bankOutAfter.toLocaleString("en-IN")}`
+          : `Opening ₹${Number(a.openingBalance || 0).toLocaleString("en-IN")} + Rec ₹${Number(a.totalReceived || 0).toLocaleString("en-IN")}`}</div>
       </div>
       <div class="dash-kpi-card kpi-cash">
         <div class="dash-kpi-label">💵 Society Cash in Hand</div>
@@ -1453,7 +1457,7 @@ function viewOverview() {
       <div class="dash-kpi-card kpi-net">
         <div class="dash-kpi-label">🏛️ Total Fund Available</div>
         <div class="dash-kpi-value">₹${Number(a.totalFundAvailable || 0).toLocaleString("en-IN")}</div>
-        <div class="dash-kpi-sub">+ Pending ₹${Number(a.pendingMaintenanceAmount || 0).toLocaleString("en-IN")} = ₹${Number(a.projectedFundWithPending || 0).toLocaleString("en-IN")}</div>
+        <div class="dash-kpi-sub">Bank ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")} + Cash ₹${Number(a.totalCashInHand || 0).toLocaleString("en-IN")}${Number(a.generalCashNetAfter || 0) !== 0 ? ` ${Number(a.generalCashNetAfter) > 0 ? "+" : "−"} Gen.Cash ₹${Math.abs(Number(a.generalCashNetAfter)).toLocaleString("en-IN")}` : ""} • +Pend = ₹${Number(a.projectedFundWithPending || 0).toLocaleString("en-IN")}</div>
       </div>
     </div>
 
@@ -1609,6 +1613,66 @@ function viewAccounts() {
 }
 
 /* ==================== ACCOUNT ENTRIES ==================== */
+const STANDARD_UPI_APPS = [
+  "UPI - Google Pay (GPay)",
+  "UPI - PhonePe",
+  "UPI - Paytm",
+  "UPI - BHIM UPI",
+  "UPI - Amazon Pay",
+  "UPI - CRED Pay",
+  "UPI - Navi UPI",
+  "UPI - WhatsApp Pay",
+  "UPI - Mobikwik",
+  "UPI - Freecharge",
+  "UPI - Super.money",
+  "UPI - Slice / FamPay / Jupiter",
+  "UPI - Bank App (SBI YONO / HDFC / ICICI iMobile / Axis / Kotak)",
+  "UPI - Other UPI App"
+];
+
+function buildPaymentModeOptionsHtml({ defaultMode = "UPI - Google Pay (GPay)", cashHolders = [], includeCashHolders = false, cashLabel = "Cash" } = {}) {
+  const sel = v => (v === defaultMode ? "selected" : "");
+  const upiOpts = STANDARD_UPI_APPS.map(u => `<option value="${esc(u)}" ${sel(u)}>${esc(u)}</option>`).join("");
+  const holderOpts = includeCashHolders && cashHolders.length
+    ? `<optgroup label="💵 Member Cash / Fund Holdings">${cashHolders.map(h =>
+        `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`
+      ).join("")}</optgroup>`
+    : "";
+  return `
+    <optgroup label="📱 UPI Apps">
+      ${upiOpts}
+    </optgroup>
+    <optgroup label="🏦 Bank Transfer &amp; Instruments">
+      <option value="Bank Transfer (NEFT / RTGS / IMPS)" ${sel("Bank Transfer (NEFT / RTGS / IMPS)")}>Bank Transfer (NEFT / RTGS / IMPS)</option>
+      <option value="Cheque" ${sel("Cheque")}>Cheque</option>
+      <option value="Demand Draft (DD)" ${sel("Demand Draft (DD)")}>Demand Draft (DD)</option>
+    </optgroup>
+    <optgroup label="💵 Cash">
+      <option value="Cash" ${sel("Cash")}>${esc(cashLabel)}</option>
+    </optgroup>
+    ${holderOpts}`;
+}
+
+function getCommitteeMembersForAccounts() {
+  const posList = (STATE.dashData?.allPositions && STATE.dashData.allPositions.length)
+    ? STATE.dashData.allPositions
+    : (STATE.publicData?.committee || []);
+  const seen = new Set();
+  const out = [];
+  posList.forEach(p => {
+    const nm = String(p.name || "").trim();
+    const pos = String(p.position || "").trim();
+    const flat = String(p.flatNo || "").trim();
+    const displayName = nm || pos;
+    if (!displayName) return;
+    const key = displayName.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ name: displayName, position: pos, flatNo: flat });
+  });
+  return out;
+}
+
 function viewAccountEntry() {
   const a = STATE.dashData.accounts || {};
   const flatOpts = (STATE.dashData.flats || []).map(f => `<option value="${esc(f.flatNo)}" data-owner="${esc(f.ownerName)}">${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`).join("");
@@ -1643,12 +1707,12 @@ function viewAccountEntry() {
       </td>
     </tr>`).join("");
 
-  const cbRows = (a.cashBankLogs || []).slice(0, 10).map(l => `
+  const cbRows = (a.cashBankLogs || []).slice(0, 12).map(l => `
     <tr>
       <td>${esc(String(l.Date || "").slice(0, 10))}</td>
-      <td><span class="badge">${esc(l["Transaction Type"])}</span></td>
+      <td><span class="badge">${esc(l["Transaction Type"])}</span>${l["Payment Mode"] ? `<br><small class="muted-text">${esc(l["Payment Mode"])}</small>` : ""}</td>
       <td>${esc(l["From Person"] || "Society Bank")}</td>
-      <td>${esc(l["To Person / Holder"] || "Society Bank")}</td>
+      <td>${esc(l["To Person / Holder"] || "Society Bank")}${l["Recipient Role"] ? `<br><small class="muted-text">${esc(l["Recipient Role"])}</small>` : ""}</td>
       <td><b>₹${Number(l.Amount || 0).toLocaleString("en-IN")}</b></td>
       <td>${esc(l["Reference / Slip No."] || "—")}</td>
       <td>${esc(l.Remarks || "—")}</td>
@@ -1670,7 +1734,7 @@ function viewAccountEntry() {
             <div style="grid-column:span 2;"><label for="curBankNote">Bank Statement Date / Note (Optional)</label><input type="text" id="curBankNote" value="${esc(a.bankNote || "")}" placeholder="e.g., Verified as per Society Bank Passbook" /></div>
             <div style="align-self:end;"><button class="btn acct-submit-btn acct-btn-bank" style="margin:0;" type="submit">✓ Publish Bank Balance</button></div>
           </div>
-          ${a.hasSharedBank ? `<small class="muted-text" style="display:block;margin-top:0.5rem;">Last published: <b>₹${Number(a.bankBalance).toLocaleString("en-IN")}</b> by ${esc(a.bankUpdatedBy)} on ${esc(a.bankUpdatedAt)}</small>` : ""}
+          ${a.hasSharedBank ? `<small class="muted-text" style="display:block;margin-top:0.5rem;">Last verified passbook base: <b>₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")}</b> by ${esc(a.bankUpdatedBy)} on ${esc(a.bankUpdatedAt)} &nbsp;|&nbsp; <b>Current Live Auto-Adjusted Balance: ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</b> (Publishing a new verified balance resets the live baseline from now).</small>` : ""}
         </form>
       </div>
     </div>
@@ -1728,8 +1792,23 @@ function viewAccountEntry() {
             <div id="rOldDuesAmtWrap" class="hidden"><label>Old Dues Amount (₹)</label><input type="number" id="rOldDuesAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
             <div id="rMaintAmtWrap" class="hidden"><label>Maintenance Amount (₹)</label><input type="number" id="rMaintAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
             <div class="acct-field-full"><label>Payment Description</label><input id="rDesc" required placeholder="e.g., Dec 2026 maintenance" /></div>
-            <div><label>Payment Mode</label><select id="rMode" onchange="updateRefPlaceholder('rMode','rTxRef')"><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash</option></select></div>
-            <div><label>Transaction / UPI / Cheque Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID" /></div>
+            <div>
+              <label for="rMode">Payment Mode (All UPI Apps / Bank / Cheque / DD / Cash) *</label>
+              <select id="rMode" onchange="onReceiptModeChange()" required>
+                ${buildPaymentModeOptionsHtml({ defaultMode: "UPI - Google Pay (GPay)", cashLabel: "Cash" })}
+              </select>
+            </div>
+            <div>
+              <label for="rReceivedIn">Payment Paid To / Received In *</label>
+              <select id="rReceivedIn" onchange="onReceiptReceivedInChange(true)" required>
+                <option value="Society Bank Account">🏦 Society Bank Account (Auto-adds to Dashboard Bank Balance)</option>
+                ${getCommitteeMembersForAccounts().map(cm =>
+                  `<option value="Committee Member: ${esc(cm.name)}">👤 Committee Member: ${esc(cm.name)}${cm.position ? " (" + esc(cm.position) + ")" : ""}</option>`
+                ).join("")}
+              </select>
+              <small id="rReceivedInHint" style="font-size:0.74rem;display:block;margin-top:3px;font-weight:700;color:#15803d;"></small>
+            </div>
+            <div class="acct-field-full"><label for="rTxRef">Transaction / UPI / Cheque / DD Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID / UTR" /></div>
             <div><label>Total Amount (₹)</label><input type="number" id="rAmt" min="1" step="0.01" required placeholder="0.00" /></div>
             <div><label>Remarks</label><input id="rRem" placeholder="Optional notes" /></div>
           </div>
@@ -1766,10 +1845,9 @@ function viewAccountEntry() {
             <div><label>Expense Category</label><select id="eCat" required>${expCats.length ? `<option value="">-- Select --</option>` + expCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("") : `<option value="">-- Add category below --</option>`}</select></div>
             <div class="acct-field-full"><label>Expense Description</label><input id="eDesc" required placeholder="Describe the expense or advance work" /></div>
             <div class="acct-field-full"><label>Vendor / Payee</label><input id="eVendor" required placeholder="e.g., JVVNL, Guard, Contractor Name" /></div>
-            <div><label>Payment Mode (Incl. Cash Holders)</label>
+            <div><label>Payment Mode (Bank / UPI Apps / Cheque / Cash Holders)</label>
               <select id="eMode" onchange="updateRefPlaceholder('eMode','eTxRef')">
-                <option value="Bank Transfer">Bank Transfer</option><option value="UPI">UPI</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash (General)</option>
-                ${cashHolders.map(h => `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
+                ${buildPaymentModeOptionsHtml({ defaultMode: "Bank Transfer (NEFT / RTGS / IMPS)", cashHolders, includeCashHolders: true, cashLabel: "Cash (General)" })}
               </select>
             </div>
             <div><label>Transaction / UPI / Cheque Ref</label><input id="eTxRef" placeholder="Enter Bank Ref / UTR" /></div>
@@ -1894,27 +1972,43 @@ function viewAccountEntry() {
     </div>
 
     <div class="acct-form-card">
-      <div class="acct-card-header acct-header-bank"><div class="acct-header-icon">🤝</div><div><h3>Bank Cash Withdrawal, Deposit &amp; Member Cash Handover</h3><p>Active cash holders appear in Transaction Type and auto-hide when balance reaches ₹0</p></div></div>
+      <div class="acct-card-header acct-header-bank"><div class="acct-header-icon">🤝</div><div><h3>Bank Cash Withdrawal, Deposit &amp; Member Fund Handover</h3><p>Auto-updates Society Bank Account &amp; Cash in Hand live. Select Recipient Role to filter eligible holders and choose the Handover Payment Mode.</p></div></div>
       <div class="acct-card-body">
         <form onsubmit="submitCashBank(event)">
           <div class="grid grid-4">
-            <div><label>Date</label><input type="date" id="cbDate" value="${today}" max="${today}" required /></div>
-            <div><label>Transaction Type</label>
+            <div><label for="cbDate">Date</label><input type="date" id="cbDate" value="${today}" max="${today}" required /></div>
+            <div><label for="cbType">Transaction Type</label>
               <select id="cbType" onchange="onCashBankTypeChange()">
-                <option value="Bank Withdrawal (Handover Cash)">🏦 Bank Withdrawal (Handover Cash)</option>
-                <option value="Cash Deposit to Bank">🏛️ Cash Deposit to Bank</option>
+                <option value="Bank Withdrawal (Handover Cash)">🏦 Bank Withdrawal / Transfer to Holder</option>
+                <option value="Cash Deposit to Bank">🏛️ Deposit Fund / Cash to Society Bank</option>
                 ${cashHolders.map(h => `<option value="HANDOVER_FROM::${esc(h.name)}" data-bal="${h.amount}">🤝 Handover from: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
               </select>
             </div>
-            <div id="cbFromWrap" class="hidden"><label>Cash Deposited By</label><select id="cbFrom"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
-            <div id="cbToWrap"><label>Cash Handed Over To (Holder Name)</label><select id="cbTo" required></select></div>
-            <div><label>Amount (₹) <span id="cbMaxHint" style="color:#b45309;"></span></label><input type="number" id="cbAmt" min="1" step="0.01" required placeholder="0.00" /></div>
-            <div><label>Slip / Cheque Ref</label><input id="cbRef" placeholder="Optional" /></div>
-            <div style="grid-column:span 2;"><label>Purpose / Remarks</label><input id="cbRem" placeholder="Purpose" /></div>
+            <div id="cbFromWrap" class="hidden"><label for="cbFrom">Fund Deposited By</label><select id="cbFrom"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
+            <div id="cbToRoleWrap">
+              <label for="cbToRole">Handover Recipient Role *</label>
+              <select id="cbToRole" onchange="onCashRecipientRoleChange()">
+                <option value="Committee">🏛️ Committee Members (Society Positions)</option>
+                <option value="Member">🔑 Flat Owners (Members)</option>
+                <option value="Tenant">🏠 Active Tenants</option>
+                <option value="Securities">🛡️ Securities (Gate Staff)</option>
+                <option value="ALL">👥 All Society Members &amp; Staff</option>
+              </select>
+            </div>
+            <div id="cbToWrap"><label for="cbTo">Cash Handed Over To (Holder Name) *</label><select id="cbTo" required></select></div>
+            <div>
+              <label for="cbMode">Handover Payment Mode *</label>
+              <select id="cbMode" onchange="updateRefPlaceholder('cbMode','cbRef')" required>
+                ${buildPaymentModeOptionsHtml({ defaultMode: "Cash", cashLabel: "Cash (Physical Handover / ATM Withdrawal)" })}
+              </select>
+            </div>
+            <div><label for="cbAmt">Amount (₹) <span id="cbMaxHint" style="color:#b45309;"></span></label><input type="number" id="cbAmt" min="1" step="0.01" required placeholder="0.00" /></div>
+            <div><label for="cbRef">Transaction / Slip / Cheque Ref</label><input id="cbRef" placeholder="Cash Voucher / Slip / UTR Ref" /></div>
+            <div><label for="cbRem">Purpose / Remarks</label><input id="cbRem" placeholder="Purpose" /></div>
           </div>
           <button class="btn acct-submit-btn acct-btn-bank" style="max-width:340px;" type="submit">✓ Save Cash / Bank Movement</button>
         </form>
-        <div style="margin-top:1.25rem;overflow-x:auto;"><table><thead><tr><th>Date</th><th>Type</th><th>From</th><th>To / Holder</th><th>Amount</th><th>Ref</th><th>Remarks</th></tr></thead><tbody>${cbRows || "<tr><td colspan='7'>No movements yet.</td></tr>"}</tbody></table></div>
+        <div style="margin-top:1.25rem;overflow-x:auto;"><table><thead><tr><th>Date</th><th>Type &amp; Mode</th><th>From</th><th>To / Holder (Role)</th><th>Amount</th><th>Ref</th><th>Remarks</th></tr></thead><tbody>${cbRows || "<tr><td colspan='7'>No movements yet.</td></tr>"}</tbody></table></div>
       </div>
     </div>
 
@@ -1952,34 +2046,125 @@ function getSocietyMemberNames() {
   ].map(n => String(n || "").trim()).filter(Boolean))].sort();
 }
 
+function getHandoverCandidatesByRole(roleVal) {
+  const role = String(roleVal || "Committee").trim();
+  const list = [];
+  const seen = new Set();
+  const pushUnique = (valueName, displayLabel) => {
+    const v = String(valueName || "").trim();
+    if (!v) return;
+    const k = v.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k);
+    list.push({ value: v, label: displayLabel || v });
+  };
+
+  if (role === "Committee" || role === "ALL") {
+    getCommitteeMembersForAccounts().forEach(cm => {
+      pushUnique(cm.name, `${cm.name}${cm.position ? " — " + cm.position : ""}${cm.flatNo ? " (Flat " + cm.flatNo + ")" : ""}`);
+    });
+  }
+  if (role === "Member" || role === "ALL") {
+    (STATE.dashData?.flats || []).forEach(f => {
+      const nm = String(f.ownerName || "").trim();
+      const fNo = String(f.flatNo || "").trim();
+      if (nm) pushUnique(nm, `Flat ${fNo} — ${nm} (Owner)`);
+    });
+  }
+  if (role === "Tenant" || role === "ALL") {
+    const tList = (STATE.dashData?.allTenantsBrief && STATE.dashData.allTenantsBrief.length)
+      ? STATE.dashData.allTenantsBrief
+      : (STATE.dashData?.contactDirectory || []).filter(c => c.role === "Tenant").map(c => ({ tenantName: c.name, flatNo: c.flatNo }));
+    tList.forEach(t => {
+      const nm = String(t.tenantName || "").trim();
+      const fNo = String(t.flatNo || "").trim();
+      if (nm) pushUnique(nm, `Flat ${fNo} — ${nm} (Tenant)`);
+    });
+  }
+  if (role === "Securities" || role === "ALL") {
+    const sList = (STATE.dashData?.allSecuritiesBrief && STATE.dashData.allSecuritiesBrief.length)
+      ? STATE.dashData.allSecuritiesBrief
+      : (STATE.dashData?.allSecurities || []);
+    sList.forEach(s => {
+      const nm = String(s.name || s.username || "").trim();
+      if (nm) pushUnique(nm, `${nm}${s.gate ? " (" + s.gate + ")" : ""} — Security`);
+    });
+  }
+  if (role === "ALL") {
+    getSocietyMemberNames().forEach(n => pushUnique(n, n));
+  }
+  return list;
+}
+
 function populateCashToDropdown(ex = "") {
   const s = $("cbTo");
   if (!s) return;
+  const roleVal = $("cbToRole")?.value || "Committee";
   const exL = String(ex || "").trim().toLowerCase();
-  s.innerHTML = `<option value="">-- Select Member --</option>` +
-    getSocietyMemberNames().filter(n => n.toLowerCase() !== exL).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  const candidates = getHandoverCandidatesByRole(roleVal).filter(c => c.value.toLowerCase() !== exL);
+  const roleNames = {
+    Committee: "Committee Member",
+    Member: "Flat Owner",
+    Tenant: "Tenant",
+    Securities: "Security Staff",
+    ALL: "Member / Staff"
+  };
+  s.innerHTML = `<option value="">-- Select ${esc(roleNames[roleVal] || "Holder")} (${candidates.length}) --</option>` +
+    candidates.map(c => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join("");
+}
+
+function onCashRecipientRoleChange() {
+  const t = $("cbType")?.value || "";
+  const ex = t.startsWith("HANDOVER_FROM::") ? t.replace("HANDOVER_FROM::", "") : "";
+  populateCashToDropdown(ex);
 }
 
 function onCashBankTypeChange() {
-  const ts = $("cbType"), t = ts?.value || "", fw = $("cbFromWrap"), tw = $("cbToWrap");
+  const ts = $("cbType"), t = ts?.value || "", fw = $("cbFromWrap"), rw = $("cbToRoleWrap"), tw = $("cbToWrap");
   const fs = $("cbFrom"), toS = $("cbTo"), ai = $("cbAmt"), mh = $("cbMaxHint");
   if (!fw || !tw) return;
   if (mh) mh.textContent = "";
   if (ai) ai.removeAttribute("max");
   if (t.startsWith("HANDOVER_FROM::")) {
     const h = t.replace("HANDOVER_FROM::", ""), bal = Number(ts.options[ts.selectedIndex]?.dataset.bal || 0);
-    fw.classList.add("hidden"); tw.classList.remove("hidden");
+    fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
     populateCashToDropdown(h);
     if (ai && bal > 0) ai.max = bal;
     if (mh && bal > 0) mh.textContent = `(Max: ₹${bal.toLocaleString("en-IN")})`;
   } else if (t === "Cash Deposit to Bank") {
-    fw.classList.remove("hidden"); tw.classList.add("hidden");
+    fw.classList.remove("hidden"); rw?.classList.add("hidden"); tw.classList.add("hidden");
     if (fs) fs.required = true; if (toS) toS.required = false;
   } else {
-    fw.classList.add("hidden"); tw.classList.remove("hidden");
+    fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
     populateCashToDropdown("");
+  }
+  updateRefPlaceholder("cbMode", "cbRef");
+}
+
+function onReceiptModeChange() {
+  updateRefPlaceholder("rMode", "rTxRef");
+  const mode = String($("rMode")?.value || "").trim();
+  const recSel = $("rReceivedIn");
+  if (recSel && mode !== "Cash" && !recSel.dataset.userPicked) {
+    recSel.value = "Society Bank Account";
+  }
+  onReceiptReceivedInChange(false);
+}
+
+function onReceiptReceivedInChange(fromUser = false) {
+  const recSel = $("rReceivedIn");
+  const hint = $("rReceivedInHint");
+  if (!recSel || !hint) return;
+  if (fromUser) recSel.dataset.userPicked = "1";
+  const val = String(recSel.value || "Society Bank Account").trim();
+  if (val === "Society Bank Account") {
+    hint.style.color = "#15803d";
+    hint.textContent = "✓ Auto-adds to Society Bank Account & Total Fund Available on Dashboard.";
+  } else {
+    hint.style.color = "#b45309";
+    hint.textContent = `💵 Adds to ${val.replace(/^Committee Member:\s*/i, "")}'s Cash / Fund Holding (Society Cash in Hand) until deposited to Bank.`;
   }
 }
 
@@ -2104,10 +2289,16 @@ function recalcReceiptTotal() {
 }
 
 function updateRefPlaceholder(mId, rId) {
-  const m = $(mId)?.value || "", el = $(rId);
+  const m = String($(mId)?.value || "").trim(), el = $(rId);
   if (!el) return;
-  const map = { UPI: "Enter UPI Transaction ID", "Bank Transfer": "Enter Bank Ref / UTR", Cheque: "Enter Cheque No.", DD: "Enter DD No.", Cash: "Cash Receipt No." };
-  el.placeholder = m.startsWith("Cash -") ? "Cash Voucher Ref" : (map[m] || "Ref No.");
+  const low = m.toLowerCase();
+  if (low.startsWith("upi")) el.placeholder = `Enter ${m.replace(/^UPI\s*-\s*/i, "")} UTR / Ref ID`;
+  else if (low.includes("bank transfer")) el.placeholder = "Enter NEFT / RTGS / IMPS UTR Ref";
+  else if (low.includes("cheque")) el.placeholder = "Enter Cheque No. & Bank Name";
+  else if (low.includes("demand draft") || low === "dd") el.placeholder = "Enter DD No. & Bank Name";
+  else if (low.startsWith("cash -")) el.placeholder = "Cash Voucher Ref";
+  else if (low.startsWith("cash")) el.placeholder = "Cash Receipt / Deposit Slip No.";
+  else el.placeholder = "Transaction / Ref No.";
 }
 
 /* ==================== PREVIOUS COMMITTEE PENDENCY (HEAD / ACCOUNT / ADMIN) ==================== */
@@ -2857,7 +3048,7 @@ function getFilteredReceipts() {
   const cat = $("rqCat")?.value || "", mode = $("rqMode")?.value || "", from = $("rqFrom")?.value || "", to = $("rqTo")?.value || "";
   return rows.filter(r => {
     const d = String(r.Date || "").slice(0, 10);
-    return (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "") === mode) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
+    return (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").toLowerCase().includes(mode.toLowerCase())) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
   }).reverse();
 }
 
@@ -2870,7 +3061,7 @@ function renderReceiptsTable() {
       <td>${esc(r["Owner Name"])}<br><small class="muted-text">${esc(r["Paid By"] || "Owner")}</small></td>
       <td><span class="badge">${esc(r.Category)}</span><br><small>${esc(r["Maintenance Type"] || "")}</small></td>
       <td>${esc(r["Covered Months"] || "—")}</td><td>${esc(r["Payment Description"] || r.Remarks || "—")}</td>
-      <td>${esc(r["Payment Mode"])}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
+      <td>${esc(r["Payment Mode"])}${r["Received In"] ? `<br><span class="badge" style="background:${String(r["Received In"]).toLowerCase().includes("society bank") ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};font-size:0.7rem;">${esc(r["Received In"])}</span>` : ""}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td style="font-weight:700;color:#16a34a;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
       <td><button class="btn btn-outline" type="button" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},false)">📄 PDF</button></td>
     </tr>`).join("") : "<tr><td colspan='9'>No matching receipts.</td></tr>";
@@ -2943,7 +3134,7 @@ function getFilteredExpenses() {
     else if (pType === "Advance Payment") typeOk = isAdv;
     else if (pType === "Advance Open") typeOk = isAdv && advSt === "Open";
     else if (pType === "Advance Settled") typeOk = isAdv && (advSt === "Settled" || advSt === "Adjusted");
-    return typeOk && (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").startsWith(mode)) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
+    return typeOk && (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").toLowerCase().includes(mode.toLowerCase())) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
   }).reverse();
 }
 
@@ -3022,13 +3213,12 @@ function openSettleAdvanceModal(expenseId) {
 
   const modeSel = $("saBalanceMode");
   if (modeSel) {
-    modeSel.innerHTML = `
-      <option value="Bank Transfer">Bank Transfer</option>
-      <option value="UPI">UPI</option>
-      <option value="Cheque">Cheque</option>
-      <option value="DD">DD</option>
-      <option value="Cash">Cash (General)</option>
-      ${cashHolders.map(h => `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}`;
+    modeSel.innerHTML = buildPaymentModeOptionsHtml({
+      defaultMode: "Bank Transfer (NEFT / RTGS / IMPS)",
+      cashHolders,
+      includeCashHolders: true,
+      cashLabel: "Cash (General)"
+    });
   }
   onSettleBalanceChange();
   $("settleAdvanceModal")?.classList.remove("hidden");
@@ -3099,6 +3289,7 @@ function mapCleanReceiptRow(r) {
     "Maintenance Paid": Number(r["Maintenance Paid"] || 0),
     "Payment Description": sanitizeExcelCell(r["Payment Description"] || ""),
     "Payment Mode": sanitizeExcelCell(r["Payment Mode"] || ""),
+    "Received In": sanitizeExcelCell(r["Received In"] || ""),
     "Transaction ID / Ref": sanitizeExcelCell(r["Transaction ID / Ref"] || ""),
     "Amount": Number(r.Amount || 0),
     "Remarks": sanitizeExcelCell(r.Remarks || ""),
@@ -3444,7 +3635,7 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
         <tr><th>Category</th><td>${esc(r.Category)} ${r["Maintenance Type"] ? `(${esc(r["Maintenance Type"])})` : ""}</td></tr>
         <tr><th>Covered Months</th><td>${esc(r["Covered Months"] || "—")}</td></tr>
         <tr><th>Description</th><td>${esc(r["Payment Description"] || r.Remarks || "—")}</td></tr>
-        <tr><th>Payment Mode &amp; Ref</th><td>${esc(r["Payment Mode"])} ${r["Transaction ID / Ref"] ? `— ${esc(r["Transaction ID / Ref"])}` : ""}</td></tr>
+        <tr><th>Payment Mode &amp; Ref</th><td>${esc(r["Payment Mode"])} ${r["Transaction ID / Ref"] ? `— ${esc(r["Transaction ID / Ref"])}` : ""}${r["Received In"] ? ` &nbsp;(${esc(r["Received In"])})` : ""}</td></tr>
         <tr><th>Remarks</th><td>${esc(r.Remarks || "—")}</td></tr>
       </table>
       <div class="amt"><span>Total Amount Received</span><strong>₹ ${amt}</strong></div>
@@ -3663,6 +3854,7 @@ async function submitReceipt(e) {
       maintAmount,
       description: $("rDesc").value.trim(),
       mode: $("rMode").value,
+      receivedIn: $("rReceivedIn")?.value || "Society Bank Account",
       transactionRef: $("rTxRef").value.trim(),
       amount: tot,
       remarks: $("rRem").value
@@ -3781,12 +3973,18 @@ async function submitCashBank(e) {
   else if (rt === "Cash Deposit to Bank") tp = "";
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
+    const roleSel = $("cbToRole");
+    const roleText = (rt === "Cash Deposit to Bank" || !roleSel)
+      ? ""
+      : (roleSel.options[roleSel.selectedIndex]?.textContent || roleSel.value).replace(/^[^\w]+/, "").trim();
     const res = await apiCall({
       action: "addCashBankEntry",
       date: $("cbDate").value,
       txType: tx,
       fromPerson: fp,
       toPerson: tp,
+      recipientRole: roleText,
+      paymentMode: $("cbMode")?.value || "Cash",
       amount: $("cbAmt").value,
       refNo: $("cbRef").value.trim(),
       remarks: $("cbRem").value.trim()
