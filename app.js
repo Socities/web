@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwSzZxsME3pA2TQ1h0OxsD-MBFCwfXHQtoclWxWLPTSF_F8TP2KrT_Anqkkyhlb62g/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbz_ghP8JMblvn2DewpNmjwsG_QCOMmi7xGF5phW3nmXbPX4SF_ludL-VHJeoRQitoxA/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1015,7 +1015,7 @@ function renderActiveTab() {
     case "receiptsReport": el.innerHTML = viewReceiptsReport(); renderReceiptsTable(); break;
     case "expensesReport": el.innerHTML = viewExpensesReport(); renderExpensesTable(); break;
     case "headTools": el.innerHTML = viewHeadTools(); onNoticeTargetChange(); buildPollQuestionsUI(); break;
-    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptSourceChange(); onReceiptFlatChange(); onReceiptScenarioChange(); onReceiptModeChange(); onReceiptReceivedInChange(); onExpensePayTypeChange(); onCashBankTypeChange(); break;
+    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptSourceChange(); onReceiptFlatChange(); onReceiptScenarioChange(); onReceiptModeChange(); onReceiptReceivedInChange(); onExpensePayTypeChange(); onBankModeChange(); onCashBankTypeChange(); break;
     case "prevPendency": el.innerHTML = viewPrevPendency(); onPrevPendFlatChange(true); break;
     case "kysmAdmin": el.innerHTML = viewKysmAdmin(); renderKysmAdminTable(); break;
     case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); autoRefreshGateEntriesIfNeeded(); break;
@@ -1430,9 +1430,7 @@ function viewOverview() {
       <div class="dash-kpi-card kpi-bank">
         <div class="dash-kpi-label">🏦 Society Bank Account</div>
         <div class="dash-kpi-value">₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</div>
-        <div class="dash-kpi-sub">${a.hasSharedBank
-          ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} + In ₹${bankInAfter.toLocaleString("en-IN")} − Out ₹${bankOutAfter.toLocaleString("en-IN")}`
-          : `Opening ₹${Number(a.openingBalance || 0).toLocaleString("en-IN")} + Rec ₹${Number(a.totalReceived || 0).toLocaleString("en-IN")}`}</div>
+        <div class="dash-kpi-sub">Base ₹${Number(a.publishedBankBalance ?? a.openingBalance ?? 0).toLocaleString("en-IN")} + In ₹${bankInAfter.toLocaleString("en-IN")}${Number(a.bankWithdrawalsAfter || 0) > 0 ? ` − Handover ₹${Number(a.bankWithdrawalsAfter).toLocaleString("en-IN")}` : ""}${Number(a.bankExpensesAfter || 0) > 0 ? ` − Bank Exp ₹${Number(a.bankExpensesAfter).toLocaleString("en-IN")}` : ""}</div>
       </div>
       <div class="dash-kpi-card kpi-cash">
         <div class="dash-kpi-label">💵 Society Cash in Hand</div>
@@ -1730,11 +1728,26 @@ function viewAccountEntry() {
       <div class="acct-card-body">
         <form onsubmit="submitBankBalance(event)">
           <div class="grid grid-4">
-            <div><label for="curBankBal">Current Balance in Bank Account (₹)</label><input type="number" id="curBankBal" step="0.01" value="${Number(a.bankBalance || 0)}" required /></div>
-            <div style="grid-column:span 2;"><label for="curBankNote">Bank Statement Date / Note (Optional)</label><input type="text" id="curBankNote" value="${esc(a.bankNote || "")}" placeholder="e.g., Verified as per Society Bank Passbook" /></div>
-            <div style="align-self:end;"><button class="btn acct-submit-btn acct-btn-bank" style="margin:0;" type="submit">✓ Publish Bank Balance</button></div>
+            <div>
+              <label for="curBankMode">Balance Calculation Mode</label>
+              <select id="curBankMode" onchange="onBankModeChange()">
+                <option value="ALL_TX" ${(a.bankBalanceMode || "ALL_TX") === "ALL_TX" ? "selected" : ""}>Starting Bank Balance (Apply ALL Sheet Entries)</option>
+                <option value="AUTO" ${a.bankBalanceMode === "AUTO" ? "selected" : ""}>Auto from Opening Balance (Full Ledger)</option>
+                <option value="SNAPSHOT" ${a.bankBalanceMode === "SNAPSHOT" ? "selected" : ""}>Passbook Snapshot as of Now (Future Entries Only)</option>
+              </select>
+            </div>
+            <div id="curBankBalWrap"><label for="curBankBal">Base / Starting Bank Balance (₹)</label><input type="number" id="curBankBal" step="0.01" value="${Number(a.publishedBankBalance ?? a.openingBalance ?? 0)}" required /></div>
+            <div><label for="curBankNote">Bank Statement Date / Note (Optional)</label><input type="text" id="curBankNote" value="${esc(a.bankNote || "")}" placeholder="e.g., Verified as per Society Bank Passbook" /></div>
+            <div style="align-self:end;"><button class="btn acct-submit-btn acct-btn-bank" style="margin:0;" type="submit">✓ Save Bank Settings</button></div>
           </div>
-          ${a.hasSharedBank ? `<small class="muted-text" style="display:block;margin-top:0.5rem;">Last verified passbook base: <b>₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")}</b> by ${esc(a.bankUpdatedBy)} on ${esc(a.bankUpdatedAt)} &nbsp;|&nbsp; <b>Current Live Auto-Adjusted Balance: ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</b> (Publishing a new verified balance resets the live baseline from now).</small>` : ""}
+          <small class="muted-text" style="display:block;margin-top:0.55rem;">
+            Mode: <b>${esc(a.bankBalanceMode || "ALL_TX")}</b> &nbsp;|&nbsp;
+            Base: <b>₹${Number(a.publishedBankBalance ?? a.openingBalance ?? 0).toLocaleString("en-IN")}</b>
+            + Bank In: <b>₹${(Number(a.bankReceiptsAfter || 0) + Number(a.bankDepositsAfter || 0)).toLocaleString("en-IN")}</b>
+            − Handovers: <b>₹${Number(a.bankWithdrawalsAfter || 0).toLocaleString("en-IN")}</b>
+            − Bank Exp: <b>₹${Number(a.bankExpensesAfter || 0).toLocaleString("en-IN")}</b>
+            = <b style="color:#1e40af;">Live Society Bank: ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</b>
+          </small>
         </form>
       </div>
     </div>
@@ -3651,21 +3664,33 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
 }
 
 /* ==================== FORM SUBMISSIONS (WITH DOUBLE-CLICK LOCKS) ==================== */
+function onBankModeChange() {
+  const mode = $("curBankMode")?.value || "ALL_TX";
+  const balEl = $("curBankBal");
+  const wrap = $("curBankBalWrap");
+  if (!balEl || !wrap) return;
+  const isAuto = mode === "AUTO";
+  balEl.disabled = isAuto;
+  balEl.required = !isAuto;
+  wrap.style.opacity = isAuto ? "0.55" : "1";
+}
+
 async function submitBankBalance(e) {
   e.preventDefault();
   const btn = e.target.querySelector("button[type='submit']");
   if (btn?.disabled) return;
-  if (btn) { btn.disabled = true; btn.textContent = "Publishing..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
     const res = await apiCall({
       action: "saveBankBalance",
-      bankBalance: $("curBankBal").value,
+      bankBalanceMode: $("curBankMode")?.value || "ALL_TX",
+      bankBalance: $("curBankBal")?.value || 0,
       bankNote: $("curBankNote")?.value.trim() || ""
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Publish Bank Balance"; }
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Bank Settings"; }
   }
 }
 
