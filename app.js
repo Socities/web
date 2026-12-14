@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxAt7sOVNswjq9f1cqPTYcUOerCGhurfIMO9HFtwu9VdhYN9hQ3F4VwRo3QF-pNzR_X/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxFxmwdZesqNT3PNDTRuL-JrxBsi5ygw9sy3Zr9NEr2NRN8-MOdlRtDa8KHfByvrI3Y/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1015,7 +1015,7 @@ function renderActiveTab() {
     case "receiptsReport": el.innerHTML = viewReceiptsReport(); renderReceiptsTable(); break;
     case "expensesReport": el.innerHTML = viewExpensesReport(); renderExpensesTable(); break;
     case "headTools": el.innerHTML = viewHeadTools(); onNoticeTargetChange(); buildPollQuestionsUI(); break;
-    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptFlatChange(); onReceiptScenarioChange(); onCashBankTypeChange(); break;
+    case "accountEntry": el.innerHTML = viewAccountEntry(); onReceiptSourceChange(); onReceiptFlatChange(); onReceiptScenarioChange(); onExpensePayTypeChange(); onCashBankTypeChange(); break;
     case "prevPendency": el.innerHTML = viewPrevPendency(); onPrevPendFlatChange(true); break;
     case "kysmAdmin": el.innerHTML = viewKysmAdmin(); renderKysmAdminTable(); break;
     case "gateEntriesReport": el.innerHTML = viewGateEntriesReport(); toggleGateFilterInputs(); renderGateEntriesTable(); autoRefreshGateEntriesIfNeeded(); break;
@@ -1546,16 +1546,20 @@ function viewAccounts() {
       ${allowReceiptPdf ? `<td><button class="btn btn-outline" type="button" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},true)">📄 PDF</button></td>` : ""}
     </tr>`).join("");
 
-  const expRows = (a.expenses || []).slice(-30).reverse().map(r => `
+  const expRows = (a.expenses || []).slice(-30).reverse().map(r => {
+    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
+    const advTag = isAdv ? `<br><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:3px;">⏩ Advance${r["Advance For"] ? " (" + esc(formatYMShort(r["Advance For"])) + ")" : ""}</span>` : "";
+    return `
     <tr>
       <td>${esc(String(r.Date || "").slice(0, 10))}</td>
-      <td><span class="badge">${esc(r.Category)}</span></td>
+      <td><span class="badge">${esc(r.Category)}</span>${advTag}</td>
       <td>${esc(r["Expense Description"] || r.Remarks || "—")}</td>
       <td>${esc(r["Vendor / Payee"])}</td>
       <td>${esc(r["Payment Mode"])}</td>
       <td>${esc(r["Bill Ref"] || "—")}</td>
       <td style="font-weight:700;color:#dc2626;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
 
   return `
     <div class="grid grid-4" style="margin-bottom:1.25rem;">
@@ -1609,10 +1613,15 @@ function viewAccounts() {
 function viewAccountEntry() {
   const a = STATE.dashData.accounts || {};
   const flatOpts = (STATE.dashData.flats || []).map(f => `<option value="${esc(f.flatNo)}" data-owner="${esc(f.ownerName)}">${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`).join("");
-  const payCats = a.paymentCategories || ["Monthly Maintenance", "Dues", "Penalties", "Other"];
+  const payCatsRaw = a.paymentCategories || ["Monthly Maintenance", "Dues", "Penalties", "Other"];
+  const payCats = payCatsRaw.some(c => /outside|external|donation|interest/i.test(c))
+    ? payCatsRaw
+    : [...payCatsRaw, "Outside / External Fund"];
   const expCats = a.expenseCategories || [];
   const cashHolders = (a.cashHoldings || []).filter(h => h.amount > 0);
   const today = new Date().toISOString().slice(0, 10), curMonth = today.slice(0, 7);
+  const nextMonthDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+  const nextMonth = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, "0")}`;
   const ratesList = (a.maintenanceRates && a.maintenanceRates.length)
     ? a.maintenanceRates
     : [{ flatType: "2BHK", rate: 1300, closedPct: 50 }, { flatType: "3BHK", rate: 1500, closedPct: 50 }, { flatType: "House", rate: 1500, closedPct: 50 }];
@@ -1664,6 +1673,113 @@ function viewAccountEntry() {
           </div>
           ${a.hasSharedBank ? `<small class="muted-text" style="display:block;margin-top:0.5rem;">Last published: <b>₹${Number(a.bankBalance).toLocaleString("en-IN")}</b> by ${esc(a.bankUpdatedBy)} on ${esc(a.bankUpdatedAt)}</small>` : ""}
         </form>
+      </div>
+    </div>
+
+    <!-- MOVED RIGHT AFTER BANK BALANCE: RECORD RECEIPT & RECORD EXPENSE -->
+    <div class="grid grid-2">
+      <div class="acct-form-card">
+        <div class="acct-card-header acct-header-receipt"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Member / Tenant Maintenance, Advance, Old Dues &amp; Outside / External Funds</p></div></div>
+        <div class="acct-card-body"><form onsubmit="submitReceipt(event)">
+          <div id="flatStatusBanner" class="flat-status-strip"></div>
+          <div class="acct-field-grid">
+            <div class="acct-field-full">
+              <label for="rSourceType">Received From Source *</label>
+              <select id="rSourceType" onchange="onReceiptSourceChange()">
+                <option value="FLAT">🏠 Society Flat (Member / Tenant)</option>
+                <option value="EXTERNAL">🌐 Outside / External Fund (Non-Member / Non-Tenant)</option>
+              </select>
+            </div>
+            <div><label>Date</label><input type="date" id="rDate" value="${today}" max="${today}" required /></div>
+            <div id="rFlatWrap"><label>Flat No. &amp; Owner</label><select id="rFlat" onchange="onReceiptFlatChange()" required>${flatOpts}</select></div>
+            <div id="rPaidByWrap"><label>Paid By</label><select id="rPaidBy"><option value="Owner">Flat Owner</option><option value="Tenant">Tenant</option></select></div>
+
+            <div id="rExtPayerWrap" class="hidden">
+              <label for="rExtPayer">External Payer / Organization Name *</label>
+              <input id="rExtPayer" placeholder="e.g., SBI Bank Interest, Scrap Buyer, Sponsor..." />
+            </div>
+            <div id="rExtTypeWrap" class="hidden">
+              <label for="rExtType">External Fund Type</label>
+              <select id="rExtType">
+                <option value="Donation / Contribution">Donation / Contribution</option>
+                <option value="Bank Interest / FD Return">Bank Interest / FD Return</option>
+                <option value="Scrap / Asset Sale">Scrap / Asset Sale</option>
+                <option value="Sponsorship / Advertisement">Sponsorship / Advertisement</option>
+                <option value="Builder / Developer Fund">Builder / Developer Fund</option>
+                <option value="Refund / Grant / Subsidy">Refund / Grant / Subsidy</option>
+                <option value="Non-Resident Fee / Penalty">Non-Resident Fee / Penalty</option>
+                <option value="Other External Source">Other External Source</option>
+              </select>
+            </div>
+
+            <div><label>Payment Category</label><select id="rCat" onchange="onReceiptScenarioChange()" required>${payCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
+            <div id="rMaintTypeWrap" class="acct-field-full"><label>Payment Scenario</label>
+              <select id="rMaintType" onchange="onReceiptScenarioChange()">
+                <option value="Current Maintenance Only">1. Current Maintenance Only</option>
+                <option value="Current + Advance Maintenance">2. Current + Advance Maintenance</option>
+                <option value="Advance Maintenance">3. Advance Maintenance (Multiple Months)</option>
+                <option value="Old Dues + Current Maintenance">4. Old Dues + Current Maintenance</option>
+                <option value="Old Dues + Current + Advance Maintenance">5. Old Dues + Current + Advance Maintenance</option>
+                <option value="Old Dues Only">6. Old Dues Only</option>
+              </select>
+            </div>
+            <div id="rCurMonthWrap" class="acct-field-full"><label>Maintenance Month</label><input type="month" id="rCurMonth" value="${curMonth}" max="${curMonth}" /></div>
+            <div id="rFromMonthWrap" class="hidden"><label>From Month</label><input type="month" id="rFromMonth" value="${curMonth}" onchange="recalcMaintRangeAmount()" /></div>
+            <div id="rToMonthWrap" class="hidden"><label>To Month</label><input type="month" id="rToMonth" value="${nextMonth}" onchange="recalcMaintRangeAmount()" /></div>
+            <div id="rOldDuesAmtWrap" class="hidden"><label>Old Dues Amount (₹)</label><input type="number" id="rOldDuesAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
+            <div id="rMaintAmtWrap" class="hidden"><label>Maintenance Amount (₹)</label><input type="number" id="rMaintAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
+            <div class="acct-field-full"><label>Payment Description</label><input id="rDesc" required placeholder="e.g., Dec 2026 maintenance" /></div>
+            <div><label>Payment Mode</label><select id="rMode" onchange="updateRefPlaceholder('rMode','rTxRef')"><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash</option></select></div>
+            <div><label>Transaction / UPI / Cheque Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID" /></div>
+            <div><label>Total Amount (₹)</label><input type="number" id="rAmt" min="1" step="0.01" required placeholder="0.00" /></div>
+            <div><label>Remarks</label><input id="rRem" placeholder="Optional notes" /></div>
+          </div>
+          <button class="btn acct-submit-btn acct-btn-receipt" type="submit">✓ Save Receipt Entry</button>
+        </form></div>
+      </div>
+
+      <div class="acct-form-card">
+        <div class="acct-card-header acct-header-expense"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Regular Expenses &amp; Advance Payments from Bank or Member Cash Holding</p></div></div>
+        <div class="acct-card-body"><form onsubmit="submitExpense(event)">
+          <div class="acct-field-grid">
+            <div class="acct-field-full">
+              <label for="ePayType">Payment Type *</label>
+              <select id="ePayType" onchange="onExpensePayTypeChange()">
+                <option value="Regular">🧾 Regular / Final Payment</option>
+                <option value="Advance Payment">⏩ Advance Payment (Prepaid to Vendor / Staff / Contractor)</option>
+              </select>
+            </div>
+            <div id="eAdvanceBox" class="acct-field-full hidden" style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:0.65rem 0.8rem;">
+              <div style="font-size:0.8rem;font-weight:800;color:#92400e;margin-bottom:0.45rem;">⏩ Advance Payment Details (Logged in Account-Expences with Advance tag)</div>
+              <div class="grid grid-2" style="gap:0.6rem;">
+                <div><label for="eAdvForMonth">Advance For Month / Period</label><input type="month" id="eAdvForMonth" value="${nextMonth}" style="margin:0;" /></div>
+                <div><label for="eAdvNote">Adjustment / Balance Note</label><input id="eAdvNote" placeholder="e.g., 50% advance; balance on work completion" style="margin:0;" /></div>
+              </div>
+            </div>
+            <div class="acct-field-full">
+              <label>Link &amp; Auto-Clear Upcoming Unpaid Expense (Optional)</label>
+              <select id="eUpcomingId" onchange="onSelectUpcomingForExpense()">
+                <option value="">-- Not linked to an upcoming expense --</option>
+                ${upUnpaidList.map(u => `<option value="${esc(u.upcomingId)}" data-title="${esc(u.title)}" data-amt="${u.amount}">${esc(u.title)} — ${esc(formatYMShort(u.month))} (₹${Number(u.amount).toLocaleString("en-IN")})</option>`).join("")}
+              </select>
+            </div>
+            <div><label>Payment Date</label><input type="date" id="eDate" value="${today}" max="${today}" required /></div>
+            <div><label>Expense Category</label><select id="eCat" required>${expCats.length ? `<option value="">-- Select --</option>` + expCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("") : `<option value="">-- Add category below --</option>`}</select></div>
+            <div class="acct-field-full"><label>Expense Description</label><input id="eDesc" required placeholder="Describe the expense or advance work" /></div>
+            <div class="acct-field-full"><label>Vendor / Payee</label><input id="eVendor" required placeholder="e.g., JVVNL, Guard, Contractor Name" /></div>
+            <div><label>Payment Mode (Incl. Cash Holders)</label>
+              <select id="eMode" onchange="updateRefPlaceholder('eMode','eTxRef')">
+                <option value="Bank Transfer">Bank Transfer</option><option value="UPI">UPI</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash (General)</option>
+                ${cashHolders.map(h => `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
+              </select>
+            </div>
+            <div><label>Transaction / UPI / Cheque Ref</label><input id="eTxRef" placeholder="Enter Bank Ref / UTR" /></div>
+            <div><label>Amount (₹)</label><input type="number" id="eAmt" min="1" step="0.01" required placeholder="0.00" /></div>
+            <div><label>Bill / Invoice Ref</label><input id="eRef" placeholder="Invoice / Voucher no." /></div>
+            <div class="acct-field-full"><label>Remarks (Optional)</label><input id="eRemarks" placeholder="Optional notes or payment remarks" /></div>
+          </div>
+          <button id="eSubmitBtn" class="btn acct-submit-btn acct-btn-expense" type="submit">✓ Save Expense Entry</button>
+        </form></div>
       </div>
     </div>
 
@@ -1747,70 +1863,6 @@ function viewAccountEntry() {
       </div>
     </div>
 
-    <div class="grid grid-2">
-      <div class="acct-form-card">
-        <div class="acct-card-header acct-header-receipt"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Current, Advance &amp; Old Dues with Duplicate Protection</p></div></div>
-        <div class="acct-card-body"><form onsubmit="submitReceipt(event)">
-          <div id="flatStatusBanner" class="flat-status-strip"></div>
-          <div class="acct-field-grid">
-            <div><label>Date</label><input type="date" id="rDate" value="${today}" max="${today}" required /></div>
-            <div><label>Flat No. &amp; Owner</label><select id="rFlat" onchange="onReceiptFlatChange()" required>${flatOpts}</select></div>
-            <div><label>Paid By</label><select id="rPaidBy"><option value="Owner">Flat Owner</option><option value="Tenant">Tenant</option></select></div>
-            <div><label>Payment Category</label><select id="rCat" onchange="onReceiptScenarioChange()" required>${payCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
-            <div id="rMaintTypeWrap" class="acct-field-full"><label>Payment Scenario</label>
-              <select id="rMaintType" onchange="onReceiptScenarioChange()">
-                <option value="Current Maintenance Only">1. Current Maintenance Only</option>
-                <option value="Advance Maintenance">2. Advance Maintenance (Multiple Months)</option>
-                <option value="Old Dues + Current Maintenance">3. Old Dues + Current Maintenance</option>
-                <option value="Old Dues + Current + Advance Maintenance">4. Old Dues + Current + Advance Maintenance</option>
-                <option value="Old Dues Only">5. Old Dues Only</option>
-              </select>
-            </div>
-            <div id="rCurMonthWrap" class="acct-field-full"><label>Maintenance Month</label><input type="month" id="rCurMonth" value="${curMonth}" max="${curMonth}" /></div>
-            <div id="rFromMonthWrap" class="hidden"><label>From Month</label><input type="month" id="rFromMonth" value="${curMonth}" /></div>
-            <div id="rToMonthWrap" class="hidden"><label>To Month</label><input type="month" id="rToMonth" value="${curMonth}" /></div>
-            <div id="rOldDuesAmtWrap" class="hidden"><label>Old Dues Amount (₹)</label><input type="number" id="rOldDuesAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
-            <div id="rMaintAmtWrap" class="hidden"><label>Maintenance Amount (₹)</label><input type="number" id="rMaintAmt" min="0" step="0.01" value="0" oninput="recalcReceiptTotal()" /></div>
-            <div class="acct-field-full"><label>Payment Description</label><input id="rDesc" required placeholder="e.g., Dec 2026 maintenance" /></div>
-            <div><label>Payment Mode</label><select id="rMode" onchange="updateRefPlaceholder('rMode','rTxRef')"><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash</option></select></div>
-            <div><label>Transaction / UPI / Cheque Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID" /></div>
-            <div><label>Total Amount (₹)</label><input type="number" id="rAmt" min="1" step="0.01" required placeholder="0.00" /></div>
-            <div><label>Remarks</label><input id="rRem" placeholder="Optional notes" /></div>
-          </div>
-          <button class="btn acct-submit-btn acct-btn-receipt" type="submit">✓ Save Receipt Entry</button>
-        </form></div>
-      </div>
-
-      <div class="acct-form-card">
-        <div class="acct-card-header acct-header-expense"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Pay from Society Bank or Member Cash Holding (Auto-clears linked Upcoming Expense)</p></div></div>
-        <div class="acct-card-body"><form onsubmit="submitExpense(event)">
-          <div class="acct-field-grid">
-            <div class="acct-field-full">
-              <label>Link &amp; Auto-Clear Upcoming Unpaid Expense (Optional)</label>
-              <select id="eUpcomingId" onchange="onSelectUpcomingForExpense()">
-                <option value="">-- Not linked to an upcoming expense --</option>
-                ${upUnpaidList.map(u => `<option value="${esc(u.upcomingId)}" data-title="${esc(u.title)}" data-amt="${u.amount}">${esc(u.title)} — ${esc(formatYMShort(u.month))} (₹${Number(u.amount).toLocaleString("en-IN")})</option>`).join("")}
-              </select>
-            </div>
-            <div><label>Date</label><input type="date" id="eDate" value="${today}" max="${today}" required /></div>
-            <div><label>Expense Category</label><select id="eCat" required>${expCats.length ? `<option value="">-- Select --</option>` + expCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("") : `<option value="">-- Add category below --</option>`}</select></div>
-            <div class="acct-field-full"><label>Expense Description</label><input id="eDesc" required placeholder="Describe the expense" /></div>
-            <div class="acct-field-full"><label>Vendor / Payee</label><input id="eVendor" required placeholder="e.g., JVVNL, Guard" /></div>
-            <div><label>Payment Mode (Incl. Cash Holders)</label>
-              <select id="eMode" onchange="updateRefPlaceholder('eMode','eTxRef')">
-                <option value="Bank Transfer">Bank Transfer</option><option value="UPI">UPI</option><option value="Cheque">Cheque</option><option value="DD">DD</option><option value="Cash">Cash (General)</option>
-                ${cashHolders.map(h => `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
-              </select>
-            </div>
-            <div><label>Transaction / UPI / Cheque Ref</label><input id="eTxRef" placeholder="Enter Bank Ref / UTR" /></div>
-            <div><label>Amount (₹)</label><input type="number" id="eAmt" min="1" step="0.01" required placeholder="0.00" /></div>
-            <div><label>Bill / Invoice Ref</label><input id="eRef" placeholder="Invoice no." /></div>
-          </div>
-          <button class="btn acct-submit-btn acct-btn-expense" type="submit">✓ Save Expense Entry</button>
-        </form></div>
-      </div>
-    </div>
-
     <div class="acct-form-card">
       <div class="acct-card-header acct-header-bank"><div class="acct-header-icon">🤝</div><div><h3>Bank Cash Withdrawal, Deposit &amp; Member Cash Handover</h3><p>Active cash holders appear in Transaction Type and auto-hide when balance reaches ₹0</p></div></div>
       <div class="acct-card-body">
@@ -1837,7 +1889,7 @@ function viewAccountEntry() {
     </div>
 
     <div class="grid grid-2">
-      <div class="card"><h3>⚙️ Manage Payment Categories</h3><div style="display:flex;gap:0.5rem;margin-top:0.5rem;"><input id="newPayCatInput" placeholder="New Category..." style="margin:0;" /><button class="btn btn-success" type="button" onclick="handleCategoryChange('payment','add')">+ Add</button></div><div class="cat-chip-wrap">${payCats.map(c => `<span class="cat-chip">${esc(c)} <button type="button" onclick="handleCategoryChange('payment','delete','${esc(c)}')">&times;</button></span>`).join("")}</div></div>
+      <div class="card"><h3>⚙️ Manage Payment Categories</h3><div style="display:flex;gap:0.5rem;margin-top:0.5rem;"><input id="newPayCatInput" placeholder="New Category..." style="margin:0;" /><button class="btn btn-success" type="button" onclick="handleCategoryChange('payment','add')">+ Add</button></div><div class="cat-chip-wrap">${payCatsRaw.map(c => `<span class="cat-chip">${esc(c)} <button type="button" onclick="handleCategoryChange('payment','delete','${esc(c)}')">&times;</button></span>`).join("")}</div></div>
       <div class="card"><h3>⚙️ Manage Expense Categories</h3><div style="display:flex;gap:0.5rem;margin-top:0.5rem;"><input id="newExpCatInput" placeholder="New Category..." style="margin:0;" /><button class="btn btn-danger" type="button" onclick="handleCategoryChange('expense','add')">+ Add</button></div><div class="cat-chip-wrap">${expCats.map(c => `<span class="cat-chip">${esc(c)} <button type="button" onclick="handleCategoryChange('expense','delete','${esc(c)}')">&times;</button></span>`).join("") || "<small class='muted-text'>No categories yet.</small>"}</div></div>
     </div>
 
@@ -1901,7 +1953,42 @@ function onCashBankTypeChange() {
   }
 }
 
+function onReceiptSourceChange() {
+  const isExt = ($("rSourceType")?.value || "FLAT") === "EXTERNAL";
+  $("rFlatWrap")?.classList.toggle("hidden", isExt);
+  $("rPaidByWrap")?.classList.toggle("hidden", isExt);
+  $("rExtPayerWrap")?.classList.toggle("hidden", !isExt);
+  $("rExtTypeWrap")?.classList.toggle("hidden", !isExt);
+  if ($("rFlat")) $("rFlat").required = !isExt;
+  if ($("rExtPayer")) $("rExtPayer").required = isExt;
+
+  const catEl = $("rCat");
+  const descEl = $("rDesc");
+  const banner = $("flatStatusBanner");
+
+  if (isExt) {
+    if (banner) {
+      banner.innerHTML = `<strong style="color:#1e40af;">🌐 Outside / External Fund Entry:</strong> Recorded in <b>Account-receive</b> under <b>OUTSIDE</b> — adds directly to Total Fund Received &amp; Dynamic Excel Statement without affecting any flat's maintenance dues.`;
+    }
+    if (catEl) {
+      const extOpt = [...catEl.options].find(o => /outside|external|other/i.test(o.value));
+      if (extOpt) catEl.value = extOpt.value;
+    }
+    if (descEl) descEl.placeholder = "e.g., Bank FD interest, scrap sale, event sponsorship, donation";
+    if ($("rAmt")) $("rAmt").value = "";
+  } else {
+    if (catEl) {
+      const mOpt = [...catEl.options].find(o => /maintenance/i.test(o.value));
+      if (mOpt) catEl.value = mOpt.value;
+    }
+    if (descEl) descEl.placeholder = "e.g., Dec 2026 maintenance";
+    onReceiptFlatChange();
+  }
+  onReceiptScenarioChange();
+}
+
 function onReceiptFlatChange() {
+  if (($("rSourceType")?.value || "FLAT") === "EXTERNAL") return;
   const f = $("rFlat")?.value, a = STATE.dashData?.accounts || {}, b = $("flatStatusBanner"), pb = $("rPaidBy");
   if (!f || !b) return;
   const pm = a.paidMonthsByFlat?.[f] || [], op = a.oldPendingByFlat?.[f] || 0, at = a.activeTenantByFlat?.[f] || "";
@@ -1918,14 +2005,36 @@ function onReceiptFlatChange() {
   if (oi) oi.value = op > 0 ? op : 0;
   const amtEl = $("rAmt");
   if (amtEl) amtEl.value = ri.applicableRate;
+  recalcMaintRangeAmount();
+}
+
+function recalcMaintRangeAmount() {
+  if (($("rSourceType")?.value || "FLAT") === "EXTERNAL") return;
+  const t = $("rMaintType")?.value || "";
+  if (t !== "Current + Advance Maintenance" && t !== "Advance Maintenance" && t !== "Old Dues + Current + Advance Maintenance") return;
+  const from = $("rFromMonth")?.value || "";
+  const to = $("rToMonth")?.value || "";
+  if (!from || !to || to < from) return;
+  const months = expandMonthsClient(from, to);
+  const f = $("rFlat")?.value || "";
+  const ri = STATE.dashData?.accounts?.flatRateMap?.[f] || { applicableRate: 1500 };
+  const calcAmt = Math.round(months.length * Number(ri.applicableRate || 0) * 100) / 100;
+  if (t === "Old Dues + Current + Advance Maintenance") {
+    if ($("rMaintAmt")) $("rMaintAmt").value = calcAmt;
+    recalcReceiptTotal();
+  } else if ($("rAmt") && calcAmt > 0) {
+    $("rAmt").value = calcAmt;
+  }
 }
 
 function onReceiptScenarioChange() {
-  const cat = ($("rCat")?.value || "").toLowerCase(), isM = cat.includes("maintenance") || cat === "dues";
+  const isExt = ($("rSourceType")?.value || "FLAT") === "EXTERNAL";
+  const cat = ($("rCat")?.value || "").toLowerCase();
+  const isM = !isExt && (cat.includes("maintenance") || cat === "dues");
   $("rMaintTypeWrap")?.classList.toggle("hidden", !isM);
   const t = $("rMaintType")?.value || "";
   const sS = isM && (t === "Current Maintenance Only" || t === "Old Dues + Current Maintenance");
-  const sR = isM && (t === "Advance Maintenance" || t === "Old Dues + Current + Advance Maintenance");
+  const sR = isM && (t === "Current + Advance Maintenance" || t === "Advance Maintenance" || t === "Old Dues + Current + Advance Maintenance");
   const sO = isM && (t.includes("Old Dues") || cat === "dues");
   const sMt = isM && t.includes("Old Dues") && t !== "Old Dues Only";
   $("rCurMonthWrap")?.classList.toggle("hidden", !sS);
@@ -1933,7 +2042,29 @@ function onReceiptScenarioChange() {
   $("rToMonthWrap")?.classList.toggle("hidden", !sR);
   $("rOldDuesAmtWrap")?.classList.toggle("hidden", !sO);
   $("rMaintAmtWrap")?.classList.toggle("hidden", !sMt);
+
+  if (t === "Current + Advance Maintenance") {
+    const curYM = new Date().toISOString().slice(0, 7);
+    if ($("rFromMonth")) $("rFromMonth").value = curYM;
+    const toEl = $("rToMonth");
+    if (toEl && (!toEl.value || toEl.value <= curYM)) {
+      const nd = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+      toEl.value = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, "0")}`;
+    }
+    recalcMaintRangeAmount();
+  } else if (sR) {
+    recalcMaintRangeAmount();
+  }
   if (sO || sMt) recalcReceiptTotal();
+}
+
+function onExpensePayTypeChange() {
+  const isAdv = ($("ePayType")?.value || "Regular") === "Advance Payment";
+  $("eAdvanceBox")?.classList.toggle("hidden", !isAdv);
+  const btn = $("eSubmitBtn");
+  if (btn && !btn.disabled) {
+    btn.textContent = isAdv ? "✓ Save Advance Payment Entry" : "✓ Save Expense Entry";
+  }
 }
 
 function recalcReceiptTotal() {
@@ -2722,38 +2853,50 @@ function viewExpensesReport() {
       <div class="flex-between" style="margin-bottom:0.85rem;"><h3>📑 Expenses Query &amp; Report</h3><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div>
       <div class="report-filter-bar">
         <div><label>Search</label><input id="eqSearch" placeholder="Vendor, Description..." oninput="renderExpensesTable()" style="margin:0;" /></div>
+        <div><label>Payment Type</label><select id="eqPayType" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option><option value="Regular">Regular Payment</option><option value="Advance Payment">⏩ Advance Payment</option></select></div>
         <div><label>Category</label><select id="eqCat" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option>${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
         <div><label>Mode</label><select id="eqMode" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option>DD</option><option>Cash</option></select></div>
         <div><label>From</label><input type="date" id="eqFrom" onchange="renderExpensesTable()" style="margin:0;" /></div>
         <div><label>To</label><input type="date" id="eqTo" onchange="renderExpensesTable()" style="margin:0;" /></div>
       </div>
       <div id="eqKpis" class="report-kpi-row"></div>
-      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th></tr></thead><tbody id="eqTbody"></tbody></table></div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th></tr></thead><tbody id="eqTbody"></tbody></table></div>
     </div>`;
 }
 
 function getFilteredExpenses() {
   const rows = STATE.dashData.accounts?.expenses || [], q = ($("eqSearch")?.value || "").toLowerCase().trim();
+  const pType = $("eqPayType")?.value || "";
   const cat = $("eqCat")?.value || "", mode = $("eqMode")?.value || "", from = $("eqFrom")?.value || "", to = $("eqTo")?.value || "";
   return rows.filter(r => {
     const d = String(r.Date || "").slice(0, 10);
-    return (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").startsWith(mode)) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
+    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
+    const rowType = isAdv ? "Advance Payment" : "Regular";
+    return (!pType || rowType === pType) && (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").startsWith(mode)) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
   }).reverse();
 }
 
 function renderExpensesTable() {
-  const list = getFilteredExpenses(), tot = list.reduce((s, r) => s + Number(r.Amount || 0), 0);
-  $("eqKpis").innerHTML = `<div class="stat-box"><h4>Expenses</h4><p>${list.length}</p></div><div class="stat-box"><h4>Total Expenses</h4><p style="color:#dc2626;">₹${tot.toLocaleString("en-IN")}</p></div>`;
-  $("eqTbody").innerHTML = list.length ? list.map(r => `
+  const list = getFilteredExpenses();
+  const tot = list.reduce((s, r) => s + Number(r.Amount || 0), 0);
+  const advTot = list
+    .filter(r => String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT"))
+    .reduce((s, r) => s + Number(r.Amount || 0), 0);
+  $("eqKpis").innerHTML = `<div class="stat-box"><h4>Expenses</h4><p>${list.length}</p></div><div class="stat-box"><h4>Total Expenses</h4><p style="color:#dc2626;">₹${tot.toLocaleString("en-IN")}</p></div><div class="stat-box"><h4>Advance Payments</h4><p style="color:#b45309;">₹${advTot.toLocaleString("en-IN")}</p></div>`;
+  $("eqTbody").innerHTML = list.length ? list.map(r => {
+    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
+    const advTag = isAdv ? `<br><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:3px;">⏩ Advance${r["Advance For"] ? " (" + esc(formatYMShort(r["Advance For"])) + ")" : ""}</span>` : "";
+    return `
     <tr>
       <td>${esc(String(r.Date || "").slice(0, 10))}</td>
-      <td><span class="badge">${esc(r.Category)}</span></td>
-      <td>${esc(r["Expense Description"] || r.Remarks || "—")}</td>
+      <td><span class="badge">${esc(r.Category)}</span>${advTag}</td>
+      <td>${esc(r["Expense Description"] || r.Remarks || "—")}${r.Remarks && r["Expense Description"] ? `<br><small class="muted-text">${esc(r.Remarks)}</small>` : ""}</td>
       <td>${esc(r["Vendor / Payee"])}</td>
       <td>${esc(r["Payment Mode"])}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td>${esc(r["Bill Ref"] || "—")}</td>
       <td style="font-weight:700;color:#dc2626;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
-    </tr>`).join("") : "<tr><td colspan='7'>No matching expenses.</td></tr>";
+    </tr>`;
+  }).join("") : "<tr><td colspan='7'>No matching expenses.</td></tr>";
 }
 
 function mapCleanReceiptRow(r) {
@@ -2781,6 +2924,8 @@ function mapCleanExpenseRow(r) {
   return {
     "Expense ID": sanitizeExcelCell(r["Expense ID"] || ""),
     "Date": sanitizeExcelCell(String(r.Date || "").slice(0, 10)),
+    "Payment Type": sanitizeExcelCell(r["Payment Type"] || (String(r.Remarks || "").includes("[ADVANCE PAYMENT") ? "Advance Payment" : "Regular")),
+    "Advance For": sanitizeExcelCell(r["Advance For"] || ""),
     "Category": sanitizeExcelCell(r.Category || ""),
     "Expense Description": sanitizeExcelCell(r["Expense Description"] || ""),
     "Vendor / Payee": sanitizeExcelCell(r["Vendor / Payee"] || ""),
@@ -3287,24 +3432,45 @@ async function submitReceipt(e) {
   if (btn?.disabled) return;
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
-    const sel = $("rFlat"), own = sel.options[sel.selectedIndex]?.dataset.owner || "", cat = $("rCat").value;
-    const isM = cat.toLowerCase().includes("maintenance") || cat.toLowerCase() === "dues";
-    const mt = isM ? $("rMaintType").value : cat;
-    const od = isM && (mt.includes("Old Dues") || cat.toLowerCase() === "dues") ? Number($("rOldDuesAmt")?.value || 0) : 0;
+    const sourceType = $("rSourceType")?.value || "FLAT";
+    const isExt = sourceType === "EXTERNAL";
+    const sel = $("rFlat");
+    const cat = $("rCat").value;
     const tot = Number($("rAmt").value || 0);
+
+    let flatNo = "", ownerName = "", paidBy = "", mt = "", od = 0, maintAmount = 0;
+    if (isExt) {
+      flatNo = "OUTSIDE";
+      ownerName = ($("rExtPayer")?.value || "").trim();
+      if (!ownerName) { alert("Please enter External Payer / Organization Name."); return; }
+      paidBy = "External: " + ($("rExtType")?.value || "Outside Source");
+      mt = "Outside / External Fund";
+      od = 0;
+      maintAmount = 0;
+    } else {
+      flatNo = sel.value;
+      ownerName = sel.options[sel.selectedIndex]?.dataset.owner || "";
+      paidBy = $("rPaidBy").value;
+      const isM = cat.toLowerCase().includes("maintenance") || cat.toLowerCase() === "dues";
+      mt = isM ? $("rMaintType").value : cat;
+      od = isM && (mt.includes("Old Dues") || cat.toLowerCase() === "dues") ? Number($("rOldDuesAmt")?.value || 0) : 0;
+      maintAmount = mt === "Old Dues Only" ? 0 : Math.max(0, tot - od);
+    }
+
     const res = await apiCall({
       action: "addReceipt",
+      sourceType,
       date: $("rDate").value,
-      flatNo: sel.value,
-      ownerName: own,
-      paidBy: $("rPaidBy").value,
+      flatNo,
+      ownerName,
+      paidBy,
       category: cat,
       maintenanceType: mt,
-      currentMonth: $("rCurMonth")?.value || "",
-      fromMonth: $("rFromMonth")?.value || "",
-      toMonth: $("rToMonth")?.value || "",
+      currentMonth: isExt ? "" : ($("rCurMonth")?.value || ""),
+      fromMonth: isExt ? "" : ($("rFromMonth")?.value || ""),
+      toMonth: isExt ? "" : ($("rToMonth")?.value || ""),
       oldDuesAmount: od,
-      maintAmount: mt === "Old Dues Only" ? 0 : Math.max(0, tot - od),
+      maintAmount,
       description: $("rDesc").value.trim(),
       mode: $("rMode").value,
       transactionRef: $("rTxRef").value.trim(),
@@ -3320,23 +3486,33 @@ async function submitExpense(e) {
   e.preventDefault();
   const btn = e.target.querySelector("button[type='submit']");
   if (btn?.disabled) return;
+  const paymentType = $("ePayType")?.value || "Regular";
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
     const res = await apiCall({
       action: "addExpense",
       date: $("eDate").value,
       category: $("eCat").value,
+      paymentType,
+      advanceForMonth: paymentType === "Advance Payment" ? ($("eAdvForMonth")?.value || "") : "",
+      advanceNote: paymentType === "Advance Payment" ? ($("eAdvNote")?.value || "").trim() : "",
       description: $("eDesc").value.trim(),
       vendor: $("eVendor").value,
       mode: $("eMode").value,
       transactionRef: $("eTxRef").value.trim(),
       amount: $("eAmt").value,
       billRef: $("eRef").value,
+      remarks: ($("eRemarks")?.value || "").trim(),
       upcomingId: $("eUpcomingId")?.value || ""
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
-  } finally { if (btn) { btn.disabled = false; btn.textContent = "✓ Save Expense Entry"; } }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = paymentType === "Advance Payment" ? "✓ Save Advance Payment Entry" : "✓ Save Expense Entry";
+    }
+  }
 }
 
 function onSelectUpcomingForExpense() {
@@ -4888,8 +5064,18 @@ function getLastSeenNotifKey() {
   return "gvh_last_seen_notif_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 }
 
+function getVisibleNotifications() {
+  const raw = STATE.dashData?.myNotifications || [];
+  const isRes = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
+  if (!isRes) return raw;
+  const mp = STATE.dashData?.accounts?.myPendency;
+  const hasDue = Boolean(mp && mp.hasPendency && Number(mp.flatPendingTotal || 0) > 0);
+  if (hasDue) return raw;
+  return raw.filter(n => String(n.type || "").trim().toUpperCase() !== "PENDENCY");
+}
+
 function updateNotifBellUI(flashIfNew = false) {
-  const list = STATE.dashData?.myNotifications || [];
+  const list = getVisibleNotifications();
   const lastSeen = localStorage.getItem(getLastSeenNotifKey()) || "";
   const unread = lastSeen ? list.filter(n => n.createdAt > lastSeen) : list.slice(0, 5);
 
@@ -4930,7 +5116,7 @@ function showLiveFlashToast(title, body) {
 }
 
 function openNotifDrawer() {
-  const list = STATE.dashData?.myNotifications || [];
+  const list = getVisibleNotifications();
   const pm = STATE.dashData?.pushMeta || {};
   $("notifModalSub").textContent = `${list.length} Recent Alert(s) • Push Service: ${pm.fcmConfigured ? "FCM Live (" + (pm.activeDevices || 0) + " devices)" : "In-App Active"}`;
 
