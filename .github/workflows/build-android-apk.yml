@@ -1,0 +1,60 @@
+name: Build GVH Society Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify google-services.json Exists
+        run: |
+          if [ ! -f "android-app/app/google-services.json" ]; then
+            echo "::error::Missing android-app/app/google-services.json! Download it from Firebase Console (gvh-society -> Project Settings -> Add Android App -> package: com.gvhrws.societyportal) and upload it into android-app/app/."
+            exit 1
+          fi
+
+      - name: Set Up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set Up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Signed GVH-Society.apk
+        working-directory: android-app
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare GVH-Society.apk Output
+        run: |
+          cp android-app/app/build/outputs/apk/release/app-release.apk GVH-Society.apk
+          ls -lh GVH-Society.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GVH-Society-APK
+          path: GVH-Society.apk
+
+      - name: Publish GVH-Society.apk to Latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-android
+          name: "GVH Society Android App (Locked-Screen Gate Ringing)"
+          body: "Lightweight Android app (~5 MB) for Golden Valley Heights Society Portal with full locked-screen Gate Visitor ringing & direct Approve/Reject."
+          files: GVH-Society.apk
+          make_latest: true
