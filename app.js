@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxFxmwdZesqNT3PNDTRuL-JrxBsi5ygw9sy3Zr9NEr2NRN8-MOdlRtDa8KHfByvrI3Y/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwaIhMkbLvtYPlyhUOQopNo7gtHldNhHAV5yVdLZA4nTNIUJsSvPslAEXnlOGODwg2x/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1547,8 +1547,7 @@ function viewAccounts() {
     </tr>`).join("");
 
   const expRows = (a.expenses || []).slice(-30).reverse().map(r => {
-    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
-    const advTag = isAdv ? `<br><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:3px;">⏩ Advance${r["Advance For"] ? " (" + esc(formatYMShort(r["Advance For"])) + ")" : ""}</span>` : "";
+    const advTag = renderAdvanceBadgeHtml(r);
     return `
     <tr>
       <td>${esc(String(r.Date || "").slice(0, 10))}</td>
@@ -1783,7 +1782,38 @@ function viewAccountEntry() {
       </div>
     </div>
 
-    <div class="acct-form-card">
+    ${(() => {
+      const openAdvs = (a.expenses || []).filter(r => isAdvanceExpenseRow(r) && getAdvanceStatusOfRow(r) === "Open").reverse();
+      const openTot = openAdvs.reduce((s, r) => s + Number(r.Amount || 0), 0);
+      const rows = openAdvs.map(r => `
+        <tr>
+          <td>${esc(String(r.Date || "").slice(0, 10))}</td>
+          <td><span class="badge">${esc(r.Category)}</span>${r["Advance For"] ? `<br><small class="muted-text">For: ${esc(formatYMShort(r["Advance For"]))}</small>` : ""}</td>
+          <td><b>${esc(r["Vendor / Payee"] || "—")}</b><br><small class="muted-text">${esc(r["Expense Description"] || "—")}</small></td>
+          <td>${esc(r["Payment Mode"])}</td>
+          <td style="font-weight:700;color:#b45309;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-success" style="padding:0.3rem 0.65rem;font-size:0.78rem;" onclick="openSettleAdvanceModal('${esc(r["Expense ID"] || "")}')">✓ Mark Settled / Adjusted</button>
+          </td>
+        </tr>`).join("");
+      return `
+      <div class="acct-form-card">
+        <div class="acct-card-header" style="background:linear-gradient(135deg,#b45309 0%,#d97706 100%);color:#fff;">
+          <div class="acct-header-icon">⏩</div>
+          <div style="flex:1;">
+            <h3>Open Society Advance Payments — Pending Final Bill / Adjustment (${openAdvs.length})</h3>
+            <p>Total Open Advances: <b>₹${openTot.toLocaleString("en-IN")}</b> • Click <b>Mark Settled / Adjusted</b> once the final vendor bill arrives (optionally record any extra balance paid).</p>
+          </div>
+        </div>
+        <div class="acct-card-body">
+          ${openAdvs.length
+            ? `<div class="dash-scroll-table"><table><thead><tr><th>Advance Date</th><th>Category &amp; For</th><th>Vendor &amp; Description</th><th>Mode</th><th>Advance Paid</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`
+            : `<p class="muted-text" style="margin:0;">✓ No open society advance payments pending settlement.</p>`}
+        </div>
+      </div>`;
+    })()}
+
+        <div class="acct-form-card">
       <div class="acct-card-header acct-header-old">
         <div class="acct-header-icon">📅</div>
         <div>
@@ -2846,21 +2876,57 @@ function renderReceiptsTable() {
     </tr>`).join("") : "<tr><td colspan='9'>No matching receipts.</td></tr>";
 }
 
+function isAdvanceExpenseRow(r) {
+  if (!r) return false;
+  return String(r["Payment Type"] || "").toLowerCase().includes("advance")
+    || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
+}
+
+function getAdvanceStatusOfRow(r) {
+  if (!isAdvanceExpenseRow(r)) return "";
+  const st = String(r["Advance Status"] || "").trim();
+  if (st) return st;
+  const rem = String(r.Remarks || "").toUpperCase();
+  if (rem.includes("[SETTLED")) return "Settled";
+  if (rem.includes("[ADJUSTED")) return "Adjusted";
+  return "Open";
+}
+
+function renderAdvanceBadgeHtml(r) {
+  if (!isAdvanceExpenseRow(r)) return "";
+  const st = getAdvanceStatusOfRow(r);
+  const forTxt = r["Advance For"] ? ` • ${formatYMShort(r["Advance For"])}` : "";
+  if (st === "Settled" || st === "Adjusted") {
+    return `<br><span class="badge" style="background:#dcfce7;color:#166534;margin-top:3px;">✓ Advance ${esc(st)}${esc(forTxt)}</span>`;
+  }
+  return `<br><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:3px;">⏩ Advance — Open${esc(forTxt)}</span>`;
+}
+
 function viewExpensesReport() {
   const cats = STATE.dashData.accounts?.expenseCategories || [];
+  const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
   return `
     <div class="card">
       <div class="flex-between" style="margin-bottom:0.85rem;"><h3>📑 Expenses Query &amp; Report</h3><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div>
       <div class="report-filter-bar">
-        <div><label>Search</label><input id="eqSearch" placeholder="Vendor, Description..." oninput="renderExpensesTable()" style="margin:0;" /></div>
-        <div><label>Payment Type</label><select id="eqPayType" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option><option value="Regular">Regular Payment</option><option value="Advance Payment">⏩ Advance Payment</option></select></div>
+        <div><label>Search</label><input id="eqSearch" placeholder="Vendor, Description, Bill..." oninput="renderExpensesTable()" style="margin:0;" /></div>
+        <div>
+          <label>Payment Type</label>
+          <select id="eqPayType" onchange="renderExpensesTable()" style="margin:0;">
+            <option value="">All Expenses</option>
+            <option value="Regular">Regular Payment</option>
+            <option value="Advance Payment">⏩ Advance Payment (All)</option>
+            <option value="Advance Open">⏳ Open Advances Only</option>
+            <option value="Advance Settled">✅ Settled / Adjusted Advances</option>
+          </select>
+        </div>
         <div><label>Category</label><select id="eqCat" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option>${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
         <div><label>Mode</label><select id="eqMode" onchange="renderExpensesTable()" style="margin:0;"><option value="">All</option><option>Bank Transfer</option><option>UPI</option><option>Cheque</option><option>DD</option><option>Cash</option></select></div>
         <div><label>From</label><input type="date" id="eqFrom" onchange="renderExpensesTable()" style="margin:0;" /></div>
         <div><label>To</label><input type="date" id="eqTo" onchange="renderExpensesTable()" style="margin:0;" /></div>
       </div>
       <div id="eqKpis" class="report-kpi-row"></div>
-      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th></tr></thead><tbody id="eqTbody"></tbody></table></div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th>${canSettle ? "<th>Settlement</th>" : ""}</tr></thead><tbody id="eqTbody"></tbody></table></div>
     </div>`;
 }
 
@@ -2870,22 +2936,52 @@ function getFilteredExpenses() {
   const cat = $("eqCat")?.value || "", mode = $("eqMode")?.value || "", from = $("eqFrom")?.value || "", to = $("eqTo")?.value || "";
   return rows.filter(r => {
     const d = String(r.Date || "").slice(0, 10);
-    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
-    const rowType = isAdv ? "Advance Payment" : "Regular";
-    return (!pType || rowType === pType) && (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").startsWith(mode)) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
+    const isAdv = isAdvanceExpenseRow(r);
+    const advSt = getAdvanceStatusOfRow(r);
+    let typeOk = true;
+    if (pType === "Regular") typeOk = !isAdv;
+    else if (pType === "Advance Payment") typeOk = isAdv;
+    else if (pType === "Advance Open") typeOk = isAdv && advSt === "Open";
+    else if (pType === "Advance Settled") typeOk = isAdv && (advSt === "Settled" || advSt === "Adjusted");
+    return typeOk && (!from || d >= from) && (!to || d <= to) && (!cat || String(r.Category || "") === cat) && (!mode || String(r["Payment Mode"] || "").startsWith(mode)) && (!q || Object.values(r).join(" ").toLowerCase().includes(q));
   }).reverse();
 }
 
 function renderExpensesTable() {
   const list = getFilteredExpenses();
+  const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
   const tot = list.reduce((s, r) => s + Number(r.Amount || 0), 0);
-  const advTot = list
-    .filter(r => String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT"))
+  const openAdvTot = list
+    .filter(r => isAdvanceExpenseRow(r) && getAdvanceStatusOfRow(r) === "Open")
     .reduce((s, r) => s + Number(r.Amount || 0), 0);
-  $("eqKpis").innerHTML = `<div class="stat-box"><h4>Expenses</h4><p>${list.length}</p></div><div class="stat-box"><h4>Total Expenses</h4><p style="color:#dc2626;">₹${tot.toLocaleString("en-IN")}</p></div><div class="stat-box"><h4>Advance Payments</h4><p style="color:#b45309;">₹${advTot.toLocaleString("en-IN")}</p></div>`;
+  const settledAdvTot = list
+    .filter(r => isAdvanceExpenseRow(r) && getAdvanceStatusOfRow(r) !== "Open")
+    .reduce((s, r) => s + Number(r.Amount || 0), 0);
+
+  $("eqKpis").innerHTML = `
+    <div class="stat-box"><h4>Expenses</h4><p>${list.length}</p></div>
+    <div class="stat-box"><h4>Total Expenses</h4><p style="color:#dc2626;">₹${tot.toLocaleString("en-IN")}</p></div>
+    <div class="stat-box"><h4>Open Advances</h4><p style="color:#b45309;">₹${openAdvTot.toLocaleString("en-IN")}</p></div>
+    <div class="stat-box"><h4>Settled / Adjusted</h4><p style="color:#16a34a;">₹${settledAdvTot.toLocaleString("en-IN")}</p></div>`;
+
   $("eqTbody").innerHTML = list.length ? list.map(r => {
-    const isAdv = String(r["Payment Type"] || "").toLowerCase().includes("advance") || String(r.Remarks || "").includes("[ADVANCE PAYMENT");
-    const advTag = isAdv ? `<br><span class="badge" style="background:#fef3c7;color:#92400e;margin-top:3px;">⏩ Advance${r["Advance For"] ? " (" + esc(formatYMShort(r["Advance For"])) + ")" : ""}</span>` : "";
+    const isAdv = isAdvanceExpenseRow(r);
+    const advSt = getAdvanceStatusOfRow(r);
+    const advTag = renderAdvanceBadgeHtml(r);
+    const finalBill = r["Final Bill Ref"] || "";
+    const billDisp = [r["Bill Ref"], finalBill && finalBill !== r["Bill Ref"] ? `Final: ${finalBill}` : ""].filter(Boolean).join("<br>") || "—";
+    let settleCol = "";
+    if (canSettle) {
+      if (isAdv && advSt === "Open") {
+        settleCol = `<td style="white-space:nowrap;"><button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="openSettleAdvanceModal('${esc(r["Expense ID"] || "")}')">✓ Settle / Adjust</button></td>`;
+      } else if (isAdv) {
+        const sd = String(r["Settled Date"] || "").slice(0, 10);
+        const sb = String(r["Settled By"] || "").trim();
+        settleCol = `<td><span class="badge" style="background:#dcfce7;color:#166534;">✓ ${esc(advSt)}</span>${sd || sb ? `<br><small class="muted-text">${esc(sd)}${sb ? " • " + esc(sb) : ""}</small>` : ""}</td>`;
+      } else {
+        settleCol = `<td><small class="muted-text">—</small></td>`;
+      }
+    }
     return `
     <tr>
       <td>${esc(String(r.Date || "").slice(0, 10))}</td>
@@ -2893,10 +2989,100 @@ function renderExpensesTable() {
       <td>${esc(r["Expense Description"] || r.Remarks || "—")}${r.Remarks && r["Expense Description"] ? `<br><small class="muted-text">${esc(r.Remarks)}</small>` : ""}</td>
       <td>${esc(r["Vendor / Payee"])}</td>
       <td>${esc(r["Payment Mode"])}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
-      <td>${esc(r["Bill Ref"] || "—")}</td>
+      <td>${billDisp}</td>
       <td style="font-weight:700;color:#dc2626;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
+      ${settleCol}
     </tr>`;
-  }).join("") : "<tr><td colspan='7'>No matching expenses.</td></tr>";
+  }).join("") : `<tr><td colspan='${canSettle ? 8 : 7}'>No matching expenses.</td></tr>`;
+}
+
+function openSettleAdvanceModal(expenseId) {
+  const exp = (STATE.dashData?.accounts?.expenses || []).find(r => String(r["Expense ID"] || "").trim() === String(expenseId || "").trim());
+  if (!exp) return alert("Advance expense record not found.");
+
+  const today = new Date().toISOString().slice(0, 10);
+  const cashHolders = (STATE.dashData?.accounts?.cashHoldings || []).filter(h => h.amount > 0);
+  const advAmt = Number(exp.Amount || 0);
+
+  $("saExpenseId").value = expenseId;
+  $("saExpenseId").dataset.advAmt = String(advAmt);
+  $("saModalSub").textContent = `${exp["Vendor / Payee"] || "Vendor"} • Advance ₹${advAmt.toLocaleString("en-IN")}`;
+  $("saSummaryBox").innerHTML = `
+    <strong>Advance Entry (${esc(expenseId)}):</strong> Paid <b>₹${advAmt.toLocaleString("en-IN")}</b> on <b>${esc(String(exp.Date || "").slice(0, 10))}</b> to <b>${esc(exp["Vendor / Payee"] || "—")}</b> (${esc(exp.Category || "")})
+    ${exp["Advance For"] ? `<br><strong>Advance For:</strong> ${esc(formatYMShort(exp["Advance For"]))}` : ""}
+    ${exp["Expense Description"] ? `<br><strong>Description:</strong> ${esc(exp["Expense Description"])}` : ""}`;
+
+  $("saStatus").value = "Settled";
+  $("saDate").value = today;
+  $("saDate").max = today;
+  $("saFinalBillRef").value = exp["Bill Ref"] || "";
+  $("saBalanceAmt").value = "0";
+  $("saBalanceTxRef").value = "";
+  $("saNote").value = "";
+
+  const modeSel = $("saBalanceMode");
+  if (modeSel) {
+    modeSel.innerHTML = `
+      <option value="Bank Transfer">Bank Transfer</option>
+      <option value="UPI">UPI</option>
+      <option value="Cheque">Cheque</option>
+      <option value="DD">DD</option>
+      <option value="Cash">Cash (General)</option>
+      ${cashHolders.map(h => `<option value="Cash - ${esc(h.name)}">💵 Cash Held by: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}`;
+  }
+  onSettleBalanceChange();
+  $("settleAdvanceModal")?.classList.remove("hidden");
+}
+
+function closeSettleAdvanceModal() {
+  $("settleAdvanceModal")?.classList.add("hidden");
+}
+
+function onSettleBalanceChange() {
+  const bal = Math.max(0, Number($("saBalanceAmt")?.value || 0));
+  const advAmt = Number($("saExpenseId")?.dataset.advAmt || 0);
+  $("saBalancePayWrap")?.classList.toggle("hidden", bal <= 0);
+  if ($("saTotalHint")) {
+    $("saTotalHint").textContent = bal > 0
+      ? `Total Final Bill = Advance ₹${advAmt.toLocaleString("en-IN")} + Balance ₹${bal.toLocaleString("en-IN")} = ₹${(advAmt + bal).toLocaleString("en-IN")}`
+      : "";
+  }
+}
+
+async function submitSettleAdvance(e) {
+  e.preventDefault();
+  const btn = $("saSubmitBtn");
+  if (btn?.disabled) return;
+  const expenseId = ($("saExpenseId")?.value || "").trim();
+  const settlementStatus = $("saStatus")?.value || "Settled";
+  const settledDate = $("saDate")?.value || "";
+  const finalBillRef = ($("saFinalBillRef")?.value || "").trim();
+  const balanceAmount = Math.max(0, Number($("saBalanceAmt")?.value || 0));
+  const balanceMode = $("saBalanceMode")?.value || "Bank Transfer";
+  const balanceTxRef = ($("saBalanceTxRef")?.value || "").trim();
+  const settlementNote = ($("saNote")?.value || "").trim();
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Updating..."; }
+  try {
+    const res = await apiCall({
+      action: "settleAdvanceExpense",
+      expenseId,
+      settlementStatus,
+      settledDate,
+      finalBillRef,
+      balanceAmount,
+      balanceMode,
+      balanceTxRef,
+      settlementNote
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeSettleAdvanceModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Confirm Settlement"; }
+  }
 }
 
 function mapCleanReceiptRow(r) {
@@ -2924,8 +3110,12 @@ function mapCleanExpenseRow(r) {
   return {
     "Expense ID": sanitizeExcelCell(r["Expense ID"] || ""),
     "Date": sanitizeExcelCell(String(r.Date || "").slice(0, 10)),
-    "Payment Type": sanitizeExcelCell(r["Payment Type"] || (String(r.Remarks || "").includes("[ADVANCE PAYMENT") ? "Advance Payment" : "Regular")),
+    "Payment Type": sanitizeExcelCell(isAdvanceExpenseRow(r) ? "Advance Payment" : "Regular"),
     "Advance For": sanitizeExcelCell(r["Advance For"] || ""),
+    "Advance Status": sanitizeExcelCell(getAdvanceStatusOfRow(r)),
+    "Final Bill Ref": sanitizeExcelCell(r["Final Bill Ref"] || ""),
+    "Settled Date": sanitizeExcelCell(String(r["Settled Date"] || "").slice(0, 10)),
+    "Settled By": sanitizeExcelCell(r["Settled By"] || ""),
     "Category": sanitizeExcelCell(r.Category || ""),
     "Expense Description": sanitizeExcelCell(r["Expense Description"] || ""),
     "Vendor / Payee": sanitizeExcelCell(r["Vendor / Payee"] || ""),
@@ -6948,6 +7138,7 @@ window.handleGvhBackPress = function() {
     return true;
   }
   const openModals = [
+    ["settleAdvanceModal", closeSettleAdvanceModal],
     ["noticeSeenModal", closeNoticeSeenModal],
     ["kysmModal", closeKysmModal],
     ["notifModal", closeNotifDrawer],
