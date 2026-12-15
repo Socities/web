@@ -53,8 +53,8 @@ jobs:
       - name: Publish GVH-Society.apk to Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0-android
-          name: "Dixit Society App v1.4.0 (by Dixit Softwares - Kapil Dixit)"
-          body: "Dixit Society App v1.4.0 — Rules Handbook Kit (PDF + Auto Summary + Native Audio Listen), End-to-End Encrypted Chat & WebRTC Voice Call (No SIM), Admin Call/Chat Access Control, Instant Pendency Alerts, and Always-Fresh Cache Sync."
+          tag_name: v1.6.0-android
+          name: "Dixit Society App v1.6.0 (by Dixit Softwares - Kapil Dixit)"
+          body: "Dixit Society App v1.6.0 — Complete 5-Screen Call & Video Suite (Melody Ringtone, Native Ear Speaker <-> Loud Speaker Toggle, Full-Bleed HD Video, Group Video Calls & Audio Conferences up to 6 Members, Multi-Device E2EE Key Vault, and Mobile Full-Screen Chat)."
           files: GVH-Society.apk
           make_latest: true
