@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyofmkrInwzNstTyJwC79fBl9-2wW-8PhIM6pu35aktOs6YZWS-xJCzBeWqx72Hymv-/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxr6F_shbVT5f7PEjjptQViVC8FKVsKc8nyS6QvZHlQxW8R-DM4VY84ak0AmGqygJwD/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -875,7 +875,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v102_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v103_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1038,7 +1038,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1088,8 +1088,8 @@ function buildTabs() {
   if (u.role === "Securities") {
     const pendingVis = (STATE.dashData?.visitorRequests || []).filter(v => v.status === "Pending").length;
     const expectedGuests = (STATE.dashData?.preapprovedGuests || []).filter(g => g.status === "Expected").length;
-    const secAcc = STATE.dashData?.myCommAccess !== undefined ? STATE.dashData.myCommAccess : { canChat: false, canCall: true, pendingBackend: true };
-    const secCommLabel = secAcc.canChat && secAcc.canCall ? "🔐 Secure Call & Chat" : (secAcc.canCall ? "📞 Secure Voice Call" : "💬 Secure Chat");
+    const secAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+    const secCommLabel = secAcc.canChat && secAcc.canCall ? "💬 Call & Chat" : (secAcc.canCall ? "📞 Secure Calls" : "💬 Secure Chat");
     const secTabs = [
       { id: "secEntry", label: "🚧 Unknown Visitor Entry" },
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
@@ -1132,9 +1132,9 @@ function buildTabs() {
     const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
-  const myComm = STATE.dashData?.myCommAccess !== undefined ? STATE.dashData.myCommAccess : { canChat: true, canCall: true, mode: "BOTH", pendingBackend: true };
+  const myComm = STATE.dashData?.myCommAccess || (u.role === "Admin" ? { canChat: true, canCall: true, mode: "BOTH" } : { canChat: false, canCall: false, mode: "NONE" });
   if (myComm.canChat || myComm.canCall) {
-    const cLabel = myComm.canChat && myComm.canCall ? "🔐 Secure Call & Chat" : (myComm.canCall ? "📞 Secure Voice Call" : "💬 Secure Chat");
+    const cLabel = myComm.canChat && myComm.canCall ? "💬 Call & Chat" : (myComm.canCall ? "📞 Secure Calls" : "💬 Secure Chat");
     tabs.push({ id: "secureComm", label: cLabel });
   }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
@@ -1145,6 +1145,7 @@ function buildTabs() {
     tabs.push({ id: "tenants", label: `Tenant & Police Verification${oc ? ` (${oc})` : ""}` });
   }
   if (u.role === "Admin") {
+    tabs.push({ id: "commAccessAdmin", label: "🔐 Call & Chat Access" });
     tabs.push({ id: "committeePositions", label: "🏛️ Committee Positions" });
     tabs.push({ id: "adminCms", label: "Admin CMS & Styling" });
     tabs.push({ id: "adminApprovals", label: `Approvals (${(STATE.dashData?.pendingSignups || []).length})` });
@@ -1185,6 +1186,7 @@ function renderActiveTab() {
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
+    case "commAccessAdmin": el.innerHTML = viewCommAccessAdmin(); renderCommUserOverridesTable(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
@@ -3202,62 +3204,16 @@ function viewAdminCms() {
       </div>
     </div>
 
-    <div class="card" style="border-left:5px solid #2563eb;">
-      ${(() => {
-        const cp = STATE.dashData?.commPermissions || {
-          enabled: true,
-          roles: { Admin: "BOTH", Head: "BOTH", Account: "BOTH", Committee: "BOTH", Member: "BOTH", Tenant: "BOTH", Securities: "CALL_ONLY" },
-          turnUrl: "", turnUsername: "", turnCredential: ""
-        };
-        const rMap = cp.roles || {};
-        const roleMeta = [
-          ["Admin", "👑 Admin / Master Admin"],
-          ["Head", "🏛️ Society Head (President)"],
-          ["Account", "💰 Accounts / Treasurer"],
-          ["Committee", "👥 Committee Members"],
-          ["Member", "🔑 Flat Owners (Members)"],
-          ["Tenant", "🏠 Active Tenants"],
-          ["Securities", "🛡️ Securities (Gate Staff)"]
-        ];
-        const modeOpts = cur => [
-          ["BOTH", "✅ Call & Chat (Both)"],
-          ["CHAT_ONLY", "💬 Chat Only (Single)"],
-          ["CALL_ONLY", "📞 Call Only (Single)"],
-          ["NONE", "⛔ Disabled (Neither)"]
-        ].map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("");
-
-        return `
-          <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.85rem;">
-            <div>
-              <h3 style="margin:0;color:#1e3a8a;">🔐 Secure Call &amp; Chat — Portal Access Control</h3>
-              <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
-                Assign which portals can use <b>Encrypted Chat (AES-256-GCM + ECDH)</b> and <b>In-App Voice Call (WebRTC DTLS-SRTP — No SIM / No Phone Number)</b>: Single (Call Only or Chat Only), Both, or Disabled.
-              </p>
-            </div>
-            <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.85rem;margin:0;cursor:pointer;background:#eff6ff;padding:0.4rem 0.75rem;border-radius:999px;border:1.5px solid #93c5fd;">
-              <input id="cpMasterEnabled" type="checkbox" ${cp.enabled ? "checked" : ""} style="width:17px;height:17px;margin:0;" />
-              <span>Enable Communication Module</span>
-            </label>
-          </div>
-          <form onsubmit="submitCommPermissions(event)">
-            <div class="grid grid-3" style="gap:0.75rem;">
-              ${roleMeta.map(([rk, label]) => `
-                <div>
-                  <label for="cpRole_${rk}">${label}</label>
-                  <select id="cpRole_${rk}">${modeOpts(rMap[rk] || "BOTH")}</select>
-                </div>`).join("")}
-            </div>
-            <details style="margin-top:0.85rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
-              <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#334155;">⚙️ Optional Custom TURN Relay Server (For Strict Mobile/Corporate NAT Networks)</summary>
-              <div class="grid grid-3" style="margin-top:0.6rem;gap:0.6rem;">
-                <div><label for="cpTurnUrl">TURN Server URL</label><input id="cpTurnUrl" value="${esc(cp.turnUrl || "")}" placeholder="e.g., turn:openrelay.metered.ca:80" /></div>
-                <div><label for="cpTurnUser">TURN Username</label><input id="cpTurnUser" value="${esc(cp.turnUsername || "")}" placeholder="Optional" /></div>
-                <div><label for="cpTurnCred">TURN Credential</label><input id="cpTurnCred" type="password" value="${esc(cp.turnCredential || "")}" placeholder="Optional" /></div>
-              </div>
-            </details>
-            <button id="cpPermSaveBtn" type="submit" class="btn btn-success" style="margin-top:0.85rem;">✓ Save Call &amp; Chat Portal Permissions</button>
-          </form>`;
-      })()}
+    <div class="card" style="border-left:5px solid #4338ca;background:#eef2ff;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">🔐 Call &amp; Chat Access Manager (Per Portal &amp; Per User)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
+            Assign who can use <b>Chat Only</b>, <b>Call Only</b>, or <b>Both</b> — by Portal Role or for specific Flats, Tenants, Committee Members &amp; Security Guards.
+          </p>
+        </div>
+        <button type="button" class="btn btn-success" onclick="switchPortalTab('commAccessAdmin')">⚙️ Open Call &amp; Chat Access Manager</button>
+      </div>
     </div>
 
     <div class="card">
@@ -5967,11 +5923,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v27")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v27", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v28")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v28", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261215v27", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261215v28", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6059,7 +6015,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v27", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v28", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -6197,7 +6153,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v102_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v103_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7699,7 +7655,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -8008,7 +7964,11 @@ function switchPortalTab(tabId) {
 
 window.handleGvhBackPress = function() {
   if ($("voiceCallModal") && !$("voiceCallModal").classList.contains("hidden")) {
-    return true; // Prevent accidental back press from exiting during an active voice call
+    return true;
+  }
+  if (STATE.activeTab === "secureComm" && window.innerWidth <= 820 && COMM_STATE.mobileChatOpen) {
+    closeMobileCommChat();
+    return true;
   }
   if ($("docPreviewModal") && !$("docPreviewModal").classList.contains("hidden")) {
     closeDocPreviewModal();
@@ -8132,7 +8092,7 @@ async function refreshVehicleDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.vehicleDirectory = res.vehicleDirectory;
-      const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "vehicleSearch") {
         updateVehicleCountsUI();
@@ -8330,7 +8290,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -9411,7 +9371,192 @@ function stepHandbookAudio(delta) {
   speakCurrentHandbookChunk();
 }
 
-/* ==================== ADMIN PORTAL PERMISSIONS FOR SECURE CALL & CHAT ==================== */
+/* ==================== ADMIN CALL & CHAT ACCESS MANAGER (PER ROLE + PER INDIVIDUAL USER) ==================== */
+
+const COMM_ADMIN_DRAFTS = {
+  overrides: null
+};
+
+function viewCommAccessAdmin() {
+  if (STATE.user?.role !== "Admin") {
+    return `<div class="card"><h3>Access Restricted</h3><p class="muted-text">Only Admin can assign Call &amp; Chat permissions.</p></div>`;
+  }
+  const cp = STATE.dashData?.commPermissions || {
+    enabled: true,
+    roles: { Admin: "BOTH", Head: "NONE", Account: "NONE", Committee: "NONE", Member: "NONE", Tenant: "NONE", Securities: "NONE" },
+    userOverrides: {},
+    turnUrl: "", turnUsername: "", turnCredential: ""
+  };
+  COMM_ADMIN_DRAFTS.overrides = Object.assign({}, cp.userOverrides || {});
+  const rMap = cp.roles || {};
+  const roleMeta = [
+    ["Admin", "👑 Admin / Master Admin"],
+    ["Head", "🏛️ Society Head (President)"],
+    ["Account", "💰 Accounts / Treasurer"],
+    ["Committee", "👥 Committee Members"],
+    ["Member", "🔑 Flat Owners (Members)"],
+    ["Tenant", "🏠 Active Tenants"],
+    ["Securities", "🛡️ Securities (Gate Staff)"]
+  ];
+  const modeOpts = cur => [
+    ["NONE", "⛔ No Access (Page Hidden)"],
+    ["CHAT_ONLY", "💬 Chat Only"],
+    ["CALL_ONLY", "📞 Call Only"],
+    ["BOTH", "✅ Call & Chat (Both)"]
+  ].map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("");
+
+  return `
+    <div class="card" style="border-left:5px solid #4338ca;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;margin-bottom:0.9rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">🔐 Assign Call &amp; Chat Permissions (Role-Wise &amp; Individual User-Wise)</h3>
+          <p class="muted-text" style="margin:0.25rem 0 0;font-size:0.84rem;">
+            Portals only get the dedicated <b>Call &amp; Chat</b> interface page <b>after you grant them permission here</b>. You can assign by Portal Role and/or customize individual Flats, Tenants, Committee Members, and Security Guards.
+          </p>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.85rem;margin:0;cursor:pointer;background:#eef2ff;padding:0.45rem 0.85rem;border-radius:999px;border:1.5px solid #a5b4fc;color:#1e1b4b;">
+          <input id="cpMasterEnabled" type="checkbox" ${cp.enabled ? "checked" : ""} style="width:17px;height:17px;margin:0;" />
+          <span>Master Enable Module</span>
+        </label>
+      </div>
+
+      <form onsubmit="submitCommPermissions(event)">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="applyCommRolePreset('ALL_BOTH')">✅ Enable Call &amp; Chat for All Portals</button>
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="applyCommRolePreset('ALL_CHAT')">💬 Chat Only for All</button>
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="applyCommRolePreset('ADMIN_ONLY')">⛔ Revoke All Non-Admin</button>
+        </div>
+
+        <h4 style="margin:0 0 0.55rem;color:#312e81;">1. Default Permission by Portal Role</h4>
+        <div class="grid grid-3" style="gap:0.75rem;">
+          ${roleMeta.map(([rk, label]) => `
+            <div>
+              <label for="cpRole_${rk}">${label}</label>
+              <select id="cpRole_${rk}" onchange="renderCommUserOverridesTable()">${modeOpts(rMap[rk] || (rk === "Admin" ? "BOTH" : "NONE"))}</select>
+            </div>`).join("")}
+        </div>
+
+        <hr style="border:none;border-top:1.5px solid #e2e8f0;margin:1.25rem 0;" />
+
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.65rem;">
+          <div>
+            <h4 style="margin:0;color:#312e81;">2. Individual User Assignment (Override Any Specific Member / Tenant / Guard)</h4>
+            <small class="muted-text">Give Chat, Call, Both, or Revoke access for a specific person even if their role default is different.</small>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <input id="cpUserSearch" placeholder="Search Name, Flat No., Role..." oninput="renderCommUserOverridesTable()" style="width:220px;margin:0;padding:0.4rem 0.65rem;font-size:0.8rem;" />
+            <select id="cpUserRoleFilter" onchange="renderCommUserOverridesTable()" style="width:160px;margin:0;padding:0.4rem 0.55rem;font-size:0.8rem;">
+              <option value="ALL">All Roles</option>
+              <option value="Admin">Admin</option>
+              <option value="Head">Society Head</option>
+              <option value="Account">Accounts</option>
+              <option value="Committee">Committee</option>
+              <option value="Member">Flat Owners</option>
+              <option value="Tenant">Tenants</option>
+              <option value="Securities">Securities</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="dash-scroll-table" style="max-height:360px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Name &amp; Flat</th>
+                <th>Portal Role</th>
+                <th>Effective Access</th>
+                <th>Assign Permission</th>
+              </tr>
+            </thead>
+            <tbody id="cpUserOverridesTbody"></tbody>
+          </table>
+        </div>
+
+        <details style="margin-top:0.9rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
+          <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#334155;">⚙️ Optional Custom TURN Relay Server (For Strict Mobile/Corporate NAT Networks)</summary>
+          <div class="grid grid-3" style="margin-top:0.6rem;gap:0.6rem;">
+            <div><label for="cpTurnUrl">TURN Server URL</label><input id="cpTurnUrl" value="${esc(cp.turnUrl || "")}" placeholder="e.g., turn:openrelay.metered.ca:80" /></div>
+            <div><label for="cpTurnUser">TURN Username</label><input id="cpTurnUser" value="${esc(cp.turnUsername || "")}" placeholder="Optional" /></div>
+            <div><label for="cpTurnCred">TURN Credential</label><input id="cpTurnCred" type="password" value="${esc(cp.turnCredential || "")}" placeholder="Optional" /></div>
+          </div>
+        </details>
+
+        <div style="margin-top:1rem;display:flex;gap:0.65rem;flex-wrap:wrap;">
+          <button id="cpPermSaveBtn" type="submit" class="btn btn-success" style="padding:0.65rem 1.35rem;">✓ Save &amp; Activate Call &amp; Chat Permissions</button>
+        </div>
+      </form>
+    </div>`;
+}
+
+function applyCommRolePreset(preset) {
+  const roles = ["Admin", "Head", "Account", "Committee", "Member", "Tenant", "Securities"];
+  roles.forEach(rk => {
+    const el = $(`cpRole_${rk}`);
+    if (!el) return;
+    if (preset === "ALL_BOTH") el.value = "BOTH";
+    else if (preset === "ALL_CHAT") el.value = rk === "Admin" ? "BOTH" : "CHAT_ONLY";
+    else if (preset === "ADMIN_ONLY") el.value = rk === "Admin" ? "BOTH" : "NONE";
+  });
+  if (preset === "ADMIN_ONLY") COMM_ADMIN_DRAFTS.overrides = {};
+  renderCommUserOverridesTable();
+}
+
+function onIndividualCommOverrideChange(userKeyLow, val) {
+  if (!COMM_ADMIN_DRAFTS.overrides) COMM_ADMIN_DRAFTS.overrides = {};
+  if (!val || val === "INHERIT") {
+    delete COMM_ADMIN_DRAFTS.overrides[userKeyLow];
+  } else {
+    COMM_ADMIN_DRAFTS.overrides[userKeyLow] = val;
+  }
+  renderCommUserOverridesTable();
+}
+
+function renderCommUserOverridesTable() {
+  const tbody = $("cpUserOverridesTbody");
+  if (!tbody) return;
+  const users = STATE.dashData?.allCommUsers || STATE.dashData?.commDirectory || [];
+  const q = ($("cpUserSearch")?.value || "").trim().toLowerCase();
+  const rf = $("cpUserRoleFilter")?.value || "ALL";
+  const ovMap = COMM_ADMIN_DRAFTS.overrides || {};
+
+  const badgeHtml = mode => {
+    if (mode === "BOTH") return `<span class="badge" style="background:#dcfce7;color:#166534;">✅ Call &amp; Chat</span>`;
+    if (mode === "CHAT_ONLY") return `<span class="badge" style="background:#e0e7ff;color:#3730a3;">💬 Chat Only</span>`;
+    if (mode === "CALL_ONLY") return `<span class="badge" style="background:#fef3c7;color:#92400e;">📞 Call Only</span>`;
+    return `<span class="badge" style="background:#f1f5f9;color:#64748b;">⛔ No Access</span>`;
+  };
+
+  const filtered = users.filter(u => {
+    if (rf !== "ALL" && u.roleKey !== rf) return false;
+    if (q) {
+      const hay = `${u.displayName} ${u.roleLabel} ${u.flatNo} ${u.subtitle}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  tbody.innerHTML = filtered.length ? filtered.map(u => {
+    const kLow = String(u.userKey || "").toLowerCase();
+    const roleDefault = $(`cpRole_${u.roleKey}`)?.value || "NONE";
+    const ovVal = ovMap[kLow] || "INHERIT";
+    const effective = ovVal === "INHERIT" ? roleDefault : ovVal;
+    return `
+      <tr>
+        <td><b>${esc(u.displayName)}</b>${u.flatNo ? `<br><small class="muted-text">Flat ${esc(u.flatNo)}</small>` : ""}</td>
+        <td><span class="badge">${esc(u.roleLabel)}</span></td>
+        <td>${badgeHtml(effective)}${ovVal !== "INHERIT" ? `<br><small style="color:#4338ca;font-weight:700;">Custom Override</small>` : `<br><small class="muted-text">Role Default</small>`}</td>
+        <td>
+          <select style="margin:0;padding:0.32rem 0.5rem;font-size:0.78rem;" onchange="onIndividualCommOverrideChange('${esc(kLow)}', this.value)">
+            <option value="INHERIT" ${ovVal === "INHERIT" ? "selected" : ""}>Use Role Default (${esc(roleDefault)})</option>
+            <option value="BOTH" ${ovVal === "BOTH" ? "selected" : ""}>✅ Call &amp; Chat (Both)</option>
+            <option value="CHAT_ONLY" ${ovVal === "CHAT_ONLY" ? "selected" : ""}>💬 Chat Only</option>
+            <option value="CALL_ONLY" ${ovVal === "CALL_ONLY" ? "selected" : ""}>📞 Call Only</option>
+            <option value="NONE" ${ovVal === "NONE" ? "selected" : ""}>⛔ Revoke / No Access</option>
+          </select>
+        </td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="4" style="text-align:center;" class="muted-text">No users match your search.</td></tr>`;
+}
 
 async function submitCommPermissions(e) {
   e.preventDefault();
@@ -9427,6 +9572,7 @@ async function submitCommPermissions(e) {
       action: "saveCommPermissions",
       enabled: Boolean($("cpMasterEnabled")?.checked),
       roles,
+      userOverrides: COMM_ADMIN_DRAFTS.overrides || {},
       turnUrl: ($("cpTurnUrl")?.value || "").trim(),
       turnUsername: ($("cpTurnUser")?.value || "").trim(),
       turnCredential: ($("cpTurnCred")?.value || "").trim()
@@ -9434,23 +9580,94 @@ async function submitCommPermissions(e) {
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Call & Chat Portal Permissions"; }
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save & Activate Call & Chat Permissions"; }
   }
 }
 
-/* ==================== END-TO-END ENCRYPTED CHAT (ECDH P-256 + AES-256-GCM) ==================== */
+/* ==================== DIXIT CONNECT — E2EE MESSENGER (DESKTOP SPLIT-PANE + MOBILE APP UI) ==================== */
 
 const COMM_STATE = {
   myKeyPair: null,
   myPubJwkStr: "",
   myFingerprint: "",
   selectedPeerKey: "",
+  mobileChatOpen: false,
+  sideTab: "chats",
+  emojiOpen: false,
+  emojiCat: "smileys",
+  recentEmojis: ["😊", "👍", "🙏", "🎉", "✅", "❤️", "😂", "👌"],
   messages: [],
   unreadByPeer: {},
+  lastMsgByPeer: {},
+  decryptedPreviewCache: {},
+  callHistory: [],
   chatPollTimer: null,
   callPollTimer: null,
-  globalCallWatchTimer: null
+  globalCallWatchTimer: null,
+  voiceRecorder: null,
+  voiceChunks: [],
+  voiceRecStartMs: 0,
+  voiceRecTimer: null,
+  voiceRecStream: null,
+  activeAudioObj: null
 };
+
+const DC_AVATAR_PALETTE = ["#3730a3", "#0f766e", "#b45309", "#6d28d9", "#0369a1", "#9d174d", "#1d4ed8", "#c2410c"];
+
+const DC_EMOJI_SETS = {
+  recent: [],
+  smileys: ["😀","😁","😂","🤣","😊","😇","🙂","😉","😍","🥰","😘","😎","🤔","🤨","😐","🙄","😮","😢","😭","😡","🤯","😴","😷","🤗","🤩","🥳","🤝","🙏","👏","👍","👎","👌"],
+  gestures: ["👋","🤚","✋","✌️","🤞","🤟","🤘","🤙","👈","👉","👆","👇","☝️","💪","🙌","👐","🤲","✍️","👀","🗣️","👥","🏠","🏢","🔑"],
+  society: ["🏛️","🧾","💰","🏦","🚗","🛵","🚧","🛡️","📢","📋","📅","📌","🔔","📞","💬","🔒","✅","❌","⚠️","⏳","📄","📎","🎉","🎂"],
+  symbols: ["❤️","🧡","💛","💙","💜","✨","🔥","⭐","💯","✔️","➡️","⬅️","⏰","📍","💡","🎯","🏆","🥇","🎁","💐","🇮🇳","☀️","🌙","⚡"]
+};
+
+function getAvatarMeta(name) {
+  const clean = String(name || "U").trim();
+  const parenStrip = new RegExp("\\([^)]*\\)", "g");
+  const words = clean.replace(parenStrip, "").trim().split(/\s+/).filter(Boolean);
+  const initials = words.length >= 2
+    ? (words[0][0] + words[1][0]).toUpperCase()
+    : clean.slice(0, 2).toUpperCase();
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) hash = ((hash << 5) - hash) + clean.charCodeAt(i);
+  const bg = DC_AVATAR_PALETTE[Math.abs(hash) % DC_AVATAR_PALETTE.length];
+  return { initials: initials || "U", bg };
+}
+
+function formatCommListTime(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  if (sameDay) return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === yest.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "2-digit" });
+}
+
+function formatCommDateDivider(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "";
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "TODAY";
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === yest.toDateString()) return "YESTERDAY";
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+}
+
+function renderMsgTickSpan(m) {
+  if (!m) return "";
+  if (m.readAt) {
+    return `<span class="comm-tick tick-seen" title="Seen">✓✓</span>`;
+  }
+  if (m.deliveredAt) {
+    return `<span class="comm-tick tick-delivered" title="Delivered">✓✓</span>`;
+  }
+  return `<span class="comm-tick tick-sent" title="Sent">✓</span>`;
+}
 
 function bufToB64(buf) {
   const bytes = new Uint8Array(buf);
@@ -9554,7 +9771,7 @@ async function decryptChatPayload(cipherPayload, peerPubJwkStr, threadKey) {
     const ptBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
     return new TextDecoder().decode(ptBuf);
   } catch (e) {
-    return "🔒 [Encrypted with a previous device key]";
+    return "🔒 [Encrypted with another device key]";
   }
 }
 
@@ -9577,72 +9794,114 @@ function stopCommPolling() {
   if (COMM_STATE.chatPollTimer) { clearInterval(COMM_STATE.chatPollTimer); COMM_STATE.chatPollTimer = null; }
   if (COMM_STATE.callPollTimer) { clearInterval(COMM_STATE.callPollTimer); COMM_STATE.callPollTimer = null; }
   if (COMM_STATE.globalCallWatchTimer) { clearInterval(COMM_STATE.globalCallWatchTimer); COMM_STATE.globalCallWatchTimer = null; }
+  cancelVoiceNoteRecording();
 }
 
 function viewSecureComm() {
   if (STATE.dashData && STATE.dashData.myCommAccess === undefined) {
-    return `<div class="card" style="border-left:5px solid #ea580c;">
+    return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is updated to <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.2</b> yet (or click <b>🔄 Refresh</b> above if you just deployed it).
+        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
   }
+
   const acc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false, mode: "NONE" };
   if (!acc.canChat && !acc.canCall) {
-    return `<div class="card"><h3>🔒 Communication Disabled</h3><p class="muted-text">Admin has disabled Call &amp; Chat services for your portal.</p></div>`;
+    return `<div class="card"><h3>🔒 Communication Not Assigned</h3><p class="muted-text">Admin has not enabled Call or Chat for your portal yet.</p></div>`;
   }
-  const modeBadge = acc.canChat && acc.canCall ? "📞 Call & 💬 Chat Enabled" : (acc.canCall ? "📞 Voice Call Only" : "💬 Encrypted Chat Only");
+
+  if (COMM_STATE.sideTab === "chats" && !acc.canChat) COMM_STATE.sideTab = acc.canCall ? "calls" : "people";
+  if (COMM_STATE.sideTab === "calls" && !acc.canCall) COMM_STATE.sideTab = acc.canChat ? "chats" : "people";
+
+  const myAv = getAvatarMeta(STATE.user?.name || "Me");
+  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0);
+  const modeTag = acc.canChat && acc.canCall ? "Call & Chat" : (acc.canCall ? "Call Only" : "Chat Only");
 
   return `
-    <div class="card" style="padding:0.9rem 1.1rem;margin-bottom:0.9rem;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;">
-      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
-        <div>
-          <h3 style="margin:0;color:#fff;">🔐 Secure In-App Call &amp; Chat (No SIM / No Phone Number)</h3>
-          <div style="font-size:0.8rem;color:#cbd5e1;margin-top:3px;">
-            Messages use <b>AES-256-GCM + ECDH P-256 End-to-End Encryption</b> &bull; Voice calls use <b>WebRTC DTLS-SRTP Encrypted P2P Audio</b>.
+    <div id="dcShell" class="dc-shell ${COMM_STATE.mobileChatOpen ? "mobile-chat-open" : ""}">
+      <div class="dc-sidebar">
+        <div class="dc-side-topbar">
+          <div class="dc-side-brand">
+            <div class="dc-my-avatar">${esc(myAv.initials)}</div>
+            <div style="min-width:0;">
+              <div class="dc-side-title">Dixit Connect</div>
+              <div id="commMyFpBadge" class="dc-side-sub">🔒 ${esc(modeTag)} • ${esc(COMM_STATE.myFingerprint || "E2EE Active")}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.3rem;align-items:center;">
+            ${STATE.user?.role === "Admin" ? `<button type="button" class="dc-icon-btn" title="Assign Call & Chat Permissions" onclick="switchPortalTab('commAccessAdmin')">⚙️</button>` : ""}
+            <button type="button" class="dc-icon-btn" title="Start New Chat / Call" onclick="switchCommSideTab('people')">➕</button>
           </div>
         </div>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-          <span class="badge" style="background:rgba(16,185,129,0.25);color:#a7f3d0;">${esc(modeBadge)}</span>
-          <span id="commMyFpBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#f8fafc;">🔑 Key: ${esc(COMM_STATE.myFingerprint || "Initializing...")}</span>
-        </div>
-      </div>
-    </div>
 
-    <div class="comm-layout">
-      <div class="comm-sidebar">
-        <div style="padding:0.75rem;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
-          <input id="commSearchInput" placeholder="Search Name, Flat No., Role..." oninput="renderCommPeerList()" style="margin:0 0 0.45rem;padding:0.45rem 0.65rem;font-size:0.82rem;" />
-          <select id="commRoleFilter" onchange="renderCommPeerList()" style="margin:0;padding:0.4rem 0.6rem;font-size:0.8rem;">
-            <option value="ALL">All Allowed Portals</option>
+        <div class="dc-mode-tabs">
+          ${acc.canChat ? `<button id="dcTabChats" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "chats" ? "active" : ""}" onclick="switchCommSideTab('chats')">💬 Chats ${totalUnread > 0 ? `<span class="dc-tab-pill">${totalUnread}</span>` : ""}</button>` : ""}
+          <button id="dcTabPeople" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "people" ? "active" : ""}" onclick="switchCommSideTab('people')">👥 People</button>
+          ${acc.canCall ? `<button id="dcTabCalls" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "calls" ? "active" : ""}" onclick="switchCommSideTab('calls')">📞 Calls</button>` : ""}
+        </div>
+
+        <div class="dc-search-bar">
+          <input id="commSearchInput" placeholder="🔍 Search or start new chat..." oninput="renderCommPeerList()" />
+          <select id="commRoleFilter" onchange="renderCommPeerList()">
+            <option value="ALL">All Roles</option>
             <option value="Admin">Admin</option>
-            <option value="Head">Society Head</option>
+            <option value="Head">Head</option>
             <option value="Account">Accounts</option>
-            <option value="Committee">Committee Members</option>
-            <option value="Member">Flat Owners (Members)</option>
+            <option value="Committee">Committee</option>
+            <option value="Member">Members</option>
             <option value="Tenant">Tenants</option>
-            <option value="Securities">Securities (Gate)</option>
+            <option value="Securities">Guards</option>
           </select>
         </div>
-        <div id="commPeerList" class="comm-peer-list"></div>
+
+        <div id="commPeerList" class="dc-list-scroll"></div>
+
+        <button type="button" class="dc-fab" title="New Secure Chat or Call" onclick="switchCommSideTab('people')">${acc.canChat ? "💬" : "📞"}</button>
       </div>
 
-      <div id="commMainPanel" class="comm-chat-panel">
-        <div style="margin:auto;text-align:center;padding:2rem;color:#64748b;">
-          <div style="font-size:2.4rem;margin-bottom:0.5rem;">🔒</div>
-          <strong style="color:#0f172a;font-size:1rem;">Select any Resident, Committee Member, Admin, or Guard</strong>
-          <p style="font-size:0.84rem;margin-top:0.35rem;">Start an end-to-end encrypted chat or secure voice call without using a SIM card or sharing phone numbers.</p>
+      <div id="commMainPanel" class="dc-main">
+        <div class="dc-empty-state">
+          <div style="width:74px;height:74px;border-radius:999px;background:#e0e7ff;color:#3730a3;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 0.9rem;">🔐</div>
+          <h3 style="margin:0;color:#1e1b4b;">Dixit Connect — Secure Society Messenger</h3>
+          <p style="font-size:0.84rem;color:#475569;margin-top:0.45rem;line-height:1.55;">
+            Select any authorized Resident, Committee Member, Admin, or Guard on the left to start an <b>End-to-End Encrypted Chat</b> or <b>In-App Voice Call</b> — with zero SIM usage and zero phone number exposure.
+          </p>
+          <div style="margin-top:0.85rem;font-size:0.75rem;color:#475569;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem 0.75rem;display:inline-block;">
+            <span class="comm-tick tick-sent">✓</span> Sent &nbsp;&bull;&nbsp;
+            <span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;&bull;&nbsp;
+            <span class="comm-tick tick-seen">✓✓</span> Seen
+          </div>
         </div>
       </div>
     </div>`;
+}
+
+function switchCommSideTab(tab) {
+  COMM_STATE.sideTab = tab;
+  ["chats", "people", "calls"].forEach(t => {
+    const id = t === "chats" ? "dcTabChats" : (t === "people" ? "dcTabPeople" : "dcTabCalls");
+    $(id)?.classList.toggle("active", COMM_STATE.sideTab === t);
+  });
+  renderCommPeerList();
+}
+
+function closeMobileCommChat() {
+  COMM_STATE.mobileChatOpen = false;
+  COMM_STATE.emojiOpen = false;
+  cancelVoiceNoteRecording();
+  $("dcShell")?.classList.remove("mobile-chat-open");
+  renderCommPeerList();
 }
 
 async function initSecureCommTab() {
   await ensureMyE2eeKeyPair();
   if ($("commMyFpBadge") && COMM_STATE.myFingerprint) {
-    $("commMyFpBadge").textContent = `🔑 Key: ${COMM_STATE.myFingerprint}`;
+    const acc = STATE.dashData?.myCommAccess || {};
+    const modeTag = acc.canChat && acc.canCall ? "Call & Chat" : (acc.canCall ? "Call Only" : "Chat Only");
+    $("commMyFpBadge").textContent = `🔒 ${modeTag} • ${COMM_STATE.myFingerprint}`;
   }
   renderCommPeerList();
   if (COMM_STATE.selectedPeerKey) {
@@ -9658,15 +9917,82 @@ async function initSecureCommTab() {
   pollSecureChatNow();
 }
 
+async function hydrateLastMessagePreviews() {
+  const dir = STATE.dashData?.commDirectory || [];
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
+  const map = COMM_STATE.lastMsgByPeer || {};
+  for (const peerKeyLow of Object.keys(map)) {
+    const m = map[peerKeyLow];
+    if (!m || !m.msgId) continue;
+    const cacheKey = `${m.msgId}`;
+    if (COMM_STATE.decryptedPreviewCache[cacheKey]) continue;
+    const peer = dir.find(u => u.userKey.toLowerCase() === peerKeyLow);
+    const isMine = String(m.senderKey || "").toLowerCase() === myKeyLow;
+    const pub = isMine ? peer?.publicKeyJwk : (m.senderPubKeyJwk || peer?.publicKeyJwk);
+    if (!pub) {
+      COMM_STATE.decryptedPreviewCache[cacheKey] = "🔒 Encrypted message";
+      continue;
+    }
+    const pt = await decryptChatPayload(m.cipherPayload, pub, m.threadKey);
+    if (pt.startsWith('{"t":"voice"')) {
+      COMM_STATE.decryptedPreviewCache[cacheKey] = "🎤 Encrypted Voice Message";
+    } else {
+      COMM_STATE.decryptedPreviewCache[cacheKey] = pt.slice(0, 65);
+    }
+  }
+}
+
 function renderCommPeerList() {
   const listEl = $("commPeerList");
   if (!listEl) return;
   const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
   const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf);
   const q = ($("commSearchInput")?.value || "").trim().toLowerCase();
   const rFilter = $("commRoleFilter")?.value || "ALL";
 
-  const filtered = dir.filter(u => {
+  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0);
+  const chatsTab = $("dcTabChats");
+  if (chatsTab) {
+    chatsTab.innerHTML = `💬 Chats${totalUnread > 0 ? ` <span class="dc-tab-pill">${totalUnread}</span>` : ""}`;
+  }
+
+  if (COMM_STATE.sideTab === "calls") {
+    const calls = (COMM_STATE.callHistory || []).filter(c => {
+      if (!q) return true;
+      return `${c.peerName} ${c.peerRole} ${c.status}`.toLowerCase().includes(q);
+    });
+    if (!calls.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:2rem 1rem;color:#64748b;font-size:0.83rem;">No call history yet.<br><button type="button" class="btn btn-outline" style="margin-top:0.65rem;padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="switchCommSideTab('people')">📞 Browse People to Call</button></div>`;
+      return;
+    }
+    listEl.innerHTML = calls.map(c => {
+      const av = getAvatarMeta(c.peerName || "User");
+      const isMissed = c.status === "Missed" || c.status === "Rejected";
+      const arrow = c.direction === "outgoing"
+        ? `<span style="color:#4338ca;font-weight:900;">↗</span>`
+        : `<span style="color:${isMissed ? "#dc2626" : "#16a34a"};font-weight:900;">↙</span>`;
+      const peerObj = dir.find(u => u.userKey.toLowerCase() === String(c.peerKey || "").toLowerCase());
+      const canCallBack = myAcc.canCall && (!peerObj || peerObj.canCall);
+      return `
+        <div class="dc-row" onclick="${canCallBack ? `startOutgoingVoiceCall('${esc(c.peerKey)}')` : ""}">
+          <div class="dc-avatar" style="background:${av.bg};">${esc(av.initials)}</div>
+          <div class="dc-row-main">
+            <div class="dc-row-top">
+              <div class="dc-row-name">${esc(c.peerName || "Portal User")}</div>
+              <div class="dc-row-time">${esc(formatCommListTime(c.createdAt))}</div>
+            </div>
+            <div class="dc-row-bottom">
+              <div class="dc-row-preview">${arrow} ${esc(c.direction === "outgoing" ? "Outgoing" : "Incoming")} • ${esc(c.status)} (${esc(c.peerRole || "Portal")})</div>
+            </div>
+          </div>
+          ${canCallBack ? `<button type="button" class="dc-call-mini-btn" title="Call Back (No SIM)" onclick="event.stopPropagation();startOutgoingVoiceCall('${esc(c.peerKey)}')">📞</button>` : ""}
+        </div>`;
+    }).join("");
+    return;
+  }
+
+  let filtered = dir.filter(u => {
     if (rFilter !== "ALL" && u.roleKey !== rFilter) return false;
     if (q) {
       const hay = `${u.displayName} ${u.roleLabel} ${u.flatNo} ${u.subtitle}`.toLowerCase();
@@ -9675,35 +10001,71 @@ function renderCommPeerList() {
     return true;
   });
 
-  listEl.innerHTML = filtered.length ? filtered.map(u => {
+  if (COMM_STATE.sideTab === "chats") {
+    filtered.sort((a, b) => {
+      const ma = COMM_STATE.lastMsgByPeer[a.userKey.toLowerCase()];
+      const mb = COMM_STATE.lastMsgByPeer[b.userKey.toLowerCase()];
+      const ta = ma ? (Date.parse(ma.createdAt) || 0) : 0;
+      const tb = mb ? (Date.parse(mb.createdAt) || 0) : 0;
+      if (tb !== ta) return tb - ta;
+      return a.displayName.localeCompare(b.displayName);
+    });
+  }
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div style="text-align:center;padding:2rem 1rem;color:#64748b;font-size:0.83rem;">
+      No authorized contacts found.${STATE.user?.role === "Admin" ? `<br><button type="button" class="btn btn-success" style="margin-top:0.7rem;padding:0.4rem 0.85rem;font-size:0.78rem;" onclick="switchPortalTab('commAccessAdmin')">⚙️ Assign Permissions to Portals</button>` : ""}
+    </div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(u => {
+    const kLow = u.userKey.toLowerCase();
     const active = u.userKey === COMM_STATE.selectedPeerKey;
-    const unread = COMM_STATE.unreadByPeer[u.userKey.toLowerCase()] || 0;
+    const unread = COMM_STATE.unreadByPeer[kLow] || 0;
+    const lastM = COMM_STATE.lastMsgByPeer[kLow] || null;
+    const av = getAvatarMeta(u.displayName);
     const allowCall = myAcc.canCall && u.canCall;
-    const allowChat = myAcc.canChat && u.canChat;
+
+    let previewHtml = `<span style="color:#64748b;">${esc(u.roleLabel)}${u.flatNo ? ` • Flat ${esc(u.flatNo)}` : ""}</span>`;
+    let timeTxt = "";
+    if (lastM && COMM_STATE.sideTab === "chats") {
+      timeTxt = formatCommListTime(lastM.createdAt);
+      const isMine = String(lastM.senderKey || "").toLowerCase() === myKeyLow;
+      const tick = isMine ? renderMsgTickSpan(lastM) + " " : "";
+      const decPrev = COMM_STATE.decryptedPreviewCache[lastM.msgId] || "🔒 Encrypted message";
+      previewHtml = `${tick}${esc(decPrev)}`;
+    }
+
     return `
-      <div class="comm-peer-item ${active ? "active" : ""}" onclick="selectCommPeer('${esc(u.userKey)}')">
-        <div style="min-width:0;flex:1;">
-          <div style="font-weight:800;font-size:0.86rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${esc(u.displayName)}
-            ${unread > 0 ? `<span class="badge" style="background:#dc2626;color:#fff;margin-left:4px;">${unread}</span>` : ""}
+      <div class="dc-row ${active ? "active" : ""}" onclick="selectCommPeer('${esc(u.userKey)}')">
+        <div class="dc-avatar" style="background:${av.bg};">
+          ${esc(av.initials)}
+          <span class="dc-avatar-dot ${u.e2eeReady ? "ready" : ""}" title="${u.e2eeReady ? "E2EE Key Ready" : "Awaiting Login Key"}"></span>
+        </div>
+        <div class="dc-row-main">
+          <div class="dc-row-top">
+            <div class="dc-row-name">${esc(u.displayName)}</div>
+            <div class="dc-row-time">${esc(timeTxt)}</div>
           </div>
-          <div style="font-size:0.74rem;color:#64748b;">
-            ${esc(u.roleLabel)}${u.flatNo ? ` • Flat ${esc(u.flatNo)}` : ""}
-            ${u.e2eeReady ? ` • <span style="color:#15803d;font-weight:700;">🔒 E2EE Ready</span>` : ` • <span style="color:#b45309;">⏳ Key Pending</span>`}
+          <div class="dc-row-bottom">
+            <div class="dc-row-preview">${previewHtml}</div>
+            ${unread > 0 ? `<span class="dc-unread-badge">${unread}</span>` : ""}
           </div>
         </div>
-        <div style="display:flex;gap:0.3rem;flex-shrink:0;">
-          ${allowChat ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.5rem;font-size:0.76rem;" title="Encrypted Chat" onclick="event.stopPropagation();selectCommPeer('${esc(u.userKey)}')">💬</button>` : ""}
-          ${allowCall ? `<button type="button" class="btn btn-success" style="padding:0.26rem 0.5rem;font-size:0.76rem;" title="Secure Voice Call (No SIM)" onclick="event.stopPropagation();startOutgoingVoiceCall('${esc(u.userKey)}')">📞</button>` : ""}
-        </div>
+        ${(!myAcc.canChat && allowCall) ? `<button type="button" class="dc-call-mini-btn" title="Secure Voice Call" onclick="event.stopPropagation();startOutgoingVoiceCall('${esc(u.userKey)}')">📞</button>` : ""}
       </div>`;
-  }).join("") : `<p class="muted-text" style="text-align:center;padding:1.5rem;font-size:0.82rem;">No users match your filter.</p>`;
+  }).join("");
 }
 
 function selectCommPeer(userKey) {
   COMM_STATE.selectedPeerKey = userKey;
+  COMM_STATE.mobileChatOpen = true;
+  COMM_STATE.emojiOpen = false;
   COMM_STATE.messages = [];
+  cancelVoiceNoteRecording();
   delete COMM_STATE.unreadByPeer[String(userKey || "").toLowerCase()];
+  $("dcShell")?.classList.add("mobile-chat-open");
   renderCommPeerList();
   renderSelectedPeerChatPanel();
   pollSecureChatNow();
@@ -9718,47 +10080,251 @@ function renderSelectedPeerChatPanel() {
   const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
   const allowCall = myAcc.canCall && peer.canCall;
   const allowChat = myAcc.canChat && peer.canChat;
+  const av = getAvatarMeta(peer.displayName);
 
   panel.innerHTML = `
-    <div class="comm-chat-header">
-      <div>
-        <div style="font-weight:800;font-size:0.98rem;">${esc(peer.displayName)}</div>
-        <div style="font-size:0.75rem;color:#cbd5e1;">${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.fingerprint ? ` • Key: ${esc(peer.fingerprint)}` : ""}</div>
+    <div class="dc-chat-header">
+      <div class="dc-chat-header-left">
+        <button type="button" class="dc-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
+        <div class="dc-avatar" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};">${esc(av.initials)}</div>
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer.displayName)}</div>
+          <div style="font-size:0.73rem;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.e2eeReady ? " • 🔒 E2EE Verified" : " • Key Pending"}
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:0.45rem;align-items:center;">
-        ${allowCall ? `<button type="button" class="btn btn-success" style="padding:0.4rem 0.85rem;font-size:0.82rem;" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Secure Voice Call</button>` : ""}
+      <div class="dc-chat-actions">
+        ${allowCall ? `<button type="button" class="dc-call-cta" title="Secure Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 <span class="dc-call-cta-txt">Voice Call</span></button>` : ""}
+        <button type="button" class="dc-icon-btn" title="Encryption Fingerprint Info" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</button>
       </div>
     </div>
-    <div class="comm-e2ee-banner">
-      🔒 End-to-End Encrypted (AES-256-GCM + ECDH) &bull; No SIM / No Phone Number
-      <span style="margin-left:8px;white-space:nowrap;">
-        <span class="comm-tick tick-sent">✓</span> Sent &nbsp;
-        <span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;
-        <span class="comm-tick tick-seen">✓✓</span> Seen
-      </span>
-    </div>
+
     ${allowChat ? `
-      <div id="commMessagesScroll" class="comm-messages-scroll">
-        <p class="muted-text" style="text-align:center;margin:auto;">Loading encrypted conversation...</p>
+      <div id="commMessagesScroll" class="dc-messages-scroll">
+        <div class="dc-sys-pill">🔒 Messages &amp; Voice Notes are End-to-End Encrypted (AES-256-GCM + ECDH P-256). No SIM or phone number is used.</div>
+        <p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">Loading encrypted messages...</p>
       </div>
+
       ${peer.e2eeReady ? `
-        <form class="comm-compose-bar" onsubmit="submitSecureChatMessage(event)">
-          <input id="commMsgInput" placeholder="Type a secure encrypted message..." autocomplete="off" style="margin:0;flex:1;" required />
-          <button id="commSendBtn" type="submit" class="btn btn-success" style="padding:0.55rem 1.05rem;">🔒 Send</button>
+        <div id="dcRecStrip" class="dc-rec-strip hidden">
+          <span id="dcRecTimer">🔴 Recording Encrypted Voice Note... 0:00 (Max 10s)</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn btn-outline" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="cancelVoiceNoteRecording()">Cancel</button>
+            <button type="button" class="btn btn-success" style="padding:0.25rem 0.65rem;font-size:0.75rem;" onclick="stopAndSendVoiceNote()">➤ Send Voice</button>
+          </div>
+        </div>
+
+        <div id="dcEmojiDrawer" class="dc-emoji-drawer ${COMM_STATE.emojiOpen ? "" : "hidden"}">
+          <div class="dc-emoji-cats">
+            <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "recent" ? "active" : ""}" onclick="setCommEmojiCat('recent')" title="Recent">🕒</button>
+            <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "smileys" ? "active" : ""}" onclick="setCommEmojiCat('smileys')" title="Smileys">😀</button>
+            <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "gestures" ? "active" : ""}" onclick="setCommEmojiCat('gestures')" title="People & Gestures">👋</button>
+            <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "society" ? "active" : ""}" onclick="setCommEmojiCat('society')" title="Society & Office">🏢</button>
+            <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "symbols" ? "active" : ""}" onclick="setCommEmojiCat('symbols')" title="Symbols">❤️</button>
+          </div>
+          <div id="dcEmojiGrid" class="dc-emoji-grid"></div>
+        </div>
+
+        <form class="dc-composer" onsubmit="submitSecureChatMessage(event)">
+          <div class="dc-composer-pill">
+            <button type="button" class="dc-composer-icon" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">😊</button>
+            <input id="commMsgInput" placeholder="Type a secure message..." autocomplete="off" oninput="onCommInputChange()" />
+          </div>
+          <button id="commSendBtn" type="button" class="dc-send-circle" title="Record Encrypted Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
         </form>
       ` : `
-        <div style="padding:0.85rem;background:#fffbeb;border-top:1px solid #fde68a;color:#92400e;font-size:0.82rem;text-align:center;">
+        <div style="padding:0.9rem;background:#fef3c7;border-top:1px solid #fcd34d;color:#92400e;font-size:0.83rem;text-align:center;">
           ⏳ <b>${esc(peer.displayName)}</b> hasn't activated their encryption key yet (they just need to log in once on the updated app).
-          ${allowCall ? " You can still place a <b>Secure Voice Call</b> using the green button above!" : ""}
+          ${allowCall ? " You can still place a <b>Secure Voice Call</b> using the amber button above!" : ""}
         </div>
       `}
     ` : `
-      <div style="margin:auto;text-align:center;padding:2rem;color:#64748b;">
-        <div style="font-size:2.2rem;margin-bottom:0.5rem;">📞</div>
-        <strong style="color:#0f172a;">Call-Only Permission Active</strong>
-        <p style="font-size:0.84rem;margin-top:0.35rem;">Admin has enabled Voice Call only for this portal pair. Click <b>📞 Secure Voice Call</b> above to connect securely without SIM.</p>
+      <div class="dc-empty-state">
+        <div style="width:74px;height:74px;border-radius:999px;background:#fef3c7;color:#b45309;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 0.85rem;">📞</div>
+        <h3 style="margin:0;color:#1e1b4b;">Call-Only Mode Active</h3>
+        <p style="font-size:0.85rem;color:#475569;margin-top:0.4rem;">Admin has granted Voice Call permission for this portal pair. Tap the button below to call securely without a SIM card.</p>
+        ${allowCall ? `<button type="button" class="dc-call-cta" style="margin-top:0.9rem;padding:0.6rem 1.25rem;font-size:0.9rem;" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Start Encrypted Voice Call</button>` : ""}
       </div>
     `}`;
+
+  if (allowChat && peer.e2eeReady) {
+    renderCommEmojiGrid();
+    onCommInputChange();
+  }
+}
+
+function showPeerSecurityInfo(peerUserKey) {
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === peerUserKey);
+  if (!peer) return;
+  alert(
+    `🔒 End-to-End Encryption Security Details\n\n` +
+    `Your Key Fingerprint: ${COMM_STATE.myFingerprint || "N/A"}\n` +
+    `${peer.displayName}'s Fingerprint: ${peer.fingerprint || "Pending Login"}\n\n` +
+    `• Chat Cipher: ECDH P-256 + HKDF-SHA256 + AES-256-GCM\n` +
+    `• Voice Call: WebRTC Peer-to-Peer DTLS-SRTP\n` +
+    `• Ticks: ✓ Sent | ✓✓ Delivered | Orange ✓✓ Seen`
+  );
+}
+
+function toggleCommEmojiDrawer() {
+  COMM_STATE.emojiOpen = !COMM_STATE.emojiOpen;
+  $("dcEmojiDrawer")?.classList.toggle("hidden", !COMM_STATE.emojiOpen);
+  if (COMM_STATE.emojiOpen) renderCommEmojiGrid();
+}
+
+function setCommEmojiCat(cat) {
+  COMM_STATE.emojiCat = cat;
+  document.querySelectorAll(".dc-emoji-cat-btn").forEach((b, idx) => {
+    const names = ["recent", "smileys", "gestures", "society", "symbols"];
+    b.classList.toggle("active", names[idx] === cat);
+  });
+  renderCommEmojiGrid();
+}
+
+function renderCommEmojiGrid() {
+  const grid = $("dcEmojiGrid");
+  if (!grid) return;
+  const list = COMM_STATE.emojiCat === "recent" ? COMM_STATE.recentEmojis : (DC_EMOJI_SETS[COMM_STATE.emojiCat] || DC_EMOJI_SETS.smileys);
+  grid.innerHTML = list.map(em => `<button type="button" class="dc-emoji-btn" onclick="insertCommEmoji('${em}')">${em}</button>`).join("");
+}
+
+function insertCommEmoji(em) {
+  const inp = $("commMsgInput");
+  if (!inp) return;
+  inp.value = (inp.value || "") + em;
+  inp.focus();
+  COMM_STATE.recentEmojis = [em, ...COMM_STATE.recentEmojis.filter(x => x !== em)].slice(0, 24);
+  onCommInputChange();
+}
+
+function onCommInputChange() {
+  const btn = $("commSendBtn");
+  const inp = $("commMsgInput");
+  if (!btn || !inp) return;
+  if (COMM_STATE.voiceRecorder && COMM_STATE.voiceRecorder.state === "recording") {
+    btn.textContent = "⏹";
+    btn.classList.add("recording");
+    return;
+  }
+  btn.classList.remove("recording");
+  const hasText = Boolean((inp.value || "").trim());
+  btn.textContent = hasText ? "➤" : "🎤";
+  btn.title = hasText ? "Send Encrypted Message" : "Record Encrypted Voice Note (up to 10s)";
+}
+
+function onCommPrimaryActionClick() {
+  const inp = $("commMsgInput");
+  if (COMM_STATE.voiceRecorder && COMM_STATE.voiceRecorder.state === "recording") {
+    stopAndSendVoiceNote();
+    return;
+  }
+  if (inp && (inp.value || "").trim()) {
+    submitSecureChatMessage();
+  } else {
+    startVoiceNoteRecording();
+  }
+}
+
+async function startVoiceNoteRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+    return alert("Voice note recording is not supported on this browser. You can still type encrypted text messages.");
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    COMM_STATE.voiceRecStream = stream;
+    COMM_STATE.voiceChunks = [];
+    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 });
+    COMM_STATE.voiceRecorder = rec;
+    COMM_STATE.voiceRecStartMs = Date.now();
+
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) COMM_STATE.voiceChunks.push(ev.data); };
+    rec.start(250);
+
+    $("dcRecStrip")?.classList.remove("hidden");
+    onCommInputChange();
+
+    clearInterval(COMM_STATE.voiceRecTimer);
+    COMM_STATE.voiceRecTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - COMM_STATE.voiceRecStartMs) / 1000);
+      if ($("dcRecTimer")) $("dcRecTimer").textContent = `🔴 Recording Encrypted Voice Note... 0:${String(sec).padStart(2, "0")} (Max 10s)`;
+      if (sec >= 10) stopAndSendVoiceNote();
+    }, 300);
+  } catch (err) {
+    alert("Microphone permission denied: " + (err.message || "Enable microphone to record voice notes."));
+  }
+}
+
+function cancelVoiceNoteRecording() {
+  clearInterval(COMM_STATE.voiceRecTimer);
+  COMM_STATE.voiceRecTimer = null;
+  try { if (COMM_STATE.voiceRecorder && COMM_STATE.voiceRecorder.state !== "inactive") COMM_STATE.voiceRecorder.stop(); } catch (e) {}
+  try { if (COMM_STATE.voiceRecStream) COMM_STATE.voiceRecStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  COMM_STATE.voiceRecorder = null;
+  COMM_STATE.voiceRecStream = null;
+  COMM_STATE.voiceChunks = [];
+  $("dcRecStrip")?.classList.add("hidden");
+  onCommInputChange();
+}
+
+async function stopAndSendVoiceNote() {
+  const rec = COMM_STATE.voiceRecorder;
+  if (!rec || rec.state === "inactive") return cancelVoiceNoteRecording();
+  const durSec = Math.max(1, Math.min(10, Math.round((Date.now() - COMM_STATE.voiceRecStartMs) / 1000)));
+  clearInterval(COMM_STATE.voiceRecTimer);
+  COMM_STATE.voiceRecTimer = null;
+
+  await new Promise(resolve => {
+    rec.onstop = resolve;
+    try { rec.stop(); } catch (e) { resolve(); }
+  });
+  try { if (COMM_STATE.voiceRecStream) COMM_STATE.voiceRecStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  const mimeType = rec.mimeType || "audio/webm";
+  const blob = new Blob(COMM_STATE.voiceChunks, { type: mimeType });
+  COMM_STATE.voiceRecorder = null;
+  COMM_STATE.voiceRecStream = null;
+  COMM_STATE.voiceChunks = [];
+  $("dcRecStrip")?.classList.add("hidden");
+  onCommInputChange();
+
+  if (blob.size < 200) return;
+  if (blob.size > 32000) {
+    return alert("Voice note was slightly too large for encrypted storage. Please keep voice notes under 8–10 seconds.");
+  }
+  const arrBuf = await blob.arrayBuffer();
+  const payloadStr = JSON.stringify({ t: "voice", m: mimeType, d: durSec, b: bufToB64(arrBuf) });
+  await sendEncryptedCommPayload(payloadStr);
+}
+
+function togglePlayVoiceNote(msgId, btnEl) {
+  const b64 = btnEl?.dataset.audioB64 || "";
+  const mime = btnEl?.dataset.audioMime || "audio/webm";
+  if (!b64) return;
+  if (COMM_STATE.activeAudioObj) {
+    try { COMM_STATE.activeAudioObj.pause(); } catch (e) {}
+    if (COMM_STATE.activeAudioObj._btn) COMM_STATE.activeAudioObj._btn.textContent = "▶";
+    if (COMM_STATE.activeAudioObj._msgId === msgId) {
+      COMM_STATE.activeAudioObj = null;
+      return;
+    }
+  }
+  const audio = new Audio(`data:${mime};base64,${b64}`);
+  audio._msgId = msgId;
+  audio._btn = btnEl;
+  btnEl.textContent = "⏸";
+  audio.onended = () => {
+    btnEl.textContent = "▶";
+    COMM_STATE.activeAudioObj = null;
+  };
+  audio.onerror = () => {
+    btnEl.textContent = "▶";
+    COMM_STATE.activeAudioObj = null;
+  };
+  COMM_STATE.activeAudioObj = audio;
+  audio.play().catch(() => { btnEl.textContent = "▶"; });
 }
 
 async function pollSecureChatNow() {
@@ -9772,10 +10338,13 @@ async function pollSecureChatNow() {
     });
     if (!res || !res.ok) return;
     COMM_STATE.unreadByPeer = res.unreadByPeer || {};
+    COMM_STATE.lastMsgByPeer = res.lastMsgByPeer || {};
+    COMM_STATE.callHistory = res.callHistory || [];
     if (res.incomingCall && res.incomingCall.callId) {
       handleIncomingVoiceCallOffer(res.incomingCall);
     }
     if (STATE.activeTab === "secureComm") {
+      await hydrateLastMessagePreviews();
       renderCommPeerList();
       if (COMM_STATE.selectedPeerKey && myAcc.canChat) {
         COMM_STATE.messages = res.messages || [];
@@ -9793,34 +10362,50 @@ async function renderDecryptedMessages() {
   const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
   const msgs = COMM_STATE.messages || [];
 
+  const securityPill = `<div class="dc-sys-pill">🔒 End-to-End Encrypted (AES-256-GCM + ECDH) &bull; No SIM &bull; <span class="comm-tick tick-sent">✓</span> Sent <span class="comm-tick tick-delivered">✓✓</span> Delivered <span class="comm-tick tick-seen">✓✓</span> Seen</div>`;
+
   if (!msgs.length) {
-    box.innerHTML = `<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello — every message is encrypted end-to-end before leaving your device.</p>`;
+    box.innerHTML = `${securityPill}<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello or tap 🎤 for an encrypted voice note!</p>`;
     return;
   }
 
-  const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
-  const rendered = [];
+  const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 90;
+  const rendered = [securityPill];
+  let lastDateLabel = "";
+
   for (const m of msgs) {
+    const dLabel = formatCommDateDivider(m.createdAt);
+    if (dLabel && dLabel !== lastDateLabel) {
+      lastDateLabel = dLabel;
+      rendered.push(`<div class="dc-date-pill">${esc(dLabel)}</div>`);
+    }
+
     const isMine = String(m.senderKey || "").toLowerCase() === myKeyLow;
     const pubToUse = isMine ? peer.publicKeyJwk : (m.senderPubKeyJwk || peer.publicKeyJwk);
     const pt = pubToUse
       ? await decryptChatPayload(m.cipherPayload, pubToUse, m.threadKey)
       : "🔒 [Missing peer public key]";
     const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
-    let tickHtml = "";
-    if (isMine) {
-      if (m.readAt) {
-        tickHtml = ` <span class="comm-tick tick-seen" title="Seen at ${esc(new Date(m.readAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }))}">✓✓</span>`;
-      } else if (m.deliveredAt) {
-        tickHtml = ` <span class="comm-tick tick-delivered" title="Delivered">✓✓</span>`;
-      } else {
-        tickHtml = ` <span class="comm-tick tick-sent" title="Sent">✓</span>`;
-      }
+    const tickHtml = isMine ? renderMsgTickSpan(m) : "";
+
+    let contentHtml = `<div>${esc(pt)}</div>`;
+    if (pt.startsWith('{"t":"voice"')) {
+      try {
+        const vo = JSON.parse(pt);
+        const bars = [8, 15, 11, 20, 14, 22, 9, 17, 13, 19, 10, 16, 21, 12, 15, 9].map(h => `<span style="height:${h}px;"></span>`).join("");
+        contentHtml = `
+          <div class="dc-voice-bubble">
+            <button type="button" class="dc-voice-play-btn" data-audio-b64="${esc(vo.b || "")}" data-audio-mime="${esc(vo.m || "audio/webm")}" onclick="togglePlayVoiceNote('${esc(m.msgId)}', this)">▶</button>
+            <div class="dc-voice-wave">${bars}</div>
+            <span class="dc-voice-dur">0:${String(vo.d || 1).padStart(2, "0")}</span>
+          </div>`;
+      } catch (e) {}
     }
+
     rendered.push(`
-      <div class="comm-bubble ${isMine ? "mine" : "theirs"}">
-        <div>${esc(pt)}</div>
-        <div class="comm-bubble-meta">🔒 ${esc(timeStr)}${tickHtml}</div>
+      <div class="dc-bubble ${isMine ? "mine" : "theirs"}">
+        ${contentHtml}
+        <div class="dc-bubble-meta"><span>${esc(timeStr)}</span>${tickHtml}</div>
       </div>`);
   }
   box.innerHTML = rendered.join("");
@@ -9828,12 +10413,17 @@ async function renderDecryptedMessages() {
 }
 
 async function submitSecureChatMessage(e) {
-  e.preventDefault();
+  if (e && e.preventDefault) e.preventDefault();
   const inp = $("commMsgInput");
-  const btn = $("commSendBtn");
   const text = (inp?.value || "").trim();
   if (!text) return;
+  if (inp) inp.value = "";
+  onCommInputChange();
+  await sendEncryptedCommPayload(text);
+}
 
+async function sendEncryptedCommPayload(plainPayload) {
+  const btn = $("commSendBtn");
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   if (!peer || !peer.publicKeyJwk) {
     return alert("Recipient encryption key is not ready yet.");
@@ -9842,9 +10432,9 @@ async function submitSecureChatMessage(e) {
   const myKey = STATE.dashData?.myCommKey || "";
   const threadKey = [myKey.toLowerCase(), peer.userKey.toLowerCase()].sort().join("<->");
 
-  if (btn) { btn.disabled = true; btn.textContent = "🔒 ..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
   try {
-    const cipherPayload = await encryptChatPlaintext(text, peer.publicKeyJwk, threadKey);
+    const cipherPayload = await encryptChatPlaintext(plainPayload, peer.publicKeyJwk, threadKey);
     const res = await apiCall({
       action: "sendSecureChatMessage",
       recipientKey: peer.userKey,
@@ -9855,13 +10445,12 @@ async function submitSecureChatMessage(e) {
       recipientFingerprint: peer.fingerprint || ""
     });
     if (!res.ok) {
-      alert(res.error || "Could not send message.");
+      alert(res.error || "Could not send encrypted message.");
       return;
     }
-    if (inp) inp.value = "";
     await pollSecureChatNow();
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "🔒 Send"; }
+    if (btn) { btn.disabled = false; onCommInputChange(); }
   }
 }
 
