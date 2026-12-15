@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyx-t0bYdaOBsU5t94uLzpHxVYmsmoeYcDtwISN3wyfKaGQeOzka9MaLbZgj8kfWx5v/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwuMmdMyK2a6Ma6LhVDqXZNIxrBvfdJQeHKceskX3szIMlIRkYF6mx9LiAvTIZrJItf/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -876,7 +876,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v107_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v108_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1039,7 +1039,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v107_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v108_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1084,29 +1084,106 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
   }
 }
 
+function getNormalizedCommBadges() {
+  const b = STATE.dashData?.commBadges || {};
+  const mapUnread = Object.values(COMM_STATE?.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0);
+  const unreadChats = Math.max(Number(b.unreadChats || 0), mapUnread);
+  const missedVoiceCalls = Number(b.missedVoiceCalls || 0);
+  const missedVideoCalls = Number(b.missedVideoCalls || 0);
+  const totalMissedCalls = missedVoiceCalls + missedVideoCalls;
+  return {
+    unreadChats,
+    missedVoiceCalls,
+    missedVideoCalls,
+    totalMissedCalls,
+    total: unreadChats + totalMissedCalls
+  };
+}
+
+function buildCommTabBadgeHtml() {
+  const b = getNormalizedCommBadges();
+  if (!b.total) return "";
+  const pills = [];
+  if (b.unreadChats > 0) pills.push(`<span class="comm-tab-mini-pill pill-chat" title="${b.unreadChats} Unread Chat(s)">💬 ${b.unreadChats}</span>`);
+  if (b.missedVoiceCalls > 0) pills.push(`<span class="comm-tab-mini-pill pill-missed" title="${b.missedVoiceCalls} Missed Audio Call(s)">📞 ${b.missedVoiceCalls}</span>`);
+  if (b.missedVideoCalls > 0) pills.push(`<span class="comm-tab-mini-pill pill-missed" title="${b.missedVideoCalls} Missed Video Call(s)">📹 ${b.missedVideoCalls}</span>`);
+  const cap = b.total > 99 ? "99+" : String(b.total);
+  return `${pills.join("")}<span class="comm-tab-float-badge" aria-label="${b.total} unread or missed notifications">${cap}</span>`;
+}
+
+function updateCommTabBadgeUI() {
+  const tabBtn = document.querySelector('#portalTabs button[data-tab-id="secureComm"]');
+  if (tabBtn) {
+    const badgeWrap = tabBtn.querySelector(".comm-tab-badge-slot");
+    if (badgeWrap) badgeWrap.innerHTML = buildCommTabBadgeHtml();
+    const b = getNormalizedCommBadges();
+    const parts = [];
+    if (b.unreadChats > 0) parts.push(`${b.unreadChats} unread chat(s)`);
+    if (b.missedVoiceCalls > 0) parts.push(`${b.missedVoiceCalls} missed voice call(s)`);
+    if (b.missedVideoCalls > 0) parts.push(`${b.missedVideoCalls} missed video call(s)`);
+    tabBtn.title = parts.length ? parts.join(" • ") : "";
+  }
+  const b = getNormalizedCommBadges();
+  const chatsTab = $("dcTabChats");
+  if (chatsTab) {
+    chatsTab.innerHTML = `💬 Chats${b.unreadChats > 0 ? ` <span class="dc-tab-pill">${b.unreadChats}</span>` : ""}`;
+  }
+  const callsTab = $("dcTabCalls");
+  if (callsTab) {
+    callsTab.innerHTML = `📞 Calls${b.totalMissedCalls > 0 ? ` <span class="dc-tab-pill pill-missed">${b.totalMissedCalls}</span>` : ""}`;
+  }
+}
+
+function applyIncomingCommBadges(badges) {
+  if (!badges || typeof badges !== "object") return;
+  if (!STATE.dashData) return;
+  STATE.dashData.commBadges = {
+    unreadChats: Number(badges.unreadChats || 0),
+    missedVoiceCalls: Number(badges.missedVoiceCalls || 0),
+    missedVideoCalls: Number(badges.missedVideoCalls || 0),
+    totalMissedCalls: Number(badges.totalMissedCalls ?? (Number(badges.missedVoiceCalls || 0) + Number(badges.missedVideoCalls || 0))),
+    total: Number(badges.total ?? (Number(badges.unreadChats || 0) + Number(badges.missedVoiceCalls || 0) + Number(badges.missedVideoCalls || 0)))
+  };
+  updateCommTabBadgeUI();
+}
+
 function buildTabs() {
   const u = STATE.user;
+  const renderTabButton = t => {
+    if (t.id === "secureComm") {
+      return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="secureComm" type="button" onclick="switchPortalTab('secureComm')"><span>${esc(t.label)}</span><span class="comm-tab-badge-slot">${buildCommTabBadgeHtml()}</span></button>`;
+    }
+    return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="${esc(t.id)}" type="button" onclick="switchPortalTab('${t.id}')">${esc(t.label)}</button>`;
+  };
+
   if (u.role === "Securities") {
     const pendingVis = (STATE.dashData?.visitorRequests || []).filter(v => v.status === "Pending").length;
     const expectedGuests = (STATE.dashData?.preapprovedGuests || []).filter(g => g.status === "Expected").length;
-    const secAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+    const secAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false, canVideo: false };
     const secCommLabel = secAcc.canVideo ? "📹 Video, Call & Chat" : (secAcc.canChat && secAcc.canCall ? "💬 Call & Chat" : (secAcc.canCall ? "📞 Secure Calls" : "💬 Secure Chat"));
     const secTabs = [
       { id: "secEntry", label: "🚧 Unknown Visitor Entry" },
+      ...((secAcc.canChat || secAcc.canCall || secAcc.canVideo) ? [{ id: "secureComm", label: secCommLabel }] : []),
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
-      ...((secAcc.canChat || secAcc.canCall) ? [{ id: "secureComm", label: secCommLabel }] : []),
       { id: "rulesHandbook", label: "📘 Rules & Handbook" },
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
     if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
-    $("portalTabs").innerHTML = secTabs.map(t =>
-      `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" type="button" onclick="switchPortalTab('${t.id}')">${esc(t.label)}</button>`
-    ).join("");
+    $("portalTabs").innerHTML = secTabs.map(renderTabButton).join("");
+    updateCommTabBadgeUI();
     return;
   }
 
   const tabs = [{ id: "overview", label: "🏠 Dashboard, Notices & Polls" }];
+
+  // Always place Call & Chat immediately next to "Dashboard, Notices & Polls" whenever enabled for this user!
+  const myComm = STATE.dashData?.myCommAccess || (u.role === "Admin" ? { canChat: true, canCall: true, canVideo: true, mode: "VIDEO_CALL_CHAT" } : { canChat: false, canCall: false, canVideo: false, mode: "NONE" });
+  if (myComm.canChat || myComm.canCall || myComm.canVideo) {
+    const cLabel = myComm.canVideo ? "📹 Video, Call & Chat" : (myComm.canChat && myComm.canCall ? "💬 Call & Chat" : (myComm.canCall ? "📞 Secure Calls" : "💬 Secure Chat"));
+    tabs.push({ id: "secureComm", label: cLabel });
+  }
+
   if ((u.role === "Member" || u.role === "Tenant") && (STATE.dashData?.securitiesEnabled ?? true)) {
     const pCnt = (STATE.dashData?.myPendingVisitors || []).length;
     tabs.push({ id: "guestPreapprove", label: `🚪 Pre-Approve Guest${pCnt ? ` (🔔 ${pCnt})` : ""}` });
@@ -1133,11 +1210,6 @@ function buildTabs() {
     const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
-  const myComm = STATE.dashData?.myCommAccess || (u.role === "Admin" ? { canChat: true, canCall: true, canVideo: true, mode: "VIDEO_CALL_CHAT" } : { canChat: false, canCall: false, canVideo: false, mode: "NONE" });
-  if (myComm.canChat || myComm.canCall || myComm.canVideo) {
-    const cLabel = myComm.canVideo ? "📹 Video, Call & Chat" : (myComm.canChat && myComm.canCall ? "💬 Call & Chat" : (myComm.canCall ? "📞 Secure Calls" : "💬 Secure Chat"));
-    tabs.push({ id: "secureComm", label: cLabel });
-  }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: "🚗 Vehicle Search" });
@@ -1157,9 +1229,8 @@ function buildTabs() {
   tabs.push({ id: "passwords", label: u.role === "Admin" ? "🔑 Manage Passwords" : "🔑 Change Password" });
 
   if (!tabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "overview";
-  $("portalTabs").innerHTML = tabs.map(t =>
-    `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" type="button" onclick="switchPortalTab('${t.id}')">${esc(t.label)}</button>`
-  ).join("");
+  $("portalTabs").innerHTML = tabs.map(renderTabButton).join("");
+  updateCommTabBadgeUI();
 }
 
 function renderActiveTab() {
@@ -5924,11 +5995,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v32")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v32", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v33")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v33", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261215v32", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261215v33", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6016,7 +6087,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v32", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v33", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -6154,7 +6225,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v107_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v108_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7189,6 +7260,7 @@ async function pollSecurityUpdatesNow() {
   STATE.dashData = STATE.dashData || {};
   STATE.dashData.securitiesEnabled = res.securitiesEnabled;
 
+  if (res.commBadges) applyIncomingCommBadges(res.commBadges);
   if (res.incomingVoiceCall && res.incomingVoiceCall.callId) {
     handleIncomingVoiceCallOffer(res.incomingVoiceCall);
   } else if (res.incomingGroupCall && res.incomingGroupCall.roomId) {
@@ -7658,7 +7730,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v107_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v108_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -8100,7 +8172,7 @@ async function refreshVehicleDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.vehicleDirectory = res.vehicleDirectory;
-      const k = "gvh_dash_v107_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v108_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "vehicleSearch") {
         updateVehicleCountsUI();
@@ -8298,7 +8370,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v107_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v108_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -9973,7 +10045,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.7</b> yet.
+        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.8</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -10012,7 +10084,7 @@ function viewSecureComm() {
         <div class="dc-mode-tabs">
           ${acc.canChat ? `<button id="dcTabChats" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "chats" ? "active" : ""}" onclick="switchCommSideTab('chats')">💬 Chats ${totalUnread > 0 ? `<span class="dc-tab-pill">${totalUnread}</span>` : ""}</button>` : ""}
           <button id="dcTabPeople" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "people" ? "active" : ""}" onclick="switchCommSideTab('people')">👥 People</button>
-          ${acc.canCall ? `<button id="dcTabCalls" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "calls" ? "active" : ""}" onclick="switchCommSideTab('calls')">📞 Calls</button>` : ""}
+          ${acc.canCall ? `<button id="dcTabCalls" type="button" class="dc-mode-tab ${COMM_STATE.sideTab === "calls" ? "active" : ""}" onclick="switchCommSideTab('calls')">📞 Calls${(STATE.dashData?.commBadges?.totalMissedCalls || 0) > 0 ? ` <span class="dc-tab-pill pill-missed">${STATE.dashData.commBadges.totalMissedCalls}</span>` : ""}</button>` : ""}
         </div>
 
         <div class="dc-search-bar">
@@ -10057,7 +10129,26 @@ function switchCommSideTab(tab) {
     const id = t === "chats" ? "dcTabChats" : (t === "people" ? "dcTabPeople" : "dcTabCalls");
     $(id)?.classList.toggle("active", COMM_STATE.sideTab === t);
   });
+  if (tab === "calls") {
+    markCommCallsSeenNow();
+  }
   renderCommPeerList();
+}
+
+async function markCommCallsSeenNow() {
+  const b = getNormalizedCommBadges();
+  if (!b.totalMissedCalls) return;
+  if (STATE.dashData?.commBadges) {
+    STATE.dashData.commBadges.missedVoiceCalls = 0;
+    STATE.dashData.commBadges.missedVideoCalls = 0;
+    STATE.dashData.commBadges.totalMissedCalls = 0;
+    STATE.dashData.commBadges.total = Number(STATE.dashData.commBadges.unreadChats || 0);
+  }
+  updateCommTabBadgeUI();
+  try {
+    const res = await apiCall({ action: "markCommCallsSeen" });
+    if (res && res.ok && res.commBadges) applyIncomingCommBadges(res.commBadges);
+  } catch (e) {}
 }
 
 function closeMobileCommChat() {
@@ -10077,6 +10168,9 @@ async function initSecureCommTab() {
     $("commMyFpBadge").textContent = `🔒 ${modeTag} • ${COMM_STATE.myFingerprint}`;
   }
   renderCommPeerList();
+  if (COMM_STATE.sideTab === "calls") {
+    setTimeout(markCommCallsSeenNow, 1500);
+  }
   if (COMM_STATE.selectedPeerKey) {
     renderSelectedPeerChatPanel();
   }
@@ -10264,6 +10358,7 @@ function selectCommPeer(userKey) {
   COMM_STATE.messages = [];
   cancelVoiceNoteRecording();
   delete COMM_STATE.unreadByPeer[String(userKey || "").toLowerCase()];
+  updateCommTabBadgeUI();
   $("dcShell")?.classList.add("mobile-chat-open");
   if (window.innerWidth <= 820) document.body.classList.add("dc-mobile-lock");
   renderCommPeerList();
@@ -10562,6 +10657,7 @@ async function pollSecureChatNow() {
     COMM_STATE.unreadByPeer = res.unreadByPeer || {};
     COMM_STATE.lastMsgByPeer = res.lastMsgByPeer || {};
     COMM_STATE.callHistory = res.callHistory || [];
+    if (res.commBadges) applyIncomingCommBadges(res.commBadges);
     if (selectedPeerUnlocked && STATE.activeTab === "secureComm") {
       renderSelectedPeerChatPanel();
     }
@@ -11499,6 +11595,7 @@ async function pollIncomingVoiceCallNow(allowPermSync = false) {
     const res = await apiCall({ action: "pollVoiceCallSignal" });
     if (!res || !res.ok) return;
     if (res.myCommAccess) syncLiveCommAccess(res.myCommAccess);
+    if (res.commBadges) applyIncomingCommBadges(res.commBadges);
     if (res.incomingCall && res.incomingCall.callId) {
       handleIncomingVoiceCallOffer(res.incomingCall);
     } else if (res.incomingGroupCall && res.incomingGroupCall.roomId) {
