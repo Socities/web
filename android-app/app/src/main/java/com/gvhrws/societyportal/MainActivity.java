@@ -27,6 +27,9 @@ import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -50,6 +53,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
+import java.util.Locale;
 import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
@@ -58,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
     private String pendingPushType = "";
     private String pendingPushPayload = "";
     private boolean pageLoadedOnce = false;
+    private TextToSpeech nativeTts;
+    private boolean nativeTtsReady = false;
     private WebView activePrintWebView;
     private long lastTokenSyncMs = 0L;
     private ProgressBar loadingBar;
@@ -163,6 +169,23 @@ public class MainActivity extends AppCompatActivity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    try {
+                        Uri origin = request.getOrigin();
+                        String host = origin != null ? origin.getHost() : "";
+                        if (host != null && host.endsWith("socities.github.io")) {
+                            request.grant(request.getResources());
+                        } else {
+                            request.deny();
+                        }
+                    } catch (Exception e) {
+                        try { request.deny(); } catch (Exception ignored) {}
+                    }
+                });
+            }
+
+            @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 loadingBar.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
             }
@@ -206,6 +229,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        initNativeTextToSpeech();
         requestRequiredPermissions();
         fetchFirebaseToken();
 
@@ -220,13 +244,41 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(startUrl);
     }
 
+    private void initNativeTextToSpeech() {
+        try {
+            nativeTts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && nativeTts != null) {
+                    int r = nativeTts.setLanguage(new Locale("en", "IN"));
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        nativeTts.setLanguage(Locale.US);
+                    }
+                    nativeTtsReady = true;
+                    nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String utteranceId) {}
+                        @Override public void onError(String utteranceId) { notifyWebTtsDone(); }
+                        @Override public void onDone(String utteranceId) { notifyWebTtsDone(); }
+                    });
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void notifyWebTtsDone() {
+        if (webView == null) return;
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "if (window.onGvhNativeTtsDone) window.onGvhNativeTtsDone();", null
+        ));
+    }
+
     private void requestRequiredPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA}, 201);
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 201);
             }
-        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 202);
+        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 202);
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -424,6 +476,11 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (nativeTts != null) {
+            try { nativeTts.stop(); nativeTts.shutdown(); } catch (Exception ignored) {}
+            nativeTts = null;
+            nativeTtsReady = false;
+        }
         if (activeInstance != null && activeInstance.get() == this) {
             activeInstance = new WeakReference<>(null);
         }
@@ -507,6 +564,28 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void printHtmlAsPdf(String htmlContent, String jobName) {
             launchNativePdfPrint(htmlContent, jobName);
+        }
+
+        @JavascriptInterface
+        public void speakText(String text, float rate) {
+            runOnUiThread(() -> {
+                if (nativeTts != null && nativeTtsReady && text != null && !text.trim().isEmpty()) {
+                    try {
+                        nativeTts.setSpeechRate(rate > 0.3f && rate < 2.5f ? rate : 1.0f);
+                        Bundle params = new Bundle();
+                        nativeTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "HB_" + System.currentTimeMillis());
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeech() {
+            runOnUiThread(() -> {
+                if (nativeTts != null) {
+                    try { nativeTts.stop(); } catch (Exception ignored) {}
+                }
+            });
         }
 
         @JavascriptInterface

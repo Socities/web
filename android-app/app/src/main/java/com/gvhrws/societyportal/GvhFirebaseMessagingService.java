@@ -48,10 +48,12 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
 
         if ("VISITOR_ENTRY".equals(type)) {
             handleIncomingVisitorRing(data, title, body);
+        } else if ("INCOMING_VOICE_CALL".equals(type)) {
+            handleIncomingVoiceCallPush(data, title, body);
         } else {
             String pendencyJson = safe(data.get("pendencyJson"));
             showGeneralSocietyAlert(title, body, type, pendencyJson);
-            if ("PENDENCY".equals(type)) {
+            if ("PENDENCY".equals(type) || "SECURE_CHAT".equals(type)) {
                 MainActivity.dispatchPushToWebIfAlive(type, pendencyJson);
             }
         }
@@ -202,6 +204,50 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
                 } catch (Exception ignored) {}
             }).start();
         }
+    }
+
+    private void handleIncomingVoiceCallPush(Map<String, String> data, String title, String body) {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+                    "GVHSociety:VoiceCallWakeLock"
+                );
+                wl.acquire(20000);
+            }
+        } catch (Exception ignored) {}
+
+        String callId = safe(data.get("callId"));
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        openIntent.putExtra("pushType", "INCOMING_VOICE_CALL");
+        openIntent.putExtra("pendencyJson", callId);
+
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent fullScreenPi = PendingIntent.getActivity(this, 2001, openIntent, piFlags);
+
+        NotificationCompat.Builder nb = new NotificationCompat.Builder(this, AppConfig.CHANNEL_GATE_RING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title.isEmpty() ? "📞 Incoming Secure Voice Call" : title)
+            .setContentText(body.isEmpty() ? "Encrypted in-app voice call (No SIM). Tap to Answer." : body)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+            .setVibrate(new long[]{0, 500, 250, 500, 250})
+            .setContentIntent(fullScreenPi)
+            .setFullScreenIntent(fullScreenPi, true);
+
+        Notification notif = nb.build();
+        notif.flags |= Notification.FLAG_INSISTENT;
+
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(AppConfig.NOTIF_ID_VISITOR + 1, notif);
+        }
+        MainActivity.dispatchPushToWebIfAlive("INCOMING_VOICE_CALL", callId);
     }
 
     private void showGeneralSocietyAlert(String title, String body, String type, String pendencyJson) {
