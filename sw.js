@@ -1,6 +1,6 @@
 /* Golden Valley Heights PWA & Background Push Notification Service Worker */
-const CACHE_NAME = "gvh-society-v32";
-const APP_SHELL = ["./index.html", "./styles.css?v=20261215v32", "./app.js?v=20261215v32", "./manifest.json"];
+const CACHE_NAME = "gvh-society-v33";
+const APP_SHELL = ["./index.html", "./styles.css?v=20261215v33", "./app.js?v=20261215v33", "./manifest.json"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(APP_SHELL)).catch(() => {}));
