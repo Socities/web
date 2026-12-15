@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbz_ghP8JMblvn2DewpNmjwsG_QCOMmi7xGF5phW3nmXbPX4SF_ludL-VHJeoRQitoxA/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbx3J58qVUjqFQRND5f4NhEa3brc7K4jj8NJCO_TTYzMKh3btZ_3GspSdkY9YiWrayZz/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -381,6 +381,137 @@ function syncSecuritiesLoginOption() {
   }
 }
 
+
+/* ==================== DYNAMIC MULTI-SOCIETY BRANDING & ATTACHMENT HELPERS ==================== */
+function getSocietyBrand() {
+  const s = STATE.publicData?.settings || {};
+  const siteTitle = String(s.siteTitle || "").trim() || "GOLDEN VALLEY HEIGHTS";
+  const headerSubtitle = String(s.headerSubtitle || "").trim() || "Residential Welfare Society";
+  const footerAddress = String(s.footerAddress || "").trim() || "Plot No 101-103, Rodu Ram Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. 302020";
+  const footerEmail = String(s.footerEmail || "").trim() || "Email at: gvhrw.society.jpr@gmail.com";
+  const footerReg = String(s.footerReg || "").trim() || "Society Registration Number: COOP/2024/JAIPUR/500098";
+  const rawShort = String(s.societyShortCode || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase();
+  const autoShort = siteTitle.split(/\s+/).filter(Boolean).map(w => w[0]).join("").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SOC";
+  const shortCode = rawShort || (siteTitle.toUpperCase() === "GOLDEN VALLEY HEIGHTS" ? "GVHRWS" : autoShort);
+  const fullName = headerSubtitle && !siteTitle.toLowerCase().includes(headerSubtitle.toLowerCase())
+    ? `${siteTitle} ${headerSubtitle}`
+    : siteTitle;
+  const rulesBookletRef = String(s.rulesBookletRef || "").trim() || (shortCode === "GVHRWS" ? "GVHS/2024-25/INFO-L/003" : `${shortCode}/RULES/001`);
+  const useImageHeaderFooter = String(s.useImageHeaderFooter ?? "true").trim().toLowerCase() !== "false";
+  const primaryColor = String(s.primaryColor || "#b45309").trim();
+  const headerBgColor = String(s.headerBgColor || "#ffffff").trim();
+  const headerTextColor = String(s.headerTextColor || "#0f172a").trim();
+  const footerBgColor = String(s.footerBgColor || "#f8fafc").trim();
+  const footerTextColor = String(s.footerTextColor || "#111827").trim();
+  const logoDataUrl = String(s.logoDataUrl || "").trim();
+  const headerImageDataUrl = String(s.headerImageDataUrl || "").trim();
+  const footerImageDataUrl = String(s.footerImageDataUrl || "").trim();
+  return {
+    siteTitle, headerSubtitle, fullName, shortCode,
+    footerAddress, footerEmail, footerReg, rulesBookletRef,
+    useImageHeaderFooter, primaryColor,
+    headerBgColor, headerTextColor, footerBgColor, footerTextColor,
+    logoDataUrl, headerImageDataUrl, footerImageDataUrl
+  };
+}
+
+function buildPdfBrandHeaderHtml(brand, extraRightHtml = "") {
+  const b = brand || getSocietyBrand();
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
+  const textLogoBlock = `
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0;">
+      ${b.logoDataUrl ? `<img style="height:62px;max-width:90px;object-fit:contain;" src="${b.logoDataUrl}" alt="Logo" />` : ""}
+      <div style="text-align:${b.logoDataUrl ? "left" : "center"};">
+        <h1 style="color:${esc(b.primaryColor)};font-size:21px;margin:0;letter-spacing:0.02em;">${esc(b.siteTitle)}</h1>
+        <p style="font-size:12.5px;font-weight:700;color:${esc(b.headerTextColor)};margin:2px 0 0;">${esc(b.headerSubtitle)}</p>
+      </div>
+    </div>`;
+
+  if (!b.useImageHeaderFooter) {
+    return `<div class="pdf-hdr" style="background:${esc(b.headerBgColor)};border-bottom:3px solid ${esc(b.primaryColor)};padding:12px 18px;text-align:center;">
+      ${textLogoBlock}${extraRightHtml}
+    </div>`;
+  }
+  const hImg = resU(b.headerImageDataUrl, "Head.jpg");
+  return `<div class="pdf-hdr" style="background:${esc(b.headerBgColor)};border-bottom:3px solid ${esc(b.primaryColor)};padding:12px 18px;text-align:center;">
+    <img class="b h-ban" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}" />
+    <div style="display:none;">${textLogoBlock}</div>
+    ${extraRightHtml}
+  </div>`;
+}
+
+function buildPdfBrandFooterHtml(brand, extraBottomHtml = "") {
+  const b = brand || getSocietyBrand();
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
+  const textFooterBlock = `
+    <div style="font-size:10.5px;line-height:1.45;color:${esc(b.footerTextColor)};">
+      <div>${esc(b.footerAddress)}</div>
+      <div>${esc(b.footerEmail)}${b.footerReg ? ` &nbsp;|&nbsp; ${esc(b.footerReg)}` : ""}</div>
+    </div>`;
+
+  const sigLine = `<div style="font-size:9.5px;color:#475569;margin-top:4px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div>`;
+  if (!b.useImageHeaderFooter) {
+    return `<div class="pdf-ftr" style="background:${esc(b.footerBgColor)};border-top:2px solid #0f172a;padding:10px 18px;text-align:center;">
+      ${textFooterBlock}${sigLine}${extraBottomHtml}
+    </div>`;
+  }
+  const fImg = resU(b.footerImageDataUrl, "Foot.jpg");
+  return `<div class="pdf-ftr" style="background:${esc(b.footerBgColor)};border-top:2px solid #0f172a;padding:10px 18px;text-align:center;">
+    <img class="f-ban" src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}" />
+    <div style="display:none;">${textFooterBlock}</div>
+    ${sigLine}${extraBottomHtml}
+  </div>`;
+}
+
+function extractDriveFileIdClient(url) {
+  const u = String(url || "").trim();
+  if (!u) return "";
+  let m = u.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = u.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  return "";
+}
+
+function getRecordAttachmentMeta(rec) {
+  const url = String(rec?.["Attachment URL"] || rec?.attachmentUrl || "").trim();
+  const name = String(rec?.["Attachment Name"] || rec?.attachmentName || "").trim();
+  if (!url || !url.startsWith("http")) return null;
+  const isPdf = /\.pdf$/i.test(name) || /\.pdf($|\?)/i.test(url);
+  const fileId = extractDriveFileIdClient(url);
+  const thumbUrl = (!isPdf && fileId)
+    ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`
+    : (!isPdf ? url : "");
+  return { url, name: name || "Attached Document", isPdf, fileId, thumbUrl };
+}
+
+function buildPdfAttachmentSectionHtml(attMeta) {
+  if (!attMeta || !attMeta.url) return "";
+  if (attMeta.isPdf) {
+    return `
+      <div style="margin-top:16px;padding:12px 14px;border:1.5px solid #f59e0b;background:#fffbeb;border-radius:8px;page-break-inside:avoid;">
+        <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:4px;">📎 ATTACHED BILL / RECEIPT DOCUMENT (PDF)</div>
+        <div style="font-size:12px;font-weight:700;color:#0f172a;">${esc(attMeta.name)}</div>
+        <div style="font-size:10.5px;margin-top:4px;word-break:break-all;">
+          Link: <a href="${esc(attMeta.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;">${esc(attMeta.url)}</a>
+        </div>
+      </div>`;
+  }
+  return `
+    <div style="margin-top:16px;padding:12px 14px;border:1.5px solid #cbd5e1;background:#f8fafc;border-radius:8px;text-align:center;page-break-inside:avoid;">
+      <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;text-align:left;">📎 ATTACHED PROOF / BILL / RECEIPT: ${esc(attMeta.name)}</div>
+      <img src="${esc(attMeta.thumbUrl || attMeta.url)}" alt="${esc(attMeta.name)}" style="max-width:100%;max-height:460px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+      <div style="display:none;padding:10px;background:#fef3c7;border-radius:6px;font-size:11px;font-weight:700;">Preview unavailable offline — Open link below to view image</div>
+      <div style="font-size:10px;margin-top:5px;word-break:break-all;color:#475569;">
+        <a href="${esc(attMeta.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;">${esc(attMeta.url)}</a>
+      </div>
+    </div>`;
+}
+
 function applySiteSettings(s = {}) {
   const r = document.documentElement.style;
   if (s.fontFamily) r.setProperty("--font-family", s.fontFamily);
@@ -391,13 +522,19 @@ function applySiteSettings(s = {}) {
   if (s.footerBgColor) r.setProperty("--footer-bg", s.footerBgColor);
   if (s.footerTextColor) r.setProperty("--footer-text", s.footerTextColor);
 
-  $("siteTitle").textContent = s.siteTitle || "GOLDEN VALLEY HEIGHTS";
-  $("headerSubtitle").textContent = s.headerSubtitle || "Residential Welfare Society";
-  $("footerAddress").textContent = s.footerAddress || "Plot No 101-103, Rodu Ram Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. 302020";
-  $("footerEmail").textContent = s.footerEmail || "Email at: gvhrw.society.jpr@gmail.com";
-  $("footerReg").textContent = s.footerReg || "Society Registration Number: COOP/2024/JAIPUR/500098";
+  const b = getSocietyBrand();
+  $("siteTitle").textContent = b.siteTitle;
+  $("headerSubtitle").textContent = b.headerSubtitle;
+  $("footerAddress").textContent = b.footerAddress;
+  $("footerEmail").textContent = b.footerEmail;
+  $("footerReg").textContent = b.footerReg;
   $("welcomeHeading").textContent = s.welcomeHeading || "Current Managing Committee";
   $("welcomeSubtext").textContent = s.welcomeSubtext || "";
+  document.title = `${b.siteTitle} — Society Management Portal`;
+  ORIGINAL_DOC_TITLE = document.title;
+  const authSub = document.querySelector("#authModal .auth-subtitle");
+  if (authSub) authSub.textContent = `${b.siteTitle} Society Portal`;
+  if ($("kysmModalSub")) $("kysmModalSub").textContent = b.fullName;
 
   const useImg = String(s.useImageHeaderFooter ?? "true") === "true";
   const loadB = (imgId, wId, tId, src, fbs) => {
@@ -1755,7 +1892,7 @@ function viewAccountEntry() {
     <!-- MOVED RIGHT AFTER BANK BALANCE: RECORD RECEIPT & RECORD EXPENSE -->
     <div class="grid grid-2">
       <div class="acct-form-card">
-        <div class="acct-card-header acct-header-receipt"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Member / Tenant Maintenance, Advance, Old Dues &amp; Outside / External Funds</p></div></div>
+        <div class="acct-card-header acct-header-receipt" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Member / Tenant Maintenance, Advance, Old Dues &amp; Outside / External Funds</p></div></div><button type="button" class="btn" style="background:rgba(255,255,255,0.2);border:1.5px solid rgba(255,255,255,0.6);color:#fff;padding:0.35rem 0.7rem;font-size:0.76rem;" onclick="openRecordViewer('receipt')">🔍 Browse Records (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button></div>
         <div class="acct-card-body"><form onsubmit="submitReceipt(event)">
           <div id="flatStatusBanner" class="flat-status-strip"></div>
           <div class="acct-field-grid">
@@ -1824,13 +1961,17 @@ function viewAccountEntry() {
             <div class="acct-field-full"><label for="rTxRef">Transaction / UPI / Cheque / DD Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID / UTR" /></div>
             <div><label>Total Amount (₹)</label><input type="number" id="rAmt" min="1" step="0.01" required placeholder="0.00" /></div>
             <div><label>Remarks</label><input id="rRem" placeholder="Optional notes" /></div>
+            <div class="acct-field-full">
+              <label for="rAttachment">📎 Upload Payment Receipt / Screenshot / Proof (Optional — PDF or Image, max 8 MB)</label>
+              <input id="rAttachment" type="file" accept="image/*,.pdf" />
+            </div>
           </div>
           <button class="btn acct-submit-btn acct-btn-receipt" type="submit">✓ Save Receipt Entry</button>
         </form></div>
       </div>
 
       <div class="acct-form-card">
-        <div class="acct-card-header acct-header-expense"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Regular Expenses &amp; Advance Payments from Bank or Member Cash Holding</p></div></div>
+        <div class="acct-card-header acct-header-expense" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Regular Expenses &amp; Advance Payments from Bank or Member Cash Holding</p></div></div><button type="button" class="btn" style="background:rgba(255,255,255,0.2);border:1.5px solid rgba(255,255,255,0.6);color:#fff;padding:0.35rem 0.7rem;font-size:0.76rem;" onclick="openRecordViewer('expense')">🔍 Browse Records (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button></div>
         <div class="acct-card-body"><form onsubmit="submitExpense(event)">
           <div class="acct-field-grid">
             <div class="acct-field-full">
@@ -1867,6 +2008,10 @@ function viewAccountEntry() {
             <div><label>Amount (₹)</label><input type="number" id="eAmt" min="1" step="0.01" required placeholder="0.00" /></div>
             <div><label>Bill / Invoice Ref</label><input id="eRef" placeholder="Invoice / Voucher no." /></div>
             <div class="acct-field-full"><label>Remarks (Optional)</label><input id="eRemarks" placeholder="Optional notes or payment remarks" /></div>
+            <div class="acct-field-full">
+              <label for="eAttachment">📎 Upload Vendor Bill / Invoice / Payment Receipt (Optional — PDF or Image, max 8 MB)</label>
+              <input id="eAttachment" type="file" accept="image/*,.pdf" />
+            </div>
           </div>
           <button id="eSubmitBtn" class="btn acct-submit-btn acct-btn-expense" type="submit">✓ Save Expense Entry</button>
         </form></div>
@@ -3040,7 +3185,7 @@ function viewAdminCms() {
     </div>
 
     <div class="card">
-      <h3>🎨 Admin CMS — Edit Content, Fonts, Colors &amp; Banners</h3>
+      <h3>🎨 Admin CMS — Multi-Society Branding, Content, Fonts, Colors &amp; Banners</h3><p class="muted-text" style="font-size:0.83rem;margin:-0.25rem 0 0.85rem;">All portals, <b>PDF Receipts, Expense Vouchers, KYSM PDFs, and Excel Statements</b> automatically use the Society Title, Subtitle, Address, Email, Reg No., Logo, and Header/Footer Mode configured here (defaulting to Golden Valley Heights if left blank).</p>
       <form onsubmit="submitCms(event)" class="grid grid-2">
         <div><label>Header/Footer Mode</label><select id="cmsUseImg"><option value="true" ${uI ? "selected" : ""}>Image Banner</option><option value="false" ${!uI ? "selected" : ""}>Text &amp; Logo</option></select></div>
         <div><label>Site Title</label><input id="cmsTitle" value="${esc(s.siteTitle)}" /></div>
@@ -3050,6 +3195,8 @@ function viewAdminCms() {
         <div><label>Footer Address</label><input id="cmsAddr" value="${esc(s.footerAddress)}" /></div>
         <div><label>Footer Email</label><input id="cmsEmail" value="${esc(s.footerEmail)}" /></div>
         <div><label>Footer Reg</label><input id="cmsReg" value="${esc(s.footerReg)}" /></div>
+        <div><label>Society Short Code (PDF/Excel File Prefix &amp; KYSM No.)</label><input id="cmsShortCode" value="${esc(s.societyShortCode || "")}" placeholder="e.g., GVHRWS (auto-generated if blank)" /></div>
+        <div><label>Society Rules Booklet Ref (Optional, for KYSM Form)</label><input id="cmsRulesRef" value="${esc(s.rulesBookletRef || "")}" placeholder="e.g., GVHS/2024-25/INFO-L/003" /></div>
         <div><label>Font</label><select id="cmsFont">${["'Plus Jakarta Sans', sans-serif", "'Segoe UI', sans-serif", "Georgia, serif", "Arial, sans-serif"].map(f => `<option value="${f}" ${s.fontFamily === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
         <div><label>Primary Accent</label><input type="color" id="cmsPrimary" value="${s.primaryColor || "#b45309"}" /></div>
         <div><label>Body Color</label><input type="color" id="cmsText" value="${s.textColor || "#1f2937"}" /></div>
@@ -3082,9 +3229,12 @@ function viewReceiptsReport() {
   const isPersonal = STATE.user.role === "Member" || STATE.user.role === "Tenant";
   return `
     <div class="card">
-      <div class="flex-between" style="margin-bottom:0.85rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem;">
         <h3>📊 ${isPersonal ? `My Paid Maintenance Receipts — Flat ${esc(STATE.user.flatNo)}` : "Receipts Query &amp; Report"}</h3>
-        <button class="btn btn-success" type="button" onclick="exportFilteredReport('receipts')">📥 Export Clean Excel</button>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-outline" type="button" onclick="openRecordViewer('receipt')">🔍 Record Viewer (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button>
+          <button class="btn btn-success" type="button" onclick="exportFilteredReport('receipts')">📥 Export Clean Excel</button>
+        </div>
       </div>
       <div class="report-filter-bar">
         <div><label>Search</label><input id="rqSearch" placeholder="${isPersonal ? "Month, Ref, Description..." : "Flat, Name, Ref..."}" oninput="renderReceiptsTable()" style="margin:0;" /></div>
@@ -3123,7 +3273,10 @@ function renderReceiptsTable() {
       <td>${esc(r["Covered Months"] || "—")}</td><td>${esc(r["Payment Description"] || r.Remarks || "—")}</td>
       <td>${esc(r["Payment Mode"])}${r["Received In"] ? `<br><span class="badge" style="background:${String(r["Received In"]).toLowerCase().includes("society bank") ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};font-size:0.7rem;">${esc(r["Received In"])}</span>` : ""}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td style="font-weight:700;color:#16a34a;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
-      <td><button class="btn btn-outline" type="button" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},false)">📄 PDF</button></td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="openRecordViewer('receipt','${esc(r["Receipt ID"] || "")}')">👁️${r["Attachment URL"] ? " 📎" : ""}</button>
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},false)">📄 PDF</button>
+      </td>
     </tr>`).join("") : "<tr><td colspan='9'>No matching receipts.</td></tr>";
 }
 
@@ -3158,7 +3311,7 @@ function viewExpensesReport() {
   const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
   return `
     <div class="card">
-      <div class="flex-between" style="margin-bottom:0.85rem;"><h3>📑 Expenses Query &amp; Report</h3><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div>
+      <div class="flex-between" style="margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem;"><h3>📑 Expenses Query &amp; Report</h3><div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><button class="btn btn-outline" type="button" onclick="openRecordViewer('expense')">🔍 Record Viewer (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div></div>
       <div class="report-filter-bar">
         <div><label>Search</label><input id="eqSearch" placeholder="Vendor, Description, Bill..." oninput="renderExpensesTable()" style="margin:0;" /></div>
         <div>
@@ -3177,7 +3330,7 @@ function viewExpensesReport() {
         <div><label>To</label><input type="date" id="eqTo" onchange="renderExpensesTable()" style="margin:0;" /></div>
       </div>
       <div id="eqKpis" class="report-kpi-row"></div>
-      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th>${canSettle ? "<th>Settlement</th>" : ""}</tr></thead><tbody id="eqTbody"></tbody></table></div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th><th>Record / PDF</th>${canSettle ? "<th>Settlement</th>" : ""}</tr></thead><tbody id="eqTbody"></tbody></table></div>
     </div>`;
 }
 
@@ -3242,9 +3395,13 @@ function renderExpensesTable() {
       <td>${esc(r["Payment Mode"])}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td>${billDisp}</td>
       <td style="font-weight:700;color:#dc2626;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="openRecordViewer('expense','${esc(r["Expense ID"] || "")}')">👁️${r["Attachment URL"] ? " 📎" : ""}</button>
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="downloadExpensePdf('${esc(r["Expense ID"] || "")}')">📄 PDF</button>
+      </td>
       ${settleCol}
     </tr>`;
-  }).join("") : `<tr><td colspan='${canSettle ? 8 : 7}'>No matching expenses.</td></tr>`;
+  }).join("") : `<tr><td colspan='${canSettle ? 9 : 8}'>No matching expenses.</td></tr>`;
 }
 
 function openSettleAdvanceModal(expenseId) {
@@ -3270,6 +3427,7 @@ function openSettleAdvanceModal(expenseId) {
   $("saBalanceAmt").value = "0";
   $("saBalanceTxRef").value = "";
   $("saNote").value = "";
+  if ($("saAttachment")) $("saAttachment").value = "";
 
   const modeSel = $("saBalanceMode");
   if (modeSel) {
@@ -3314,8 +3472,21 @@ async function submitSettleAdvance(e) {
 
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Updating..."; }
   try {
+    let attachment = null;
+    const saAttFile = $("saAttachment")?.files?.[0];
+    if (saAttFile) {
+      if (saAttFile.size > 8 * 1024 * 1024) { alert("Final bill attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(saAttFile.type || "");
+      attachment = {
+        fileName: saAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (saAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(saAttFile, 1400, 0.82) : await readRawFileAsBase64(saAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "settleAdvanceExpense",
+      attachment,
       expenseId,
       settlementStatus,
       settledDate,
@@ -3353,6 +3524,8 @@ function mapCleanReceiptRow(r) {
     "Transaction ID / Ref": sanitizeExcelCell(r["Transaction ID / Ref"] || ""),
     "Amount": Number(r.Amount || 0),
     "Remarks": sanitizeExcelCell(r.Remarks || ""),
+    "Attachment Name": sanitizeExcelCell(r["Attachment Name"] || ""),
+    "Attachment URL": sanitizeExcelCell(r["Attachment URL"] || ""),
     "Entered By": sanitizeExcelCell(r["Entered By"] || "")
   };
 }
@@ -3375,6 +3548,8 @@ function mapCleanExpenseRow(r) {
     "Amount": Number(r.Amount || 0),
     "Bill Ref": sanitizeExcelCell(r["Bill Ref"] || ""),
     "Remarks": sanitizeExcelCell(r.Remarks || ""),
+    "Attachment Name": sanitizeExcelCell(r["Attachment Name"] || ""),
+    "Attachment URL": sanitizeExcelCell(r["Attachment URL"] || ""),
     "Entered By": sanitizeExcelCell(r["Entered By"] || "")
   };
 }
@@ -3439,17 +3614,18 @@ function exportAccountsExcel() {
     return mode === "month" ? (!mv || d.startsWith(mv)) : (!yv || d.startsWith(yv));
   };
 
+  const brand = getSocietyBrand();
   const a = STATE.dashData?.accounts || {};
   const recFiltered = (a.receives || []).filter(r => match(r.Date));
   const expFiltered = (a.expenses || []).filter(r => match(r.Date));
-  const fn = `GVH_Dynamic_Financial_Statement_${mode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const fn = `${brand.shortCode}_Dynamic_Financial_Statement_${mode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
   if (typeof XLSX === "undefined") return downloadCsvFallback(recFiltered.map(mapCleanReceiptRow), fn);
 
   const fxNum = (val, formula) => ({ t: "n", v: Math.round(Number(val || 0) * 100) / 100, f: formula });
 
   // 1. Receipts Sheet
-  const recAoA = [["Date", "Receipt No.", "Flat/Unit", "Received From", "Category", "Description", "Mode", "Amount (₹)", "Reference/Remarks"]];
+  const recAoA = [["Date", "Receipt No.", "Flat/Unit", "Received From", "Category", "Description", "Mode", "Amount (₹)", "Received In", "Reference/Remarks", "Attachment URL"]];
   recFiltered.forEach(r => {
     recAoA.push([
       sanitizeExcelCell(String(r.Date || "").slice(0, 10)),
@@ -3460,21 +3636,24 @@ function exportAccountsExcel() {
       sanitizeExcelCell(r["Payment Description"] || r["Covered Months"] || ""),
       sanitizeExcelCell(r["Payment Mode"] || ""),
       Number(r.Amount || 0),
-      sanitizeExcelCell([r["Transaction ID / Ref"], r.Remarks].filter(Boolean).join(" | "))
+      sanitizeExcelCell(r["Received In"] || "Society Bank Account"),
+      sanitizeExcelCell([r["Transaction ID / Ref"], r.Remarks].filter(Boolean).join(" | ")),
+      sanitizeExcelCell(r["Attachment URL"] || "")
     ]);
   });
-  if (recAoA.length === 1) recAoA.push(["", "", "", "", "", "No matching receipts", "", 0, ""]);
+  if (recAoA.length === 1) recAoA.push(["", "", "", "", "", "No matching receipts", "", 0, "", "", ""]);
   const recLastDataRow = recAoA.length;
   const recTotalVal = recFiltered.reduce((s, r) => s + Number(r.Amount || 0), 0);
   const maintCollVal = recFiltered
     .filter(r => String(r.Category || "").toLowerCase().includes("maintenance"))
     .reduce((s, r) => s + Number(r.Amount || 0), 0);
   const otherRecVal = recTotalVal - maintCollVal;
-  recAoA.push(["TOTAL", "", "", "", "", "", "", fxNum(recTotalVal, `SUM(H2:H${recLastDataRow})`), ""]);
+  recAoA.push(["TOTAL", "", "", "", "", "", "", fxNum(recTotalVal, `SUM(H2:H${recLastDataRow})`), "", "", ""]);
 
   // 2. Payments Sheet
-  const payAoA = [["Date", "Voucher No.", "Paid To", "Expense Head", "Description", "Mode", "Amount (₹)", "Invoice/Remarks"]];
+  const payAoA = [["Date", "Voucher No.", "Paid To", "Expense Head", "Description", "Mode", "Amount (₹)", "Payment Type", "Advance Status", "Invoice/Remarks", "Attachment URL"]];
   expFiltered.forEach(e => {
+    const isAdv = isAdvanceExpenseRow(e);
     payAoA.push([
       sanitizeExcelCell(String(e.Date || "").slice(0, 10)),
       sanitizeExcelCell(e["Expense ID"] || ""),
@@ -3483,15 +3662,243 @@ function exportAccountsExcel() {
       sanitizeExcelCell(e["Expense Description"] || ""),
       sanitizeExcelCell(e["Payment Mode"] || ""),
       Number(e.Amount || 0),
-      sanitizeExcelCell([e["Bill Ref"], e["Transaction ID / Ref"], e.Remarks].filter(Boolean).join(" | "))
+      sanitizeExcelCell(isAdv ? "Advance Payment" : "Regular"),
+      sanitizeExcelCell(isAdv ? getAdvanceStatusOfRow(e) : ""),
+      sanitizeExcelCell([e["Bill Ref"], e["Final Bill Ref"] && e["Final Bill Ref"] !== e["Bill Ref"] ? `Final: ${e["Final Bill Ref"]}` : "", e["Transaction ID / Ref"], e.Remarks].filter(Boolean).join(" | ")),
+      sanitizeExcelCell(e["Attachment URL"] || "")
     ]);
   });
-  if (payAoA.length === 1) payAoA.push(["", "", "", "Other", "No matching expenses", "", 0, ""]);
+  if (payAoA.length === 1) payAoA.push(["", "", "", "Other", "No matching expenses", "", 0, "", "", "", ""]);
   const payLastDataRow = payAoA.length;
   const expTotalVal = expFiltered.reduce((s, e) => s + Number(e.Amount || 0), 0);
-  payAoA.push(["TOTAL", "", "", "", "", "", fxNum(expTotalVal, `SUM(G2:G${payLastDataRow})`), ""]);
+  payAoA.push(["TOTAL", "", "", "", "", "", fxNum(expTotalVal, `SUM(G2:G${payLastDataRow})`), "", "", "", ""]);
 
-  // 3. Pending Maintenance Sheet
+  // 3. Handovers & Cash Ledger Sheet (ALL handover receipts, transfers, where expenses were paid, and bank deposits)
+  const handoverEvents = [];
+  const allCbChron = (a.cashBankLogs || []).slice().reverse();
+  allCbChron.forEach(l => {
+    const dt = String(l.Date || "").slice(0, 10);
+    if (!match(dt)) return;
+    const tRaw = String(l["Transaction Type"] || "").trim();
+    const tLow = tRaw.toLowerCase();
+    const amt = Number(l.Amount || 0);
+    const fromP = String(l["From Person"] || "").trim();
+    const toP = String(l["To Person / Holder"] || "").trim();
+    const role = String(l["Recipient Role"] || "").trim();
+    const pMode = String(l["Payment Mode"] || "Cash").trim();
+    const ref = String(l["Reference / Slip No."] || "").trim();
+    const rem = String(l.Remarks || "").trim();
+    const entBy = String(l["Entered By"] || "").trim();
+    const ts = String(l.Timestamp || dt);
+
+    if (tLow.includes("deposit to bank") || tLow.includes("deposit fund")) {
+      handoverEvents.push({
+        sortKey: `${dt}|${ts}|1`,
+        date: dt,
+        refId: String(l["Log ID"] || ""),
+        activity: "Deposit Back to Society Bank",
+        holder: fromP || "Holder",
+        role: role || "Society Bank Account",
+        counterparty: "Society Bank Account",
+        category: "Bank Deposit",
+        mode: pMode,
+        txRef: ref,
+        received: 0,
+        paidOut: amt,
+        details: rem || "Deposited back to Society Bank Account",
+        attUrl: "",
+        enteredBy: entBy
+      });
+    } else if (tLow.includes("withdraw") || tLow.includes("bank transfer") || (tLow.includes("handover") && (!fromP || fromP.toLowerCase().includes("society bank")))) {
+      handoverEvents.push({
+        sortKey: `${dt}|${ts}|0`,
+        date: dt,
+        refId: String(l["Log ID"] || ""),
+        activity: "Received from Society Bank (Handover)",
+        holder: toP || "Holder",
+        role,
+        counterparty: "Society Bank Account",
+        category: "Bank Withdrawal / Handover",
+        mode: pMode,
+        txRef: ref,
+        received: amt,
+        paidOut: 0,
+        details: rem || "Withdrawn from Society Bank & handed over",
+        attUrl: "",
+        enteredBy: entBy
+      });
+    } else if (tLow.includes("handover")) {
+      if (fromP) {
+        handoverEvents.push({
+          sortKey: `${dt}|${ts}|2`,
+          date: dt,
+          refId: String(l["Log ID"] || ""),
+          activity: "Handed Over to Another Member",
+          holder: fromP,
+          role: "",
+          counterparty: toP || "Member",
+          category: "Member-to-Member Handover",
+          mode: pMode,
+          txRef: ref,
+          received: 0,
+          paidOut: amt,
+          details: rem || `Handed over to ${toP}`,
+          attUrl: "",
+          enteredBy: entBy
+        });
+      }
+      if (toP) {
+        handoverEvents.push({
+          sortKey: `${dt}|${ts}|3`,
+          date: dt,
+          refId: String(l["Log ID"] || ""),
+          activity: "Received from Another Member",
+          holder: toP,
+          role,
+          counterparty: fromP || "Member",
+          category: "Member-to-Member Handover",
+          mode: pMode,
+          txRef: ref,
+          received: amt,
+          paidOut: 0,
+          details: rem || `Received handover from ${fromP}`,
+          attUrl: "",
+          enteredBy: entBy
+        });
+      }
+    }
+  });
+
+  recFiltered.forEach(r => {
+    const recIn = String(r["Received In"] || "").trim();
+    if (!recIn || recIn.toLowerCase().includes("society bank")) return;
+    if (/^(committee member|committee|holder)\s*:/i.test(recIn)) {
+      let holder = recIn.replace(/^(committee member|committee|holder)\s*:\s*/i, "").trim();
+      const pi = holder.lastIndexOf("(");
+      if (pi > 0 && holder.endsWith(")")) holder = holder.slice(0, pi).trim();
+      const dt = String(r.Date || "").slice(0, 10);
+      handoverEvents.push({
+        sortKey: `${dt}|${String(r.Timestamp || dt)}|1`,
+        date: dt,
+        refId: String(r["Receipt ID"] || ""),
+        activity: "Receipt Collected by Committee Member",
+        holder,
+        role: "Committee Member",
+        counterparty: `Flat ${r["Flat No."] || ""} — ${r["Owner Name"] || ""}`.trim(),
+        category: String(r.Category || "Receipt"),
+        mode: String(r["Payment Mode"] || ""),
+        txRef: String(r["Transaction ID / Ref"] || ""),
+        received: Number(r.Amount || 0),
+        paidOut: 0,
+        details: [r["Payment Description"], r["Covered Months"] ? `Months: ${r["Covered Months"]}` : "", r.Remarks].filter(Boolean).join(" | "),
+        attUrl: String(r["Attachment URL"] || ""),
+        enteredBy: String(r["Entered By"] || "")
+      });
+    }
+  });
+
+  expFiltered.forEach(e => {
+    const pMode = String(e["Payment Mode"] || "").trim();
+    if (!pMode.startsWith("Cash - ")) return;
+    const holder = pMode.replace("Cash - ", "").trim();
+    const dt = String(e.Date || "").slice(0, 10);
+    const isAdv = isAdvanceExpenseRow(e);
+    handoverEvents.push({
+      sortKey: `${dt}|${String(e.Timestamp || dt)}|4`,
+      date: dt,
+      refId: String(e["Expense ID"] || ""),
+      activity: isAdv ? `Expense Paid (Advance — ${getAdvanceStatusOfRow(e)})` : "Expense Paid from Handover Fund",
+      holder,
+      role: "Cash Holder",
+      counterparty: String(e["Vendor / Payee"] || "Vendor"),
+      category: String(e.Category || "Expense"),
+      mode: pMode,
+      txRef: [e["Bill Ref"], e["Transaction ID / Ref"]].filter(Boolean).join(" / "),
+      received: 0,
+      paidOut: Number(e.Amount || 0),
+      details: [e["Expense Description"], e.Remarks].filter(Boolean).join(" | "),
+      attUrl: String(e["Attachment URL"] || ""),
+      enteredBy: String(e["Entered By"] || "")
+    });
+  });
+
+  handoverEvents.sort((x, y) => String(x.sortKey).localeCompare(String(y.sortKey)));
+
+  const handAoA = [[
+    "Date", "Ref / Log ID", "Activity Type", "Holder Name", "Recipient Role",
+    "From / Paid To (Vendor / Flat / Bank)", "Expense Head / Category", "Payment Mode",
+    "Transaction / Bill Ref", "Fund Received (+) (₹)", "Fund Paid / Deposited (−) (₹)",
+    "Running Holder Balance (₹)", "Where Paid / Purpose / Remarks", "Attachment URL", "Entered By"
+  ]];
+
+  const runBalByHolder = {};
+  const holderTotals = {};
+  handoverEvents.forEach(ev => {
+    const hKey = ev.holder || "Unassigned";
+    runBalByHolder[hKey] = Math.round(((runBalByHolder[hKey] || 0) + ev.received - ev.paidOut) * 100) / 100;
+    if (!holderTotals[hKey]) holderTotals[hKey] = { rec: 0, paid: 0 };
+    holderTotals[hKey].rec += ev.received;
+    holderTotals[hKey].paid += ev.paidOut;
+
+    handAoA.push([
+      sanitizeExcelCell(ev.date),
+      sanitizeExcelCell(ev.refId),
+      sanitizeExcelCell(ev.activity),
+      sanitizeExcelCell(hKey),
+      sanitizeExcelCell(ev.role),
+      sanitizeExcelCell(ev.counterparty),
+      sanitizeExcelCell(ev.category),
+      sanitizeExcelCell(ev.mode),
+      sanitizeExcelCell(ev.txRef),
+      Number(ev.received || 0),
+      Number(ev.paidOut || 0),
+      Number(runBalByHolder[hKey] || 0),
+      sanitizeExcelCell(ev.details),
+      sanitizeExcelCell(ev.attUrl),
+      sanitizeExcelCell(ev.enteredBy)
+    ]);
+  });
+
+  if (handAoA.length === 1) {
+    handAoA.push(["", "", "No handover transactions in selected period", "", "", "", "", "", "", 0, 0, 0, "", "", ""]);
+  }
+  const handLastDataRow = handAoA.length;
+  const handTotRec = handoverEvents.reduce((s, e) => s + Number(e.received || 0), 0);
+  const handTotPaid = handoverEvents.reduce((s, e) => s + Number(e.paidOut || 0), 0);
+  handAoA.push([
+    "TOTAL", "", "", "", "", "", "", "", "",
+    fxNum(handTotRec, `SUM(J2:J${handLastDataRow})`),
+    fxNum(handTotPaid, `SUM(K2:K${handLastDataRow})`),
+    fxNum(handTotRec - handTotPaid, `J${handLastDataRow + 1}-K${handLastDataRow + 1}`),
+    "Net Cash Held across all holders (for selected period)", "", ""
+  ]);
+
+  handAoA.push([]);
+  handAoA.push(["HOLDER-WISE HANDOVER SUMMARY", "", "", "Holder Name", "Total Received (+) (₹)", "Total Paid / Deposited (−) (₹)", "Net Holding Balance (₹)"]);
+  const holderNames = Object.keys(holderTotals).sort();
+  const hSumStartRow = handAoA.length + 1;
+  holderNames.forEach((hName, idx) => {
+    const rNum = hSumStartRow + idx;
+    const t = holderTotals[hName];
+    handAoA.push([
+      "", "", "",
+      sanitizeExcelCell(hName),
+      fxNum(t.rec, `SUMIF(D2:D${handLastDataRow},D${rNum},J2:J${handLastDataRow})`),
+      fxNum(t.paid, `SUMIF(D2:D${handLastDataRow},D${rNum},K2:K${handLastDataRow})`),
+      fxNum(t.rec - t.paid, `E${rNum}-F${rNum}`)
+    ]);
+  });
+  if (holderNames.length) {
+    const hSumEndRow = handAoA.length;
+    handAoA.push([
+      "", "", "", "ALL HOLDERS TOTAL",
+      fxNum(handTotRec, `SUM(E${hSumStartRow}:E${hSumEndRow})`),
+      fxNum(handTotPaid, `SUM(F${hSumStartRow}:F${hSumEndRow})`),
+      fxNum(handTotRec - handTotPaid, `SUM(G${hSumStartRow}:G${hSumEndRow})`)
+    ]);
+  }
+
+  // 4. Pending Maintenance Sheet
   const pendAoA = [["Flat No.", "Owner Name", "Flat Type (Col G)", "Status (Col H)", "Monthly Rate (₹)", "Pending Month(s)", "Old Dues (₹)", "Months Due (₹)", "Total Pending (₹)"]];
   let pendOldSum = 0, pendMonthsSum = 0;
   (a.pendingList || []).forEach((p, idx) => {
@@ -3521,7 +3928,7 @@ function exportAccountsExcel() {
     fxNum(pendTotalVal, `SUM(I2:I${pendLastDataRow})`)
   ]);
 
-  // 4. Summary Sheet (Cached Values + Live Dynamic Excel Formulas)
+  // 5. Summary Sheet (Cached Values + Live Dynamic Excel Formulas + Dynamic Society Title)
   const expHeads = [...new Set(expFiltered.map(e => String(e.Category || "Other").trim()).filter(Boolean))];
   if (!expHeads.length) expHeads.push("Other");
 
@@ -3530,18 +3937,18 @@ function exportAccountsExcel() {
   const bookBalVal = totalInflowVal - expTotalVal;
   const bankVal = Number(a.bankBalance || 0);
   const cashVal = Number(a.totalCashInHand || 0);
-  const availVal = bankVal + cashVal;
+  const availVal = Number(a.totalFundAvailable ?? (bankVal + cashVal));
   const projVal = availVal + pendTotalVal;
   const netDeficitVal = availVal - (expTotalVal + pendTotalVal);
   const plPctVal = availVal > 0 ? Math.round((netDeficitVal / availVal) * 10000) / 100 : 0;
 
   const sumAoA = [
-    ["GOLDEN VALLEY HEIGHTS RESIDENTIAL WELFARE SOCIETY", "", ""],
+    [brand.fullName.toUpperCase(), "", ""],
     [`Dynamic Financial Statement | Generated: ${new Date().toISOString().slice(0, 10)} | Filter: ${mode.toUpperCase()}`, "", ""],
     ["Particulars", "Amount (₹)", "Notes / Dynamic Formula"],
     ["Opening balance (from Old Committee)", openVal, "Carry-forward balance from previous committee"],
     ["Maintenance collections", fxNum(maintCollVal, `SUMIF(Receipts!E2:E${recLastDataRow},"*Maintenance*",Receipts!H2:H${recLastDataRow})`), "Auto-summed from Receipts sheet"],
-    ["Other receipts & old dues cleared", fxNum(otherRecVal, `SUM(Receipts!H2:H${recLastDataRow})-B5`), "Penalties, old dues & other income"],
+    ["Other receipts & old dues cleared", fxNum(otherRecVal, `SUM(Receipts!H2:H${recLastDataRow})-B5`), "Penalties, old dues & external funds"],
     ["Total Fund Received (Current Tenure)", fxNum(recTotalVal, `SUM(Receipts!H2:H${recLastDataRow})`), "Total Receipts collected"],
     ["Total Funds Inflow (Old Committee + Received)", fxNum(totalInflowVal, "B4+B7"), "Opening balance plus all receipts"]
   ];
@@ -3560,10 +3967,10 @@ function exportAccountsExcel() {
   sumAoA.push(["Cash Book Closing Balance (Inflow − Expenses)", fxNum(bookBalVal, `B8-B${totExpRow}`), "Total Funds Inflow − Total Expenses"]);
 
   const bankRow = bookBalRow + 1;
-  sumAoA.push(["Current Balance in Society Bank Account", bankVal, a.hasSharedBank ? `Shared by ${a.bankUpdatedBy} (${a.bankUpdatedAt})` : "Society bank account balance"]);
+  sumAoA.push(["Current Balance in Society Bank Account", bankVal, a.hasSharedBank ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} (${a.bankUpdatedBy}, ${a.bankUpdatedAt}) auto-synced` : "Society bank account balance"]);
 
   const cashRow = bankRow + 1;
-  sumAoA.push(["Society Cash Held by Members", cashVal, "Live cash held by members"]);
+  sumAoA.push(["Society Cash Held by Members", cashVal, "See 'Handovers & Cash Ledger' sheet for complete breakdown"]);
 
   const totAvailRow = cashRow + 1;
   sumAoA.push(["Total Fund Available (Bank + Cash)", fxNum(availVal, `B${bankRow}+B${cashRow}`), "Actual bank balance + cash in hand"]);
@@ -3577,7 +3984,7 @@ function exportAccountsExcel() {
   sumAoA.push(["Projected Total Fund (Available + Pending)", fxNum(projVal, `B${totAvailRow}+B${pendRow}`), "Total fund after collecting pending dues"]);
   sumAoA.push(["Net Surplus / Deficit Percentage (%)", fxNum(plPctVal, `IF(B${totAvailRow}=0,0,ROUND((B${netRow}/B${totAvailRow})*100,2))`), "% vs Total Fund Available"]);
 
-  // 5. Bank Reconciliation Sheet
+  // 6. Bank Reconciliation Sheet
   const reconAoA = [
     ["Particulars", "Amount (₹)"],
     ["Closing balance as per bank statement", fxNum(bankVal, `Summary!B${bankRow}`)],
@@ -3590,15 +3997,17 @@ function exportAccountsExcel() {
   ];
 
   const wb = XLSX.utils.book_new();
-  const wsSum = XLSX.utils.aoa_to_sheet(sumAoA); wsSum["!cols"] = [{ wch: 48 }, { wch: 20 }, { wch: 48 }];
-  const wsRec = XLSX.utils.aoa_to_sheet(recAoA); wsRec["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 14 }, { wch: 14 }, { wch: 24 }];
-  const wsPay = XLSX.utils.aoa_to_sheet(payAoA); wsPay["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 28 }, { wch: 18 }, { wch: 14 }, { wch: 24 }];
+  const wsSum = XLSX.utils.aoa_to_sheet(sumAoA); wsSum["!cols"] = [{ wch: 48 }, { wch: 20 }, { wch: 52 }];
+  const wsRec = XLSX.utils.aoa_to_sheet(recAoA); wsRec["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 11 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 22 }, { wch: 14 }, { wch: 24 }, { wch: 26 }, { wch: 36 }];
+  const wsPay = XLSX.utils.aoa_to_sheet(payAoA); wsPay["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 22 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 28 }, { wch: 36 }];
+  const wsHand = XLSX.utils.aoa_to_sheet(handAoA); wsHand["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 30 }, { wch: 20 }, { wch: 22 }, { wch: 26 }, { wch: 20 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 32 }, { wch: 34 }, { wch: 16 }];
   const wsRecn = XLSX.utils.aoa_to_sheet(reconAoA); wsRecn["!cols"] = [{ wch: 40 }, { wch: 20 }];
   const wsPend = XLSX.utils.aoa_to_sheet(pendAoA); wsPend["!cols"] = [{ wch: 10 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 24 }, { wch: 14 }, { wch: 15 }, { wch: 16 }];
 
   XLSX.utils.book_append_sheet(wb, wsSum, "Summary");
   XLSX.utils.book_append_sheet(wb, wsRec, "Receipts");
   XLSX.utils.book_append_sheet(wb, wsPay, "Payments");
+  XLSX.utils.book_append_sheet(wb, wsHand, "Handovers & Cash Ledger");
   XLSX.utils.book_append_sheet(wb, wsRecn, "Bank Reconciliation");
   XLSX.utils.book_append_sheet(wb, wsPend, "Pending Maintenance");
   saveExcelWorkbook(wb, fn);
@@ -3651,23 +4060,23 @@ function printActiveDocPreview() {
 
 function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
   const list = fromRecent ? (STATE.dashData?.accounts?.receives || []).slice().reverse() : getFilteredReceipts();
-  const r = list.find(x => receiptId && String(x["Receipt ID"]) === String(receiptId)) || list[idx];
+  const r = (STATE.dashData?.accounts?.receives || []).find(x => receiptId && String(x["Receipt ID"]) === String(receiptId))
+    || list.find(x => receiptId && String(x["Receipt ID"]) === String(receiptId))
+    || list[idx];
   if (!r) return alert("Receipt not found.");
 
-  const s = STATE.publicData?.settings || {};
+  const brand = getSocietyBrand();
   const sig = STATE.dashData?.accounts?.accountSignatory || { name: r["Entered By"] || "Authorized Signatory", position: "Treasurer / Accounts" };
-  const base = window.location.href.replace(/[^/]*$/, "");
-  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
-  const hImg = resU(s.headerImageDataUrl, "Head.jpg"), fImg = resU(s.footerImageDataUrl, "Foot.jpg");
   const recNo = esc(r["Receipt ID"] || "REC"), recDate = esc(String(r.Date || "").slice(0, 10));
   const amt = Number(r.Amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  const attMeta = getRecordAttachmentMeta(r);
 
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Receipt ${recNo}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Receipt ${recNo} — ${esc(brand.siteTitle)}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
     *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a;background:#f1f5f9;padding:14px}
     .sheet{max-width:780px;margin:0 auto;background:#fff;border:2px solid #0f172a;border-radius:10px;overflow:hidden}
-    .hdr{padding:14px 20px;border-bottom:3px solid #b45309;text-align:center}.hdr img.b{max-height:95px;max-width:100%}
+    .pdf-hdr img.b{max-height:95px;max-width:100%;object-fit:contain}
     .bar{background:#0f172a;color:#fff;padding:8px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12.5px;font-weight:700}
     .bdy{padding:18px 20px;position:relative}
     .stamp-wrap{display:flex;justify-content:flex-end;margin-bottom:8px}
@@ -3680,17 +4089,17 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
     .dsig{font-family:'Dancing Script',cursive;font-size:25px;color:#1e3a8a}
     .vtag{display:inline-block;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:2px 8px;border-radius:999px;margin:4px 0}
     .sline{border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:700}
-    .ftr{padding:12px 20px;border-top:2px solid #0f172a;text-align:center;background:#f8fafc;font-size:11px}.ftr img{max-height:75px;max-width:100%}
+    .pdf-ftr img{max-height:75px;max-width:100%;object-fit:contain}
     @media print{body{background:#fff;padding:0}}
   </style></head><body>
   <div class="sheet">
-    <div class="hdr"><img class="b" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';document.getElementById('hfb').style.display='flex';}"/><div id="hfb" style="display:none;align-items:center;justify-content:center;gap:14px">${s.logoDataUrl ? `<img style="height:60px" src="${s.logoDataUrl}"/>` : ""}<div><h1 style="color:#b45309">${esc(s.siteTitle || "GOLDEN VALLEY HEIGHTS")}</h1><p>${esc(s.headerSubtitle || "Residential Welfare Society")}</p></div></div></div>
+    ${buildPdfBrandHeaderHtml(brand)}
     <div class="bar"><span>OFFICIAL PAYMENT RECEIPT</span><span>No: ${recNo} | Date: ${recDate}</span></div>
     <div class="bdy">
-      <div class="stamp-wrap"><div class="stamp">AMOUNT PAID<small>VERIFIED BY SOCIETY</small></div></div>
+      <div class="stamp-wrap"><div class="stamp">AMOUNT PAID<small>VERIFIED BY ${esc(brand.shortCode)}</small></div></div>
       <table>
-        <tr><th>Flat No.</th><td><b>${esc(r["Flat No."])}</b></td></tr>
-        <tr><th>Member / Owner</th><td>${esc(r["Owner Name"])}</td></tr>
+        <tr><th>Flat / Unit / Source</th><td><b>${esc(r["Flat No."])}</b></td></tr>
+        <tr><th>Member / Payer Name</th><td>${esc(r["Owner Name"])}</td></tr>
         <tr><th>Paid By</th><td>${esc(r["Paid By"] || "Owner")}</td></tr>
         <tr><th>Category</th><td>${esc(r.Category)} ${r["Maintenance Type"] ? `(${esc(r["Maintenance Type"])})` : ""}</td></tr>
         <tr><th>Covered Months</th><td>${esc(r["Covered Months"] || "—")}</td></tr>
@@ -3699,15 +4108,78 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
         <tr><th>Remarks</th><td>${esc(r.Remarks || "—")}</td></tr>
       </table>
       <div class="amt"><span>Total Amount Received</span><strong>₹ ${amt}</strong></div>
+      ${buildPdfAttachmentSectionHtml(attMeta)}
       <div class="sig">
-        <div style="font-size:11px;color:#64748b;max-width:340px">Official receipt from Golden Valley Heights Society Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
+        <div style="font-size:11px;color:#64748b;max-width:340px">Official receipt from ${esc(brand.fullName)} Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
         <div style="text-align:center;min-width:190px"><div class="dsig">${esc(sig.name)}</div><div class="vtag">✓ Digitally Signed</div><div class="sline">${esc(sig.name)}</div><div style="font-size:11px;color:#475569">${esc(sig.position)}</div></div>
       </div>
     </div>
-    <div class="ftr"><img src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';document.getElementById('ffb').style.display='block';}"/><div id="ffb" style="display:none">${esc(s.footerAddress || "")}<br/>${esc(s.footerEmail || "")} | ${esc(s.footerReg || "")}</div><div style="font-size:9.5px;color:#475569;margin-top:4px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div></div>
+    ${buildPdfBrandFooterHtml(brand)}
   </div></body></html>`;
 
-  openDocPreviewModal(html, `Receipt_${r["Flat No."] || ""}_${recNo}`);
+  openDocPreviewModal(html, `${brand.shortCode}_Receipt_${r["Flat No."] || ""}_${recNo}`);
+}
+
+function downloadExpensePdf(expenseId) {
+  const allExp = STATE.dashData?.accounts?.expenses || [];
+  const r = allExp.find(x => expenseId && String(x["Expense ID"]) === String(expenseId));
+  if (!r) return alert("Expense voucher not found.");
+
+  const brand = getSocietyBrand();
+  const sig = STATE.dashData?.accounts?.accountSignatory || { name: r["Entered By"] || "Authorized Signatory", position: "Treasurer / Accounts" };
+  const expNo = esc(r["Expense ID"] || "EXP"), expDate = esc(String(r.Date || "").slice(0, 10));
+  const amt = Number(r.Amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  const isAdv = isAdvanceExpenseRow(r);
+  const advSt = getAdvanceStatusOfRow(r);
+  const attMeta = getRecordAttachmentMeta(r);
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Expense Voucher ${expNo} — ${esc(brand.siteTitle)}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a;background:#f1f5f9;padding:14px}
+    .sheet{max-width:780px;margin:0 auto;background:#fff;border:2px solid #0f172a;border-radius:10px;overflow:hidden}
+    .pdf-hdr img.b{max-height:95px;max-width:100%;object-fit:contain}
+    .bar{background:#991b1b;color:#fff;padding:8px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12.5px;font-weight:700}
+    .bdy{padding:18px 20px;position:relative}
+    .stamp-wrap{display:flex;justify-content:flex-end;margin-bottom:8px}
+    .stamp{display:inline-block;border:3.5px double ${isAdv && advSt === "Open" ? "#b45309" : "#b91c1c"};color:${isAdv && advSt === "Open" ? "#b45309" : "#b91c1c"};padding:5px 12px;border-radius:8px;font-size:13.5px;font-weight:800;letter-spacing:1.4px;transform:rotate(-5deg);opacity:.9;text-align:center}
+    .stamp small{display:block;font-size:9px;letter-spacing:1px}
+    table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;word-break:break-word}th{background:#f8fafc;width:36%;color:#475569}
+    .amt{margin-top:14px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+    .amt strong{font-size:20px;color:#b91c1c}
+    .sig{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px}
+    .dsig{font-family:'Dancing Script',cursive;font-size:25px;color:#1e3a8a}
+    .vtag{display:inline-block;font-size:10px;font-weight:700;color:#991b1b;background:#fee2e2;border:1px solid #fca5a5;padding:2px 8px;border-radius:999px;margin:4px 0}
+    .sline{border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:700}
+    .pdf-ftr img{max-height:75px;max-width:100%;object-fit:contain}
+    @media print{body{background:#fff;padding:0}}
+  </style></head><body>
+  <div class="sheet">
+    ${buildPdfBrandHeaderHtml(brand)}
+    <div class="bar"><span>OFFICIAL EXPENSE PAYMENT VOUCHER</span><span>No: ${expNo} | Date: ${expDate}</span></div>
+    <div class="bdy">
+      <div class="stamp-wrap"><div class="stamp">${isAdv ? `ADVANCE (${esc(advSt.toUpperCase())})` : "EXPENSE PAID"}<small>AUTHORIZED BY ${esc(brand.shortCode)}</small></div></div>
+      <table>
+        <tr><th>Vendor / Payee</th><td><b>${esc(r["Vendor / Payee"] || "—")}</b></td></tr>
+        <tr><th>Expense Category</th><td>${esc(r.Category || "—")}</td></tr>
+        <tr><th>Payment Type</th><td>${isAdv ? `Advance Payment (${esc(advSt)})${r["Advance For"] ? " — For " + esc(formatYMShort(r["Advance For"])) : ""}` : "Regular / Final Expense"}</td></tr>
+        <tr><th>Expense Description</th><td>${esc(r["Expense Description"] || "—")}</td></tr>
+        <tr><th>Payment Mode &amp; Ref</th><td>${esc(r["Payment Mode"] || "—")} ${r["Transaction ID / Ref"] ? `— ${esc(r["Transaction ID / Ref"])}` : ""}</td></tr>
+        <tr><th>Bill / Invoice Ref</th><td>${esc(r["Bill Ref"] || "—")}${r["Final Bill Ref"] && r["Final Bill Ref"] !== r["Bill Ref"] ? ` &nbsp;|&nbsp; Final Bill: ${esc(r["Final Bill Ref"])}` : ""}</td></tr>
+        ${r["Settled Date"] ? `<tr><th>Settlement Info</th><td>${esc(advSt)} on ${esc(String(r["Settled Date"]).slice(0, 10))}${r["Settled By"] ? " by " + esc(r["Settled By"]) : ""}${r["Settlement Note"] ? " — " + esc(r["Settlement Note"]) : ""}</td></tr>` : ""}
+        <tr><th>Remarks</th><td>${esc(r.Remarks || "—")}</td></tr>
+      </table>
+      <div class="amt"><span>Total Expense Paid</span><strong>₹ ${amt}</strong></div>
+      ${buildPdfAttachmentSectionHtml(attMeta)}
+      <div class="sig">
+        <div style="font-size:11px;color:#64748b;max-width:340px">Official expense voucher from ${esc(brand.fullName)} Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
+        <div style="text-align:center;min-width:190px"><div class="dsig">${esc(sig.name)}</div><div class="vtag">✓ Verified Voucher</div><div class="sline">${esc(sig.name)}</div><div style="font-size:11px;color:#475569">${esc(sig.position)}</div></div>
+      </div>
+    </div>
+    ${buildPdfBrandFooterHtml(brand)}
+  </div></body></html>`;
+
+  openDocPreviewModal(html, `${brand.shortCode}_Expense_${expNo}`);
 }
 
 /* ==================== FORM SUBMISSIONS (WITH DOUBLE-CLICK LOCKS) ==================== */
@@ -3910,8 +4382,21 @@ async function submitReceipt(e) {
       maintAmount = mt === "Old Dues Only" ? 0 : Math.max(0, tot - od);
     }
 
+    let attachment = null;
+    const rAttFile = $("rAttachment")?.files?.[0];
+    if (rAttFile) {
+      if (rAttFile.size > 8 * 1024 * 1024) { alert("Attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(rAttFile.type || "");
+      attachment = {
+        fileName: rAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (rAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(rAttFile, 1400, 0.82) : await readRawFileAsBase64(rAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "addReceipt",
+      attachment,
       sourceType,
       date: $("rDate").value,
       flatNo,
@@ -3943,8 +4428,21 @@ async function submitExpense(e) {
   const paymentType = $("ePayType")?.value || "Regular";
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
+    let attachment = null;
+    const eAttFile = $("eAttachment")?.files?.[0];
+    if (eAttFile) {
+      if (eAttFile.size > 8 * 1024 * 1024) { alert("Attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(eAttFile.type || "");
+      attachment = {
+        fileName: eAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (eAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(eAttFile, 1400, 0.82) : await readRawFileAsBase64(eAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "addExpense",
+      attachment,
       date: $("eDate").value,
       category: $("eCat").value,
       paymentType,
@@ -4152,6 +4650,8 @@ async function submitCms(e) {
     footerAddress: g("cmsAddr"),
     footerEmail: g("cmsEmail"),
     footerReg: g("cmsReg"),
+    societyShortCode: g("cmsShortCode").trim().toUpperCase(),
+    rulesBookletRef: g("cmsRulesRef").trim(),
     fontFamily: g("cmsFont"),
     primaryColor: g("cmsPrimary"),
     textColor: g("cmsText"),
@@ -4191,7 +4691,7 @@ const KYSM_STEP_LABELS = [
 function createEmptyKysmDraft() {
   const u = STATE.user || {};
   return {
-    recordNo: `GVHRWS/KYSM/24-25/09/R1/${u.flatNo || ""}`,
+    recordNo: `${getSocietyBrand().shortCode}/KYSM/24-25/09/R1/${u.flatNo || ""}`,
     flatNo: u.flatNo || "",
     headName: u.name || "",
     dob: "", contactNo: "", gender: "", occupation: "", aadharNo: "",
@@ -4209,7 +4709,7 @@ function createEmptyKysmDraft() {
     pets: Array.from({ length: 4 }, () => ({ type: "", otherBreed: "", vaccinated: "" })),
     declAccepted: false,
     declDate: new Date().toISOString().slice(0, 10),
-    declPlace: "Golden Valley Heights, Plot No. 101,102,103, Street No.3, R.R. Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. Pin Code: 302020.",
+    declPlace: `${getSocietyBrand().siteTitle}, ${getSocietyBrand().footerAddress}`,
     declName: u.name || "",
     ownerDeclName: "", ownerDeclDate: "", ownerDeclPlace: "Jaipur",
     files: {},
@@ -4566,7 +5066,7 @@ function renderKysmPage() {
       </div>
 
       <div class="kysm-subcard">
-        <label>Nature of Existence in Golden Valley Heights</label>
+        <label>Nature of Existence in ${esc(getSocietyBrand().siteTitle)}</label>
         <div style="display:flex;gap:1.25rem;padding:0.4rem 0 0.7rem;">
           ${["Owner", "Tenant", "Lessee"].map(t => `<label style="display:inline-flex;align-items:center;gap:0.35rem;"><input type="radio" name="kyExistence" value="${t}" ${d.existenceType === t ? "checked" : ""} onchange="STATE.kysmDraft.existenceType=this.value;document.getElementById('kyTenantDocsWrap').classList.toggle('hidden',this.value==='Owner');" style="width:auto;margin:0;"/>${t}</label>`).join("")}
         </div>
@@ -4716,7 +5216,7 @@ function renderKysmPage() {
           <li>All the above-mentioned information is correct to the best of my knowledge.</li>
           <li>If I have or will have pet(s), I guarantee proper care and up-to-date vaccinations (per Ministry of Pet Animal Health &amp; Veterinary Hospital Regulations), and assume sole legal and monetary liability for any damage or harm caused.</li>
           <li>I am attaching all the documents mentioned above with this form.</li>
-          <li>The Rules and Regulations booklet (Ref No. GVHS/2024-25/INFO-L/003) of Golden Valley Heights Residential Welfare Society was shared with me and my family, and we agree to adhere to it.</li>
+          <li>The Rules and Regulations booklet (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}) of ${esc(getSocietyBrand().fullName)} was shared with me and my family, and we agree to adhere to it.</li>
           <li>Under government legal norms, the Society reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
           <li>This is a residential society, and flat occupancy shall be used strictly for residential purposes only.</li>
           <li>If I acquire or change any vehicle(s) requiring society parking, I will promptly update the Society with vehicle details.</li>
@@ -4727,7 +5227,7 @@ function renderKysmPage() {
         </p>
         <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;margin-bottom:0.85rem;">
           <input type="checkbox" id="kyDeclCheck" ${d.declAccepted ? "checked" : ""} style="width:18px;height:18px;margin:0;" />
-          <span><b>I accept all terms, rules (Ref No. GVHS/2024-25/INFO-L/003), and pledge above *</b></span>
+          <span><b>I accept all terms, rules (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}), and pledge above *</b></span>
         </label>
         <div class="grid grid-2">
           <div><label>Applicant Name</label><input id="kyDeclName" value="${esc(d.declName || d.headName)}" /></div>
@@ -4742,7 +5242,7 @@ function renderKysmPage() {
         ${d.existenceType === "Owner" ? `<div class="badge" style="margin-bottom:0.75rem;background:#dcfce7;color:#166534;">You selected "Owner" on Page 1 — Page 8 is optional. You may click Submit Final KYSM Form now.</div>` : ""}
         <ol class="kysm-decl-list">
           <li>Yes, I, as the legal owner of Flat No. <b>${esc(d.flatNo)}</b>, acknowledge and confirm that the above information is true and accurate, that I have rented/leased the flat to the tenant/lessee after completing necessary legal verifications, and assume full responsibility for their conduct.</li>
-          <li>Yes, I ensure that the tenant/lessee will not engage in any activity causing physical, emotional, or financial harm, will adhere to Rules &amp; Regulations (Ref No. GVHS/2024-25/INFO-L/003), and I shall withdraw possession rights if found guilty after repeated society complaints.</li>
+          <li>Yes, I ensure that the tenant/lessee will not engage in any activity causing physical, emotional, or financial harm, will adhere to Rules &amp; Regulations (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}), and I shall withdraw possession rights if found guilty after repeated society complaints.</li>
           <li>Yes, I affirm that in the event of any intentional or unintentional damage to society or member property, the tenant/lessee (and failing them, I as the flat owner) shall bear all repair or replacement expenses.</li>
           <li>Yes, I assure that before granting or withdrawing possession rights of my flat to a tenant/lessee, I shall obtain an official Non-Objection Certificate (NOC) from the society.</li>
         </ol>
@@ -4886,11 +5386,9 @@ function generateKysmPdf(rosterIdx) {
   const rec = (STATE.dashData.kysmRoster || [])[rosterIdx];
   if (!rec || !rec.formData) return alert("KYSM form data not found.");
   const d = rec.formData, files = d.files || {};
-  const s = STATE.publicData?.settings || {};
+  const brand = getSocietyBrand();
   const base = window.location.href.replace(/[^/]*$/, "");
-  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
-  const hImg = resU(s.headerImageDataUrl, "Head.jpg"), fImg = resU(s.footerImageDataUrl, "Foot.jpg");
-  const recNo = esc(d.recordNo || rec.recordNo || `GVHRWS/KYSM/24-25/09/R1/${rec.flatNo}`);
+  const recNo = esc(d.recordNo || rec.recordNo || `${brand.shortCode}/KYSM/24-25/09/R1/${rec.flatNo}`);
   const chk = cond => cond ? "&#9745;" : "&#9744;";
   const imgTag = (fk, cls, fallbackText) => {
     const f = files[fk];
@@ -4900,21 +5398,12 @@ function generateKysmPdf(rosterIdx) {
     return `<img class="${cls}" src="${esc(resolved)}" onerror="this.style.display='none'" alt="${esc(fallbackText)}" />`;
   };
 
-  const pageHeader = () => `
-    <div class="p-hdr">
-      <img class="h-ban" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}"/>
-      <div style="display:none;text-align:center;"><h1 style="color:#b45309;font-size:20px;">${esc(s.siteTitle || "GOLDEN VALLEY HEIGHTS")}</h1><p style="font-size:12px;font-weight:700;">${esc(s.headerSubtitle || "Residential Welfare Society")}</p></div>
-      <div class="rec-line">Record No.: <b>${recNo}</b></div>
-    </div>`;
+  const pageHeader = () => buildPdfBrandHeaderHtml(brand, `<div class="rec-line">Record No.: <b>${recNo}</b></div>`);
 
-  const pageFooter = (pg, total) => `
-    <div class="p-ftr">
-      ${pg < total ? `<div class="pto">P.T.O.</div>` : ""}
-      <img class="f-ban" src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}"/>
-      <div style="display:none;font-size:10px;border-top:2px solid #111;padding-top:4px;">${esc(s.footerAddress || "")}<br/>${esc(s.footerEmail || "")} | ${esc(s.footerReg || "")}</div>
-      <div style="font-size:9.5px;color:#475569;margin-top:2px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div>
-      <div class="pg-no">Page: ${pg} of ${total}</div>
-    </div>`;
+  const pageFooter = (pg, total) => buildPdfBrandFooterHtml(
+    brand,
+    `${pg < total ? `<div class="pto">P.T.O.</div>` : ""}<div class="pg-no">Page: ${pg} of ${total}</div>`
+  );
 
   const filledFam = (d.family || [])
     .map((fm, i) => ({ fm: fm || {}, i }))
@@ -4972,7 +5461,7 @@ function generateKysmPdf(rosterIdx) {
         ${(d.emg2Name || d.emg2Phone) ? `<div><b>(b) Second Person:</b> Name: <span class="line-val" style="min-width:180px;">${esc(d.emg2Name || "—")}</span> &nbsp; Contact No.: <span class="line-val">${esc(d.emg2Phone || "—")}</span></div>` : ""}
       </div>
     ` : ""}
-    <div class="sec-h">Nature of Existence in Golden Valley Heights</div>
+    <div class="sec-h">Nature of Existence in ${esc(brand.siteTitle)}</div>
     <div style="line-height:1.8;">
       <div>${chk(d.existenceType === "Owner")} Owner &nbsp;&nbsp;&nbsp; ${chk(d.existenceType === "Tenant")} Tenant &nbsp;&nbsp;&nbsp; ${chk(d.existenceType === "Lessee")} Lessee</div>
       ${/tenant|lessee/i.test(String(d.existenceType || "")) ? `
@@ -5049,8 +5538,8 @@ function generateKysmPdf(rosterIdx) {
       <li>All the above-mentioned information is correct to the best of my knowledge.</li>
       <li>If I have or will have a pet(s) in the future, I guarantee proper care and up-to-date vaccinations (as per the Ministry of Pet Animal Health and Veterinary Hospital Regulations) and accept sole legal and monetary liability for any damage or harm caused.</li>
       <li>I am attaching all the documents mentioned above with this form.</li>
-      <li>The Rules and Regulations booklet (Ref No. GVHS/2024-25/INFO-L/003) of Golden Valley Heights Residential Welfare Society was shared with me and my family members, and we agree to adhere to it.</li>
-      <li>Under government legal norms, Golden Valley Heights Residential Welfare Society reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
+      <li>The Rules and Regulations booklet (Ref No. ${esc(brand.rulesBookletRef)}) of ${esc(brand.fullName)} was shared with me and my family members, and we agree to adhere to it.</li>
+      <li>Under government legal norms, ${esc(brand.fullName)} reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
       <li>This is a residential society, and the occupancy of flats shall be used strictly for residential purposes only.</li>
       <li>If I acquire any new vehicle(s) or change current vehicle(s) requiring society parking, I will update the Society with vehicle details.</li>
       <li>If any changes occur in the aforementioned information, I will immediately share the updated information with the society.</li>
@@ -5066,7 +5555,7 @@ function generateKysmPdf(rosterIdx) {
       <div class="sec-h">FOR TENANT OR LESSEE ONLY — FLAT OWNER APPROVAL</div>
       <ol class="terms" style="margin-top:8px;">
         <li>Yes, I, <span class="line-val">${esc(d.ownerDeclName || d.regOwnerName || "—")}</span>, as the legal owner of Flat No. <span class="line-val">${esc(d.flatNo)}</span>, acknowledge and confirm that the above information is true and accurate. I affirm that I have rented/leased the flat after necessary legal verifications and assume full responsibility for the conduct of the tenant/lessee.</li>
-        <li>Yes, I ensure the tenant/lessee will not cause physical, emotional, or financial harm, will follow Rules &amp; Regulations (Ref No. GVHS/2024-25/INFO-L/003), and I shall withdraw possession rights if found guilty after repeated complaints.</li>
+        <li>Yes, I ensure the tenant/lessee will not cause physical, emotional, or financial harm, will follow Rules &amp; Regulations (Ref No. ${esc(brand.rulesBookletRef)}), and I shall withdraw possession rights if found guilty after repeated complaints.</li>
         <li>Yes, I affirm that for any intentional or unintentional damage to society or member property, the tenant/lessee (and failing them, I as flat owner) shall bear all repair or replacement expenses.</li>
         <li>Yes, I assure that before granting or withdrawing possession rights of my flat, I shall obtain an official Non-Objection Certificate (NOC) from the society.</li>
       </ol>
@@ -5136,7 +5625,7 @@ function generateKysmPdf(rosterIdx) {
   ${pagesHtml}
   </body></html>`;
 
-  openDocPreviewModal(html, `KYSM_Flat_${d.flatNo || rec.flatNo || ""}`);
+  openDocPreviewModal(html, `${brand.shortCode}_KYSM_Flat_${d.flatNo || rec.flatNo || ""}`);
 }
 
 /* ==================== ELEVATED ADMIN — ALL GOOGLE SHEETS EXPLORER ==================== */
@@ -5500,7 +5989,7 @@ async function enableMobilePushNotifications(silent = false) {
     messaging.onMessage(payload => {
       const n = payload.notification || {};
       const d = payload.data || {};
-      const title = n.title || d.title || "Golden Valley Heights";
+      const title = n.title || d.title || getSocietyBrand().siteTitle;
       const body = n.body || d.body || "";
       showLiveFlashToast(title, body);
       handleIncomingPushData(d);
@@ -7145,7 +7634,7 @@ function exportGateEntriesExcel() {
       : f.mode === "year"
         ? `${f.fromYear || "start"}_to_${f.toYear || "end"}`
         : "AllDates";
-  const fn = `GVH_Gate_Entries_${flatTag}_${periodTag}_${getLocalTodayIso()}.xlsx`;
+  const fn = `${getSocietyBrand().shortCode}_Gate_Entries_${flatTag}_${periodTag}_${getLocalTodayIso()}.xlsx`;
 
   const flatRowsObj = list.map((r, idx) => ({
     "Sr. No.": idx + 1,
@@ -7176,7 +7665,7 @@ function exportGateEntriesExcel() {
 
   // Sheet 1: Gate Entries
   const aoa = [
-    ["GOLDEN VALLEY HEIGHTS RESIDENTIAL WELFARE SOCIETY — GATE ENTRIES REPORT"],
+    [`${getSocietyBrand().fullName.toUpperCase()} — GATE ENTRIES REPORT`],
     [
       `Filter: ${f.periodLabel} | Flat: ${f.flat || "All Flats"} | Type: ${f.type || "All"} | Status: ${f.status || "All"} | Exported By: ${STATE.user?.name || "Admin"} (${new Date().toLocaleString("en-IN")})`
     ],
@@ -7422,6 +7911,7 @@ window.handleGvhBackPress = function() {
     return true;
   }
   const openModals = [
+    ["recordViewerModal", closeRecordViewer],
     ["settleAdvanceModal", closeSettleAdvanceModal],
     ["noticeSeenModal", closeNoticeSeenModal],
     ["kysmModal", closeKysmModal],
@@ -8019,3 +8509,324 @@ async function removeCommitteePosition(idx) {
     await refreshDashboard(true);
   }
 }
+/* ==================== STORED RECEIPT & EXPENSE RECORD EXPLORER POPUP (|< << >> >|) ==================== */
+
+const RV_STATE = {
+  type: "receipt",
+  filtered: [],
+  index: 0
+};
+
+function openRecordViewer(type = "receipt", focusRecordId = "") {
+  const isTenant = STATE.user?.role === "Tenant";
+  RV_STATE.type = (type === "expense" && !isTenant) ? "expense" : "receipt";
+  RV_STATE.index = 0;
+
+  if ($("rvTabExpense")) $("rvTabExpense").classList.toggle("hidden", isTenant);
+  updateRecordViewerTabsUI();
+  resetRecordViewerFilters(false);
+  populateRecordViewerCategories();
+  applyRecordViewerFilters(focusRecordId);
+
+  $("recordViewerModal")?.classList.remove("hidden");
+}
+
+function closeRecordViewer() {
+  $("recordViewerModal")?.classList.add("hidden");
+}
+
+function switchRecordViewerType(nextType) {
+  if (nextType === "expense" && STATE.user?.role === "Tenant") return;
+  RV_STATE.type = nextType === "expense" ? "expense" : "receipt";
+  RV_STATE.index = 0;
+  updateRecordViewerTabsUI();
+  resetRecordViewerFilters(false);
+  populateRecordViewerCategories();
+  applyRecordViewerFilters("");
+}
+
+function updateRecordViewerTabsUI() {
+  const isRec = RV_STATE.type === "receipt";
+  $("rvTabReceipt")?.classList.toggle("active", isRec);
+  $("rvTabExpense")?.classList.toggle("active", !isRec);
+  if ($("rvModalTitle")) {
+    $("rvModalTitle").textContent = isRec
+      ? "💰 Stored Receipts Explorer (Account-receive)"
+      : "🧾 Stored Expenses Explorer (Account-Expences)";
+  }
+}
+
+function populateRecordViewerCategories() {
+  const sel = $("rvCat");
+  if (!sel) return;
+  const a = STATE.dashData?.accounts || {};
+  const cats = RV_STATE.type === "receipt"
+    ? [...new Set((a.receives || []).map(r => String(r.Category || "").trim()).filter(Boolean))]
+    : [...new Set((a.expenses || []).map(r => String(r.Category || "").trim()).filter(Boolean))];
+  sel.innerHTML = `<option value="">All Categories</option>` +
+    cats.sort().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+}
+
+function resetRecordViewerFilters(reapply = true) {
+  if ($("rvSearch")) $("rvSearch").value = "";
+  if ($("rvCat")) $("rvCat").value = "";
+  if ($("rvMode")) $("rvMode").value = "";
+  if ($("rvHasAtt")) $("rvHasAtt").value = "";
+  if ($("rvFrom")) $("rvFrom").value = "";
+  if ($("rvTo")) $("rvTo").value = "";
+  if (reapply) applyRecordViewerFilters("");
+}
+
+function getBaseRecordsForViewer() {
+  const a = STATE.dashData?.accounts || {};
+  if (RV_STATE.type === "receipt") {
+    return (a.receives || []).slice().reverse();
+  }
+  return (a.expenses || []).slice().reverse();
+}
+
+function applyRecordViewerFilters(focusRecordId = "") {
+  const base = getBaseRecordsForViewer();
+  const q = ($("rvSearch")?.value || "").trim().toLowerCase();
+  const cat = $("rvCat")?.value || "";
+  const mode = ($("rvMode")?.value || "").toLowerCase();
+  const hasAtt = $("rvHasAtt")?.value || "";
+  const from = $("rvFrom")?.value || "";
+  const to = $("rvTo")?.value || "";
+
+  RV_STATE.filtered = base.filter(r => {
+    const d = String(r.Date || "").slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (cat && String(r.Category || "").trim() !== cat) return false;
+    if (mode && !String(r["Payment Mode"] || "").toLowerCase().includes(mode)) return false;
+    const attOk = Boolean(getRecordAttachmentMeta(r));
+    if (hasAtt === "yes" && !attOk) return false;
+    if (hasAtt === "no" && attOk) return false;
+    if (q) {
+      const hay = Object.values(r).join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (focusRecordId) {
+    const idKey = RV_STATE.type === "receipt" ? "Receipt ID" : "Expense ID";
+    const foundIdx = RV_STATE.filtered.findIndex(r => String(r[idKey] || "").trim() === String(focusRecordId).trim());
+    RV_STATE.index = foundIdx >= 0 ? foundIdx : 0;
+  } else {
+    RV_STATE.index = Math.max(0, Math.min(RV_STATE.index, Math.max(0, RV_STATE.filtered.length - 1)));
+  }
+
+  renderRecordViewerCurrent();
+}
+
+function navRecordViewer(dir) {
+  const len = RV_STATE.filtered.length;
+  if (!len) return;
+  if (dir === "first") RV_STATE.index = 0;
+  else if (dir === "prev") RV_STATE.index = Math.max(0, RV_STATE.index - 1);
+  else if (dir === "next") RV_STATE.index = Math.min(len - 1, RV_STATE.index + 1);
+  else if (dir === "last") RV_STATE.index = len - 1;
+  renderRecordViewerCurrent();
+}
+
+function jumpRecordViewer(oneBasedVal) {
+  const len = RV_STATE.filtered.length;
+  if (!len) return;
+  const n = Math.max(1, Math.min(len, Number(oneBasedVal || 1)));
+  RV_STATE.index = n - 1;
+  renderRecordViewerCurrent();
+}
+
+function renderRecordViewerCurrent() {
+  const list = RV_STATE.filtered || [];
+  const total = list.length;
+  const isRec = RV_STATE.type === "receipt";
+  const canEditAccounts = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
+  const isResident = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
+  const myFlatKey = String(STATE.user?.flatNo || "").trim().toLowerCase();
+
+  if ($("rvTotalCount")) $("rvTotalCount").textContent = String(total);
+  if ($("rvJumpInput")) {
+    $("rvJumpInput").max = String(Math.max(1, total));
+    $("rvJumpInput").value = total ? String(RV_STATE.index + 1) : "0";
+    $("rvJumpInput").disabled = !total;
+  }
+
+  if ($("rvBtnFirst")) $("rvBtnFirst").disabled = !total || RV_STATE.index <= 0;
+  if ($("rvBtnPrev")) $("rvBtnPrev").disabled = !total || RV_STATE.index <= 0;
+  if ($("rvBtnNext")) $("rvBtnNext").disabled = !total || RV_STATE.index >= total - 1;
+  if ($("rvBtnLast")) $("rvBtnLast").disabled = !total || RV_STATE.index >= total - 1;
+
+  const pill = $("rvAmountPill");
+  const body = $("rvBody");
+  const pdfBtn = $("rvPdfBtn");
+  const lateWrap = $("rvLateAttachWrap");
+
+  if (!total) {
+    if (pill) { pill.textContent = "₹0"; pill.classList.toggle("is-expense", !isRec); }
+    if (pdfBtn) pdfBtn.disabled = true;
+    if (lateWrap) lateWrap.classList.add("hidden");
+    if (body) body.innerHTML = `<div class="rv-detail-card" style="text-align:center;padding:2rem;"><p class="muted-text" style="margin:0;">No stored ${isRec ? "receipt" : "expense"} records match your selected filters.</p></div>`;
+    return;
+  }
+
+  const r = list[RV_STATE.index];
+  const amtNum = Number(r.Amount || 0);
+  if (pill) {
+    pill.textContent = `₹${amtNum.toLocaleString("en-IN")}`;
+    pill.classList.toggle("is-expense", !isRec);
+  }
+
+  const canPdfThis = !isRec || !isResident || String(r["Flat No."] || "").trim().toLowerCase() === myFlatKey;
+  if (pdfBtn) {
+    pdfBtn.disabled = !canPdfThis;
+    pdfBtn.title = canPdfThis ? "Generate PDF with embedded attachment" : "Receipt PDF download is available only for your own flat";
+  }
+
+  const attMeta = getRecordAttachmentMeta(r);
+  if (lateWrap) {
+    lateWrap.classList.toggle("hidden", !canEditAccounts);
+    if ($("rvLateAttachLabel")) {
+      $("rvLateAttachLabel").textContent = attMeta ? "Replace Attachment" : "Attach Bill / Proof";
+    }
+  }
+
+  let kvItems = [];
+  if (isRec) {
+    kvItems = [
+      ["Receipt ID", r["Receipt ID"] || "—"],
+      ["Date", String(r.Date || "").slice(0, 10) || "—"],
+      ["Flat / Unit / Source", r["Flat No."] || "—"],
+      ["Owner / Payer Name", r["Owner Name"] || "—"],
+      ["Paid By", r["Paid By"] || "Owner"],
+      ["Category & Scenario", `${r.Category || "—"}${r["Maintenance Type"] ? " • " + r["Maintenance Type"] : ""}`],
+      ["Covered Months", r["Covered Months"] || "—"],
+      ["Old Dues / Maint Split", `Old Dues: ₹${Number(r["Old Dues Paid"] || 0).toLocaleString("en-IN")} | Maint: ₹${Number(r["Maintenance Paid"] || 0).toLocaleString("en-IN")}`],
+      ["Payment Mode", r["Payment Mode"] || "—"],
+      ["Received In", r["Received In"] || "Society Bank Account"],
+      ["Transaction / UTR / Ref", r["Transaction ID / Ref"] || "—"],
+      ["Entered By", r["Entered By"] || "—"],
+      ["Payment Description", r["Payment Description"] || "—"],
+      ["Remarks", r.Remarks || "—"]
+    ];
+  } else {
+    const isAdv = isAdvanceExpenseRow(r);
+    const advSt = getAdvanceStatusOfRow(r);
+    kvItems = [
+      ["Expense ID", r["Expense ID"] || "—"],
+      ["Payment Date", String(r.Date || "").slice(0, 10) || "—"],
+      ["Vendor / Payee", r["Vendor / Payee"] || "—"],
+      ["Expense Category", r.Category || "—"],
+      ["Payment Type", isAdv ? `Advance Payment (${advSt})${r["Advance For"] ? " • For " + formatYMShort(r["Advance For"]) : ""}` : "Regular / Final Expense"],
+      ["Payment Mode", r["Payment Mode"] || "—"],
+      ["Transaction / UTR / Ref", r["Transaction ID / Ref"] || "—"],
+      ["Bill / Invoice Ref", [r["Bill Ref"], r["Final Bill Ref"] && r["Final Bill Ref"] !== r["Bill Ref"] ? `Final: ${r["Final Bill Ref"]}` : ""].filter(Boolean).join(" | ") || "—"],
+      ...(r["Settled Date"] ? [["Settlement Details", `${advSt} on ${String(r["Settled Date"]).slice(0, 10)}${r["Settled By"] ? " by " + r["Settled By"] : ""}${r["Settlement Note"] ? " — " + r["Settlement Note"] : ""}`]] : []),
+      ["Entered By", r["Entered By"] || "—"],
+      ["Expense Description", r["Expense Description"] || "—"],
+      ["Remarks", r.Remarks || "—"]
+    ];
+  }
+
+  let attHtml = "";
+  if (attMeta) {
+    attHtml = `
+      <div class="rv-att-box">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <strong style="font-size:0.86rem;color:#0f172a;">📎 Attached Bill / Receipt: ${esc(attMeta.name)}</strong>
+          <a class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.76rem;text-decoration:none;" href="${esc(attMeta.url)}" target="_blank" rel="noopener">🔗 Open Full File</a>
+        </div>
+        ${attMeta.isPdf
+          ? `<div style="margin-top:0.6rem;padding:0.85rem;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:8px;font-size:0.84rem;font-weight:700;color:#92400e;">📄 PDF Document attached — click <b>Open Full File</b> above or <b>Generate PDF</b> below to include its link in the official voucher.</div>`
+          : `<img class="rv-att-preview-img" src="${esc(attMeta.thumbUrl || attMeta.url)}" alt="${esc(attMeta.name)}" onerror="this.style.display='none';" />`}
+      </div>`;
+  } else {
+    attHtml = `
+      <div class="rv-att-box" style="text-align:center;color:#64748b;font-size:0.82rem;">
+        No bill / receipt attachment uploaded for this record yet.${canEditAccounts ? " Click <b>Attach Bill / Proof</b> below to upload one now." : ""}
+      </div>`;
+  }
+
+  if (body) {
+    body.innerHTML = `
+      <div class="rv-detail-card">
+        <div class="rv-detail-grid">
+          ${kvItems.map(([k, v]) => `
+            <div class="rv-kv">
+              <div class="rv-kv-label">${esc(k)}</div>
+              <div class="rv-kv-val">${esc(v)}</div>
+            </div>`).join("")}
+        </div>
+        ${attHtml}
+      </div>`;
+  }
+}
+
+function generateActiveRecordPdf() {
+  const list = RV_STATE.filtered || [];
+  if (!list.length) return;
+  const r = list[RV_STATE.index];
+  if (!r) return;
+  if (RV_STATE.type === "receipt") {
+    downloadReceiptPdf(r["Receipt ID"] || "", RV_STATE.index, true);
+  } else {
+    downloadExpensePdf(r["Expense ID"] || "");
+  }
+}
+
+async function uploadLateRecordAttachment(inputEl) {
+  const f = inputEl?.files?.[0];
+  if (!f) return;
+  if (f.size > 8 * 1024 * 1024) {
+    alert("Attachment must be under 8 MB.");
+    inputEl.value = "";
+    return;
+  }
+  const list = RV_STATE.filtered || [];
+  const r = list[RV_STATE.index];
+  if (!r) return;
+  const idKey = RV_STATE.type === "receipt" ? "Receipt ID" : "Expense ID";
+  const recordId = String(r[idKey] || "").trim();
+  if (!recordId) return alert("Record ID missing on this row.");
+
+  const lbl = $("rvLateAttachLabel");
+  if (lbl) lbl.textContent = "⏳ Uploading...";
+  try {
+    const isImg = /^image\//i.test(f.type || "");
+    const attachment = {
+      fileName: f.name,
+      mimeType: isImg ? "image/jpeg" : (f.type || "application/pdf"),
+      base64: isImg ? await fileToBase64(f, 1400, 0.82) : await readRawFileAsBase64(f)
+    };
+    const res = await apiCall({
+      action: "attachAccountRecordFile",
+      recordType: RV_STATE.type,
+      recordId,
+      attachment
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      r["Attachment URL"] = res.attachmentUrl;
+      r["Attachment Name"] = res.attachmentName;
+      await refreshDashboard(true);
+      applyRecordViewerFilters(recordId);
+    }
+  } finally {
+    inputEl.value = "";
+    renderRecordViewerCurrent();
+  }
+}
+
+document.addEventListener("keydown", ev => {
+  const modal = $("recordViewerModal");
+  if (!modal || modal.classList.contains("hidden")) return;
+  const tag = (document.activeElement?.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (ev.key === "ArrowLeft") { ev.preventDefault(); navRecordViewer("prev"); }
+  else if (ev.key === "ArrowRight") { ev.preventDefault(); navRecordViewer("next"); }
+  else if (ev.key === "Home") { ev.preventDefault(); navRecordViewer("first"); }
+  else if (ev.key === "End") { ev.preventDefault(); navRecordViewer("last"); }
+  else if (ev.key === "Escape") { closeRecordViewer(); }
+});
