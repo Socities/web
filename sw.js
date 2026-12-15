@@ -1,6 +1,6 @@
 /* Golden Valley Heights PWA & Background Push Notification Service Worker */
-const CACHE_NAME = "gvh-society-v22";
-const APP_SHELL = ["./index.html", "./styles.css", "./app.js", "./manifest.json"];
+const CACHE_NAME = "gvh-society-v27";
+const APP_SHELL = ["./index.html", "./styles.css?v=20261215v27", "./app.js?v=20261215v27", "./manifest.json"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(APP_SHELL)).catch(() => {}));
@@ -9,13 +9,36 @@ self.addEventListener("install", event => {
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+  const reqUrl = new URL(event.request.url);
+  const isSameOrigin = reqUrl.origin === self.location.origin;
+  const isAppAsset = isSameOrigin && (
+    event.request.mode === "navigate" ||
+    /\/(index\.html)?$|\.(html|js|css|json)$/i.test(reqUrl.pathname)
+  );
+
+  if (isAppAsset) {
+    event.respondWith(
+      fetch(event.request.url, { cache: "no-store", credentials: "same-origin" })
+        .then(resp => {
+          if (resp && resp.ok) {
+            const copy = resp.clone();
+            caches.open(CACHE_NAME).then(c => c.put(event.request, copy)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );
