@@ -10,13 +10,13 @@
   <meta name="apple-mobile-web-app-title" content="GVH Society" />
   <link rel="manifest" href="manifest.json" />
   <title>Golden Valley Heights — Society Management Portal</title>
-  <link rel="stylesheet" href="styles.css?v=20261215v22" />
+  <link rel="stylesheet" href="styles.css?v=20261215v24" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
-  <script src="app.js?v=20261215v23" defer></script>
+  <script src="app.js?v=20261215v24" defer></script>
 </head>
 <body>
 
@@ -511,12 +511,84 @@
           <label for="saNote">Settlement / Bill Verification Note</label>
           <input id="saNote" placeholder="e.g., Final bill verified, work completed &amp; advance adjusted" />
         </div>
+        <div style="margin-top:0.5rem;">
+          <label for="saAttachment">📎 Upload Final Vendor Bill / Invoice (Optional — PDF or Image, max 8 MB)</label>
+          <input id="saAttachment" type="file" accept="image/*,.pdf" />
+        </div>
 
         <div style="display:flex;gap:0.65rem;margin-top:0.95rem;">
           <button id="saSubmitBtn" type="submit" class="btn btn-success" style="flex:1;">✓ Confirm Settlement</button>
           <button type="button" class="btn btn-outline" onclick="closeSettleAdvanceModal()">Cancel</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- STORED RECEIPT & EXPENSE RECORD EXPLORER POPUP (FILTER + |< << >> >| + ATTACHMENT + PDF) -->
+<div id="recordViewerModal" class="modal-backdrop hidden">
+  <div class="modal kysm-modal-box" style="max-width:860px;">
+    <div class="kysm-modal-header" style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);">
+      <div>
+        <h3 id="rvModalTitle">🔍 Stored Account Records Explorer</h3>
+        <p id="rvModalSub" class="kysm-modal-sub">Browse every saved receipt or expense record with filters, attachments &amp; single-record PDF</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeRecordViewer()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="rv-toolbar">
+      <div id="rvTypeSwitchWrap" class="rv-switch-group">
+        <button id="rvTabReceipt" type="button" class="rv-switch-btn active" onclick="switchRecordViewerType('receipt')">💰 Receipts (Account-receive)</button>
+        <button id="rvTabExpense" type="button" class="rv-switch-btn" onclick="switchRecordViewerType('expense')">🧾 Expenses (Account-Expences)</button>
+      </div>
+      <div class="rv-filter-grid">
+        <input id="rvSearch" placeholder="Search Flat, Vendor, ID, Ref, Description..." oninput="applyRecordViewerFilters()" style="margin:0;" />
+        <select id="rvCat" onchange="applyRecordViewerFilters()" style="margin:0;"><option value="">All Categories</option></select>
+        <select id="rvMode" onchange="applyRecordViewerFilters()" style="margin:0;">
+          <option value="">All Modes</option>
+          <option value="UPI">UPI (All Apps)</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Cheque">Cheque</option>
+          <option value="DD">Demand Draft (DD)</option>
+          <option value="Cash">Cash</option>
+        </select>
+        <select id="rvHasAtt" onchange="applyRecordViewerFilters()" style="margin:0;">
+          <option value="">All Records</option>
+          <option value="yes">📎 With Attachment</option>
+          <option value="no">Without Attachment</option>
+        </select>
+        <input id="rvFrom" type="date" onchange="applyRecordViewerFilters()" title="From Date" style="margin:0;" />
+        <input id="rvTo" type="date" onchange="applyRecordViewerFilters()" title="To Date" style="margin:0;" />
+        <button type="button" class="btn btn-outline" style="padding:0.42rem 0.7rem;font-size:0.78rem;margin:0;" onclick="resetRecordViewerFilters()">↺ Reset</button>
+      </div>
+    </div>
+
+    <div class="rv-nav-bar">
+      <div class="rv-nav-btns">
+        <button id="rvBtnFirst" type="button" class="rv-nav-btn" title="First Record (Home)" onclick="navRecordViewer('first')">|&lt;</button>
+        <button id="rvBtnPrev" type="button" class="rv-nav-btn" title="Previous Record (Left Arrow)" onclick="navRecordViewer('prev')">&lt;&lt;</button>
+        <span class="rv-counter">
+          Record
+          <input id="rvJumpInput" type="number" min="1" value="1" onchange="jumpRecordViewer(this.value)" class="rv-jump-input" />
+          of <b id="rvTotalCount">0</b>
+        </span>
+        <button id="rvBtnNext" type="button" class="rv-nav-btn" title="Next Record (Right Arrow)" onclick="navRecordViewer('next')">&gt;&gt;</button>
+        <button id="rvBtnLast" type="button" class="rv-nav-btn" title="Last Record (End)" onclick="navRecordViewer('last')">&gt;|</button>
+      </div>
+      <div id="rvAmountPill" class="rv-amount-pill">₹0</div>
+    </div>
+
+    <div id="rvBody" class="kysm-modal-body" style="background:#f8fafc;"></div>
+
+    <div class="kysm-modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+        <button id="rvPdfBtn" type="button" class="btn btn-success" onclick="generateActiveRecordPdf()">📄 Generate PDF (Record + Attachment)</button>
+        <label id="rvLateAttachWrap" class="btn btn-outline hidden" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;font-size:0.82rem;padding:0.5rem 0.85rem;">
+          📎 <span id="rvLateAttachLabel">Attach / Replace Proof</span>
+          <input id="rvLateAttachInput" type="file" accept="image/*,.pdf" style="display:none;" onchange="uploadLateRecordAttachment(this)" />
+        </label>
+      </div>
+      <button type="button" class="btn btn-outline" onclick="closeRecordViewer()">Close</button>
     </div>
   </div>
 </div>
