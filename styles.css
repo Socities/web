@@ -1595,3 +1595,189 @@ body {
 .dial-copy-btn:hover {
   background: #d1fae5;
 }
+
+/* ==================== RECORD VIEWER POPUP (|< << >> >|) & ATTACHMENT PREVIEW ==================== */
+.rv-toolbar {
+  padding: 0.75rem 1.15rem;
+  background: #f1f5f9;
+  border-bottom: 1px solid #cbd5e1;
+  flex-shrink: 0;
+}
+
+.rv-switch-group {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.rv-switch-btn {
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.rv-switch-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.rv-filter-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr 0.95fr 0.95fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.rv-filter-grid input,
+.rv-filter-grid select {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.rv-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.6rem 1.15rem;
+  background: #ffffff;
+  border-bottom: 1.5px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.rv-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.rv-nav-btn {
+  min-width: 44px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1.5px solid #0f172a;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rv-nav-btn:hover:not(:disabled) {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.rv-nav-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.rv-counter {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 0 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rv-jump-input {
+  width: 58px !important;
+  padding: 0.25rem 0.35rem !important;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.85rem;
+  margin: 0 !important;
+}
+
+.rv-amount-pill {
+  font-size: 1.05rem;
+  font-weight: 800;
+  padding: 0.32rem 0.85rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  border: 1.5px solid #86efac;
+}
+
+.rv-amount-pill.is-expense {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.rv-detail-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+}
+
+.rv-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+}
+
+.rv-kv {
+  border-bottom: 1px dashed #e2e8f0;
+  padding-bottom: 0.4rem;
+}
+
+.rv-kv-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.rv-kv-val {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.rv-att-box {
+  margin-top: 1rem;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.rv-att-preview-img {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  margin: 0.65rem auto 0;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  object-fit: contain;
+  background: #ffffff;
+}
+
+@media (max-width: 760px) {
+  .rv-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rv-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
