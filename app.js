@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyY3i6AxrBTaRgB85spslPUce1QfQACM7h7JPD9FW_t67ahwRhrisE1-2i7JLL63a1j/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyofmkrInwzNstTyJwC79fBl9-2wW-8PhIM6pu35aktOs6YZWS-xJCzBeWqx72Hymv-/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -381,6 +381,137 @@ function syncSecuritiesLoginOption() {
   }
 }
 
+
+/* ==================== DYNAMIC MULTI-SOCIETY BRANDING & ATTACHMENT HELPERS ==================== */
+function getSocietyBrand() {
+  const s = STATE.publicData?.settings || {};
+  const siteTitle = String(s.siteTitle || "").trim() || "GOLDEN VALLEY HEIGHTS";
+  const headerSubtitle = String(s.headerSubtitle || "").trim() || "Residential Welfare Society";
+  const footerAddress = String(s.footerAddress || "").trim() || "Plot No 101-103, Rodu Ram Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. 302020";
+  const footerEmail = String(s.footerEmail || "").trim() || "Email at: gvhrw.society.jpr@gmail.com";
+  const footerReg = String(s.footerReg || "").trim() || "Society Registration Number: COOP/2024/JAIPUR/500098";
+  const rawShort = String(s.societyShortCode || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase();
+  const autoShort = siteTitle.split(/\s+/).filter(Boolean).map(w => w[0]).join("").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SOC";
+  const shortCode = rawShort || (siteTitle.toUpperCase() === "GOLDEN VALLEY HEIGHTS" ? "GVHRWS" : autoShort);
+  const fullName = headerSubtitle && !siteTitle.toLowerCase().includes(headerSubtitle.toLowerCase())
+    ? `${siteTitle} ${headerSubtitle}`
+    : siteTitle;
+  const rulesBookletRef = String(s.rulesBookletRef || "").trim() || (shortCode === "GVHRWS" ? "GVHS/2024-25/INFO-L/003" : `${shortCode}/RULES/001`);
+  const useImageHeaderFooter = String(s.useImageHeaderFooter ?? "true").trim().toLowerCase() !== "false";
+  const primaryColor = String(s.primaryColor || "#b45309").trim();
+  const headerBgColor = String(s.headerBgColor || "#ffffff").trim();
+  const headerTextColor = String(s.headerTextColor || "#0f172a").trim();
+  const footerBgColor = String(s.footerBgColor || "#f8fafc").trim();
+  const footerTextColor = String(s.footerTextColor || "#111827").trim();
+  const logoDataUrl = String(s.logoDataUrl || "").trim();
+  const headerImageDataUrl = String(s.headerImageDataUrl || "").trim();
+  const footerImageDataUrl = String(s.footerImageDataUrl || "").trim();
+  return {
+    siteTitle, headerSubtitle, fullName, shortCode,
+    footerAddress, footerEmail, footerReg, rulesBookletRef,
+    useImageHeaderFooter, primaryColor,
+    headerBgColor, headerTextColor, footerBgColor, footerTextColor,
+    logoDataUrl, headerImageDataUrl, footerImageDataUrl
+  };
+}
+
+function buildPdfBrandHeaderHtml(brand, extraRightHtml = "") {
+  const b = brand || getSocietyBrand();
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
+  const textLogoBlock = `
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0;">
+      ${b.logoDataUrl ? `<img style="height:62px;max-width:90px;object-fit:contain;" src="${b.logoDataUrl}" alt="Logo" />` : ""}
+      <div style="text-align:${b.logoDataUrl ? "left" : "center"};">
+        <h1 style="color:${esc(b.primaryColor)};font-size:21px;margin:0;letter-spacing:0.02em;">${esc(b.siteTitle)}</h1>
+        <p style="font-size:12.5px;font-weight:700;color:${esc(b.headerTextColor)};margin:2px 0 0;">${esc(b.headerSubtitle)}</p>
+      </div>
+    </div>`;
+
+  if (!b.useImageHeaderFooter) {
+    return `<div class="pdf-hdr" style="background:${esc(b.headerBgColor)};border-bottom:3px solid ${esc(b.primaryColor)};padding:12px 18px;text-align:center;">
+      ${textLogoBlock}${extraRightHtml}
+    </div>`;
+  }
+  const hImg = resU(b.headerImageDataUrl, "Head.jpg");
+  return `<div class="pdf-hdr" style="background:${esc(b.headerBgColor)};border-bottom:3px solid ${esc(b.primaryColor)};padding:12px 18px;text-align:center;">
+    <img class="b h-ban" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}" />
+    <div style="display:none;">${textLogoBlock}</div>
+    ${extraRightHtml}
+  </div>`;
+}
+
+function buildPdfBrandFooterHtml(brand, extraBottomHtml = "") {
+  const b = brand || getSocietyBrand();
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
+  const textFooterBlock = `
+    <div style="font-size:10.5px;line-height:1.45;color:${esc(b.footerTextColor)};">
+      <div>${esc(b.footerAddress)}</div>
+      <div>${esc(b.footerEmail)}${b.footerReg ? ` &nbsp;|&nbsp; ${esc(b.footerReg)}` : ""}</div>
+    </div>`;
+
+  const sigLine = `<div style="font-size:9.5px;color:#475569;margin-top:4px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div>`;
+  if (!b.useImageHeaderFooter) {
+    return `<div class="pdf-ftr" style="background:${esc(b.footerBgColor)};border-top:2px solid #0f172a;padding:10px 18px;text-align:center;">
+      ${textFooterBlock}${sigLine}${extraBottomHtml}
+    </div>`;
+  }
+  const fImg = resU(b.footerImageDataUrl, "Foot.jpg");
+  return `<div class="pdf-ftr" style="background:${esc(b.footerBgColor)};border-top:2px solid #0f172a;padding:10px 18px;text-align:center;">
+    <img class="f-ban" src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}" />
+    <div style="display:none;">${textFooterBlock}</div>
+    ${sigLine}${extraBottomHtml}
+  </div>`;
+}
+
+function extractDriveFileIdClient(url) {
+  const u = String(url || "").trim();
+  if (!u) return "";
+  let m = u.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  m = u.match(/googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  return "";
+}
+
+function getRecordAttachmentMeta(rec) {
+  const url = String(rec?.["Attachment URL"] || rec?.attachmentUrl || "").trim();
+  const name = String(rec?.["Attachment Name"] || rec?.attachmentName || "").trim();
+  if (!url || !url.startsWith("http")) return null;
+  const isPdf = /\.pdf$/i.test(name) || /\.pdf($|\?)/i.test(url);
+  const fileId = extractDriveFileIdClient(url);
+  const thumbUrl = (!isPdf && fileId)
+    ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`
+    : (!isPdf ? url : "");
+  return { url, name: name || "Attached Document", isPdf, fileId, thumbUrl };
+}
+
+function buildPdfAttachmentSectionHtml(attMeta) {
+  if (!attMeta || !attMeta.url) return "";
+  if (attMeta.isPdf) {
+    return `
+      <div style="margin-top:16px;padding:12px 14px;border:1.5px solid #f59e0b;background:#fffbeb;border-radius:8px;page-break-inside:avoid;">
+        <div style="font-size:12px;font-weight:800;color:#92400e;margin-bottom:4px;">📎 ATTACHED BILL / RECEIPT DOCUMENT (PDF)</div>
+        <div style="font-size:12px;font-weight:700;color:#0f172a;">${esc(attMeta.name)}</div>
+        <div style="font-size:10.5px;margin-top:4px;word-break:break-all;">
+          Link: <a href="${esc(attMeta.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;">${esc(attMeta.url)}</a>
+        </div>
+      </div>`;
+  }
+  return `
+    <div style="margin-top:16px;padding:12px 14px;border:1.5px solid #cbd5e1;background:#f8fafc;border-radius:8px;text-align:center;page-break-inside:avoid;">
+      <div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;text-align:left;">📎 ATTACHED PROOF / BILL / RECEIPT: ${esc(attMeta.name)}</div>
+      <img src="${esc(attMeta.thumbUrl || attMeta.url)}" alt="${esc(attMeta.name)}" style="max-width:100%;max-height:460px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+      <div style="display:none;padding:10px;background:#fef3c7;border-radius:6px;font-size:11px;font-weight:700;">Preview unavailable offline — Open link below to view image</div>
+      <div style="font-size:10px;margin-top:5px;word-break:break-all;color:#475569;">
+        <a href="${esc(attMeta.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;">${esc(attMeta.url)}</a>
+      </div>
+    </div>`;
+}
+
 function applySiteSettings(s = {}) {
   const r = document.documentElement.style;
   if (s.fontFamily) r.setProperty("--font-family", s.fontFamily);
@@ -391,13 +522,19 @@ function applySiteSettings(s = {}) {
   if (s.footerBgColor) r.setProperty("--footer-bg", s.footerBgColor);
   if (s.footerTextColor) r.setProperty("--footer-text", s.footerTextColor);
 
-  $("siteTitle").textContent = s.siteTitle || "GOLDEN VALLEY HEIGHTS";
-  $("headerSubtitle").textContent = s.headerSubtitle || "Residential Welfare Society";
-  $("footerAddress").textContent = s.footerAddress || "Plot No 101-103, Rodu Ram Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. 302020";
-  $("footerEmail").textContent = s.footerEmail || "Email at: gvhrw.society.jpr@gmail.com";
-  $("footerReg").textContent = s.footerReg || "Society Registration Number: COOP/2024/JAIPUR/500098";
+  const b = getSocietyBrand();
+  $("siteTitle").textContent = b.siteTitle;
+  $("headerSubtitle").textContent = b.headerSubtitle;
+  $("footerAddress").textContent = b.footerAddress;
+  $("footerEmail").textContent = b.footerEmail;
+  $("footerReg").textContent = b.footerReg;
   $("welcomeHeading").textContent = s.welcomeHeading || "Current Managing Committee";
   $("welcomeSubtext").textContent = s.welcomeSubtext || "";
+  document.title = `${b.siteTitle} — Society Management Portal`;
+  ORIGINAL_DOC_TITLE = document.title;
+  const authSub = document.querySelector("#authModal .auth-subtitle");
+  if (authSub) authSub.textContent = `${b.siteTitle} Society Portal`;
+  if ($("kysmModalSub")) $("kysmModalSub").textContent = b.fullName;
 
   const useImg = String(s.useImageHeaderFooter ?? "true") === "true";
   const loadB = (imgId, wId, tId, src, fbs) => {
@@ -704,6 +841,9 @@ async function logout(reasonMessage = "") {
   stopBackgroundVisitorAlertLoop();
   clearNativeAndroidSession();
   if (NOTIF_POLL_TIMER) { clearInterval(NOTIF_POLL_TIMER); NOTIF_POLL_TIMER = null; }
+  stopHandbookAudio();
+  stopCommPolling();
+  cleanupVoiceCallResources();
   if (SECURITY_POLL_TIMER) { clearInterval(SECURITY_POLL_TIMER); SECURITY_POLL_TIMER = null; }
   if (SESSION_WATCH_TIMER) { clearInterval(SESSION_WATCH_TIMER); SESSION_WATCH_TIMER = null; }
   ["portalTabs", "portalContent", "portalWelcome", "portalRoleBadge"].forEach(id => $(id).innerHTML = "");
@@ -735,7 +875,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v102_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -770,6 +910,7 @@ async function enterPortal() {
     startNotificationPolling();
     startSecurityLivePolling();
     tryAutoSyncNativePush();
+    initE2eeKeyAndCommWatch();
     buildTabs();
     if (!$("docPreviewModal") || $("docPreviewModal").classList.contains("hidden")) {
       renderActiveTab();
@@ -815,6 +956,7 @@ async function enterPortal() {
     startNotificationPolling();
     startSecurityLivePolling();
     tryAutoSyncNativePush();
+    initE2eeKeyAndCommWatch();
     buildTabs();
     renderActiveTab();
     checkPendingVisitorsFromState();
@@ -875,6 +1017,7 @@ async function acknowledgePendencyModal() {
     startNotificationPolling();
     startSecurityLivePolling();
     tryAutoSyncNativePush();
+    initE2eeKeyAndCommWatch();
     buildTabs();
     renderActiveTab();
     checkPendingVisitorsFromState();
@@ -895,7 +1038,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -945,9 +1088,13 @@ function buildTabs() {
   if (u.role === "Securities") {
     const pendingVis = (STATE.dashData?.visitorRequests || []).filter(v => v.status === "Pending").length;
     const expectedGuests = (STATE.dashData?.preapprovedGuests || []).filter(g => g.status === "Expected").length;
+    const secAcc = STATE.dashData?.myCommAccess !== undefined ? STATE.dashData.myCommAccess : { canChat: false, canCall: true, pendingBackend: true };
+    const secCommLabel = secAcc.canChat && secAcc.canCall ? "🔐 Secure Call & Chat" : (secAcc.canCall ? "📞 Secure Voice Call" : "💬 Secure Chat");
     const secTabs = [
       { id: "secEntry", label: "🚧 Unknown Visitor Entry" },
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
+      ...((secAcc.canChat || secAcc.canCall) ? [{ id: "secureComm", label: secCommLabel }] : []),
+      { id: "rulesHandbook", label: "📘 Rules & Handbook" },
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
@@ -985,6 +1132,12 @@ function buildTabs() {
     const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
+  const myComm = STATE.dashData?.myCommAccess !== undefined ? STATE.dashData.myCommAccess : { canChat: true, canCall: true, mode: "BOTH", pendingBackend: true };
+  if (myComm.canChat || myComm.canCall) {
+    const cLabel = myComm.canChat && myComm.canCall ? "🔐 Secure Call & Chat" : (myComm.canCall ? "📞 Secure Voice Call" : "💬 Secure Chat");
+    tabs.push({ id: "secureComm", label: cLabel });
+  }
+  tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: "🚗 Vehicle Search" });
   if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
@@ -1030,6 +1183,8 @@ function renderActiveTab() {
       break;
     case "secEntry": el.innerHTML = viewSecuritiesEntry(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
+    case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
+    case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
@@ -1755,7 +1910,7 @@ function viewAccountEntry() {
     <!-- MOVED RIGHT AFTER BANK BALANCE: RECORD RECEIPT & RECORD EXPENSE -->
     <div class="grid grid-2">
       <div class="acct-form-card">
-        <div class="acct-card-header acct-header-receipt"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Member / Tenant Maintenance, Advance, Old Dues &amp; Outside / External Funds</p></div></div>
+        <div class="acct-card-header acct-header-receipt" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div class="acct-header-icon">💰</div><div><h3>Record Receipt (Account-receive)</h3><p>Member / Tenant Maintenance, Advance, Old Dues &amp; Outside / External Funds</p></div></div><button type="button" class="btn" style="background:rgba(255,255,255,0.2);border:1.5px solid rgba(255,255,255,0.6);color:#fff;padding:0.35rem 0.7rem;font-size:0.76rem;" onclick="openRecordViewer('receipt')">🔍 Browse Records (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button></div>
         <div class="acct-card-body"><form onsubmit="submitReceipt(event)">
           <div id="flatStatusBanner" class="flat-status-strip"></div>
           <div class="acct-field-grid">
@@ -1824,13 +1979,17 @@ function viewAccountEntry() {
             <div class="acct-field-full"><label for="rTxRef">Transaction / UPI / Cheque / DD Ref</label><input id="rTxRef" placeholder="Enter UPI Transaction ID / UTR" /></div>
             <div><label>Total Amount (₹)</label><input type="number" id="rAmt" min="1" step="0.01" required placeholder="0.00" /></div>
             <div><label>Remarks</label><input id="rRem" placeholder="Optional notes" /></div>
+            <div class="acct-field-full">
+              <label for="rAttachment">📎 Upload Payment Receipt / Screenshot / Proof (Optional — PDF or Image, max 8 MB)</label>
+              <input id="rAttachment" type="file" accept="image/*,.pdf" />
+            </div>
           </div>
           <button class="btn acct-submit-btn acct-btn-receipt" type="submit">✓ Save Receipt Entry</button>
         </form></div>
       </div>
 
       <div class="acct-form-card">
-        <div class="acct-card-header acct-header-expense"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Regular Expenses &amp; Advance Payments from Bank or Member Cash Holding</p></div></div>
+        <div class="acct-card-header acct-header-expense" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;"><div style="display:flex;align-items:center;gap:0.75rem;"><div class="acct-header-icon">🧾</div><div><h3>Record Expense (Account-Expences)</h3><p>Regular Expenses &amp; Advance Payments from Bank or Member Cash Holding</p></div></div><button type="button" class="btn" style="background:rgba(255,255,255,0.2);border:1.5px solid rgba(255,255,255,0.6);color:#fff;padding:0.35rem 0.7rem;font-size:0.76rem;" onclick="openRecordViewer('expense')">🔍 Browse Records (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button></div>
         <div class="acct-card-body"><form onsubmit="submitExpense(event)">
           <div class="acct-field-grid">
             <div class="acct-field-full">
@@ -1867,6 +2026,10 @@ function viewAccountEntry() {
             <div><label>Amount (₹)</label><input type="number" id="eAmt" min="1" step="0.01" required placeholder="0.00" /></div>
             <div><label>Bill / Invoice Ref</label><input id="eRef" placeholder="Invoice / Voucher no." /></div>
             <div class="acct-field-full"><label>Remarks (Optional)</label><input id="eRemarks" placeholder="Optional notes or payment remarks" /></div>
+            <div class="acct-field-full">
+              <label for="eAttachment">📎 Upload Vendor Bill / Invoice / Payment Receipt (Optional — PDF or Image, max 8 MB)</label>
+              <input id="eAttachment" type="file" accept="image/*,.pdf" />
+            </div>
           </div>
           <button id="eSubmitBtn" class="btn acct-submit-btn acct-btn-expense" type="submit">✓ Save Expense Entry</button>
         </form></div>
@@ -1997,18 +2160,19 @@ function viewAccountEntry() {
                 ${cashHolders.map(h => `<option value="HANDOVER_FROM::${esc(h.name)}" data-bal="${h.amount}">🤝 Handover from: ${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}
               </select>
             </div>
-            <div id="cbFromWrap" class="hidden"><label for="cbFrom">Fund Deposited By</label><select id="cbFrom"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
+            <div id="cbFromWrap" class="hidden"><label for="cbFrom">Fund Deposited By</label><select id="cbFrom" onchange="onCashFromChange()"><option value="">-- Select Holder --</option>${cashHolders.map(h => `<option value="${esc(h.name)}" data-bal="${h.amount}">${esc(h.name)} (Bal: ₹${Number(h.amount).toLocaleString("en-IN")})</option>`).join("")}</select></div>
             <div id="cbToRoleWrap">
               <label for="cbToRole">Handover Recipient Role *</label>
               <select id="cbToRole" onchange="onCashRecipientRoleChange()">
-                <option value="Committee">🏛️ Committee Members (Society Positions)</option>
+                <option value="SOCIETY_BANK" id="cbRoleSocietyBankOpt">🏦 Deposit Back to Society Bank Account</option>
+                <option value="Committee" selected>🏛️ Committee Members (Society Positions)</option>
                 <option value="Member">🔑 Flat Owners (Members)</option>
                 <option value="Tenant">🏠 Active Tenants</option>
                 <option value="Securities">🛡️ Securities (Gate Staff)</option>
                 <option value="ALL">👥 All Society Members &amp; Staff</option>
               </select>
             </div>
-            <div id="cbToWrap"><label for="cbTo">Cash Handed Over To (Holder Name) *</label><select id="cbTo" required></select></div>
+            <div id="cbToWrap"><label for="cbTo">Cash Handed Over To (Holder Name) *</label><select id="cbTo" onchange="onCashToChange()" required></select></div>
             <div>
               <label for="cbMode">Handover Payment Mode *</label>
               <select id="cbMode" onchange="updateRefPlaceholder('cbMode','cbRef')" required>
@@ -2112,7 +2276,15 @@ function getHandoverCandidatesByRole(roleVal) {
 function populateCashToDropdown(ex = "") {
   const s = $("cbTo");
   if (!s) return;
+  const txVal = $("cbType")?.value || "";
+  const isFromHolder = txVal.startsWith("HANDOVER_FROM::");
   const roleVal = $("cbToRole")?.value || "Committee";
+
+  if (isFromHolder && roleVal === "SOCIETY_BANK") {
+    s.innerHTML = `<option value="__SOCIETY_BANK__" selected>🏦 Society Bank Account (Deposit Back to Bank)</option>`;
+    return;
+  }
+
   const exL = String(ex || "").trim().toLowerCase();
   const candidates = getHandoverCandidatesByRole(roleVal).filter(c => c.value.toLowerCase() !== exL);
   const roleNames = {
@@ -2122,7 +2294,11 @@ function populateCashToDropdown(ex = "") {
     Securities: "Security Staff",
     ALL: "Member / Staff"
   };
+  const bankBackOpt = isFromHolder
+    ? `<option value="__SOCIETY_BANK__">🏦 Deposit Back to Society Bank Account</option>`
+    : "";
   s.innerHTML = `<option value="">-- Select ${esc(roleNames[roleVal] || "Holder")} (${candidates.length}) --</option>` +
+    bankBackOpt +
     candidates.map(c => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join("");
 }
 
@@ -2132,13 +2308,46 @@ function onCashRecipientRoleChange() {
   populateCashToDropdown(ex);
 }
 
+function onCashToChange() {
+  const toVal = $("cbTo")?.value || "";
+  const roleSel = $("cbToRole");
+  if (toVal === "__SOCIETY_BANK__" && roleSel && roleSel.value !== "SOCIETY_BANK") {
+    roleSel.value = "SOCIETY_BANK";
+    populateCashToDropdown("");
+  }
+}
+
+function onCashFromChange() {
+  const fs = $("cbFrom"), ai = $("cbAmt"), mh = $("cbMaxHint");
+  if (!fs) return;
+  const bal = Number(fs.options[fs.selectedIndex]?.dataset.bal || 0);
+  if (ai) {
+    if (bal > 0) ai.max = bal;
+    else ai.removeAttribute("max");
+  }
+  if (mh) {
+    mh.textContent = bal > 0 ? `(Max: ₹${bal.toLocaleString("en-IN")})` : "";
+  }
+}
+
 function onCashBankTypeChange() {
   const ts = $("cbType"), t = ts?.value || "", fw = $("cbFromWrap"), rw = $("cbToRoleWrap"), tw = $("cbToWrap");
   const fs = $("cbFrom"), toS = $("cbTo"), ai = $("cbAmt"), mh = $("cbMaxHint");
+  const roleSel = $("cbToRole"), bankRoleOpt = $("cbRoleSocietyBankOpt");
   if (!fw || !tw) return;
   if (mh) mh.textContent = "";
   if (ai) ai.removeAttribute("max");
-  if (t.startsWith("HANDOVER_FROM::")) {
+
+  const isFromHolder = t.startsWith("HANDOVER_FROM::");
+  if (bankRoleOpt) {
+    bankRoleOpt.disabled = !isFromHolder;
+    bankRoleOpt.hidden = !isFromHolder;
+  }
+  if (!isFromHolder && roleSel && roleSel.value === "SOCIETY_BANK") {
+    roleSel.value = "Committee";
+  }
+
+  if (isFromHolder) {
     const h = t.replace("HANDOVER_FROM::", ""), bal = Number(ts.options[ts.selectedIndex]?.dataset.bal || 0);
     fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
@@ -2148,6 +2357,7 @@ function onCashBankTypeChange() {
   } else if (t === "Cash Deposit to Bank") {
     fw.classList.remove("hidden"); rw?.classList.add("hidden"); tw.classList.add("hidden");
     if (fs) fs.required = true; if (toS) toS.required = false;
+    onCashFromChange();
   } else {
     fw.classList.add("hidden"); rw?.classList.remove("hidden"); tw.classList.remove("hidden");
     if (fs) fs.required = false; if (toS) toS.required = true;
@@ -2992,8 +3202,66 @@ function viewAdminCms() {
       </div>
     </div>
 
+    <div class="card" style="border-left:5px solid #2563eb;">
+      ${(() => {
+        const cp = STATE.dashData?.commPermissions || {
+          enabled: true,
+          roles: { Admin: "BOTH", Head: "BOTH", Account: "BOTH", Committee: "BOTH", Member: "BOTH", Tenant: "BOTH", Securities: "CALL_ONLY" },
+          turnUrl: "", turnUsername: "", turnCredential: ""
+        };
+        const rMap = cp.roles || {};
+        const roleMeta = [
+          ["Admin", "👑 Admin / Master Admin"],
+          ["Head", "🏛️ Society Head (President)"],
+          ["Account", "💰 Accounts / Treasurer"],
+          ["Committee", "👥 Committee Members"],
+          ["Member", "🔑 Flat Owners (Members)"],
+          ["Tenant", "🏠 Active Tenants"],
+          ["Securities", "🛡️ Securities (Gate Staff)"]
+        ];
+        const modeOpts = cur => [
+          ["BOTH", "✅ Call & Chat (Both)"],
+          ["CHAT_ONLY", "💬 Chat Only (Single)"],
+          ["CALL_ONLY", "📞 Call Only (Single)"],
+          ["NONE", "⛔ Disabled (Neither)"]
+        ].map(([v, l]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${l}</option>`).join("");
+
+        return `
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.85rem;">
+            <div>
+              <h3 style="margin:0;color:#1e3a8a;">🔐 Secure Call &amp; Chat — Portal Access Control</h3>
+              <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+                Assign which portals can use <b>Encrypted Chat (AES-256-GCM + ECDH)</b> and <b>In-App Voice Call (WebRTC DTLS-SRTP — No SIM / No Phone Number)</b>: Single (Call Only or Chat Only), Both, or Disabled.
+              </p>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.85rem;margin:0;cursor:pointer;background:#eff6ff;padding:0.4rem 0.75rem;border-radius:999px;border:1.5px solid #93c5fd;">
+              <input id="cpMasterEnabled" type="checkbox" ${cp.enabled ? "checked" : ""} style="width:17px;height:17px;margin:0;" />
+              <span>Enable Communication Module</span>
+            </label>
+          </div>
+          <form onsubmit="submitCommPermissions(event)">
+            <div class="grid grid-3" style="gap:0.75rem;">
+              ${roleMeta.map(([rk, label]) => `
+                <div>
+                  <label for="cpRole_${rk}">${label}</label>
+                  <select id="cpRole_${rk}">${modeOpts(rMap[rk] || "BOTH")}</select>
+                </div>`).join("")}
+            </div>
+            <details style="margin-top:0.85rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.65rem 0.85rem;">
+              <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#334155;">⚙️ Optional Custom TURN Relay Server (For Strict Mobile/Corporate NAT Networks)</summary>
+              <div class="grid grid-3" style="margin-top:0.6rem;gap:0.6rem;">
+                <div><label for="cpTurnUrl">TURN Server URL</label><input id="cpTurnUrl" value="${esc(cp.turnUrl || "")}" placeholder="e.g., turn:openrelay.metered.ca:80" /></div>
+                <div><label for="cpTurnUser">TURN Username</label><input id="cpTurnUser" value="${esc(cp.turnUsername || "")}" placeholder="Optional" /></div>
+                <div><label for="cpTurnCred">TURN Credential</label><input id="cpTurnCred" type="password" value="${esc(cp.turnCredential || "")}" placeholder="Optional" /></div>
+              </div>
+            </details>
+            <button id="cpPermSaveBtn" type="submit" class="btn btn-success" style="margin-top:0.85rem;">✓ Save Call &amp; Chat Portal Permissions</button>
+          </form>`;
+      })()}
+    </div>
+
     <div class="card">
-      <h3>🎨 Admin CMS — Edit Content, Fonts, Colors &amp; Banners</h3>
+      <h3>🎨 Admin CMS — Multi-Society Branding, Content, Fonts, Colors &amp; Banners</h3><p class="muted-text" style="font-size:0.83rem;margin:-0.25rem 0 0.85rem;">All portals, <b>PDF Receipts, Expense Vouchers, KYSM PDFs, and Excel Statements</b> automatically use the Society Title, Subtitle, Address, Email, Reg No., Logo, and Header/Footer Mode configured here (defaulting to Golden Valley Heights if left blank).</p>
       <form onsubmit="submitCms(event)" class="grid grid-2">
         <div><label>Header/Footer Mode</label><select id="cmsUseImg"><option value="true" ${uI ? "selected" : ""}>Image Banner</option><option value="false" ${!uI ? "selected" : ""}>Text &amp; Logo</option></select></div>
         <div><label>Site Title</label><input id="cmsTitle" value="${esc(s.siteTitle)}" /></div>
@@ -3003,6 +3271,8 @@ function viewAdminCms() {
         <div><label>Footer Address</label><input id="cmsAddr" value="${esc(s.footerAddress)}" /></div>
         <div><label>Footer Email</label><input id="cmsEmail" value="${esc(s.footerEmail)}" /></div>
         <div><label>Footer Reg</label><input id="cmsReg" value="${esc(s.footerReg)}" /></div>
+        <div><label>Society Short Code (PDF/Excel File Prefix &amp; KYSM No.)</label><input id="cmsShortCode" value="${esc(s.societyShortCode || "")}" placeholder="e.g., GVHRWS (auto-generated if blank)" /></div>
+        <div><label>Society Rules Booklet Ref (Optional, for KYSM Form)</label><input id="cmsRulesRef" value="${esc(s.rulesBookletRef || "")}" placeholder="e.g., GVHS/2024-25/INFO-L/003" /></div>
         <div><label>Font</label><select id="cmsFont">${["'Plus Jakarta Sans', sans-serif", "'Segoe UI', sans-serif", "Georgia, serif", "Arial, sans-serif"].map(f => `<option value="${f}" ${s.fontFamily === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
         <div><label>Primary Accent</label><input type="color" id="cmsPrimary" value="${s.primaryColor || "#b45309"}" /></div>
         <div><label>Body Color</label><input type="color" id="cmsText" value="${s.textColor || "#1f2937"}" /></div>
@@ -3035,9 +3305,12 @@ function viewReceiptsReport() {
   const isPersonal = STATE.user.role === "Member" || STATE.user.role === "Tenant";
   return `
     <div class="card">
-      <div class="flex-between" style="margin-bottom:0.85rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem;">
         <h3>📊 ${isPersonal ? `My Paid Maintenance Receipts — Flat ${esc(STATE.user.flatNo)}` : "Receipts Query &amp; Report"}</h3>
-        <button class="btn btn-success" type="button" onclick="exportFilteredReport('receipts')">📥 Export Clean Excel</button>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-outline" type="button" onclick="openRecordViewer('receipt')">🔍 Record Viewer (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button>
+          <button class="btn btn-success" type="button" onclick="exportFilteredReport('receipts')">📥 Export Clean Excel</button>
+        </div>
       </div>
       <div class="report-filter-bar">
         <div><label>Search</label><input id="rqSearch" placeholder="${isPersonal ? "Month, Ref, Description..." : "Flat, Name, Ref..."}" oninput="renderReceiptsTable()" style="margin:0;" /></div>
@@ -3076,7 +3349,10 @@ function renderReceiptsTable() {
       <td>${esc(r["Covered Months"] || "—")}</td><td>${esc(r["Payment Description"] || r.Remarks || "—")}</td>
       <td>${esc(r["Payment Mode"])}${r["Received In"] ? `<br><span class="badge" style="background:${String(r["Received In"]).toLowerCase().includes("society bank") ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};font-size:0.7rem;">${esc(r["Received In"])}</span>` : ""}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td style="font-weight:700;color:#16a34a;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
-      <td><button class="btn btn-outline" type="button" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},false)">📄 PDF</button></td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="openRecordViewer('receipt','${esc(r["Receipt ID"] || "")}')">👁️${r["Attachment URL"] ? " 📎" : ""}</button>
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="downloadReceiptPdf('${esc(r["Receipt ID"] || "")}',${i},false)">📄 PDF</button>
+      </td>
     </tr>`).join("") : "<tr><td colspan='9'>No matching receipts.</td></tr>";
 }
 
@@ -3111,7 +3387,7 @@ function viewExpensesReport() {
   const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
   return `
     <div class="card">
-      <div class="flex-between" style="margin-bottom:0.85rem;"><h3>📑 Expenses Query &amp; Report</h3><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div>
+      <div class="flex-between" style="margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem;"><h3>📑 Expenses Query &amp; Report</h3><div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><button class="btn btn-outline" type="button" onclick="openRecordViewer('expense')">🔍 Record Viewer (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div></div>
       <div class="report-filter-bar">
         <div><label>Search</label><input id="eqSearch" placeholder="Vendor, Description, Bill..." oninput="renderExpensesTable()" style="margin:0;" /></div>
         <div>
@@ -3130,7 +3406,7 @@ function viewExpensesReport() {
         <div><label>To</label><input type="date" id="eqTo" onchange="renderExpensesTable()" style="margin:0;" /></div>
       </div>
       <div id="eqKpis" class="report-kpi-row"></div>
-      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th>${canSettle ? "<th>Settlement</th>" : ""}</tr></thead><tbody id="eqTbody"></tbody></table></div>
+      <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Category / Type</th><th>Description</th><th>Vendor / Payee</th><th>Mode &amp; Ref</th><th>Bill Ref</th><th>Amount</th><th>Record / PDF</th>${canSettle ? "<th>Settlement</th>" : ""}</tr></thead><tbody id="eqTbody"></tbody></table></div>
     </div>`;
 }
 
@@ -3195,9 +3471,13 @@ function renderExpensesTable() {
       <td>${esc(r["Payment Mode"])}<br><small class="muted-text">${esc(r["Transaction ID / Ref"] || "")}</small></td>
       <td>${billDisp}</td>
       <td style="font-weight:700;color:#dc2626;">₹${Number(r.Amount || 0).toLocaleString("en-IN")}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="openRecordViewer('expense','${esc(r["Expense ID"] || "")}')">👁️${r["Attachment URL"] ? " 📎" : ""}</button>
+        <button class="btn btn-outline" type="button" style="padding:0.26rem 0.52rem;font-size:0.76rem;" onclick="downloadExpensePdf('${esc(r["Expense ID"] || "")}')">📄 PDF</button>
+      </td>
       ${settleCol}
     </tr>`;
-  }).join("") : `<tr><td colspan='${canSettle ? 8 : 7}'>No matching expenses.</td></tr>`;
+  }).join("") : `<tr><td colspan='${canSettle ? 9 : 8}'>No matching expenses.</td></tr>`;
 }
 
 function openSettleAdvanceModal(expenseId) {
@@ -3223,6 +3503,7 @@ function openSettleAdvanceModal(expenseId) {
   $("saBalanceAmt").value = "0";
   $("saBalanceTxRef").value = "";
   $("saNote").value = "";
+  if ($("saAttachment")) $("saAttachment").value = "";
 
   const modeSel = $("saBalanceMode");
   if (modeSel) {
@@ -3267,8 +3548,21 @@ async function submitSettleAdvance(e) {
 
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Updating..."; }
   try {
+    let attachment = null;
+    const saAttFile = $("saAttachment")?.files?.[0];
+    if (saAttFile) {
+      if (saAttFile.size > 8 * 1024 * 1024) { alert("Final bill attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(saAttFile.type || "");
+      attachment = {
+        fileName: saAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (saAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(saAttFile, 1400, 0.82) : await readRawFileAsBase64(saAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "settleAdvanceExpense",
+      attachment,
       expenseId,
       settlementStatus,
       settledDate,
@@ -3306,6 +3600,8 @@ function mapCleanReceiptRow(r) {
     "Transaction ID / Ref": sanitizeExcelCell(r["Transaction ID / Ref"] || ""),
     "Amount": Number(r.Amount || 0),
     "Remarks": sanitizeExcelCell(r.Remarks || ""),
+    "Attachment Name": sanitizeExcelCell(r["Attachment Name"] || ""),
+    "Attachment URL": sanitizeExcelCell(r["Attachment URL"] || ""),
     "Entered By": sanitizeExcelCell(r["Entered By"] || "")
   };
 }
@@ -3328,6 +3624,8 @@ function mapCleanExpenseRow(r) {
     "Amount": Number(r.Amount || 0),
     "Bill Ref": sanitizeExcelCell(r["Bill Ref"] || ""),
     "Remarks": sanitizeExcelCell(r.Remarks || ""),
+    "Attachment Name": sanitizeExcelCell(r["Attachment Name"] || ""),
+    "Attachment URL": sanitizeExcelCell(r["Attachment URL"] || ""),
     "Entered By": sanitizeExcelCell(r["Entered By"] || "")
   };
 }
@@ -3392,17 +3690,18 @@ function exportAccountsExcel() {
     return mode === "month" ? (!mv || d.startsWith(mv)) : (!yv || d.startsWith(yv));
   };
 
+  const brand = getSocietyBrand();
   const a = STATE.dashData?.accounts || {};
   const recFiltered = (a.receives || []).filter(r => match(r.Date));
   const expFiltered = (a.expenses || []).filter(r => match(r.Date));
-  const fn = `GVH_Dynamic_Financial_Statement_${mode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const fn = `${brand.shortCode}_Dynamic_Financial_Statement_${mode}_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
   if (typeof XLSX === "undefined") return downloadCsvFallback(recFiltered.map(mapCleanReceiptRow), fn);
 
   const fxNum = (val, formula) => ({ t: "n", v: Math.round(Number(val || 0) * 100) / 100, f: formula });
 
   // 1. Receipts Sheet
-  const recAoA = [["Date", "Receipt No.", "Flat/Unit", "Received From", "Category", "Description", "Mode", "Amount (₹)", "Reference/Remarks"]];
+  const recAoA = [["Date", "Receipt No.", "Flat/Unit", "Received From", "Category", "Description", "Mode", "Amount (₹)", "Received In", "Reference/Remarks", "Attachment URL"]];
   recFiltered.forEach(r => {
     recAoA.push([
       sanitizeExcelCell(String(r.Date || "").slice(0, 10)),
@@ -3413,21 +3712,24 @@ function exportAccountsExcel() {
       sanitizeExcelCell(r["Payment Description"] || r["Covered Months"] || ""),
       sanitizeExcelCell(r["Payment Mode"] || ""),
       Number(r.Amount || 0),
-      sanitizeExcelCell([r["Transaction ID / Ref"], r.Remarks].filter(Boolean).join(" | "))
+      sanitizeExcelCell(r["Received In"] || "Society Bank Account"),
+      sanitizeExcelCell([r["Transaction ID / Ref"], r.Remarks].filter(Boolean).join(" | ")),
+      sanitizeExcelCell(r["Attachment URL"] || "")
     ]);
   });
-  if (recAoA.length === 1) recAoA.push(["", "", "", "", "", "No matching receipts", "", 0, ""]);
+  if (recAoA.length === 1) recAoA.push(["", "", "", "", "", "No matching receipts", "", 0, "", "", ""]);
   const recLastDataRow = recAoA.length;
   const recTotalVal = recFiltered.reduce((s, r) => s + Number(r.Amount || 0), 0);
   const maintCollVal = recFiltered
     .filter(r => String(r.Category || "").toLowerCase().includes("maintenance"))
     .reduce((s, r) => s + Number(r.Amount || 0), 0);
   const otherRecVal = recTotalVal - maintCollVal;
-  recAoA.push(["TOTAL", "", "", "", "", "", "", fxNum(recTotalVal, `SUM(H2:H${recLastDataRow})`), ""]);
+  recAoA.push(["TOTAL", "", "", "", "", "", "", fxNum(recTotalVal, `SUM(H2:H${recLastDataRow})`), "", "", ""]);
 
   // 2. Payments Sheet
-  const payAoA = [["Date", "Voucher No.", "Paid To", "Expense Head", "Description", "Mode", "Amount (₹)", "Invoice/Remarks"]];
+  const payAoA = [["Date", "Voucher No.", "Paid To", "Expense Head", "Description", "Mode", "Amount (₹)", "Payment Type", "Advance Status", "Invoice/Remarks", "Attachment URL"]];
   expFiltered.forEach(e => {
+    const isAdv = isAdvanceExpenseRow(e);
     payAoA.push([
       sanitizeExcelCell(String(e.Date || "").slice(0, 10)),
       sanitizeExcelCell(e["Expense ID"] || ""),
@@ -3436,15 +3738,243 @@ function exportAccountsExcel() {
       sanitizeExcelCell(e["Expense Description"] || ""),
       sanitizeExcelCell(e["Payment Mode"] || ""),
       Number(e.Amount || 0),
-      sanitizeExcelCell([e["Bill Ref"], e["Transaction ID / Ref"], e.Remarks].filter(Boolean).join(" | "))
+      sanitizeExcelCell(isAdv ? "Advance Payment" : "Regular"),
+      sanitizeExcelCell(isAdv ? getAdvanceStatusOfRow(e) : ""),
+      sanitizeExcelCell([e["Bill Ref"], e["Final Bill Ref"] && e["Final Bill Ref"] !== e["Bill Ref"] ? `Final: ${e["Final Bill Ref"]}` : "", e["Transaction ID / Ref"], e.Remarks].filter(Boolean).join(" | ")),
+      sanitizeExcelCell(e["Attachment URL"] || "")
     ]);
   });
-  if (payAoA.length === 1) payAoA.push(["", "", "", "Other", "No matching expenses", "", 0, ""]);
+  if (payAoA.length === 1) payAoA.push(["", "", "", "Other", "No matching expenses", "", 0, "", "", "", ""]);
   const payLastDataRow = payAoA.length;
   const expTotalVal = expFiltered.reduce((s, e) => s + Number(e.Amount || 0), 0);
-  payAoA.push(["TOTAL", "", "", "", "", "", fxNum(expTotalVal, `SUM(G2:G${payLastDataRow})`), ""]);
+  payAoA.push(["TOTAL", "", "", "", "", "", fxNum(expTotalVal, `SUM(G2:G${payLastDataRow})`), "", "", "", ""]);
 
-  // 3. Pending Maintenance Sheet
+  // 3. Handovers & Cash Ledger Sheet (ALL handover receipts, transfers, where expenses were paid, and bank deposits)
+  const handoverEvents = [];
+  const allCbChron = (a.cashBankLogs || []).slice().reverse();
+  allCbChron.forEach(l => {
+    const dt = String(l.Date || "").slice(0, 10);
+    if (!match(dt)) return;
+    const tRaw = String(l["Transaction Type"] || "").trim();
+    const tLow = tRaw.toLowerCase();
+    const amt = Number(l.Amount || 0);
+    const fromP = String(l["From Person"] || "").trim();
+    const toP = String(l["To Person / Holder"] || "").trim();
+    const role = String(l["Recipient Role"] || "").trim();
+    const pMode = String(l["Payment Mode"] || "Cash").trim();
+    const ref = String(l["Reference / Slip No."] || "").trim();
+    const rem = String(l.Remarks || "").trim();
+    const entBy = String(l["Entered By"] || "").trim();
+    const ts = String(l.Timestamp || dt);
+
+    if (tLow.includes("deposit to bank") || tLow.includes("deposit fund")) {
+      handoverEvents.push({
+        sortKey: `${dt}|${ts}|1`,
+        date: dt,
+        refId: String(l["Log ID"] || ""),
+        activity: "Deposit Back to Society Bank",
+        holder: fromP || "Holder",
+        role: role || "Society Bank Account",
+        counterparty: "Society Bank Account",
+        category: "Bank Deposit",
+        mode: pMode,
+        txRef: ref,
+        received: 0,
+        paidOut: amt,
+        details: rem || "Deposited back to Society Bank Account",
+        attUrl: "",
+        enteredBy: entBy
+      });
+    } else if (tLow.includes("withdraw") || tLow.includes("bank transfer") || (tLow.includes("handover") && (!fromP || fromP.toLowerCase().includes("society bank")))) {
+      handoverEvents.push({
+        sortKey: `${dt}|${ts}|0`,
+        date: dt,
+        refId: String(l["Log ID"] || ""),
+        activity: "Received from Society Bank (Handover)",
+        holder: toP || "Holder",
+        role,
+        counterparty: "Society Bank Account",
+        category: "Bank Withdrawal / Handover",
+        mode: pMode,
+        txRef: ref,
+        received: amt,
+        paidOut: 0,
+        details: rem || "Withdrawn from Society Bank & handed over",
+        attUrl: "",
+        enteredBy: entBy
+      });
+    } else if (tLow.includes("handover")) {
+      if (fromP) {
+        handoverEvents.push({
+          sortKey: `${dt}|${ts}|2`,
+          date: dt,
+          refId: String(l["Log ID"] || ""),
+          activity: "Handed Over to Another Member",
+          holder: fromP,
+          role: "",
+          counterparty: toP || "Member",
+          category: "Member-to-Member Handover",
+          mode: pMode,
+          txRef: ref,
+          received: 0,
+          paidOut: amt,
+          details: rem || `Handed over to ${toP}`,
+          attUrl: "",
+          enteredBy: entBy
+        });
+      }
+      if (toP) {
+        handoverEvents.push({
+          sortKey: `${dt}|${ts}|3`,
+          date: dt,
+          refId: String(l["Log ID"] || ""),
+          activity: "Received from Another Member",
+          holder: toP,
+          role,
+          counterparty: fromP || "Member",
+          category: "Member-to-Member Handover",
+          mode: pMode,
+          txRef: ref,
+          received: amt,
+          paidOut: 0,
+          details: rem || `Received handover from ${fromP}`,
+          attUrl: "",
+          enteredBy: entBy
+        });
+      }
+    }
+  });
+
+  recFiltered.forEach(r => {
+    const recIn = String(r["Received In"] || "").trim();
+    if (!recIn || recIn.toLowerCase().includes("society bank")) return;
+    if (/^(committee member|committee|holder)\s*:/i.test(recIn)) {
+      let holder = recIn.replace(/^(committee member|committee|holder)\s*:\s*/i, "").trim();
+      const pi = holder.lastIndexOf("(");
+      if (pi > 0 && holder.endsWith(")")) holder = holder.slice(0, pi).trim();
+      const dt = String(r.Date || "").slice(0, 10);
+      handoverEvents.push({
+        sortKey: `${dt}|${String(r.Timestamp || dt)}|1`,
+        date: dt,
+        refId: String(r["Receipt ID"] || ""),
+        activity: "Receipt Collected by Committee Member",
+        holder,
+        role: "Committee Member",
+        counterparty: `Flat ${r["Flat No."] || ""} — ${r["Owner Name"] || ""}`.trim(),
+        category: String(r.Category || "Receipt"),
+        mode: String(r["Payment Mode"] || ""),
+        txRef: String(r["Transaction ID / Ref"] || ""),
+        received: Number(r.Amount || 0),
+        paidOut: 0,
+        details: [r["Payment Description"], r["Covered Months"] ? `Months: ${r["Covered Months"]}` : "", r.Remarks].filter(Boolean).join(" | "),
+        attUrl: String(r["Attachment URL"] || ""),
+        enteredBy: String(r["Entered By"] || "")
+      });
+    }
+  });
+
+  expFiltered.forEach(e => {
+    const pMode = String(e["Payment Mode"] || "").trim();
+    if (!pMode.startsWith("Cash - ")) return;
+    const holder = pMode.replace("Cash - ", "").trim();
+    const dt = String(e.Date || "").slice(0, 10);
+    const isAdv = isAdvanceExpenseRow(e);
+    handoverEvents.push({
+      sortKey: `${dt}|${String(e.Timestamp || dt)}|4`,
+      date: dt,
+      refId: String(e["Expense ID"] || ""),
+      activity: isAdv ? `Expense Paid (Advance — ${getAdvanceStatusOfRow(e)})` : "Expense Paid from Handover Fund",
+      holder,
+      role: "Cash Holder",
+      counterparty: String(e["Vendor / Payee"] || "Vendor"),
+      category: String(e.Category || "Expense"),
+      mode: pMode,
+      txRef: [e["Bill Ref"], e["Transaction ID / Ref"]].filter(Boolean).join(" / "),
+      received: 0,
+      paidOut: Number(e.Amount || 0),
+      details: [e["Expense Description"], e.Remarks].filter(Boolean).join(" | "),
+      attUrl: String(e["Attachment URL"] || ""),
+      enteredBy: String(e["Entered By"] || "")
+    });
+  });
+
+  handoverEvents.sort((x, y) => String(x.sortKey).localeCompare(String(y.sortKey)));
+
+  const handAoA = [[
+    "Date", "Ref / Log ID", "Activity Type", "Holder Name", "Recipient Role",
+    "From / Paid To (Vendor / Flat / Bank)", "Expense Head / Category", "Payment Mode",
+    "Transaction / Bill Ref", "Fund Received (+) (₹)", "Fund Paid / Deposited (−) (₹)",
+    "Running Holder Balance (₹)", "Where Paid / Purpose / Remarks", "Attachment URL", "Entered By"
+  ]];
+
+  const runBalByHolder = {};
+  const holderTotals = {};
+  handoverEvents.forEach(ev => {
+    const hKey = ev.holder || "Unassigned";
+    runBalByHolder[hKey] = Math.round(((runBalByHolder[hKey] || 0) + ev.received - ev.paidOut) * 100) / 100;
+    if (!holderTotals[hKey]) holderTotals[hKey] = { rec: 0, paid: 0 };
+    holderTotals[hKey].rec += ev.received;
+    holderTotals[hKey].paid += ev.paidOut;
+
+    handAoA.push([
+      sanitizeExcelCell(ev.date),
+      sanitizeExcelCell(ev.refId),
+      sanitizeExcelCell(ev.activity),
+      sanitizeExcelCell(hKey),
+      sanitizeExcelCell(ev.role),
+      sanitizeExcelCell(ev.counterparty),
+      sanitizeExcelCell(ev.category),
+      sanitizeExcelCell(ev.mode),
+      sanitizeExcelCell(ev.txRef),
+      Number(ev.received || 0),
+      Number(ev.paidOut || 0),
+      Number(runBalByHolder[hKey] || 0),
+      sanitizeExcelCell(ev.details),
+      sanitizeExcelCell(ev.attUrl),
+      sanitizeExcelCell(ev.enteredBy)
+    ]);
+  });
+
+  if (handAoA.length === 1) {
+    handAoA.push(["", "", "No handover transactions in selected period", "", "", "", "", "", "", 0, 0, 0, "", "", ""]);
+  }
+  const handLastDataRow = handAoA.length;
+  const handTotRec = handoverEvents.reduce((s, e) => s + Number(e.received || 0), 0);
+  const handTotPaid = handoverEvents.reduce((s, e) => s + Number(e.paidOut || 0), 0);
+  handAoA.push([
+    "TOTAL", "", "", "", "", "", "", "", "",
+    fxNum(handTotRec, `SUM(J2:J${handLastDataRow})`),
+    fxNum(handTotPaid, `SUM(K2:K${handLastDataRow})`),
+    fxNum(handTotRec - handTotPaid, `J${handLastDataRow + 1}-K${handLastDataRow + 1}`),
+    "Net Cash Held across all holders (for selected period)", "", ""
+  ]);
+
+  handAoA.push([]);
+  handAoA.push(["HOLDER-WISE HANDOVER SUMMARY", "", "", "Holder Name", "Total Received (+) (₹)", "Total Paid / Deposited (−) (₹)", "Net Holding Balance (₹)"]);
+  const holderNames = Object.keys(holderTotals).sort();
+  const hSumStartRow = handAoA.length + 1;
+  holderNames.forEach((hName, idx) => {
+    const rNum = hSumStartRow + idx;
+    const t = holderTotals[hName];
+    handAoA.push([
+      "", "", "",
+      sanitizeExcelCell(hName),
+      fxNum(t.rec, `SUMIF(D2:D${handLastDataRow},D${rNum},J2:J${handLastDataRow})`),
+      fxNum(t.paid, `SUMIF(D2:D${handLastDataRow},D${rNum},K2:K${handLastDataRow})`),
+      fxNum(t.rec - t.paid, `E${rNum}-F${rNum}`)
+    ]);
+  });
+  if (holderNames.length) {
+    const hSumEndRow = handAoA.length;
+    handAoA.push([
+      "", "", "", "ALL HOLDERS TOTAL",
+      fxNum(handTotRec, `SUM(E${hSumStartRow}:E${hSumEndRow})`),
+      fxNum(handTotPaid, `SUM(F${hSumStartRow}:F${hSumEndRow})`),
+      fxNum(handTotRec - handTotPaid, `SUM(G${hSumStartRow}:G${hSumEndRow})`)
+    ]);
+  }
+
+  // 4. Pending Maintenance Sheet
   const pendAoA = [["Flat No.", "Owner Name", "Flat Type (Col G)", "Status (Col H)", "Monthly Rate (₹)", "Pending Month(s)", "Old Dues (₹)", "Months Due (₹)", "Total Pending (₹)"]];
   let pendOldSum = 0, pendMonthsSum = 0;
   (a.pendingList || []).forEach((p, idx) => {
@@ -3474,7 +4004,7 @@ function exportAccountsExcel() {
     fxNum(pendTotalVal, `SUM(I2:I${pendLastDataRow})`)
   ]);
 
-  // 4. Summary Sheet (Cached Values + Live Dynamic Excel Formulas)
+  // 5. Summary Sheet (Cached Values + Live Dynamic Excel Formulas + Dynamic Society Title)
   const expHeads = [...new Set(expFiltered.map(e => String(e.Category || "Other").trim()).filter(Boolean))];
   if (!expHeads.length) expHeads.push("Other");
 
@@ -3483,18 +4013,18 @@ function exportAccountsExcel() {
   const bookBalVal = totalInflowVal - expTotalVal;
   const bankVal = Number(a.bankBalance || 0);
   const cashVal = Number(a.totalCashInHand || 0);
-  const availVal = bankVal + cashVal;
+  const availVal = Number(a.totalFundAvailable ?? (bankVal + cashVal));
   const projVal = availVal + pendTotalVal;
   const netDeficitVal = availVal - (expTotalVal + pendTotalVal);
   const plPctVal = availVal > 0 ? Math.round((netDeficitVal / availVal) * 10000) / 100 : 0;
 
   const sumAoA = [
-    ["GOLDEN VALLEY HEIGHTS RESIDENTIAL WELFARE SOCIETY", "", ""],
+    [brand.fullName.toUpperCase(), "", ""],
     [`Dynamic Financial Statement | Generated: ${new Date().toISOString().slice(0, 10)} | Filter: ${mode.toUpperCase()}`, "", ""],
     ["Particulars", "Amount (₹)", "Notes / Dynamic Formula"],
     ["Opening balance (from Old Committee)", openVal, "Carry-forward balance from previous committee"],
     ["Maintenance collections", fxNum(maintCollVal, `SUMIF(Receipts!E2:E${recLastDataRow},"*Maintenance*",Receipts!H2:H${recLastDataRow})`), "Auto-summed from Receipts sheet"],
-    ["Other receipts & old dues cleared", fxNum(otherRecVal, `SUM(Receipts!H2:H${recLastDataRow})-B5`), "Penalties, old dues & other income"],
+    ["Other receipts & old dues cleared", fxNum(otherRecVal, `SUM(Receipts!H2:H${recLastDataRow})-B5`), "Penalties, old dues & external funds"],
     ["Total Fund Received (Current Tenure)", fxNum(recTotalVal, `SUM(Receipts!H2:H${recLastDataRow})`), "Total Receipts collected"],
     ["Total Funds Inflow (Old Committee + Received)", fxNum(totalInflowVal, "B4+B7"), "Opening balance plus all receipts"]
   ];
@@ -3513,10 +4043,10 @@ function exportAccountsExcel() {
   sumAoA.push(["Cash Book Closing Balance (Inflow − Expenses)", fxNum(bookBalVal, `B8-B${totExpRow}`), "Total Funds Inflow − Total Expenses"]);
 
   const bankRow = bookBalRow + 1;
-  sumAoA.push(["Current Balance in Society Bank Account", bankVal, a.hasSharedBank ? `Shared by ${a.bankUpdatedBy} (${a.bankUpdatedAt})` : "Society bank account balance"]);
+  sumAoA.push(["Current Balance in Society Bank Account", bankVal, a.hasSharedBank ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} (${a.bankUpdatedBy}, ${a.bankUpdatedAt}) auto-synced` : "Society bank account balance"]);
 
   const cashRow = bankRow + 1;
-  sumAoA.push(["Society Cash Held by Members", cashVal, "Live cash held by members"]);
+  sumAoA.push(["Society Cash Held by Members", cashVal, "See 'Handovers & Cash Ledger' sheet for complete breakdown"]);
 
   const totAvailRow = cashRow + 1;
   sumAoA.push(["Total Fund Available (Bank + Cash)", fxNum(availVal, `B${bankRow}+B${cashRow}`), "Actual bank balance + cash in hand"]);
@@ -3530,7 +4060,7 @@ function exportAccountsExcel() {
   sumAoA.push(["Projected Total Fund (Available + Pending)", fxNum(projVal, `B${totAvailRow}+B${pendRow}`), "Total fund after collecting pending dues"]);
   sumAoA.push(["Net Surplus / Deficit Percentage (%)", fxNum(plPctVal, `IF(B${totAvailRow}=0,0,ROUND((B${netRow}/B${totAvailRow})*100,2))`), "% vs Total Fund Available"]);
 
-  // 5. Bank Reconciliation Sheet
+  // 6. Bank Reconciliation Sheet
   const reconAoA = [
     ["Particulars", "Amount (₹)"],
     ["Closing balance as per bank statement", fxNum(bankVal, `Summary!B${bankRow}`)],
@@ -3543,15 +4073,17 @@ function exportAccountsExcel() {
   ];
 
   const wb = XLSX.utils.book_new();
-  const wsSum = XLSX.utils.aoa_to_sheet(sumAoA); wsSum["!cols"] = [{ wch: 48 }, { wch: 20 }, { wch: 48 }];
-  const wsRec = XLSX.utils.aoa_to_sheet(recAoA); wsRec["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 14 }, { wch: 14 }, { wch: 24 }];
-  const wsPay = XLSX.utils.aoa_to_sheet(payAoA); wsPay["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 22 }, { wch: 28 }, { wch: 18 }, { wch: 14 }, { wch: 24 }];
+  const wsSum = XLSX.utils.aoa_to_sheet(sumAoA); wsSum["!cols"] = [{ wch: 48 }, { wch: 20 }, { wch: 52 }];
+  const wsRec = XLSX.utils.aoa_to_sheet(recAoA); wsRec["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 11 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 22 }, { wch: 14 }, { wch: 24 }, { wch: 26 }, { wch: 36 }];
+  const wsPay = XLSX.utils.aoa_to_sheet(payAoA); wsPay["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 28 }, { wch: 22 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 28 }, { wch: 36 }];
+  const wsHand = XLSX.utils.aoa_to_sheet(handAoA); wsHand["!cols"] = [{ wch: 12 }, { wch: 18 }, { wch: 30 }, { wch: 20 }, { wch: 22 }, { wch: 26 }, { wch: 20 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 32 }, { wch: 34 }, { wch: 16 }];
   const wsRecn = XLSX.utils.aoa_to_sheet(reconAoA); wsRecn["!cols"] = [{ wch: 40 }, { wch: 20 }];
   const wsPend = XLSX.utils.aoa_to_sheet(pendAoA); wsPend["!cols"] = [{ wch: 10 }, { wch: 22 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 24 }, { wch: 14 }, { wch: 15 }, { wch: 16 }];
 
   XLSX.utils.book_append_sheet(wb, wsSum, "Summary");
   XLSX.utils.book_append_sheet(wb, wsRec, "Receipts");
   XLSX.utils.book_append_sheet(wb, wsPay, "Payments");
+  XLSX.utils.book_append_sheet(wb, wsHand, "Handovers & Cash Ledger");
   XLSX.utils.book_append_sheet(wb, wsRecn, "Bank Reconciliation");
   XLSX.utils.book_append_sheet(wb, wsPend, "Pending Maintenance");
   saveExcelWorkbook(wb, fn);
@@ -3604,23 +4136,23 @@ function printActiveDocPreview() {
 
 function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
   const list = fromRecent ? (STATE.dashData?.accounts?.receives || []).slice().reverse() : getFilteredReceipts();
-  const r = list.find(x => receiptId && String(x["Receipt ID"]) === String(receiptId)) || list[idx];
+  const r = (STATE.dashData?.accounts?.receives || []).find(x => receiptId && String(x["Receipt ID"]) === String(receiptId))
+    || list.find(x => receiptId && String(x["Receipt ID"]) === String(receiptId))
+    || list[idx];
   if (!r) return alert("Receipt not found.");
 
-  const s = STATE.publicData?.settings || {};
+  const brand = getSocietyBrand();
   const sig = STATE.dashData?.accounts?.accountSignatory || { name: r["Entered By"] || "Authorized Signatory", position: "Treasurer / Accounts" };
-  const base = window.location.href.replace(/[^/]*$/, "");
-  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
-  const hImg = resU(s.headerImageDataUrl, "Head.jpg"), fImg = resU(s.footerImageDataUrl, "Foot.jpg");
   const recNo = esc(r["Receipt ID"] || "REC"), recDate = esc(String(r.Date || "").slice(0, 10));
   const amt = Number(r.Amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  const attMeta = getRecordAttachmentMeta(r);
 
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Receipt ${recNo}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Receipt ${recNo} — ${esc(brand.siteTitle)}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
     *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a;background:#f1f5f9;padding:14px}
     .sheet{max-width:780px;margin:0 auto;background:#fff;border:2px solid #0f172a;border-radius:10px;overflow:hidden}
-    .hdr{padding:14px 20px;border-bottom:3px solid #b45309;text-align:center}.hdr img.b{max-height:95px;max-width:100%}
+    .pdf-hdr img.b{max-height:95px;max-width:100%;object-fit:contain}
     .bar{background:#0f172a;color:#fff;padding:8px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12.5px;font-weight:700}
     .bdy{padding:18px 20px;position:relative}
     .stamp-wrap{display:flex;justify-content:flex-end;margin-bottom:8px}
@@ -3633,17 +4165,17 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
     .dsig{font-family:'Dancing Script',cursive;font-size:25px;color:#1e3a8a}
     .vtag{display:inline-block;font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border:1px solid #86efac;padding:2px 8px;border-radius:999px;margin:4px 0}
     .sline{border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:700}
-    .ftr{padding:12px 20px;border-top:2px solid #0f172a;text-align:center;background:#f8fafc;font-size:11px}.ftr img{max-height:75px;max-width:100%}
+    .pdf-ftr img{max-height:75px;max-width:100%;object-fit:contain}
     @media print{body{background:#fff;padding:0}}
   </style></head><body>
   <div class="sheet">
-    <div class="hdr"><img class="b" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';document.getElementById('hfb').style.display='flex';}"/><div id="hfb" style="display:none;align-items:center;justify-content:center;gap:14px">${s.logoDataUrl ? `<img style="height:60px" src="${s.logoDataUrl}"/>` : ""}<div><h1 style="color:#b45309">${esc(s.siteTitle || "GOLDEN VALLEY HEIGHTS")}</h1><p>${esc(s.headerSubtitle || "Residential Welfare Society")}</p></div></div></div>
+    ${buildPdfBrandHeaderHtml(brand)}
     <div class="bar"><span>OFFICIAL PAYMENT RECEIPT</span><span>No: ${recNo} | Date: ${recDate}</span></div>
     <div class="bdy">
-      <div class="stamp-wrap"><div class="stamp">AMOUNT PAID<small>VERIFIED BY SOCIETY</small></div></div>
+      <div class="stamp-wrap"><div class="stamp">AMOUNT PAID<small>VERIFIED BY ${esc(brand.shortCode)}</small></div></div>
       <table>
-        <tr><th>Flat No.</th><td><b>${esc(r["Flat No."])}</b></td></tr>
-        <tr><th>Member / Owner</th><td>${esc(r["Owner Name"])}</td></tr>
+        <tr><th>Flat / Unit / Source</th><td><b>${esc(r["Flat No."])}</b></td></tr>
+        <tr><th>Member / Payer Name</th><td>${esc(r["Owner Name"])}</td></tr>
         <tr><th>Paid By</th><td>${esc(r["Paid By"] || "Owner")}</td></tr>
         <tr><th>Category</th><td>${esc(r.Category)} ${r["Maintenance Type"] ? `(${esc(r["Maintenance Type"])})` : ""}</td></tr>
         <tr><th>Covered Months</th><td>${esc(r["Covered Months"] || "—")}</td></tr>
@@ -3652,15 +4184,78 @@ function downloadReceiptPdf(receiptId, idx, fromRecent = false) {
         <tr><th>Remarks</th><td>${esc(r.Remarks || "—")}</td></tr>
       </table>
       <div class="amt"><span>Total Amount Received</span><strong>₹ ${amt}</strong></div>
+      ${buildPdfAttachmentSectionHtml(attMeta)}
       <div class="sig">
-        <div style="font-size:11px;color:#64748b;max-width:340px">Official receipt from Golden Valley Heights Society Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
+        <div style="font-size:11px;color:#64748b;max-width:340px">Official receipt from ${esc(brand.fullName)} Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
         <div style="text-align:center;min-width:190px"><div class="dsig">${esc(sig.name)}</div><div class="vtag">✓ Digitally Signed</div><div class="sline">${esc(sig.name)}</div><div style="font-size:11px;color:#475569">${esc(sig.position)}</div></div>
       </div>
     </div>
-    <div class="ftr"><img src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';document.getElementById('ffb').style.display='block';}"/><div id="ffb" style="display:none">${esc(s.footerAddress || "")}<br/>${esc(s.footerEmail || "")} | ${esc(s.footerReg || "")}</div><div style="font-size:9.5px;color:#475569;margin-top:4px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div></div>
+    ${buildPdfBrandFooterHtml(brand)}
   </div></body></html>`;
 
-  openDocPreviewModal(html, `Receipt_${r["Flat No."] || ""}_${recNo}`);
+  openDocPreviewModal(html, `${brand.shortCode}_Receipt_${r["Flat No."] || ""}_${recNo}`);
+}
+
+function downloadExpensePdf(expenseId) {
+  const allExp = STATE.dashData?.accounts?.expenses || [];
+  const r = allExp.find(x => expenseId && String(x["Expense ID"]) === String(expenseId));
+  if (!r) return alert("Expense voucher not found.");
+
+  const brand = getSocietyBrand();
+  const sig = STATE.dashData?.accounts?.accountSignatory || { name: r["Entered By"] || "Authorized Signatory", position: "Treasurer / Accounts" };
+  const expNo = esc(r["Expense ID"] || "EXP"), expDate = esc(String(r.Date || "").slice(0, 10));
+  const amt = Number(r.Amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  const isAdv = isAdvanceExpenseRow(r);
+  const advSt = getAdvanceStatusOfRow(r);
+  const attMeta = getRecordAttachmentMeta(r);
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Expense Voucher ${expNo} — ${esc(brand.siteTitle)}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+    *{box-sizing:border-box;margin:0;padding:0}body{font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#0f172a;background:#f1f5f9;padding:14px}
+    .sheet{max-width:780px;margin:0 auto;background:#fff;border:2px solid #0f172a;border-radius:10px;overflow:hidden}
+    .pdf-hdr img.b{max-height:95px;max-width:100%;object-fit:contain}
+    .bar{background:#991b1b;color:#fff;padding:8px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:12.5px;font-weight:700}
+    .bdy{padding:18px 20px;position:relative}
+    .stamp-wrap{display:flex;justify-content:flex-end;margin-bottom:8px}
+    .stamp{display:inline-block;border:3.5px double ${isAdv && advSt === "Open" ? "#b45309" : "#b91c1c"};color:${isAdv && advSt === "Open" ? "#b45309" : "#b91c1c"};padding:5px 12px;border-radius:8px;font-size:13.5px;font-weight:800;letter-spacing:1.4px;transform:rotate(-5deg);opacity:.9;text-align:center}
+    .stamp small{display:block;font-size:9px;letter-spacing:1px}
+    table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;word-break:break-word}th{background:#f8fafc;width:36%;color:#475569}
+    .amt{margin-top:14px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+    .amt strong{font-size:20px;color:#b91c1c}
+    .sig{margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px}
+    .dsig{font-family:'Dancing Script',cursive;font-size:25px;color:#1e3a8a}
+    .vtag{display:inline-block;font-size:10px;font-weight:700;color:#991b1b;background:#fee2e2;border:1px solid #fca5a5;padding:2px 8px;border-radius:999px;margin:4px 0}
+    .sline{border-top:1.5px solid #0f172a;padding-top:4px;font-size:12px;font-weight:700}
+    .pdf-ftr img{max-height:75px;max-width:100%;object-fit:contain}
+    @media print{body{background:#fff;padding:0}}
+  </style></head><body>
+  <div class="sheet">
+    ${buildPdfBrandHeaderHtml(brand)}
+    <div class="bar"><span>OFFICIAL EXPENSE PAYMENT VOUCHER</span><span>No: ${expNo} | Date: ${expDate}</span></div>
+    <div class="bdy">
+      <div class="stamp-wrap"><div class="stamp">${isAdv ? `ADVANCE (${esc(advSt.toUpperCase())})` : "EXPENSE PAID"}<small>AUTHORIZED BY ${esc(brand.shortCode)}</small></div></div>
+      <table>
+        <tr><th>Vendor / Payee</th><td><b>${esc(r["Vendor / Payee"] || "—")}</b></td></tr>
+        <tr><th>Expense Category</th><td>${esc(r.Category || "—")}</td></tr>
+        <tr><th>Payment Type</th><td>${isAdv ? `Advance Payment (${esc(advSt)})${r["Advance For"] ? " — For " + esc(formatYMShort(r["Advance For"])) : ""}` : "Regular / Final Expense"}</td></tr>
+        <tr><th>Expense Description</th><td>${esc(r["Expense Description"] || "—")}</td></tr>
+        <tr><th>Payment Mode &amp; Ref</th><td>${esc(r["Payment Mode"] || "—")} ${r["Transaction ID / Ref"] ? `— ${esc(r["Transaction ID / Ref"])}` : ""}</td></tr>
+        <tr><th>Bill / Invoice Ref</th><td>${esc(r["Bill Ref"] || "—")}${r["Final Bill Ref"] && r["Final Bill Ref"] !== r["Bill Ref"] ? ` &nbsp;|&nbsp; Final Bill: ${esc(r["Final Bill Ref"])}` : ""}</td></tr>
+        ${r["Settled Date"] ? `<tr><th>Settlement Info</th><td>${esc(advSt)} on ${esc(String(r["Settled Date"]).slice(0, 10))}${r["Settled By"] ? " by " + esc(r["Settled By"]) : ""}${r["Settlement Note"] ? " — " + esc(r["Settlement Note"]) : ""}</td></tr>` : ""}
+        <tr><th>Remarks</th><td>${esc(r.Remarks || "—")}</td></tr>
+      </table>
+      <div class="amt"><span>Total Expense Paid</span><strong>₹ ${amt}</strong></div>
+      ${buildPdfAttachmentSectionHtml(attMeta)}
+      <div class="sig">
+        <div style="font-size:11px;color:#64748b;max-width:340px">Official expense voucher from ${esc(brand.fullName)} Portal.<br/>Recorded by: <b>${esc(r["Entered By"] || sig.name)}</b></div>
+        <div style="text-align:center;min-width:190px"><div class="dsig">${esc(sig.name)}</div><div class="vtag">✓ Verified Voucher</div><div class="sline">${esc(sig.name)}</div><div style="font-size:11px;color:#475569">${esc(sig.position)}</div></div>
+      </div>
+    </div>
+    ${buildPdfBrandFooterHtml(brand)}
+  </div></body></html>`;
+
+  openDocPreviewModal(html, `${brand.shortCode}_Expense_${expNo}`);
 }
 
 /* ==================== FORM SUBMISSIONS (WITH DOUBLE-CLICK LOCKS) ==================== */
@@ -3863,8 +4458,21 @@ async function submitReceipt(e) {
       maintAmount = mt === "Old Dues Only" ? 0 : Math.max(0, tot - od);
     }
 
+    let attachment = null;
+    const rAttFile = $("rAttachment")?.files?.[0];
+    if (rAttFile) {
+      if (rAttFile.size > 8 * 1024 * 1024) { alert("Attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(rAttFile.type || "");
+      attachment = {
+        fileName: rAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (rAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(rAttFile, 1400, 0.82) : await readRawFileAsBase64(rAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "addReceipt",
+      attachment,
       sourceType,
       date: $("rDate").value,
       flatNo,
@@ -3896,8 +4504,21 @@ async function submitExpense(e) {
   const paymentType = $("ePayType")?.value || "Regular";
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
+    let attachment = null;
+    const eAttFile = $("eAttachment")?.files?.[0];
+    if (eAttFile) {
+      if (eAttFile.size > 8 * 1024 * 1024) { alert("Attachment must be under 8 MB."); return; }
+      const isImg = /^image\//i.test(eAttFile.type || "");
+      attachment = {
+        fileName: eAttFile.name,
+        mimeType: isImg ? "image/jpeg" : (eAttFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(eAttFile, 1400, 0.82) : await readRawFileAsBase64(eAttFile)
+      };
+    }
+
     const res = await apiCall({
       action: "addExpense",
+      attachment,
       date: $("eDate").value,
       category: $("eCat").value,
       paymentType,
@@ -3992,16 +4613,30 @@ async function submitCashBank(e) {
   const btn = e.target.querySelector("button[type='submit']");
   if (btn?.disabled) return;
   const rt = $("cbType").value;
+  const roleSel = $("cbToRole");
   let tx = rt, fp = $("cbFrom")?.value.trim() || "", tp = $("cbTo")?.value.trim() || "";
-  if (rt.startsWith("HANDOVER_FROM::")) { tx = "Cash Handover (Member to Member)"; fp = rt.replace("HANDOVER_FROM::", ""); }
-  else if (rt === "Bank Withdrawal (Handover Cash)") fp = "";
-  else if (rt === "Cash Deposit to Bank") tp = "";
+  let isDepositBackToBank = rt === "Cash Deposit to Bank";
+
+  if (rt.startsWith("HANDOVER_FROM::")) {
+    fp = rt.replace("HANDOVER_FROM::", "");
+    if (tp === "__SOCIETY_BANK__" || roleSel?.value === "SOCIETY_BANK") {
+      tx = "Cash Deposit to Bank";
+      tp = "";
+      isDepositBackToBank = true;
+    } else {
+      tx = "Cash Handover (Member to Member)";
+    }
+  } else if (rt === "Bank Withdrawal (Handover Cash)") {
+    fp = "";
+  } else if (rt === "Cash Deposit to Bank") {
+    tp = "";
+  }
+
   if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
   try {
-    const roleSel = $("cbToRole");
-    const roleText = (rt === "Cash Deposit to Bank" || !roleSel)
-      ? ""
-      : (roleSel.options[roleSel.selectedIndex]?.textContent || roleSel.value).replace(/^[^\w]+/, "").trim();
+    const roleText = isDepositBackToBank
+      ? "Society Bank Account"
+      : (!roleSel ? "" : (roleSel.options[roleSel.selectedIndex]?.textContent || roleSel.value).replace(/^[^\w]+/, "").trim());
     const res = await apiCall({
       action: "addCashBankEntry",
       date: $("cbDate").value,
@@ -4091,6 +4726,8 @@ async function submitCms(e) {
     footerAddress: g("cmsAddr"),
     footerEmail: g("cmsEmail"),
     footerReg: g("cmsReg"),
+    societyShortCode: g("cmsShortCode").trim().toUpperCase(),
+    rulesBookletRef: g("cmsRulesRef").trim(),
     fontFamily: g("cmsFont"),
     primaryColor: g("cmsPrimary"),
     textColor: g("cmsText"),
@@ -4130,7 +4767,7 @@ const KYSM_STEP_LABELS = [
 function createEmptyKysmDraft() {
   const u = STATE.user || {};
   return {
-    recordNo: `GVHRWS/KYSM/24-25/09/R1/${u.flatNo || ""}`,
+    recordNo: `${getSocietyBrand().shortCode}/KYSM/24-25/09/R1/${u.flatNo || ""}`,
     flatNo: u.flatNo || "",
     headName: u.name || "",
     dob: "", contactNo: "", gender: "", occupation: "", aadharNo: "",
@@ -4148,7 +4785,7 @@ function createEmptyKysmDraft() {
     pets: Array.from({ length: 4 }, () => ({ type: "", otherBreed: "", vaccinated: "" })),
     declAccepted: false,
     declDate: new Date().toISOString().slice(0, 10),
-    declPlace: "Golden Valley Heights, Plot No. 101,102,103, Street No.3, R.R. Nagar, Patrakar Colony, Mansarovar, Jaipur, Rajasthan. Pin Code: 302020.",
+    declPlace: `${getSocietyBrand().siteTitle}, ${getSocietyBrand().footerAddress}`,
     declName: u.name || "",
     ownerDeclName: "", ownerDeclDate: "", ownerDeclPlace: "Jaipur",
     files: {},
@@ -4505,7 +5142,7 @@ function renderKysmPage() {
       </div>
 
       <div class="kysm-subcard">
-        <label>Nature of Existence in Golden Valley Heights</label>
+        <label>Nature of Existence in ${esc(getSocietyBrand().siteTitle)}</label>
         <div style="display:flex;gap:1.25rem;padding:0.4rem 0 0.7rem;">
           ${["Owner", "Tenant", "Lessee"].map(t => `<label style="display:inline-flex;align-items:center;gap:0.35rem;"><input type="radio" name="kyExistence" value="${t}" ${d.existenceType === t ? "checked" : ""} onchange="STATE.kysmDraft.existenceType=this.value;document.getElementById('kyTenantDocsWrap').classList.toggle('hidden',this.value==='Owner');" style="width:auto;margin:0;"/>${t}</label>`).join("")}
         </div>
@@ -4655,7 +5292,7 @@ function renderKysmPage() {
           <li>All the above-mentioned information is correct to the best of my knowledge.</li>
           <li>If I have or will have pet(s), I guarantee proper care and up-to-date vaccinations (per Ministry of Pet Animal Health &amp; Veterinary Hospital Regulations), and assume sole legal and monetary liability for any damage or harm caused.</li>
           <li>I am attaching all the documents mentioned above with this form.</li>
-          <li>The Rules and Regulations booklet (Ref No. GVHS/2024-25/INFO-L/003) of Golden Valley Heights Residential Welfare Society was shared with me and my family, and we agree to adhere to it.</li>
+          <li>The Rules and Regulations booklet (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}) of ${esc(getSocietyBrand().fullName)} was shared with me and my family, and we agree to adhere to it.</li>
           <li>Under government legal norms, the Society reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
           <li>This is a residential society, and flat occupancy shall be used strictly for residential purposes only.</li>
           <li>If I acquire or change any vehicle(s) requiring society parking, I will promptly update the Society with vehicle details.</li>
@@ -4666,7 +5303,7 @@ function renderKysmPage() {
         </p>
         <label style="display:flex;align-items:center;gap:0.55rem;cursor:pointer;margin-bottom:0.85rem;">
           <input type="checkbox" id="kyDeclCheck" ${d.declAccepted ? "checked" : ""} style="width:18px;height:18px;margin:0;" />
-          <span><b>I accept all terms, rules (Ref No. GVHS/2024-25/INFO-L/003), and pledge above *</b></span>
+          <span><b>I accept all terms, rules (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}), and pledge above *</b></span>
         </label>
         <div class="grid grid-2">
           <div><label>Applicant Name</label><input id="kyDeclName" value="${esc(d.declName || d.headName)}" /></div>
@@ -4681,7 +5318,7 @@ function renderKysmPage() {
         ${d.existenceType === "Owner" ? `<div class="badge" style="margin-bottom:0.75rem;background:#dcfce7;color:#166534;">You selected "Owner" on Page 1 — Page 8 is optional. You may click Submit Final KYSM Form now.</div>` : ""}
         <ol class="kysm-decl-list">
           <li>Yes, I, as the legal owner of Flat No. <b>${esc(d.flatNo)}</b>, acknowledge and confirm that the above information is true and accurate, that I have rented/leased the flat to the tenant/lessee after completing necessary legal verifications, and assume full responsibility for their conduct.</li>
-          <li>Yes, I ensure that the tenant/lessee will not engage in any activity causing physical, emotional, or financial harm, will adhere to Rules &amp; Regulations (Ref No. GVHS/2024-25/INFO-L/003), and I shall withdraw possession rights if found guilty after repeated society complaints.</li>
+          <li>Yes, I ensure that the tenant/lessee will not engage in any activity causing physical, emotional, or financial harm, will adhere to Rules &amp; Regulations (Ref No. ${esc(getSocietyBrand().rulesBookletRef)}), and I shall withdraw possession rights if found guilty after repeated society complaints.</li>
           <li>Yes, I affirm that in the event of any intentional or unintentional damage to society or member property, the tenant/lessee (and failing them, I as the flat owner) shall bear all repair or replacement expenses.</li>
           <li>Yes, I assure that before granting or withdrawing possession rights of my flat to a tenant/lessee, I shall obtain an official Non-Objection Certificate (NOC) from the society.</li>
         </ol>
@@ -4825,11 +5462,9 @@ function generateKysmPdf(rosterIdx) {
   const rec = (STATE.dashData.kysmRoster || [])[rosterIdx];
   if (!rec || !rec.formData) return alert("KYSM form data not found.");
   const d = rec.formData, files = d.files || {};
-  const s = STATE.publicData?.settings || {};
+  const brand = getSocietyBrand();
   const base = window.location.href.replace(/[^/]*$/, "");
-  const resU = (u, fb) => u ? (u.startsWith("data:") || u.startsWith("http") ? u : base + u) : base + fb;
-  const hImg = resU(s.headerImageDataUrl, "Head.jpg"), fImg = resU(s.footerImageDataUrl, "Foot.jpg");
-  const recNo = esc(d.recordNo || rec.recordNo || `GVHRWS/KYSM/24-25/09/R1/${rec.flatNo}`);
+  const recNo = esc(d.recordNo || rec.recordNo || `${brand.shortCode}/KYSM/24-25/09/R1/${rec.flatNo}`);
   const chk = cond => cond ? "&#9745;" : "&#9744;";
   const imgTag = (fk, cls, fallbackText) => {
     const f = files[fk];
@@ -4839,21 +5474,12 @@ function generateKysmPdf(rosterIdx) {
     return `<img class="${cls}" src="${esc(resolved)}" onerror="this.style.display='none'" alt="${esc(fallbackText)}" />`;
   };
 
-  const pageHeader = () => `
-    <div class="p-hdr">
-      <img class="h-ban" src="${hImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Header.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}"/>
-      <div style="display:none;text-align:center;"><h1 style="color:#b45309;font-size:20px;">${esc(s.siteTitle || "GOLDEN VALLEY HEIGHTS")}</h1><p style="font-size:12px;font-weight:700;">${esc(s.headerSubtitle || "Residential Welfare Society")}</p></div>
-      <div class="rec-line">Record No.: <b>${recNo}</b></div>
-    </div>`;
+  const pageHeader = () => buildPdfBrandHeaderHtml(brand, `<div class="rec-line">Record No.: <b>${recNo}</b></div>`);
 
-  const pageFooter = (pg, total) => `
-    <div class="p-ftr">
-      ${pg < total ? `<div class="pto">P.T.O.</div>` : ""}
-      <img class="f-ban" src="${fImg}" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='${base}Footer.jpg';}else{this.style.display='none';this.nextElementSibling.style.display='block';}"/>
-      <div style="display:none;font-size:10px;border-top:2px solid #111;padding-top:4px;">${esc(s.footerAddress || "")}<br/>${esc(s.footerEmail || "")} | ${esc(s.footerReg || "")}</div>
-      <div style="font-size:9.5px;color:#475569;margin-top:2px;">Dixit Society App &bull; Dixit Softwares - Kapil Dixit</div>
-      <div class="pg-no">Page: ${pg} of ${total}</div>
-    </div>`;
+  const pageFooter = (pg, total) => buildPdfBrandFooterHtml(
+    brand,
+    `${pg < total ? `<div class="pto">P.T.O.</div>` : ""}<div class="pg-no">Page: ${pg} of ${total}</div>`
+  );
 
   const filledFam = (d.family || [])
     .map((fm, i) => ({ fm: fm || {}, i }))
@@ -4911,7 +5537,7 @@ function generateKysmPdf(rosterIdx) {
         ${(d.emg2Name || d.emg2Phone) ? `<div><b>(b) Second Person:</b> Name: <span class="line-val" style="min-width:180px;">${esc(d.emg2Name || "—")}</span> &nbsp; Contact No.: <span class="line-val">${esc(d.emg2Phone || "—")}</span></div>` : ""}
       </div>
     ` : ""}
-    <div class="sec-h">Nature of Existence in Golden Valley Heights</div>
+    <div class="sec-h">Nature of Existence in ${esc(brand.siteTitle)}</div>
     <div style="line-height:1.8;">
       <div>${chk(d.existenceType === "Owner")} Owner &nbsp;&nbsp;&nbsp; ${chk(d.existenceType === "Tenant")} Tenant &nbsp;&nbsp;&nbsp; ${chk(d.existenceType === "Lessee")} Lessee</div>
       ${/tenant|lessee/i.test(String(d.existenceType || "")) ? `
@@ -4988,8 +5614,8 @@ function generateKysmPdf(rosterIdx) {
       <li>All the above-mentioned information is correct to the best of my knowledge.</li>
       <li>If I have or will have a pet(s) in the future, I guarantee proper care and up-to-date vaccinations (as per the Ministry of Pet Animal Health and Veterinary Hospital Regulations) and accept sole legal and monetary liability for any damage or harm caused.</li>
       <li>I am attaching all the documents mentioned above with this form.</li>
-      <li>The Rules and Regulations booklet (Ref No. GVHS/2024-25/INFO-L/003) of Golden Valley Heights Residential Welfare Society was shared with me and my family members, and we agree to adhere to it.</li>
-      <li>Under government legal norms, Golden Valley Heights Residential Welfare Society reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
+      <li>The Rules and Regulations booklet (Ref No. ${esc(brand.rulesBookletRef)}) of ${esc(brand.fullName)} was shared with me and my family members, and we agree to adhere to it.</li>
+      <li>Under government legal norms, ${esc(brand.fullName)} reserves the right to change, improve, and amend society rules in the interest of the Society and its members.</li>
       <li>This is a residential society, and the occupancy of flats shall be used strictly for residential purposes only.</li>
       <li>If I acquire any new vehicle(s) or change current vehicle(s) requiring society parking, I will update the Society with vehicle details.</li>
       <li>If any changes occur in the aforementioned information, I will immediately share the updated information with the society.</li>
@@ -5005,7 +5631,7 @@ function generateKysmPdf(rosterIdx) {
       <div class="sec-h">FOR TENANT OR LESSEE ONLY — FLAT OWNER APPROVAL</div>
       <ol class="terms" style="margin-top:8px;">
         <li>Yes, I, <span class="line-val">${esc(d.ownerDeclName || d.regOwnerName || "—")}</span>, as the legal owner of Flat No. <span class="line-val">${esc(d.flatNo)}</span>, acknowledge and confirm that the above information is true and accurate. I affirm that I have rented/leased the flat after necessary legal verifications and assume full responsibility for the conduct of the tenant/lessee.</li>
-        <li>Yes, I ensure the tenant/lessee will not cause physical, emotional, or financial harm, will follow Rules &amp; Regulations (Ref No. GVHS/2024-25/INFO-L/003), and I shall withdraw possession rights if found guilty after repeated complaints.</li>
+        <li>Yes, I ensure the tenant/lessee will not cause physical, emotional, or financial harm, will follow Rules &amp; Regulations (Ref No. ${esc(brand.rulesBookletRef)}), and I shall withdraw possession rights if found guilty after repeated complaints.</li>
         <li>Yes, I affirm that for any intentional or unintentional damage to society or member property, the tenant/lessee (and failing them, I as flat owner) shall bear all repair or replacement expenses.</li>
         <li>Yes, I assure that before granting or withdrawing possession rights of my flat, I shall obtain an official Non-Objection Certificate (NOC) from the society.</li>
       </ol>
@@ -5075,7 +5701,7 @@ function generateKysmPdf(rosterIdx) {
   ${pagesHtml}
   </body></html>`;
 
-  openDocPreviewModal(html, `KYSM_Flat_${d.flatNo || rec.flatNo || ""}`);
+  openDocPreviewModal(html, `${brand.shortCode}_KYSM_Flat_${d.flatNo || rec.flatNo || ""}`);
 }
 
 /* ==================== ELEVATED ADMIN — ALL GOOGLE SHEETS EXPLORER ==================== */
@@ -5337,9 +5963,17 @@ async function triggerPwaInstall() {
 }
 
 function registerServiceWorker() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
+  if (!("serviceWorker" in navigator)) return;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v27")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v27", "1");
+    window.location.reload();
+  });
+  navigator.serviceWorker.register("sw.js?v=20261215v27", { updateViaCache: "none" })
+    .then(reg => { try { reg.update(); } catch (e) {} })
+    .catch(() => {});
 }
 
 async function tryAutoSyncNativePush() {
@@ -5425,7 +6059,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js");
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v27", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -5439,7 +6073,7 @@ async function enableMobilePushNotifications(silent = false) {
     messaging.onMessage(payload => {
       const n = payload.notification || {};
       const d = payload.data || {};
-      const title = n.title || d.title || "Golden Valley Heights";
+      const title = n.title || d.title || getSocietyBrand().siteTitle;
       const body = n.body || d.body || "";
       showLiveFlashToast(title, body);
       handleIncomingPushData(d);
@@ -5563,7 +6197,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v102_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -5621,13 +6255,18 @@ async function handleLaunchPushParams() {
     const pushType = String(params.get("pushType") || "").toUpperCase();
     const reqId = String(params.get("reqId") || "").trim();
     const quickAction = String(params.get("quickAction") || "").trim();
-    if (!pushType) return;
-    if (window.history && window.history.replaceState) {
+    if ((params.has("appVer") || params.has("t") || pushType) && window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
+    if (!pushType) return;
     if (pushType === "PENDENCY" && (STATE.user?.role === "Member" || STATE.user?.role === "Tenant")) {
       const mp = STATE.dashData?.accounts?.myPendency;
       if (mp && Number(mp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(mp);
+    } else if (pushType === "INCOMING_VOICE_CALL") {
+      await pollIncomingVoiceCallNow();
+    } else if (pushType === "SECURE_CHAT") {
+      const myComm = STATE.dashData?.myCommAccess || {};
+      if (myComm.canChat) switchPortalTab("secureComm");
     } else if (pushType === "VISITOR_ENTRY") {
       if (reqId && (quickAction === "Approved" || quickAction === "Rejected")) {
         await submitQuickVisitorDecision(reqId, quickAction);
@@ -5670,6 +6309,15 @@ async function handleIncomingPushData(data = {}, quickAction = "") {
   }
   if (t === "VISITOR_DECISION" || t === "GUEST_PREAPPROVED" || t === "GUEST_ARRIVED") {
     await pollSecurityUpdatesNow();
+    return;
+  }
+  if (t === "INCOMING_VOICE_CALL") {
+    pollIncomingVoiceCallNow();
+    return;
+  }
+  if (t === "SECURE_CHAT") {
+    showLiveFlashToast("🔒 New Encrypted Message", "Open Secure Call & Chat to decrypt.");
+    if (STATE.activeTab === "secureComm") pollSecureChatNow();
     return;
   }
   if (t === "PENDENCY" && (STATE.user.role === "Member" || STATE.user.role === "Tenant")) {
@@ -6584,6 +7232,9 @@ async function pollSecurityUpdatesNow() {
   STATE.dashData = STATE.dashData || {};
   STATE.dashData.securitiesEnabled = res.securitiesEnabled;
 
+  if (res.incomingVoiceCall && res.incomingVoiceCall.callId) {
+    handleIncomingVoiceCallOffer(res.incomingVoiceCall);
+  }
   if (role === "Securities") {
     const prevMap = LAST_GUARD_STATUS_MAP;
     const nextMap = {};
@@ -7048,7 +7699,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -7084,7 +7735,7 @@ function exportGateEntriesExcel() {
       : f.mode === "year"
         ? `${f.fromYear || "start"}_to_${f.toYear || "end"}`
         : "AllDates";
-  const fn = `GVH_Gate_Entries_${flatTag}_${periodTag}_${getLocalTodayIso()}.xlsx`;
+  const fn = `${getSocietyBrand().shortCode}_Gate_Entries_${flatTag}_${periodTag}_${getLocalTodayIso()}.xlsx`;
 
   const flatRowsObj = list.map((r, idx) => ({
     "Sr. No.": idx + 1,
@@ -7115,7 +7766,7 @@ function exportGateEntriesExcel() {
 
   // Sheet 1: Gate Entries
   const aoa = [
-    ["GOLDEN VALLEY HEIGHTS RESIDENTIAL WELFARE SOCIETY — GATE ENTRIES REPORT"],
+    [`${getSocietyBrand().fullName.toUpperCase()} — GATE ENTRIES REPORT`],
     [
       `Filter: ${f.periodLabel} | Flat: ${f.flat || "All Flats"} | Type: ${f.type || "All"} | Status: ${f.status || "All"} | Exported By: ${STATE.user?.name || "Admin"} (${new Date().toLocaleString("en-IN")})`
     ],
@@ -7356,11 +8007,15 @@ function switchPortalTab(tabId) {
 }
 
 window.handleGvhBackPress = function() {
+  if ($("voiceCallModal") && !$("voiceCallModal").classList.contains("hidden")) {
+    return true; // Prevent accidental back press from exiting during an active voice call
+  }
   if ($("docPreviewModal") && !$("docPreviewModal").classList.contains("hidden")) {
     closeDocPreviewModal();
     return true;
   }
   const openModals = [
+    ["recordViewerModal", closeRecordViewer],
     ["settleAdvanceModal", closeSettleAdvanceModal],
     ["noticeSeenModal", closeNoticeSeenModal],
     ["kysmModal", closeKysmModal],
@@ -7477,7 +8132,7 @@ async function refreshVehicleDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.vehicleDirectory = res.vehicleDirectory;
-      const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "vehicleSearch") {
         updateVehicleCountsUI();
@@ -7675,7 +8330,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v102_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -7956,5 +8611,1582 @@ async function removeCommitteePosition(idx) {
     if (EDITING_COMMITTEE_POS && EDITING_COMMITTEE_POS.rowIndex === p.rowIndex) EDITING_COMMITTEE_POS = null;
     localStorage.removeItem("gvh_public_cache");
     await refreshDashboard(true);
+  }
+}
+/* ==================== STORED RECEIPT & EXPENSE RECORD EXPLORER POPUP (|< << >> >|) ==================== */
+
+const RV_STATE = {
+  type: "receipt",
+  filtered: [],
+  index: 0
+};
+
+function openRecordViewer(type = "receipt", focusRecordId = "") {
+  const isTenant = STATE.user?.role === "Tenant";
+  RV_STATE.type = (type === "expense" && !isTenant) ? "expense" : "receipt";
+  RV_STATE.index = 0;
+
+  if ($("rvTabExpense")) $("rvTabExpense").classList.toggle("hidden", isTenant);
+  updateRecordViewerTabsUI();
+  resetRecordViewerFilters(false);
+  populateRecordViewerCategories();
+  applyRecordViewerFilters(focusRecordId);
+
+  $("recordViewerModal")?.classList.remove("hidden");
+}
+
+function closeRecordViewer() {
+  $("recordViewerModal")?.classList.add("hidden");
+}
+
+function switchRecordViewerType(nextType) {
+  if (nextType === "expense" && STATE.user?.role === "Tenant") return;
+  RV_STATE.type = nextType === "expense" ? "expense" : "receipt";
+  RV_STATE.index = 0;
+  updateRecordViewerTabsUI();
+  resetRecordViewerFilters(false);
+  populateRecordViewerCategories();
+  applyRecordViewerFilters("");
+}
+
+function updateRecordViewerTabsUI() {
+  const isRec = RV_STATE.type === "receipt";
+  $("rvTabReceipt")?.classList.toggle("active", isRec);
+  $("rvTabExpense")?.classList.toggle("active", !isRec);
+  if ($("rvModalTitle")) {
+    $("rvModalTitle").textContent = isRec
+      ? "💰 Stored Receipts Explorer (Account-receive)"
+      : "🧾 Stored Expenses Explorer (Account-Expences)";
+  }
+}
+
+function populateRecordViewerCategories() {
+  const sel = $("rvCat");
+  if (!sel) return;
+  const a = STATE.dashData?.accounts || {};
+  const cats = RV_STATE.type === "receipt"
+    ? [...new Set((a.receives || []).map(r => String(r.Category || "").trim()).filter(Boolean))]
+    : [...new Set((a.expenses || []).map(r => String(r.Category || "").trim()).filter(Boolean))];
+  sel.innerHTML = `<option value="">All Categories</option>` +
+    cats.sort().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+}
+
+function resetRecordViewerFilters(reapply = true) {
+  if ($("rvSearch")) $("rvSearch").value = "";
+  if ($("rvCat")) $("rvCat").value = "";
+  if ($("rvMode")) $("rvMode").value = "";
+  if ($("rvHasAtt")) $("rvHasAtt").value = "";
+  if ($("rvFrom")) $("rvFrom").value = "";
+  if ($("rvTo")) $("rvTo").value = "";
+  if (reapply) applyRecordViewerFilters("");
+}
+
+function getBaseRecordsForViewer() {
+  const a = STATE.dashData?.accounts || {};
+  if (RV_STATE.type === "receipt") {
+    return (a.receives || []).slice().reverse();
+  }
+  return (a.expenses || []).slice().reverse();
+}
+
+function applyRecordViewerFilters(focusRecordId = "") {
+  const base = getBaseRecordsForViewer();
+  const q = ($("rvSearch")?.value || "").trim().toLowerCase();
+  const cat = $("rvCat")?.value || "";
+  const mode = ($("rvMode")?.value || "").toLowerCase();
+  const hasAtt = $("rvHasAtt")?.value || "";
+  const from = $("rvFrom")?.value || "";
+  const to = $("rvTo")?.value || "";
+
+  RV_STATE.filtered = base.filter(r => {
+    const d = String(r.Date || "").slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (cat && String(r.Category || "").trim() !== cat) return false;
+    if (mode && !String(r["Payment Mode"] || "").toLowerCase().includes(mode)) return false;
+    const attOk = Boolean(getRecordAttachmentMeta(r));
+    if (hasAtt === "yes" && !attOk) return false;
+    if (hasAtt === "no" && attOk) return false;
+    if (q) {
+      const hay = Object.values(r).join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (focusRecordId) {
+    const idKey = RV_STATE.type === "receipt" ? "Receipt ID" : "Expense ID";
+    const foundIdx = RV_STATE.filtered.findIndex(r => String(r[idKey] || "").trim() === String(focusRecordId).trim());
+    RV_STATE.index = foundIdx >= 0 ? foundIdx : 0;
+  } else {
+    RV_STATE.index = Math.max(0, Math.min(RV_STATE.index, Math.max(0, RV_STATE.filtered.length - 1)));
+  }
+
+  renderRecordViewerCurrent();
+}
+
+function navRecordViewer(dir) {
+  const len = RV_STATE.filtered.length;
+  if (!len) return;
+  if (dir === "first") RV_STATE.index = 0;
+  else if (dir === "prev") RV_STATE.index = Math.max(0, RV_STATE.index - 1);
+  else if (dir === "next") RV_STATE.index = Math.min(len - 1, RV_STATE.index + 1);
+  else if (dir === "last") RV_STATE.index = len - 1;
+  renderRecordViewerCurrent();
+}
+
+function jumpRecordViewer(oneBasedVal) {
+  const len = RV_STATE.filtered.length;
+  if (!len) return;
+  const n = Math.max(1, Math.min(len, Number(oneBasedVal || 1)));
+  RV_STATE.index = n - 1;
+  renderRecordViewerCurrent();
+}
+
+function renderRecordViewerCurrent() {
+  const list = RV_STATE.filtered || [];
+  const total = list.length;
+  const isRec = RV_STATE.type === "receipt";
+  const canEditAccounts = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
+  const isResident = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
+  const myFlatKey = String(STATE.user?.flatNo || "").trim().toLowerCase();
+
+  if ($("rvTotalCount")) $("rvTotalCount").textContent = String(total);
+  if ($("rvJumpInput")) {
+    $("rvJumpInput").max = String(Math.max(1, total));
+    $("rvJumpInput").value = total ? String(RV_STATE.index + 1) : "0";
+    $("rvJumpInput").disabled = !total;
+  }
+
+  if ($("rvBtnFirst")) $("rvBtnFirst").disabled = !total || RV_STATE.index <= 0;
+  if ($("rvBtnPrev")) $("rvBtnPrev").disabled = !total || RV_STATE.index <= 0;
+  if ($("rvBtnNext")) $("rvBtnNext").disabled = !total || RV_STATE.index >= total - 1;
+  if ($("rvBtnLast")) $("rvBtnLast").disabled = !total || RV_STATE.index >= total - 1;
+
+  const pill = $("rvAmountPill");
+  const body = $("rvBody");
+  const pdfBtn = $("rvPdfBtn");
+  const lateWrap = $("rvLateAttachWrap");
+
+  if (!total) {
+    if (pill) { pill.textContent = "₹0"; pill.classList.toggle("is-expense", !isRec); }
+    if (pdfBtn) pdfBtn.disabled = true;
+    if (lateWrap) lateWrap.classList.add("hidden");
+    if (body) body.innerHTML = `<div class="rv-detail-card" style="text-align:center;padding:2rem;"><p class="muted-text" style="margin:0;">No stored ${isRec ? "receipt" : "expense"} records match your selected filters.</p></div>`;
+    return;
+  }
+
+  const r = list[RV_STATE.index];
+  const amtNum = Number(r.Amount || 0);
+  if (pill) {
+    pill.textContent = `₹${amtNum.toLocaleString("en-IN")}`;
+    pill.classList.toggle("is-expense", !isRec);
+  }
+
+  const canPdfThis = !isRec || !isResident || String(r["Flat No."] || "").trim().toLowerCase() === myFlatKey;
+  if (pdfBtn) {
+    pdfBtn.disabled = !canPdfThis;
+    pdfBtn.title = canPdfThis ? "Generate PDF with embedded attachment" : "Receipt PDF download is available only for your own flat";
+  }
+
+  const attMeta = getRecordAttachmentMeta(r);
+  if (lateWrap) {
+    lateWrap.classList.toggle("hidden", !canEditAccounts);
+    if ($("rvLateAttachLabel")) {
+      $("rvLateAttachLabel").textContent = attMeta ? "Replace Attachment" : "Attach Bill / Proof";
+    }
+  }
+
+  let kvItems = [];
+  if (isRec) {
+    kvItems = [
+      ["Receipt ID", r["Receipt ID"] || "—"],
+      ["Date", String(r.Date || "").slice(0, 10) || "—"],
+      ["Flat / Unit / Source", r["Flat No."] || "—"],
+      ["Owner / Payer Name", r["Owner Name"] || "—"],
+      ["Paid By", r["Paid By"] || "Owner"],
+      ["Category & Scenario", `${r.Category || "—"}${r["Maintenance Type"] ? " • " + r["Maintenance Type"] : ""}`],
+      ["Covered Months", r["Covered Months"] || "—"],
+      ["Old Dues / Maint Split", `Old Dues: ₹${Number(r["Old Dues Paid"] || 0).toLocaleString("en-IN")} | Maint: ₹${Number(r["Maintenance Paid"] || 0).toLocaleString("en-IN")}`],
+      ["Payment Mode", r["Payment Mode"] || "—"],
+      ["Received In", r["Received In"] || "Society Bank Account"],
+      ["Transaction / UTR / Ref", r["Transaction ID / Ref"] || "—"],
+      ["Entered By", r["Entered By"] || "—"],
+      ["Payment Description", r["Payment Description"] || "—"],
+      ["Remarks", r.Remarks || "—"]
+    ];
+  } else {
+    const isAdv = isAdvanceExpenseRow(r);
+    const advSt = getAdvanceStatusOfRow(r);
+    kvItems = [
+      ["Expense ID", r["Expense ID"] || "—"],
+      ["Payment Date", String(r.Date || "").slice(0, 10) || "—"],
+      ["Vendor / Payee", r["Vendor / Payee"] || "—"],
+      ["Expense Category", r.Category || "—"],
+      ["Payment Type", isAdv ? `Advance Payment (${advSt})${r["Advance For"] ? " • For " + formatYMShort(r["Advance For"]) : ""}` : "Regular / Final Expense"],
+      ["Payment Mode", r["Payment Mode"] || "—"],
+      ["Transaction / UTR / Ref", r["Transaction ID / Ref"] || "—"],
+      ["Bill / Invoice Ref", [r["Bill Ref"], r["Final Bill Ref"] && r["Final Bill Ref"] !== r["Bill Ref"] ? `Final: ${r["Final Bill Ref"]}` : ""].filter(Boolean).join(" | ") || "—"],
+      ...(r["Settled Date"] ? [["Settlement Details", `${advSt} on ${String(r["Settled Date"]).slice(0, 10)}${r["Settled By"] ? " by " + r["Settled By"] : ""}${r["Settlement Note"] ? " — " + r["Settlement Note"] : ""}`]] : []),
+      ["Entered By", r["Entered By"] || "—"],
+      ["Expense Description", r["Expense Description"] || "—"],
+      ["Remarks", r.Remarks || "—"]
+    ];
+  }
+
+  let attHtml = "";
+  if (attMeta) {
+    attHtml = `
+      <div class="rv-att-box">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <strong style="font-size:0.86rem;color:#0f172a;">📎 Attached Bill / Receipt: ${esc(attMeta.name)}</strong>
+          <a class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.76rem;text-decoration:none;" href="${esc(attMeta.url)}" target="_blank" rel="noopener">🔗 Open Full File</a>
+        </div>
+        ${attMeta.isPdf
+          ? `<div style="margin-top:0.6rem;padding:0.85rem;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:8px;font-size:0.84rem;font-weight:700;color:#92400e;">📄 PDF Document attached — click <b>Open Full File</b> above or <b>Generate PDF</b> below to include its link in the official voucher.</div>`
+          : `<img class="rv-att-preview-img" src="${esc(attMeta.thumbUrl || attMeta.url)}" alt="${esc(attMeta.name)}" onerror="this.style.display='none';" />`}
+      </div>`;
+  } else {
+    attHtml = `
+      <div class="rv-att-box" style="text-align:center;color:#64748b;font-size:0.82rem;">
+        No bill / receipt attachment uploaded for this record yet.${canEditAccounts ? " Click <b>Attach Bill / Proof</b> below to upload one now." : ""}
+      </div>`;
+  }
+
+  if (body) {
+    body.innerHTML = `
+      <div class="rv-detail-card">
+        <div class="rv-detail-grid">
+          ${kvItems.map(([k, v]) => `
+            <div class="rv-kv">
+              <div class="rv-kv-label">${esc(k)}</div>
+              <div class="rv-kv-val">${esc(v)}</div>
+            </div>`).join("")}
+        </div>
+        ${attHtml}
+      </div>`;
+  }
+}
+
+function generateActiveRecordPdf() {
+  const list = RV_STATE.filtered || [];
+  if (!list.length) return;
+  const r = list[RV_STATE.index];
+  if (!r) return;
+  if (RV_STATE.type === "receipt") {
+    downloadReceiptPdf(r["Receipt ID"] || "", RV_STATE.index, true);
+  } else {
+    downloadExpensePdf(r["Expense ID"] || "");
+  }
+}
+
+async function uploadLateRecordAttachment(inputEl) {
+  const f = inputEl?.files?.[0];
+  if (!f) return;
+  if (f.size > 8 * 1024 * 1024) {
+    alert("Attachment must be under 8 MB.");
+    inputEl.value = "";
+    return;
+  }
+  const list = RV_STATE.filtered || [];
+  const r = list[RV_STATE.index];
+  if (!r) return;
+  const idKey = RV_STATE.type === "receipt" ? "Receipt ID" : "Expense ID";
+  const recordId = String(r[idKey] || "").trim();
+  if (!recordId) return alert("Record ID missing on this row.");
+
+  const lbl = $("rvLateAttachLabel");
+  if (lbl) lbl.textContent = "⏳ Uploading...";
+  try {
+    const isImg = /^image\//i.test(f.type || "");
+    const attachment = {
+      fileName: f.name,
+      mimeType: isImg ? "image/jpeg" : (f.type || "application/pdf"),
+      base64: isImg ? await fileToBase64(f, 1400, 0.82) : await readRawFileAsBase64(f)
+    };
+    const res = await apiCall({
+      action: "attachAccountRecordFile",
+      recordType: RV_STATE.type,
+      recordId,
+      attachment
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      r["Attachment URL"] = res.attachmentUrl;
+      r["Attachment Name"] = res.attachmentName;
+      await refreshDashboard(true);
+      applyRecordViewerFilters(recordId);
+    }
+  } finally {
+    inputEl.value = "";
+    renderRecordViewerCurrent();
+  }
+}
+
+document.addEventListener("keydown", ev => {
+  const modal = $("recordViewerModal");
+  if (!modal || modal.classList.contains("hidden")) return;
+  const tag = (document.activeElement?.tagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (ev.key === "ArrowLeft") { ev.preventDefault(); navRecordViewer("prev"); }
+  else if (ev.key === "ArrowRight") { ev.preventDefault(); navRecordViewer("next"); }
+  else if (ev.key === "Home") { ev.preventDefault(); navRecordViewer("first"); }
+  else if (ev.key === "End") { ev.preventDefault(); navRecordViewer("last"); }
+  else if (ev.key === "Escape") { closeRecordViewer(); }
+});
+/* ==================== SOCIETY RULES & REGULATIONS HANDBOOK (PDF + SUMMARY + LISTEN) ==================== */
+
+const HB_STATE = {
+  viewMode: "summary",
+  audioMode: "summary",
+  chunks: [],
+  chunkIdx: 0,
+  playing: false,
+  paused: false,
+  rate: 1.0,
+  voiceName: "",
+  extractedFullText: ""
+};
+
+function buildSmartHandbookSummary(rawText) {
+  const txt = String(rawText || "").replace(/\r/g, "\n").replace(/[ \t]+/g, " ").trim();
+  if (!txt) return "";
+
+  const lines = txt.split("\n").map(l => l.trim()).filter(Boolean);
+  const keyRegex = /\b(rule|regulation|must|shall|prohibited|not allowed|strictly|penalty|fine|maintenance|parking|vehicle|visitor|guest|security|pet|dog|noise|quiet|timing|time|hours|renovation|interior|move-in|move-out|tenant|police verification|garbage|waste|lift|elevator|common area|safety|fire|committee|meeting|payment|due date)\b/i;
+  const headingRegex = new RegExp("^(\\d+(\\.\\d+)?[.)]\\s+|chapter\\s+\\d+|section\\s+\\d+|article\\s+\\d+)", "i");
+
+  const picked = [];
+  const seen = new Set();
+  const sentences = txt.replace(/\n+/g, "\n").split(/(?<=[.!?])\s+|\n+/);
+  for (const sRaw of sentences) {
+    const s = sRaw.replace(/\s+/g, " ").trim();
+    if (s.length < 22 || s.length > 340) continue;
+    const isHeading = headingRegex.test(s) && s.length < 110;
+    if (!isHeading && !keyRegex.test(s)) continue;
+    const norm = s.toLowerCase().slice(0, 70);
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    picked.push(isHeading ? `\n### ${s}` : `• ${s}`);
+    if (picked.length >= 42) break;
+  }
+
+  if (picked.length < 6) {
+    return lines.slice(0, 30).map(l => `• ${l}`).join("\n");
+  }
+  return picked.join("\n").trim();
+}
+
+async function onHandbookPdfSelected(inputEl) {
+  const f = inputEl?.files?.[0];
+  const statusEl = $("hbExtractStatus");
+  if (!f) return;
+  if (f.size > 15 * 1024 * 1024) {
+    alert("Rules Handbook PDF must be under 15 MB.");
+    inputEl.value = "";
+    return;
+  }
+  if (statusEl) statusEl.textContent = "⏳ Reading PDF pages & generating automatic summary...";
+  HB_STATE.extractedFullText = "";
+
+  try {
+    if (typeof pdfjsLib !== "undefined") {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const arrBuf = await f.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrBuf) }).promise;
+      const pagesText = [];
+      const maxPages = Math.min(pdf.numPages, 80);
+      for (let p = 1; p <= maxPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const pageStr = content.items.map(it => it.str || "").join(" ").replace(/\s+/g, " ").trim();
+        if (pageStr) pagesText.push(`--- Page ${p} ---\n${pageStr}`);
+      }
+      const combined = pagesText.join("\n\n").trim();
+      HB_STATE.extractedFullText = combined;
+      if (combined) {
+        const autoSum = buildSmartHandbookSummary(combined);
+        if ($("hbSummaryInput") && !$("hbSummaryInput").value.trim()) {
+          $("hbSummaryInput").value = autoSum;
+        }
+        if ($("hbFullTextPreview")) {
+          $("hbFullTextPreview").value = combined.slice(0, 120000);
+        }
+        if (statusEl) {
+          statusEl.textContent = `✅ Extracted ${pdf.numPages} page(s) (${combined.length.toLocaleString("en-IN")} chars) & auto-generated summary! You can edit the summary before publishing.`;
+        }
+      } else if (statusEl) {
+        statusEl.textContent = "ℹ️ Scanned/image PDF detected (no selectable text). You can type or paste a summary below so readers can read & listen to it.";
+      }
+    } else if (statusEl) {
+      statusEl.textContent = "ℹ️ PDF selected. You can enter/paste a summary below for quick reading & audio narration.";
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "ℹ️ PDF selected (auto-text extraction skipped: " + (err.message || "scanned PDF") + "). You can paste a summary below.";
+  }
+}
+
+async function submitRulesHandbook(e) {
+  e.preventDefault();
+  const btn = $("hbPublishBtn");
+  if (btn?.disabled) return;
+  const hb = STATE.dashData?.rulesHandbook || null;
+  const f = $("hbPdfFile")?.files?.[0];
+  if (!f && !hb?.pdfUrl) {
+    return alert("Please select a Society Rules & Regulations Handbook PDF file.");
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Uploading Handbook PDF..."; }
+  try {
+    let pdfFile = null;
+    if (f) {
+      pdfFile = {
+        fileName: f.name,
+        mimeType: f.type || "application/pdf",
+        base64: await readRawFileAsBase64(f)
+      };
+    }
+    const fullText = ($("hbFullTextPreview")?.value || HB_STATE.extractedFullText || hb?.fullText || "").trim();
+    let summaryText = ($("hbSummaryInput")?.value || "").trim();
+    if (!summaryText && fullText) {
+      summaryText = buildSmartHandbookSummary(fullText);
+    }
+
+    const res = await apiCall({
+      action: "uploadRulesHandbook",
+      title: ($("hbTitleInput")?.value || "Society Rules & Regulations Handbook").trim(),
+      versionRef: ($("hbRefInput")?.value || "").trim(),
+      summaryText,
+      fullText,
+      notifyAll: Boolean($("hbNotifyAll")?.checked),
+      pdfFile,
+      existingPdfUrl: hb?.pdfUrl || "",
+      existingDownloadUrl: hb?.downloadUrl || "",
+      existingFileName: hb?.fileName || "",
+      existingFileId: hb?.fileId || ""
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      HB_STATE.extractedFullText = "";
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Publish Rules Handbook to All Portals"; }
+  }
+}
+
+function viewRulesHandbook() {
+  const hb = STATE.dashData?.rulesHandbook || null;
+  const canManage = STATE.user?.role === "Admin" || STATE.user?.subRole === "Head";
+  const brand = getSocietyBrand();
+
+  const summaryRaw = hb ? (hb.summaryText || buildSmartHandbookSummary(hb.fullText || "")) : "";
+  const fullRaw = hb ? (hb.fullText || "") : "";
+  const sumWords = summaryRaw ? summaryRaw.split(/\s+/).filter(Boolean).length : 0;
+  const fullWords = fullRaw ? fullRaw.split(/\s+/).filter(Boolean).length : 0;
+  const sumMins = Math.max(1, Math.round(sumWords / 180));
+  const fullMins = Math.max(1, Math.round(fullWords / 180));
+
+  const uploadCard = canManage ? `
+    <div class="acct-form-card">
+      <div class="acct-card-header acct-header-bank">
+        <div class="acct-header-icon">📘</div>
+        <div>
+          <h3>${hb ? "Update Society Rules &amp; Regulations Handbook Kit" : "Upload Society Rules &amp; Regulations Handbook Kit (PDF)"}</h3>
+          <p>Accessible for download, summarized reading, and voice listening across every portal (Members, Tenants, Committee, Admin &amp; Securities).</p>
+        </div>
+      </div>
+      <div class="acct-card-body">
+        <form onsubmit="submitRulesHandbook(event)">
+          <div class="grid grid-2">
+            <div>
+              <label for="hbTitleInput">Handbook Title *</label>
+              <input id="hbTitleInput" required value="${esc(hb?.title || `${brand.siteTitle} Rules & Regulations Handbook`)}" />
+            </div>
+            <div>
+              <label for="hbRefInput">Version / Reference No.</label>
+              <input id="hbRefInput" value="${esc(hb?.versionRef || brand.rulesBookletRef)}" placeholder="e.g., Rev 2.0 / 2026-27" />
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="hbPdfFile">📎 Upload Rules &amp; Regulations Handbook PDF ${hb ? "(Optional — leave empty to keep current PDF)" : "*"} (Max 15 MB)</label>
+              <input id="hbPdfFile" type="file" accept=".pdf,application/pdf" onchange="onHandbookPdfSelected(this)" ${hb ? "" : "required"} />
+              <small id="hbExtractStatus" style="display:block;margin-top:4px;font-weight:700;color:#1e40af;"></small>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="hbSummaryInput">✨ Executive Summary (Auto-extracted from PDF — editable for quick reading &amp; audio listening)</label>
+              <textarea id="hbSummaryInput" rows="6" placeholder="Select a PDF above to auto-generate a summary, or paste key rules &amp; regulations here...">${esc(hb?.summaryText || "")}</textarea>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <details>
+                <summary style="cursor:pointer;font-weight:700;font-size:0.82rem;color:#475569;">📖 Extracted Full Handbook Text (Used for Full Audio Listening &amp; Search)</summary>
+                <textarea id="hbFullTextPreview" rows="5" style="margin-top:0.5rem;" placeholder="Auto-filled from PDF...">${esc(hb?.fullText || "")}</textarea>
+              </details>
+            </div>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;margin-top:0.65rem;cursor:pointer;">
+            <input id="hbNotifyAll" type="checkbox" checked style="width:16px;height:16px;margin:0;" />
+            <span>Notify all residents via Push Notification when published</span>
+          </label>
+          <div>
+            <button id="hbPublishBtn" type="submit" class="btn btn-success" style="margin-top:0.75rem;">✓ Publish Rules Handbook to All Portals</button>
+          </div>
+        </form>
+      </div>
+    </div>` : "";
+
+  if (!hb) {
+    return `
+      ${uploadCard}
+      <div class="card" style="text-align:center;padding:2.2rem;">
+        <h3>📘 Society Rules &amp; Regulations Handbook</h3>
+        <p class="muted-text" style="margin-top:0.4rem;">No Rules &amp; Regulations Handbook PDF has been uploaded by Admin / Society Head yet.</p>
+      </div>`;
+  }
+
+  return `
+    ${uploadCard}
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;margin-bottom:0.9rem;">
+        <div>
+          <h3 style="margin:0;">📘 ${esc(hb.title)}</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+            ${hb.versionRef ? `Ref: <b>${esc(hb.versionRef)}</b> • ` : ""}
+            File: <b>${esc(hb.fileName)}</b> • Updated: <b>${esc(String(hb.uploadedAt || "").slice(0, 10))}</b> by ${esc(hb.uploadedBy || "Admin")}
+          </p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <a class="btn btn-success" style="text-decoration:none;" href="${esc(hb.downloadUrl || hb.pdfUrl)}" target="_blank" rel="noopener">📥 Download PDF Handbook</a>
+          <a class="btn btn-outline" style="text-decoration:none;" href="${esc(hb.pdfUrl)}" target="_blank" rel="noopener">🔗 Open PDF</a>
+        </div>
+      </div>
+
+      <div class="hb-audio-card">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.96rem;">🔊 Listen to Society Rules &amp; Regulations (Audio Narration)</strong>
+            <div style="font-size:0.78rem;color:#cbd5e1;margin-top:2px;">Too long to read? Listen hands-free to the summarized highlights or the full handbook.</div>
+          </div>
+          <span id="hbAudioStatus" class="badge" style="background:rgba(56,189,248,0.2);color:#bae6fd;">Ready to Listen</span>
+        </div>
+
+        <div class="hb-audio-controls">
+          <select id="hbAudioSource" onchange="HB_STATE.audioMode=this.value; stopHandbookAudio();">
+            <option value="summary" ${HB_STATE.audioMode === "summary" ? "selected" : ""}>✨ Listen to Summary (~${sumMins} min)</option>
+            ${fullRaw ? `<option value="full" ${HB_STATE.audioMode === "full" ? "selected" : ""}>📖 Listen to Full Handbook (~${fullMins} min)</option>` : ""}
+          </select>
+          <button type="button" class="btn btn-success" style="padding:0.4rem 0.85rem;font-size:0.82rem;" onclick="playHandbookAudio()">▶ Play / Resume</button>
+          <button type="button" class="btn" style="background:#f59e0b;color:#fff;padding:0.4rem 0.8rem;font-size:0.82rem;" onclick="pauseHandbookAudio()">⏸ Pause</button>
+          <button type="button" class="btn btn-danger" style="padding:0.4rem 0.8rem;font-size:0.82rem;" onclick="stopHandbookAudio()">⏹ Stop</button>
+          <button type="button" class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4);padding:0.38rem 0.65rem;font-size:0.8rem;" onclick="stepHandbookAudio(-1)">⏮ Prev</button>
+          <button type="button" class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4);padding:0.38rem 0.65rem;font-size:0.8rem;" onclick="stepHandbookAudio(1)">⏭ Next</button>
+          <select id="hbAudioRate" onchange="HB_STATE.rate=Number(this.value||1);">
+            <option value="0.85">0.85x Slow</option>
+            <option value="1" selected>1.0x Normal</option>
+            <option value="1.2">1.2x Fast</option>
+            <option value="1.4">1.4x Quick</option>
+          </select>
+          <select id="hbVoiceSelect" onchange="HB_STATE.voiceName=this.value;" style="max-width:190px;">
+            <option value="">Default Voice (en-IN)</option>
+          </select>
+        </div>
+
+        <div class="hb-progress-track"><div id="hbAudioProgress" class="hb-progress-fill"></div></div>
+        <div id="hbNowReading" class="hb-now-reading hidden"></div>
+      </div>
+
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.8rem;">
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button id="hbBtnSum" type="button" class="rv-switch-btn ${HB_STATE.viewMode === "summary" ? "active" : ""}" onclick="switchHandbookReaderMode('summary')">✨ Summarized Format (~${sumMins} min read)</button>
+          ${fullRaw ? `<button id="hbBtnFull" type="button" class="rv-switch-btn ${HB_STATE.viewMode === "full" ? "active" : ""}" onclick="switchHandbookReaderMode('full')">📖 Full Handbook Text (~${fullMins} min read)</button>` : ""}
+        </div>
+        <input id="hbKeywordSearch" placeholder="Search rules (e.g. parking, pet, noise, timings)..." oninput="renderHandbookReaderBody()" style="max-width:290px;margin:0;padding:0.42rem 0.7rem;font-size:0.82rem;" />
+      </div>
+
+      <div id="hbReaderBody">${buildHandbookReaderHtml(summaryRaw, fullRaw, HB_STATE.viewMode, "")}</div>
+    </div>`;
+}
+
+function buildHandbookReaderHtml(summaryRaw, fullRaw, mode, keyword) {
+  const src = mode === "full" && fullRaw ? fullRaw : (summaryRaw || fullRaw || "");
+  if (!src) {
+    return `<div class="hb-section-card"><p class="muted-text" style="margin:0;">Summary text not added yet. Click <b>Download PDF Handbook</b> above to view the full PDF.</p></div>`;
+  }
+  const q = String(keyword || "").trim().toLowerCase();
+  const blocks = src.split(/\n{2,}|(?=### )/).map(b => b.trim()).filter(Boolean);
+  const filtered = q ? blocks.filter(b => b.toLowerCase().includes(q)) : blocks;
+  if (!filtered.length) {
+    return `<div class="hb-section-card"><p class="muted-text" style="margin:0;">No rules match "${esc(keyword)}".</p></div>`;
+  }
+  return filtered.map(blk => {
+    const lines = blk.split("\n").map(l => l.trim()).filter(Boolean);
+    let html = "";
+    lines.forEach(line => {
+      if (line.startsWith("### ")) {
+        html += `<h4 style="color:#92400e;margin:0 0 0.35rem;font-size:0.95rem;">📌 ${esc(line.replace(/^###\s*/, ""))}</h4>`;
+      } else if (line.startsWith("--- Page")) {
+        html += `<div style="font-size:0.74rem;font-weight:800;color:#2563eb;margin-bottom:0.25rem;">${esc(line)}</div>`;
+      } else {
+        html += `<div style="margin-bottom:0.25rem;">${esc(line)}</div>`;
+      }
+    });
+    return `<div class="hb-section-card">${html}</div>`;
+  }).join("");
+}
+
+function switchHandbookReaderMode(mode) {
+  HB_STATE.viewMode = mode === "full" ? "full" : "summary";
+  $("hbBtnSum")?.classList.toggle("active", HB_STATE.viewMode === "summary");
+  $("hbBtnFull")?.classList.toggle("active", HB_STATE.viewMode === "full");
+  renderHandbookReaderBody();
+}
+
+function renderHandbookReaderBody() {
+  const hb = STATE.dashData?.rulesHandbook;
+  if (!hb || !$("hbReaderBody")) return;
+  const summaryRaw = hb.summaryText || buildSmartHandbookSummary(hb.fullText || "");
+  const q = $("hbKeywordSearch")?.value || "";
+  $("hbReaderBody").innerHTML = buildHandbookReaderHtml(summaryRaw, hb.fullText || "", HB_STATE.viewMode, q);
+}
+
+function initHandbookAudioVoices() {
+  const sel = $("hbVoiceSelect");
+  if (!sel || typeof window.speechSynthesis === "undefined") return;
+  const load = () => {
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return;
+    const preferred = voices.filter(v => /en-IN|hi-IN|en-GB|en-US/i.test(v.lang));
+    const list = preferred.length ? preferred : voices.slice(0, 20);
+    sel.innerHTML = `<option value="">Auto Voice (Indian English)</option>` +
+      list.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join("");
+  };
+  load();
+  window.speechSynthesis.onvoiceschanged = load;
+}
+
+function prepareHandbookAudioChunks() {
+  const hb = STATE.dashData?.rulesHandbook;
+  if (!hb) return [];
+  const mode = $("hbAudioSource")?.value || HB_STATE.audioMode || "summary";
+  const raw = mode === "full" && hb.fullText
+    ? hb.fullText
+    : (hb.summaryText || buildSmartHandbookSummary(hb.fullText || "") || hb.title);
+  const cleaned = String(raw || "").replace(/###\s*/g, "").replace(/--- Page \d+ ---/g, "").replace(/[•*]/g, "").trim();
+  if (!cleaned) return [];
+
+  const parts = cleaned.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  const chunks = [];
+  let buf = "";
+  parts.forEach(p => {
+    if ((buf + " " + p).length > 260) {
+      if (buf) chunks.push(buf.trim());
+      buf = p;
+    } else {
+      buf = buf ? (buf + " " + p) : p;
+    }
+  });
+  if (buf) chunks.push(buf.trim());
+  return chunks;
+}
+
+function updateHandbookAudioUI() {
+  const total = HB_STATE.chunks.length;
+  const pct = total ? Math.round(((HB_STATE.chunkIdx + (HB_STATE.playing ? 1 : 0)) / total) * 100) : 0;
+  if ($("hbAudioProgress")) $("hbAudioProgress").style.width = `${Math.min(100, pct)}%`;
+  if ($("hbAudioStatus")) {
+    $("hbAudioStatus").textContent = HB_STATE.playing
+      ? (HB_STATE.paused ? `Paused (${HB_STATE.chunkIdx + 1}/${total})` : `🔊 Playing ${HB_STATE.chunkIdx + 1} / ${total}`)
+      : "Ready to Listen";
+  }
+  const nowEl = $("hbNowReading");
+  if (nowEl) {
+    if (HB_STATE.playing && HB_STATE.chunks[HB_STATE.chunkIdx]) {
+      nowEl.textContent = HB_STATE.chunks[HB_STATE.chunkIdx];
+      nowEl.classList.remove("hidden");
+    } else {
+      nowEl.classList.add("hidden");
+    }
+  }
+}
+
+function speakCurrentHandbookChunk() {
+  if (!HB_STATE.playing || HB_STATE.paused) return;
+  if (HB_STATE.chunkIdx >= HB_STATE.chunks.length) {
+    stopHandbookAudio();
+    return;
+  }
+  const text = HB_STATE.chunks[HB_STATE.chunkIdx];
+  updateHandbookAudioUI();
+
+  if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.speakText === "function") {
+    window.GvhAndroid.speakText(text, Number(HB_STATE.rate || 1.0));
+    return;
+  }
+
+  if (typeof window.speechSynthesis === "undefined") {
+    alert("Audio narration is not supported in this browser. Please open in Chrome or the Dixit Society Android App.");
+    stopHandbookAudio();
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate = Number(HB_STATE.rate || 1.0);
+  utt.lang = "en-IN";
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (HB_STATE.voiceName) {
+    const found = voices.find(v => v.name === HB_STATE.voiceName);
+    if (found) utt.voice = found;
+  } else {
+    const inVoice = voices.find(v => /en-IN/i.test(v.lang));
+    if (inVoice) utt.voice = inVoice;
+  }
+  utt.onend = () => {
+    if (!HB_STATE.playing || HB_STATE.paused) return;
+    HB_STATE.chunkIdx++;
+    speakCurrentHandbookChunk();
+  };
+  utt.onerror = () => {
+    if (!HB_STATE.playing || HB_STATE.paused) return;
+    HB_STATE.chunkIdx++;
+    speakCurrentHandbookChunk();
+  };
+  window.speechSynthesis.speak(utt);
+}
+
+window.onGvhNativeTtsDone = function() {
+  if (!HB_STATE.playing || HB_STATE.paused) return;
+  HB_STATE.chunkIdx++;
+  speakCurrentHandbookChunk();
+};
+
+function playHandbookAudio() {
+  if (HB_STATE.paused && HB_STATE.chunks.length) {
+    HB_STATE.paused = false;
+    HB_STATE.playing = true;
+    if (!isInsideNativeAndroidApp() && typeof window.speechSynthesis !== "undefined" && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      updateHandbookAudioUI();
+      return;
+    }
+    speakCurrentHandbookChunk();
+    return;
+  }
+  HB_STATE.chunks = prepareHandbookAudioChunks();
+  if (!HB_STATE.chunks.length) return alert("No readable text found in the handbook to narrate.");
+  HB_STATE.chunkIdx = 0;
+  HB_STATE.playing = true;
+  HB_STATE.paused = false;
+  speakCurrentHandbookChunk();
+}
+
+function pauseHandbookAudio() {
+  if (!HB_STATE.playing) return;
+  HB_STATE.paused = true;
+  if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.stopSpeech === "function") {
+    window.GvhAndroid.stopSpeech();
+  } else if (typeof window.speechSynthesis !== "undefined") {
+    window.speechSynthesis.pause();
+  }
+  updateHandbookAudioUI();
+}
+
+function stopHandbookAudio() {
+  HB_STATE.playing = false;
+  HB_STATE.paused = false;
+  HB_STATE.chunkIdx = 0;
+  if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.stopSpeech === "function") {
+    window.GvhAndroid.stopSpeech();
+  } else if (typeof window.speechSynthesis !== "undefined") {
+    window.speechSynthesis.cancel();
+  }
+  updateHandbookAudioUI();
+}
+
+function stepHandbookAudio(delta) {
+  if (!HB_STATE.chunks.length) HB_STATE.chunks = prepareHandbookAudioChunks();
+  if (!HB_STATE.chunks.length) return;
+  HB_STATE.chunkIdx = Math.max(0, Math.min(HB_STATE.chunks.length - 1, HB_STATE.chunkIdx + delta));
+  HB_STATE.playing = true;
+  HB_STATE.paused = false;
+  speakCurrentHandbookChunk();
+}
+
+/* ==================== ADMIN PORTAL PERMISSIONS FOR SECURE CALL & CHAT ==================== */
+
+async function submitCommPermissions(e) {
+  e.preventDefault();
+  const btn = $("cpPermSaveBtn");
+  if (btn?.disabled) return;
+  const roles = {};
+  ["Admin", "Head", "Account", "Committee", "Member", "Tenant", "Securities"].forEach(rk => {
+    roles[rk] = $(`cpRole_${rk}`)?.value || "NONE";
+  });
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Permissions..."; }
+  try {
+    const res = await apiCall({
+      action: "saveCommPermissions",
+      enabled: Boolean($("cpMasterEnabled")?.checked),
+      roles,
+      turnUrl: ($("cpTurnUrl")?.value || "").trim(),
+      turnUsername: ($("cpTurnUser")?.value || "").trim(),
+      turnCredential: ($("cpTurnCred")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Call & Chat Portal Permissions"; }
+  }
+}
+
+/* ==================== END-TO-END ENCRYPTED CHAT (ECDH P-256 + AES-256-GCM) ==================== */
+
+const COMM_STATE = {
+  myKeyPair: null,
+  myPubJwkStr: "",
+  myFingerprint: "",
+  selectedPeerKey: "",
+  messages: [],
+  unreadByPeer: {},
+  chatPollTimer: null,
+  callPollTimer: null,
+  globalCallWatchTimer: null
+};
+
+function bufToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function b64ToBuf(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function computeKeyFingerprint(jwkStr) {
+  const enc = new TextEncoder().encode(jwkStr);
+  const digest = await crypto.subtle.digest("SHA-256", enc);
+  const hex = [...new Uint8Array(digest)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}`;
+}
+
+async function ensureMyE2eeKeyPair() {
+  if (!window.crypto || !window.crypto.subtle) return null;
+  const myKey = STATE.dashData?.myCommKey || "";
+  if (!myKey) return null;
+  if (COMM_STATE.myKeyPair && COMM_STATE.myPubJwkStr) return COMM_STATE.myKeyPair;
+
+  const storeKey = `gvh_e2ee_ecdh_${myKey.toLowerCase()}`;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(storeKey) || "null"); } catch (e) {}
+
+  let privateKey = null, publicKey = null, pubJwk = null;
+  if (saved && saved.privJwk && saved.pubJwk) {
+    try {
+      privateKey = await crypto.subtle.importKey("jwk", saved.privJwk, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey", "deriveBits"]);
+      publicKey = await crypto.subtle.importKey("jwk", saved.pubJwk, { name: "ECDH", namedCurve: "P-256" }, true, []);
+      pubJwk = saved.pubJwk;
+    } catch (e) { saved = null; }
+  }
+
+  if (!privateKey || !publicKey) {
+    const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey", "deriveBits"]);
+    privateKey = kp.privateKey;
+    publicKey = kp.publicKey;
+    const privJwk = await crypto.subtle.exportKey("jwk", privateKey);
+    pubJwk = await crypto.subtle.exportKey("jwk", publicKey);
+    try { localStorage.setItem(storeKey, JSON.stringify({ privJwk, pubJwk })); } catch (e) {}
+  }
+
+  const pubJwkStr = JSON.stringify(pubJwk);
+  const fp = await computeKeyFingerprint(pubJwkStr);
+  COMM_STATE.myKeyPair = { privateKey, publicKey };
+  COMM_STATE.myPubJwkStr = pubJwkStr;
+  COMM_STATE.myFingerprint = fp;
+
+  const meInDir = (STATE.dashData?.commDirectory || []).find(u => u.isSelf);
+  if (!meInDir || meInDir.fingerprint !== fp) {
+    try {
+      await apiCall({ action: "registerCommPublicKey", publicKeyJwk: pubJwkStr, fingerprint: fp });
+    } catch (e) {}
+  }
+  return COMM_STATE.myKeyPair;
+}
+
+async function deriveSharedAesKey(peerPubJwkStr, threadKey) {
+  await ensureMyE2eeKeyPair();
+  const peerJwk = JSON.parse(peerPubJwkStr);
+  const peerPubKey = await crypto.subtle.importKey("jwk", peerJwk, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const sharedBits = await crypto.subtle.deriveBits({ name: "ECDH", public: peerPubKey }, COMM_STATE.myKeyPair.privateKey, 256);
+  const baseKey = await crypto.subtle.importKey("raw", sharedBits, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new TextEncoder().encode("DIXIT-SOCIETY-E2EE-V1"),
+      info: new TextEncoder().encode(String(threadKey || "").toLowerCase())
+    },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptChatPlaintext(plainText, peerPubJwkStr, threadKey) {
+  const aesKey = await deriveSharedAesKey(peerPubJwkStr, threadKey);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, new TextEncoder().encode(plainText));
+  return `E2EE:v1:${bufToB64(iv)}:${bufToB64(cipherBuf)}`;
+}
+
+async function decryptChatPayload(cipherPayload, peerPubJwkStr, threadKey) {
+  if (!String(cipherPayload || "").startsWith("E2EE:v1:")) return "[Unrecognized Format]";
+  const parts = cipherPayload.split(":");
+  if (parts.length < 4) return "[Corrupted Ciphertext]";
+  try {
+    const aesKey = await deriveSharedAesKey(peerPubJwkStr, threadKey);
+    const iv = b64ToBuf(parts[2]);
+    const ct = b64ToBuf(parts[3]);
+    const ptBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, aesKey, ct);
+    return new TextDecoder().decode(ptBuf);
+  } catch (e) {
+    return "🔒 [Encrypted with a previous device key]";
+  }
+}
+
+function initE2eeKeyAndCommWatch() {
+  const acc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+  if (acc.canChat || acc.canCall) {
+    ensureMyE2eeKeyPair().catch(() => {});
+  }
+  if ((acc.canCall || acc.canChat) && !COMM_STATE.globalCallWatchTimer) {
+    COMM_STATE.globalCallWatchTimer = setInterval(() => {
+      if (!STATE.token || !STATE.user || document.hidden || VC_STATE.activeCallId) return;
+      if (STATE.user.role === "Admin" || STATE.user.role === "Society") {
+        pollIncomingVoiceCallNow();
+      }
+    }, 5500);
+  }
+}
+
+function stopCommPolling() {
+  if (COMM_STATE.chatPollTimer) { clearInterval(COMM_STATE.chatPollTimer); COMM_STATE.chatPollTimer = null; }
+  if (COMM_STATE.callPollTimer) { clearInterval(COMM_STATE.callPollTimer); COMM_STATE.callPollTimer = null; }
+  if (COMM_STATE.globalCallWatchTimer) { clearInterval(COMM_STATE.globalCallWatchTimer); COMM_STATE.globalCallWatchTimer = null; }
+}
+
+function viewSecureComm() {
+  if (STATE.dashData && STATE.dashData.myCommAccess === undefined) {
+    return `<div class="card" style="border-left:5px solid #ea580c;">
+      <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
+      <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
+        Your web portal is updated to <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.2</b> yet (or click <b>🔄 Refresh</b> above if you just deployed it).
+      </p>
+      <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
+    </div>`;
+  }
+  const acc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false, mode: "NONE" };
+  if (!acc.canChat && !acc.canCall) {
+    return `<div class="card"><h3>🔒 Communication Disabled</h3><p class="muted-text">Admin has disabled Call &amp; Chat services for your portal.</p></div>`;
+  }
+  const modeBadge = acc.canChat && acc.canCall ? "📞 Call & 💬 Chat Enabled" : (acc.canCall ? "📞 Voice Call Only" : "💬 Encrypted Chat Only");
+
+  return `
+    <div class="card" style="padding:0.9rem 1.1rem;margin-bottom:0.9rem;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+        <div>
+          <h3 style="margin:0;color:#fff;">🔐 Secure In-App Call &amp; Chat (No SIM / No Phone Number)</h3>
+          <div style="font-size:0.8rem;color:#cbd5e1;margin-top:3px;">
+            Messages use <b>AES-256-GCM + ECDH P-256 End-to-End Encryption</b> &bull; Voice calls use <b>WebRTC DTLS-SRTP Encrypted P2P Audio</b>.
+          </div>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <span class="badge" style="background:rgba(16,185,129,0.25);color:#a7f3d0;">${esc(modeBadge)}</span>
+          <span id="commMyFpBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#f8fafc;">🔑 Key: ${esc(COMM_STATE.myFingerprint || "Initializing...")}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="comm-layout">
+      <div class="comm-sidebar">
+        <div style="padding:0.75rem;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+          <input id="commSearchInput" placeholder="Search Name, Flat No., Role..." oninput="renderCommPeerList()" style="margin:0 0 0.45rem;padding:0.45rem 0.65rem;font-size:0.82rem;" />
+          <select id="commRoleFilter" onchange="renderCommPeerList()" style="margin:0;padding:0.4rem 0.6rem;font-size:0.8rem;">
+            <option value="ALL">All Allowed Portals</option>
+            <option value="Admin">Admin</option>
+            <option value="Head">Society Head</option>
+            <option value="Account">Accounts</option>
+            <option value="Committee">Committee Members</option>
+            <option value="Member">Flat Owners (Members)</option>
+            <option value="Tenant">Tenants</option>
+            <option value="Securities">Securities (Gate)</option>
+          </select>
+        </div>
+        <div id="commPeerList" class="comm-peer-list"></div>
+      </div>
+
+      <div id="commMainPanel" class="comm-chat-panel">
+        <div style="margin:auto;text-align:center;padding:2rem;color:#64748b;">
+          <div style="font-size:2.4rem;margin-bottom:0.5rem;">🔒</div>
+          <strong style="color:#0f172a;font-size:1rem;">Select any Resident, Committee Member, Admin, or Guard</strong>
+          <p style="font-size:0.84rem;margin-top:0.35rem;">Start an end-to-end encrypted chat or secure voice call without using a SIM card or sharing phone numbers.</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function initSecureCommTab() {
+  await ensureMyE2eeKeyPair();
+  if ($("commMyFpBadge") && COMM_STATE.myFingerprint) {
+    $("commMyFpBadge").textContent = `🔑 Key: ${COMM_STATE.myFingerprint}`;
+  }
+  renderCommPeerList();
+  if (COMM_STATE.selectedPeerKey) {
+    renderSelectedPeerChatPanel();
+  }
+  if (!COMM_STATE.chatPollTimer) {
+    COMM_STATE.chatPollTimer = setInterval(() => {
+      if (STATE.activeTab === "secureComm" && STATE.token && !document.hidden) {
+        pollSecureChatNow();
+      }
+    }, 3500);
+  }
+  pollSecureChatNow();
+}
+
+function renderCommPeerList() {
+  const listEl = $("commPeerList");
+  if (!listEl) return;
+  const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+  const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf);
+  const q = ($("commSearchInput")?.value || "").trim().toLowerCase();
+  const rFilter = $("commRoleFilter")?.value || "ALL";
+
+  const filtered = dir.filter(u => {
+    if (rFilter !== "ALL" && u.roleKey !== rFilter) return false;
+    if (q) {
+      const hay = `${u.displayName} ${u.roleLabel} ${u.flatNo} ${u.subtitle}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  listEl.innerHTML = filtered.length ? filtered.map(u => {
+    const active = u.userKey === COMM_STATE.selectedPeerKey;
+    const unread = COMM_STATE.unreadByPeer[u.userKey.toLowerCase()] || 0;
+    const allowCall = myAcc.canCall && u.canCall;
+    const allowChat = myAcc.canChat && u.canChat;
+    return `
+      <div class="comm-peer-item ${active ? "active" : ""}" onclick="selectCommPeer('${esc(u.userKey)}')">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:800;font-size:0.86rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${esc(u.displayName)}
+            ${unread > 0 ? `<span class="badge" style="background:#dc2626;color:#fff;margin-left:4px;">${unread}</span>` : ""}
+          </div>
+          <div style="font-size:0.74rem;color:#64748b;">
+            ${esc(u.roleLabel)}${u.flatNo ? ` • Flat ${esc(u.flatNo)}` : ""}
+            ${u.e2eeReady ? ` • <span style="color:#15803d;font-weight:700;">🔒 E2EE Ready</span>` : ` • <span style="color:#b45309;">⏳ Key Pending</span>`}
+          </div>
+        </div>
+        <div style="display:flex;gap:0.3rem;flex-shrink:0;">
+          ${allowChat ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.5rem;font-size:0.76rem;" title="Encrypted Chat" onclick="event.stopPropagation();selectCommPeer('${esc(u.userKey)}')">💬</button>` : ""}
+          ${allowCall ? `<button type="button" class="btn btn-success" style="padding:0.26rem 0.5rem;font-size:0.76rem;" title="Secure Voice Call (No SIM)" onclick="event.stopPropagation();startOutgoingVoiceCall('${esc(u.userKey)}')">📞</button>` : ""}
+        </div>
+      </div>`;
+  }).join("") : `<p class="muted-text" style="text-align:center;padding:1.5rem;font-size:0.82rem;">No users match your filter.</p>`;
+}
+
+function selectCommPeer(userKey) {
+  COMM_STATE.selectedPeerKey = userKey;
+  COMM_STATE.messages = [];
+  delete COMM_STATE.unreadByPeer[String(userKey || "").toLowerCase()];
+  renderCommPeerList();
+  renderSelectedPeerChatPanel();
+  pollSecureChatNow();
+}
+
+function renderSelectedPeerChatPanel() {
+  const panel = $("commMainPanel");
+  if (!panel) return;
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
+  if (!peer) return;
+
+  const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+  const allowCall = myAcc.canCall && peer.canCall;
+  const allowChat = myAcc.canChat && peer.canChat;
+
+  panel.innerHTML = `
+    <div class="comm-chat-header">
+      <div>
+        <div style="font-weight:800;font-size:0.98rem;">${esc(peer.displayName)}</div>
+        <div style="font-size:0.75rem;color:#cbd5e1;">${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.fingerprint ? ` • Key: ${esc(peer.fingerprint)}` : ""}</div>
+      </div>
+      <div style="display:flex;gap:0.45rem;align-items:center;">
+        ${allowCall ? `<button type="button" class="btn btn-success" style="padding:0.4rem 0.85rem;font-size:0.82rem;" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Secure Voice Call</button>` : ""}
+      </div>
+    </div>
+    <div class="comm-e2ee-banner">
+      🔒 End-to-End Encrypted (AES-256-GCM + ECDH) &bull; No SIM / No Phone Number
+      <span style="margin-left:8px;white-space:nowrap;">
+        <span class="comm-tick tick-sent">✓</span> Sent &nbsp;
+        <span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;
+        <span class="comm-tick tick-seen">✓✓</span> Seen
+      </span>
+    </div>
+    ${allowChat ? `
+      <div id="commMessagesScroll" class="comm-messages-scroll">
+        <p class="muted-text" style="text-align:center;margin:auto;">Loading encrypted conversation...</p>
+      </div>
+      ${peer.e2eeReady ? `
+        <form class="comm-compose-bar" onsubmit="submitSecureChatMessage(event)">
+          <input id="commMsgInput" placeholder="Type a secure encrypted message..." autocomplete="off" style="margin:0;flex:1;" required />
+          <button id="commSendBtn" type="submit" class="btn btn-success" style="padding:0.55rem 1.05rem;">🔒 Send</button>
+        </form>
+      ` : `
+        <div style="padding:0.85rem;background:#fffbeb;border-top:1px solid #fde68a;color:#92400e;font-size:0.82rem;text-align:center;">
+          ⏳ <b>${esc(peer.displayName)}</b> hasn't activated their encryption key yet (they just need to log in once on the updated app).
+          ${allowCall ? " You can still place a <b>Secure Voice Call</b> using the green button above!" : ""}
+        </div>
+      `}
+    ` : `
+      <div style="margin:auto;text-align:center;padding:2rem;color:#64748b;">
+        <div style="font-size:2.2rem;margin-bottom:0.5rem;">📞</div>
+        <strong style="color:#0f172a;">Call-Only Permission Active</strong>
+        <p style="font-size:0.84rem;margin-top:0.35rem;">Admin has enabled Voice Call only for this portal pair. Click <b>📞 Secure Voice Call</b> above to connect securely without SIM.</p>
+      </div>
+    `}`;
+}
+
+async function pollSecureChatNow() {
+  if (!STATE.token || !STATE.user) return;
+  const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+  if (!myAcc.canChat && !myAcc.canCall) return;
+  try {
+    const res = await apiCall({
+      action: "getSecureChatUpdates",
+      peerKey: COMM_STATE.selectedPeerKey || ""
+    });
+    if (!res || !res.ok) return;
+    COMM_STATE.unreadByPeer = res.unreadByPeer || {};
+    if (res.incomingCall && res.incomingCall.callId) {
+      handleIncomingVoiceCallOffer(res.incomingCall);
+    }
+    if (STATE.activeTab === "secureComm") {
+      renderCommPeerList();
+      if (COMM_STATE.selectedPeerKey && myAcc.canChat) {
+        COMM_STATE.messages = res.messages || [];
+        await renderDecryptedMessages();
+      }
+    }
+  } catch (e) {}
+}
+
+async function renderDecryptedMessages() {
+  const box = $("commMessagesScroll");
+  if (!box) return;
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
+  if (!peer) return;
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
+  const msgs = COMM_STATE.messages || [];
+
+  if (!msgs.length) {
+    box.innerHTML = `<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello — every message is encrypted end-to-end before leaving your device.</p>`;
+    return;
+  }
+
+  const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+  const rendered = [];
+  for (const m of msgs) {
+    const isMine = String(m.senderKey || "").toLowerCase() === myKeyLow;
+    const pubToUse = isMine ? peer.publicKeyJwk : (m.senderPubKeyJwk || peer.publicKeyJwk);
+    const pt = pubToUse
+      ? await decryptChatPayload(m.cipherPayload, pubToUse, m.threadKey)
+      : "🔒 [Missing peer public key]";
+    const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    let tickHtml = "";
+    if (isMine) {
+      if (m.readAt) {
+        tickHtml = ` <span class="comm-tick tick-seen" title="Seen at ${esc(new Date(m.readAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }))}">✓✓</span>`;
+      } else if (m.deliveredAt) {
+        tickHtml = ` <span class="comm-tick tick-delivered" title="Delivered">✓✓</span>`;
+      } else {
+        tickHtml = ` <span class="comm-tick tick-sent" title="Sent">✓</span>`;
+      }
+    }
+    rendered.push(`
+      <div class="comm-bubble ${isMine ? "mine" : "theirs"}">
+        <div>${esc(pt)}</div>
+        <div class="comm-bubble-meta">🔒 ${esc(timeStr)}${tickHtml}</div>
+      </div>`);
+  }
+  box.innerHTML = rendered.join("");
+  if (wasAtBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function submitSecureChatMessage(e) {
+  e.preventDefault();
+  const inp = $("commMsgInput");
+  const btn = $("commSendBtn");
+  const text = (inp?.value || "").trim();
+  if (!text) return;
+
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
+  if (!peer || !peer.publicKeyJwk) {
+    return alert("Recipient encryption key is not ready yet.");
+  }
+
+  const myKey = STATE.dashData?.myCommKey || "";
+  const threadKey = [myKey.toLowerCase(), peer.userKey.toLowerCase()].sort().join("<->");
+
+  if (btn) { btn.disabled = true; btn.textContent = "🔒 ..."; }
+  try {
+    const cipherPayload = await encryptChatPlaintext(text, peer.publicKeyJwk, threadKey);
+    const res = await apiCall({
+      action: "sendSecureChatMessage",
+      recipientKey: peer.userKey,
+      recipientName: peer.displayName,
+      recipientRole: peer.roleLabel,
+      cipherPayload,
+      senderPubKeyJwk: COMM_STATE.myPubJwkStr,
+      recipientFingerprint: peer.fingerprint || ""
+    });
+    if (!res.ok) {
+      alert(res.error || "Could not send message.");
+      return;
+    }
+    if (inp) inp.value = "";
+    await pollSecureChatNow();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔒 Send"; }
+  }
+}
+
+/* ==================== SECURE IN-APP WEBRTC VOICE CALLING (DTLS-SRTP, NO SIM) ==================== */
+
+const VC_STATE = {
+  pc: null,
+  localStream: null,
+  activeCallId: "",
+  role: "",
+  peerName: "",
+  peerRole: "",
+  pendingOffer: null,
+  addedIceSet: new Set(),
+  muted: false,
+  timerInt: null,
+  seconds: 0
+};
+
+function getWebRtcConfig() {
+  const iceServers = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" }
+  ];
+  const cp = STATE.dashData?.commPermissions || {};
+  if (cp.turnUrl) {
+    const turnObj = { urls: cp.turnUrl };
+    if (cp.turnUsername) turnObj.username = cp.turnUsername;
+    if (cp.turnCredential) turnObj.credential = cp.turnCredential;
+    iceServers.push(turnObj);
+  }
+  return { iceServers };
+}
+
+function showVoiceCallModal({ peerName, peerRole, statusText, isIncoming }) {
+  $("vcPeerName").textContent = peerName || "Portal User";
+  $("vcPeerRole").textContent = peerRole || "Society Member";
+  $("vcStatusText").textContent = statusText || "Connecting...";
+  $("vcTimer")?.classList.add("hidden");
+  $("vcIncomingBtns")?.classList.toggle("hidden", !isIncoming);
+  $("vcActiveBtns")?.classList.toggle("hidden", isIncoming);
+  if ($("vcMuteBtn")) $("vcMuteBtn").textContent = "🎤 Mute Mic";
+  $("voiceCallModal")?.classList.remove("hidden");
+}
+
+function startVoiceCallTimer() {
+  if (VC_STATE.timerInt) return;
+  VC_STATE.seconds = 0;
+  $("vcTimer")?.classList.remove("hidden");
+  VC_STATE.timerInt = setInterval(() => {
+    VC_STATE.seconds++;
+    const mm = String(Math.floor(VC_STATE.seconds / 60)).padStart(2, "0");
+    const ss = String(VC_STATE.seconds % 60).padStart(2, "0");
+    if ($("vcTimer")) $("vcTimer").textContent = `${mm}:${ss}`;
+  }, 1000);
+}
+
+function cleanupVoiceCallResources() {
+  stopVisitorRingtone();
+  if (COMM_STATE.callPollTimer) { clearInterval(COMM_STATE.callPollTimer); COMM_STATE.callPollTimer = null; }
+  if (VC_STATE.timerInt) { clearInterval(VC_STATE.timerInt); VC_STATE.timerInt = null; }
+  try { if (VC_STATE.pc) { VC_STATE.pc.ontrack = null; VC_STATE.pc.onicecandidate = null; VC_STATE.pc.close(); } } catch (e) {}
+  try { if (VC_STATE.localStream) VC_STATE.localStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  const audioEl = $("remoteVoiceAudio");
+  if (audioEl) audioEl.srcObject = null;
+  VC_STATE.pc = null;
+  VC_STATE.localStream = null;
+  VC_STATE.activeCallId = "";
+  VC_STATE.role = "";
+  VC_STATE.pendingOffer = null;
+  VC_STATE.addedIceSet = new Set();
+  VC_STATE.muted = false;
+  $("voiceCallModal")?.classList.add("hidden");
+}
+
+function createVoicePeerConnection(callIdGetter) {
+  const pc = new RTCPeerConnection(getWebRtcConfig());
+  const gatheredIce = [];
+
+  pc.ontrack = ev => {
+    const audioEl = $("remoteVoiceAudio");
+    if (audioEl && ev.streams && ev.streams[0]) {
+      audioEl.srcObject = ev.streams[0];
+      audioEl.play().catch(() => {});
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    const st = pc.connectionState;
+    if (st === "connected") {
+      stopVisitorRingtone();
+      if ($("vcStatusText")) $("vcStatusText").textContent = "🔒 Connected (Encrypted Audio)";
+      startVoiceCallTimer();
+    } else if (st === "disconnected" || st === "failed" || st === "closed") {
+      if (VC_STATE.activeCallId) {
+        if ($("vcStatusText")) $("vcStatusText").textContent = "Call Ended";
+        setTimeout(cleanupVoiceCallResources, 900);
+      }
+    }
+  };
+
+  let trickleTimer = null;
+  const trickleBatch = [];
+  pc.onicecandidate = ev => {
+    if (!ev.candidate) return;
+    const cObj = ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate;
+    gatheredIce.push(cObj);
+    const cid = callIdGetter();
+    if (cid) {
+      trickleBatch.push(cObj);
+      clearTimeout(trickleTimer);
+      trickleTimer = setTimeout(() => {
+        const toSend = trickleBatch.splice(0, trickleBatch.length);
+        if (toSend.length && VC_STATE.activeCallId === cid) {
+          apiCall({ action: "pushVoiceCallIce", callId: cid, candidates: toSend }).catch(() => {});
+        }
+      }, 450);
+    }
+  };
+
+  return { pc, gatheredIce };
+}
+
+async function applyRemoteIceList(pc, iceList) {
+  if (!pc || !Array.isArray(iceList)) return;
+  for (const cand of iceList) {
+    const sig = JSON.stringify(cand);
+    if (VC_STATE.addedIceSet.has(sig)) continue;
+    VC_STATE.addedIceSet.add(sig);
+    try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (e) {}
+  }
+}
+
+async function startOutgoingVoiceCall(peerUserKey) {
+  const myAcc = STATE.dashData?.myCommAccess || { canCall: false };
+  if (!myAcc.canCall) return alert("Voice Call is disabled for your portal by Admin.");
+  if (VC_STATE.activeCallId) return alert("Another call is already active.");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert("Microphone / WebRTC calling requires HTTPS or the Dixit Society Android App (v1.4.0).");
+  }
+
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === peerUserKey);
+  if (!peer) return alert("User not found in directory.");
+  if (!peer.canCall) return alert("Recipient does not have Voice Call enabled by Admin.");
+
+  showVoiceCallModal({
+    peerName: peer.displayName,
+    peerRole: `${peer.roleLabel}${peer.flatNo ? " • Flat " + peer.flatNo : ""}`,
+    statusText: "Requesting microphone...",
+    isIncoming: false
+  });
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    VC_STATE.localStream = stream;
+    VC_STATE.role = "caller";
+    VC_STATE.peerName = peer.displayName;
+    VC_STATE.peerRole = peer.roleLabel;
+
+    let createdCallId = "";
+    const { pc, gatheredIce } = createVoicePeerConnection(() => createdCallId);
+    VC_STATE.pc = pc;
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+    const offer = await pc.createOffer({ offerToReceiveAudio: true });
+    await pc.setLocalDescription(offer);
+
+    if ($("vcStatusText")) $("vcStatusText").textContent = "Establishing encrypted route...";
+    await new Promise(r => setTimeout(r, 1200));
+
+    const res = await apiCall({
+      action: "initiateVoiceCall",
+      calleeKey: peer.userKey,
+      calleeName: peer.displayName,
+      calleeRole: peer.roleLabel,
+      offerSdp: JSON.stringify(pc.localDescription),
+      callerIce: gatheredIce
+    });
+
+    if (!res.ok) {
+      cleanupVoiceCallResources();
+      return alert(res.error || "Unable to place call.");
+    }
+
+    createdCallId = res.callId;
+    VC_STATE.activeCallId = res.callId;
+    if ($("vcStatusText")) $("vcStatusText").textContent = "📞 Ringing recipient...";
+
+    let remoteSet = false;
+    COMM_STATE.callPollTimer = setInterval(async () => {
+      if (!VC_STATE.activeCallId) return;
+      const pr = await apiCall({ action: "pollVoiceCallSignal", callId: VC_STATE.activeCallId });
+      if (!pr || !pr.ok || !pr.call) return;
+      const c = pr.call;
+      if (c.status === "Rejected" || c.status === "Ended" || c.status === "Missed") {
+        if ($("vcStatusText")) $("vcStatusText").textContent = c.status === "Rejected" ? "Call Declined" : "Call Ended";
+        setTimeout(cleanupVoiceCallResources, 900);
+        return;
+      }
+      if (c.status === "Answered" && c.answerSdp && !remoteSet) {
+        remoteSet = true;
+        if ($("vcStatusText")) $("vcStatusText").textContent = "Connecting encrypted audio...";
+        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(c.answerSdp)));
+      }
+      if (remoteSet && c.calleeIce && c.calleeIce.length) {
+        await applyRemoteIceList(pc, c.calleeIce);
+      }
+    }, 1300);
+  } catch (err) {
+    cleanupVoiceCallResources();
+    alert("Could not start voice call: " + (err.message || "Microphone permission denied."));
+  }
+}
+
+async function pollIncomingVoiceCallNow() {
+  if (!STATE.token || !STATE.user || VC_STATE.activeCallId) return;
+  const myAcc = STATE.dashData?.myCommAccess || { canCall: false, canChat: false };
+  if (!myAcc.canCall && !myAcc.canChat) return;
+  try {
+    const res = await apiCall({ action: "pollVoiceCallSignal" });
+    if (res && res.ok && res.incomingCall && res.incomingCall.callId) {
+      handleIncomingVoiceCallOffer(res.incomingCall);
+    }
+  } catch (e) {}
+}
+
+function handleIncomingVoiceCallOffer(callObj) {
+  if (!callObj || !callObj.callId) return;
+  if (VC_STATE.activeCallId === callObj.callId) return;
+  if (VC_STATE.activeCallId) return;
+
+  VC_STATE.activeCallId = callObj.callId;
+  VC_STATE.role = "callee";
+  VC_STATE.pendingOffer = callObj;
+  VC_STATE.peerName = callObj.callerName || "Society Caller";
+  VC_STATE.peerRole = `${callObj.callerRole || "Resident"}${callObj.callerFlat ? " • Flat " + callObj.callerFlat : ""}`;
+
+  showVoiceCallModal({
+    peerName: VC_STATE.peerName,
+    peerRole: VC_STATE.peerRole,
+    statusText: "🔔 Incoming Encrypted Call...",
+    isIncoming: true
+  });
+  startVisitorRingtone();
+
+  COMM_STATE.callPollTimer = setInterval(async () => {
+    if (!VC_STATE.activeCallId) return;
+    const pr = await apiCall({ action: "pollVoiceCallSignal", callId: VC_STATE.activeCallId });
+    if (!pr || !pr.ok || !pr.call) return;
+    if (pr.call.status === "Ended" || pr.call.status === "Missed" || pr.call.status === "Rejected") {
+      cleanupVoiceCallResources();
+      return;
+    }
+    if (VC_STATE.pc && pr.call.callerIce && pr.call.callerIce.length) {
+      await applyRemoteIceList(VC_STATE.pc, pr.call.callerIce);
+    }
+  }, 1500);
+}
+
+async function acceptIncomingVoiceCall() {
+  const offerObj = VC_STATE.pendingOffer;
+  if (!offerObj || !offerObj.callId) return;
+  stopVisitorRingtone();
+  $("vcIncomingBtns")?.classList.add("hidden");
+  $("vcActiveBtns")?.classList.remove("hidden");
+  if ($("vcStatusText")) $("vcStatusText").textContent = "Connecting encrypted audio...";
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    VC_STATE.localStream = stream;
+    const cid = offerObj.callId;
+    const { pc, gatheredIce } = createVoicePeerConnection(() => cid);
+    VC_STATE.pc = pc;
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+    await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(offerObj.offerSdp)));
+    await applyRemoteIceList(pc, offerObj.callerIce || []);
+
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await new Promise(r => setTimeout(r, 1000));
+
+    const res = await apiCall({
+      action: "answerVoiceCall",
+      callId: cid,
+      answerSdp: JSON.stringify(pc.localDescription),
+      calleeIce: gatheredIce
+    });
+
+    if (!res.ok) {
+      cleanupVoiceCallResources();
+      return alert(res.error || "Could not answer call.");
+    }
+    if (res.callerIce && res.callerIce.length) {
+      await applyRemoteIceList(pc, res.callerIce);
+    }
+  } catch (err) {
+    await apiCall({ action: "endVoiceCall", callId: offerObj.callId, status: "Ended" }).catch(() => {});
+    cleanupVoiceCallResources();
+    alert("Could not connect call: " + (err.message || "Microphone permission denied."));
+  }
+}
+
+async function rejectIncomingVoiceCall() {
+  const cid = VC_STATE.activeCallId;
+  cleanupVoiceCallResources();
+  if (cid) {
+    await apiCall({ action: "endVoiceCall", callId: cid, status: "Rejected" }).catch(() => {});
+  }
+}
+
+async function hangupActiveVoiceCall() {
+  const cid = VC_STATE.activeCallId;
+  cleanupVoiceCallResources();
+  if (cid) {
+    await apiCall({ action: "endVoiceCall", callId: cid, status: "Ended" }).catch(() => {});
+  }
+}
+
+function toggleVoiceCallMute() {
+  if (!VC_STATE.localStream) return;
+  VC_STATE.muted = !VC_STATE.muted;
+  VC_STATE.localStream.getAudioTracks().forEach(t => { t.enabled = !VC_STATE.muted; });
+  if ($("vcMuteBtn")) {
+    $("vcMuteBtn").textContent = VC_STATE.muted ? "🔇 Unmute Mic" : "🎤 Mute Mic";
   }
 }
