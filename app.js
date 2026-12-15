@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxr6F_shbVT5f7PEjjptQViVC8FKVsKc8nyS6QvZHlQxW8R-DM4VY84ak0AmGqygJwD/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzjx82LSyWilSqlXMK-q-w4ibsTdPYz2kRN27nxqoV1i81HY5is6FO3RTR8djJNodSy/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -875,7 +875,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v103_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v104_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1038,7 +1038,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v104_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -5923,11 +5923,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v28")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v28", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v29")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v29", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261215v28", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261215v29", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6015,7 +6015,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v28", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v29", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -6153,7 +6153,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v103_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v104_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7655,7 +7655,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v104_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -8092,7 +8092,7 @@ async function refreshVehicleDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.vehicleDirectory = res.vehicleDirectory;
-      const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v104_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "vehicleSearch") {
         updateVehicleCountsUI();
@@ -8290,7 +8290,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v103_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v104_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -9775,16 +9775,55 @@ async function decryptChatPayload(cipherPayload, peerPubJwkStr, threadKey) {
   }
 }
 
+function syncLiveCommAccess(nextAcc) {
+  if (!nextAcc || !STATE.dashData) return false;
+  const prev = STATE.dashData.myCommAccess || { mode: "NONE", canChat: false, canCall: false };
+  const changed = (
+    String(prev.mode || "NONE") !== String(nextAcc.mode || "NONE") ||
+    Boolean(prev.canChat) !== Boolean(nextAcc.canChat) ||
+    Boolean(prev.canCall) !== Boolean(nextAcc.canCall)
+  );
+  if (!changed) return false;
+
+  STATE.dashData.myCommAccess = nextAcc;
+  buildTabs();
+
+  const hasNow = Boolean(nextAcc.canChat || nextAcc.canCall);
+  if (hasNow) {
+    ensureMyE2eeKeyPair().catch(() => {});
+    if (!STATE.dashData.commDirectory || !STATE.dashData.commDirectory.length) {
+      refreshDashboard(false).catch(() => {});
+    }
+  }
+  if (STATE.activeTab === "secureComm") {
+    if (!hasNow) {
+      STATE.activeTab = STATE.user?.role === "Securities" ? "secEntry" : "overview";
+      buildTabs();
+      renderActiveTab();
+    } else {
+      $("portalContent").innerHTML = viewSecureComm();
+      initSecureCommTab();
+    }
+  }
+  return true;
+}
+
 function initE2eeKeyAndCommWatch() {
   const acc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
   if (acc.canChat || acc.canCall) {
     ensureMyE2eeKeyPair().catch(() => {});
   }
-  if ((acc.canCall || acc.canChat) && !COMM_STATE.globalCallWatchTimer) {
+  if (!COMM_STATE.globalCallWatchTimer) {
+    let tickCount = 0;
     COMM_STATE.globalCallWatchTimer = setInterval(() => {
       if (!STATE.token || !STATE.user || document.hidden || VC_STATE.activeCallId) return;
-      if (STATE.user.role === "Admin" || STATE.user.role === "Society") {
+      tickCount++;
+      const curAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
+      if (curAcc.canCall || curAcc.canChat) {
         pollIncomingVoiceCallNow();
+      } else if (tickCount % 3 === 0) {
+        // Lightweight live permission check every ~16.5s so newly granted Call & Chat tabs appear automatically
+        pollIncomingVoiceCallNow(true);
       }
     }, 5500);
   }
@@ -9802,7 +9841,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.3</b> yet.
+        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -10337,6 +10376,10 @@ async function pollSecureChatNow() {
       peerKey: COMM_STATE.selectedPeerKey || ""
     });
     if (!res || !res.ok) return;
+    if (res.myCommAccess && syncLiveCommAccess(res.myCommAccess)) {
+      return;
+    }
+    const activeAcc = STATE.dashData?.myCommAccess || myAcc;
     COMM_STATE.unreadByPeer = res.unreadByPeer || {};
     COMM_STATE.lastMsgByPeer = res.lastMsgByPeer || {};
     COMM_STATE.callHistory = res.callHistory || [];
@@ -10346,7 +10389,7 @@ async function pollSecureChatNow() {
     if (STATE.activeTab === "secureComm") {
       await hydrateLastMessagePreviews();
       renderCommPeerList();
-      if (COMM_STATE.selectedPeerKey && myAcc.canChat) {
+      if (COMM_STATE.selectedPeerKey && activeAcc.canChat) {
         COMM_STATE.messages = res.messages || [];
         await renderDecryptedMessages();
       }
@@ -10666,13 +10709,17 @@ async function startOutgoingVoiceCall(peerUserKey) {
   }
 }
 
-async function pollIncomingVoiceCallNow() {
+async function pollIncomingVoiceCallNow(allowPermSync = false) {
   if (!STATE.token || !STATE.user || VC_STATE.activeCallId) return;
   const myAcc = STATE.dashData?.myCommAccess || { canCall: false, canChat: false };
-  if (!myAcc.canCall && !myAcc.canChat) return;
+  if (!allowPermSync && !myAcc.canCall && !myAcc.canChat) return;
   try {
     const res = await apiCall({ action: "pollVoiceCallSignal" });
-    if (res && res.ok && res.incomingCall && res.incomingCall.callId) {
+    if (!res || !res.ok) return;
+    if (res.myCommAccess) {
+      syncLiveCommAccess(res.myCommAccess);
+    }
+    if (res.incomingCall && res.incomingCall.callId) {
       handleIncomingVoiceCallOffer(res.incomingCall);
     }
   } catch (e) {}
