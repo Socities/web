@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzVvrfidPOLE0r6BoQS0ciyOVqGZOA5e1K5z9T4KiBr2Z0eEK4l2VE_UHEG2ujS6115/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
+const FIREBASE_VAPID_KEY = "";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
@@ -6650,11 +6650,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v42")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v42", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v43")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v43", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261216v42", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261216v43", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6742,7 +6742,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261216v42", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261216v43", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -12765,12 +12765,12 @@ function getWebRtcConfig() {
 
 function getSmoothVideoConstraints(facingMode = "user", qualityMode = "auto") {
   if (qualityMode === "hd") {
-    return { facingMode, width: { ideal: 960, max: 1280 }, height: { ideal: 540, max: 720 }, frameRate: { ideal: 30, min: 24, max: 30 } };
+    return { facingMode: { ideal: facingMode }, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } };
   }
   if (qualityMode === "lite") {
-    return { facingMode, width: { ideal: 480, max: 640 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 24, min: 18, max: 24 } };
+    return { facingMode: { ideal: facingMode }, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24 } };
   }
-  return { facingMode, width: { ideal: 640, max: 960 }, height: { ideal: 480, max: 540 }, frameRate: { ideal: 30, min: 22, max: 30 } };
+  return { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
 }
 
 async function acquireSmoothCallMedia(isVideo, facingMode = "user", qualityMode = "auto") {
@@ -13781,30 +13781,120 @@ function toggleVideoCallCamera() {
   if (locVid) locVid.style.opacity = VC_STATE.cameraOff ? "0.25" : "1";
 }
 
+async function acquireFlippedCameraTrack(localStream, prevFacing, nextFacing, qualityMode = "auto") {
+  const oldTracks = localStream ? localStream.getVideoTracks() : [];
+  const prevDeviceId = oldTracks[0]?.getSettings?.()?.deviceId || "";
+  const dim = qualityMode === "hd" ? { w: 960, h: 540 } : (qualityMode === "lite" ? { w: 480, h: 360 } : { w: 640, h: 480 });
+
+  // CRITICAL FOR ANDROID / SAMSUNG CAMERA2 HAL:
+  // Stop & release the currently active camera BEFORE opening the opposite camera,
+  // otherwise Android throws "NotReadableError: Could not start video source"!
+  oldTracks.forEach(t => {
+    try { t.stop(); } catch (e) {}
+    try { localStream.removeTrack(t); } catch (e) {}
+  });
+  await new Promise(r => setTimeout(r, 120));
+
+  const tryOpen = async (videoConstraints) => {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+    const tr = s.getVideoTracks()[0];
+    if (!tr) throw new Error("No video track returned");
+    if ("contentHint" in tr) { try { tr.contentHint = "motion"; } catch (e) {} }
+    return tr;
+  };
+
+  let lastErr = null;
+
+  // Tier 1: Soft facingMode constraint
+  try {
+    return await tryOpen({ facingMode: { ideal: nextFacing }, width: { ideal: dim.w }, height: { ideal: dim.h }, frameRate: { ideal: 30 } });
+  } catch (e1) {
+    lastErr = e1;
+  }
+
+  // Tier 2: Enumerate physical cameras & select by label or distinct deviceId
+  try {
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      const cams = devs.filter(d => d.kind === "videoinput");
+      if (cams.length > 0) {
+        const wantBack = nextFacing === "environment";
+        const rx = wantBack ? /back|rear|environment|world|outer/i : /front|user|selfie|inner/i;
+        let target = cams.find(c => rx.test(String(c.label || "")) && (!prevDeviceId || c.deviceId !== prevDeviceId));
+        if (!target && prevDeviceId) {
+          target = cams.find(c => c.deviceId && c.deviceId !== prevDeviceId);
+        }
+        if (!target && cams.length > 1) {
+          target = wantBack ? cams[cams.length - 1] : cams[0];
+        }
+        if (target && target.deviceId) {
+          return await tryOpen({ deviceId: { exact: target.deviceId }, width: { ideal: dim.w }, height: { ideal: dim.h } });
+        }
+      }
+    }
+  } catch (e2) {
+    lastErr = e2;
+  }
+
+  // Tier 3: Minimal facingMode constraint
+  try {
+    return await tryOpen({ facingMode: nextFacing });
+  } catch (e3) {
+    lastErr = e3;
+  }
+
+  // Rollback: Re-open previous camera so the active video call never goes black!
+  try {
+    const restoreTrack = prevDeviceId
+      ? await tryOpen({ deviceId: { exact: prevDeviceId } })
+      : await tryOpen({ facingMode: prevFacing });
+    return { restoredTrack: restoreTrack, error: lastErr };
+  } catch (e4) {
+    try {
+      const anyTrack = await tryOpen(true);
+      return { restoredTrack: anyTrack, error: lastErr };
+    } catch (e5) {
+      throw lastErr || e5;
+    }
+  }
+}
+
 async function flipVideoCallCamera() {
   if (!VC_STATE.pc || !VC_STATE.localStream || VC_STATE.callType !== "video") return;
-  const nextFacing = VC_STATE.facingMode === "user" ? "environment" : "user";
+  if (VC_STATE.flipInFlight) return;
+  VC_STATE.flipInFlight = true;
+  const prevFacing = VC_STATE.facingMode || "user";
+  const nextFacing = prevFacing === "user" ? "environment" : "user";
   try {
-    const newVidStream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: getSmoothVideoConstraints(nextFacing, VC_STATE.qualityMode)
-    });
-    const newTrack = newVidStream.getVideoTracks()[0];
-    if (!newTrack) return;
-    if ("contentHint" in newTrack) { try { newTrack.contentHint = "motion"; } catch (e) {} }
+    const result = await acquireFlippedCameraTrack(VC_STATE.localStream, prevFacing, nextFacing, VC_STATE.qualityMode);
+    const isRollback = Boolean(result && result.restoredTrack);
+    const trackToUse = isRollback ? result.restoredTrack : result;
+    if (!trackToUse) return;
 
-    const sender = VC_STATE.pc.getSenders().find(s => s.track && s.track.kind === "video");
-    if (sender) await sender.replaceTrack(newTrack);
+    const sender = VC_STATE.pc.getSenders().find(s => (s.track && s.track.kind === "video") || (!s.track && s.dtmf === null));
+    if (sender) await sender.replaceTrack(trackToUse);
 
-    VC_STATE.localStream.getVideoTracks().forEach(oldT => { oldT.stop(); VC_STATE.localStream.removeTrack(oldT); });
-    VC_STATE.localStream.addTrack(newTrack);
-    VC_STATE.facingMode = nextFacing;
+    VC_STATE.localStream.addTrack(trackToUse);
+    if (!isRollback) {
+      VC_STATE.facingMode = nextFacing;
+    }
     VC_STATE.cameraOff = false;
     if ($("vcCamBtn")) { $("vcCamBtn").classList.remove("active"); $("vcCamBtn").innerHTML = `📷<span>Cam On</span>`; }
     attachLocalVideoPreview(VC_STATE.localStream);
     await applySmoothVideoSenderParams(VC_STATE.pc, VC_STATE.qualityMode, VC_STATE.adaptiveLevel, 2);
+
+    if (isRollback) {
+      alert("Only one usable camera was detected on this device.");
+    } else {
+      showLiveFlashToast(
+        nextFacing === "environment" ? "📷 Back Camera Active" : "🤳 Front Camera Active",
+        nextFacing === "environment" ? "Switched to rear camera" : "Switched to front selfie camera"
+      );
+    }
   } catch (err) {
-    alert("Could not switch camera: " + (err.message || "Only one camera available on this device."));
+    alert("Could not switch camera: " + (err.message || "Camera busy or unavailable."));
+  } finally {
+    VC_STATE.flipInFlight = false;
   }
 }
 
@@ -14296,22 +14386,33 @@ function toggleGroupCallCamera() {
 
 async function flipGroupCallCamera() {
   if (!GC_STATE.localStream || GC_STATE.callType !== "video") return;
-  const nextFacing = GC_STATE.facingMode === "user" ? "environment" : "user";
+  if (GC_STATE.flipInFlight) return;
+  GC_STATE.flipInFlight = true;
+  const prevFacing = GC_STATE.facingMode || "user";
+  const nextFacing = prevFacing === "user" ? "environment" : "user";
   try {
-    const ns = await navigator.mediaDevices.getUserMedia({ audio: false, video: getSmoothVideoConstraints(nextFacing, "lite") });
-    const newTrack = ns.getVideoTracks()[0];
-    if (!newTrack) return;
+    const result = await acquireFlippedCameraTrack(GC_STATE.localStream, prevFacing, nextFacing, "lite");
+    const isRollback = Boolean(result && result.restoredTrack);
+    const trackToUse = isRollback ? result.restoredTrack : result;
+    if (!trackToUse) return;
+
     Object.values(GC_STATE.peers).forEach(ps => {
-      const sender = ps.pc.getSenders().find(s => s.track && s.track.kind === "video");
-      if (sender) sender.replaceTrack(newTrack).catch(() => {});
+      const sender = ps.pc.getSenders().find(s => (s.track && s.track.kind === "video") || (!s.track && s.dtmf === null));
+      if (sender) sender.replaceTrack(trackToUse).catch(() => {});
     });
-    GC_STATE.localStream.getVideoTracks().forEach(oldT => { oldT.stop(); GC_STATE.localStream.removeTrack(oldT); });
-    GC_STATE.localStream.addTrack(newTrack);
-    GC_STATE.facingMode = nextFacing;
+    GC_STATE.localStream.addTrack(trackToUse);
+    if (!isRollback) {
+      GC_STATE.facingMode = nextFacing;
+    }
     GC_STATE.cameraOff = false;
     renderGroupCallTiles();
+    if (isRollback) {
+      alert("Only one usable camera was detected on this device.");
+    }
   } catch (err) {
-    alert("Could not switch camera: " + (err.message || "Only one camera available."));
+    alert("Could not switch camera: " + (err.message || "Camera busy or unavailable."));
+  } finally {
+    GC_STATE.flipInFlight = false;
   }
 }
 
