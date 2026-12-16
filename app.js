@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxVSDvfsuq6uC3w5VUF7QMqsa1kRbfUqtXWzbcGrXLLZacxf2Xn49Gto3EgxmNjxaDa/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwEUZvbFpt76tOp3qnC5ZGA5r0mCy6kXOP1u9GsKdgunpTv_av_okCZBx9SBqRAOnPy/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -28,7 +28,8 @@ let ACTIVE_DOC_PREVIEW_HTML = "";
 let ACTIVE_DOC_PREVIEW_TITLE = "GVH_Document";
 const TAB_HISTORY = [];
 let PENDING_NATIVE_FCM_TOKEN = "";
-const IOS_APP_DOWNLOAD_URL = ""; // Optional: paste Apple App Store / TestFlight link; leave blank for free iOS Home Screen App guide
+const IOS_PROFILE_DOWNLOAD_URL = "./Dixit-Society-iOS.mobileconfig";
+const IOS_APP_DOWNLOAD_URL = ""; // Optional: paste Apple App Store / TestFlight / signed .ipa OTA link
 
 // Firebase Web App config (Firebase Console -> Project Settings -> Web App)
 const FIREBASE_WEB_CONFIG = {
@@ -344,6 +345,17 @@ async function init() {
     setTimeout(() => alert("Your 90-day login session has expired. Please log in again."), 300);
   }
 
+  try {
+    const bootParams = new URLSearchParams(window.location.search);
+    const scannedQr = String(bootParams.get("vehQr") || "").trim();
+    if (scannedQr) {
+      sessionStorage.setItem("gvh_pending_veh_qr", scannedQr);
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  } catch (e) {}
+
   const isReturningUser = Boolean(STATE.token && STATE.user);
   const pubPromise = apiCall({ action: "getPublicData" }).then(pubRes => {
     if (pubRes && pubRes.ok) {
@@ -364,6 +376,10 @@ async function init() {
     return;
   }
   await pubPromise;
+  const pendingQrOnLanding = sessionStorage.getItem("gvh_pending_veh_qr") || "";
+  if (pendingQrOnLanding) {
+    openAuthModal("login");
+  }
 }
 
 function syncSecuritiesLoginOption() {
@@ -550,8 +566,10 @@ function applySiteSettings(s = {}) {
     im.onerror = next;
     next();
   };
-  loadB("headerBanner", "headerImageMode", "headerTextMode", s.headerImageDataUrl, ["Head.jpg", "Header.jpg", "Photos/Header.jpg", "Header.png"]);
-  loadB("footerBanner", "footerImageMode", "footerTextMode", s.footerImageDataUrl, ["Foot.jpg", "Footer.jpg", "Photos/Footer.jpg", "Footer.png"]);
+  const hDel = String(s.headerImageDeleted || "false") === "true";
+  const fDel = String(s.footerImageDeleted || "false") === "true";
+  loadB("headerBanner", "headerImageMode", "headerTextMode", s.headerImageDataUrl, hDel ? [] : ["Head.jpg", "Header.jpg", "Photos/Header.jpg", "Header.png"]);
+  loadB("footerBanner", "footerImageMode", "footerTextMode", s.footerImageDataUrl, fDel ? [] : ["Foot.jpg", "Footer.jpg", "Photos/Footer.jpg", "Footer.png"]);
 
   const logoEl = $("siteLogo");
   if (s.logoDataUrl) { logoEl.src = s.logoDataUrl; logoEl.classList.remove("hidden"); }
@@ -600,15 +618,19 @@ function renderCommittee(list = [], flatCount = 0) {
   $("committeeGrid").innerHTML = list.map(m => {
     const isH = String(m.service || "").toLowerCase().includes("head") || String(m.position || "").toLowerCase() === "president";
     const safeRawName = String(m.name || "").trim();
+    const pUrl = String(m.photoUrl || "").trim();
+    let imgHtml = "";
+    if (pUrl === "NONE") {
+      imgHtml = `<img src="${buildCommitteeAvatarFallback(safeRawName)}" alt="${esc(safeRawName)}" />`;
+    } else if (pUrl && (pUrl.startsWith("http") || pUrl.startsWith("data:"))) {
+      imgHtml = `<img src="${esc(pUrl)}" data-photo-step="-1" alt="${esc(safeRawName)}" onerror="cycleCommitteePhoto(this, '${esc(safeRawName.replace(/'/g, "\'"))}')" />`;
+    } else {
+      imgHtml = `<img src="./Photos/${encodeURIComponent(safeRawName)}.jpg" data-photo-step="0" alt="${esc(safeRawName)}" onerror="cycleCommitteePhoto(this, '${esc(safeRawName.replace(/'/g, "\'"))}')" />`;
+    }
     return `
       <div class="member-card-modern ${isH ? "is-head" : ""}">
         <div class="member-card-banner"></div>
-        <div class="member-avatar-wrap">
-          <img src="./Photos/${encodeURIComponent(safeRawName)}.jpg"
-               data-photo-step="0"
-               alt="${esc(safeRawName)}"
-               onerror="cycleCommitteePhoto(this, '${esc(safeRawName.replace(/'/g, "\'"))}')" />
-        </div>
+        <div class="member-avatar-wrap">${imgHtml}</div>
         <div class="member-card-body">
           <h3>${esc(safeRawName)}</h3>
           <div><span class="member-role-pill">${isH ? "★ " : ""}${esc(m.position)}</span></div>
@@ -739,6 +761,16 @@ function openAuthModal(tab = "login") {
   onLoginRoleChange();
   populateSignupFlats();
   onSignupRoleChange();
+  const pendingQr = sessionStorage.getItem("gvh_pending_veh_qr") || "";
+  const qrBanner = $("qrLoginBanner");
+  if (qrBanner) {
+    qrBanner.classList.toggle("hidden", !pendingQr);
+    const appLnk = $("qrOpenInAppLink");
+    if (appLnk && pendingQr) {
+      appLnk.href = `dixitsociety://veh?vehQr=${encodeURIComponent(pendingQr)}`;
+      appLnk.classList.toggle("hidden", isInsideNativeMobileApp());
+    }
+  }
   $("authModal").classList.remove("hidden");
   switchAuthTab(tab);
 }
@@ -852,6 +884,10 @@ async function logout(reasonMessage = "") {
   $("kysmModal")?.classList.add("hidden");
   $("visitorCallModal")?.classList.add("hidden");
   $("forcePwChangeModal")?.classList.add("hidden");
+  $("parkingStickerModal")?.classList.add("hidden");
+  $("scannedVehicleModal")?.classList.add("hidden");
+  LAST_VEHICLE_LOOKUP_MATCHES = null;
+  LAST_VEHICLE_LOOKUP_QUERY = "";
   if (reasonMessage) setTimeout(() => alert(reasonMessage), 150);
   resetAuthForms();
   $("portalView").classList.add("hidden");
@@ -876,7 +912,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v109_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v113_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1039,7 +1075,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v109_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v113_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1183,6 +1219,11 @@ function buildTabs() {
     const cLabel = myComm.canVideo ? "📹 Video, Call & Chat" : (myComm.canChat && myComm.canCall ? "💬 Call & Chat" : (myComm.canCall ? "📞 Secure Calls" : "💬 Secure Chat"));
     tabs.push({ id: "secureComm", label: cLabel });
   }
+  const elInfo = STATE.dashData?.election;
+  if (u.role !== "Admin" && elInfo && elInfo.enabled && elInfo.canAccessPage) {
+    const elBadge = elInfo.phase === "LIVE" ? " (LIVE)" : (elInfo.phase === "ENDED" ? " (🏆 Results)" : "");
+    tabs.push({ id: "electionPortal", label: `🗳️ Society Election${elBadge}` });
+  }
 
   if ((u.role === "Member" || u.role === "Tenant") && (STATE.dashData?.securitiesEnabled ?? true)) {
     const pCnt = (STATE.dashData?.myPendingVisitors || []).length;
@@ -1212,12 +1253,14 @@ function buildTabs() {
   }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
-  tabs.push({ id: "vehicleSearch", label: "🚗 Vehicle Search" });
+  tabs.push({ id: "vehicleSearch", label: (u.role === "Member" || u.role === "Tenant") ? "🚗 Vehicle Lookup & QR" : "🚗 Vehicle Search" });
   if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
     const oc = (STATE.dashData?.ownerPendingTenants || []).length;
     tabs.push({ id: "tenants", label: `Tenant & Police Verification${oc ? ` (${oc})` : ""}` });
   }
   if (u.role === "Admin") {
+    tabs.push({ id: "residentManager", label: "👥 Members & Tenants" });
+    tabs.push({ id: "electionPortal", label: "🗳️ Election Control" });
     tabs.push({ id: "commAccessAdmin", label: "🔐 Call & Chat Access" });
     tabs.push({ id: "committeePositions", label: "🏛️ Committee Positions" });
     tabs.push({ id: "adminCms", label: "Admin CMS & Styling" });
@@ -1259,6 +1302,8 @@ function renderActiveTab() {
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
     case "commAccessAdmin": el.innerHTML = viewCommAccessAdmin(); renderCommUserOverridesTable(); break;
+    case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
+    case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
@@ -1675,6 +1720,7 @@ function viewOverview() {
     ${myPendencyFlashBanner}
     ${kysmPromptBanner}
     ${bankFlashBanner}
+    ${buildHomeElectionBannerHtml()}
     ${spotlight}
     ${eventSpotlight}
     <div class="dash-kpi-grid">
@@ -3576,10 +3622,34 @@ function viewAdminCms() {
         <div><label>Header Text</label><input type="color" id="cmsHText" value="${s.headerTextColor || "#000000"}" /></div>
         <div><label>Footer BG</label><input type="color" id="cmsFBg" value="${s.footerBgColor || "#ffffff"}" /></div>
         <div><label>Footer Text</label><input type="color" id="cmsFText" value="${s.footerTextColor || "#111827"}" /></div>
-        <div><label>Logo</label><input type="file" id="cmsLogoFile" accept="image/*" /></div>
-        <div><label>Header Banner</label><input type="file" id="cmsHeadImgFile" accept="image/*" /></div>
-        <div><label>Footer Banner</label><input type="file" id="cmsFootImgFile" accept="image/*" /></div>
-        <div style="align-self:end;"><button class="btn btn-success" type="submit">Save CMS</button></div>
+        <div>
+          <label>🖼️ Society Logo (Upload or Delete)</label>
+          <div class="cms-media-preview-box">
+            ${s.logoDataUrl ? `<img src="${esc(s.logoDataUrl)}" alt="Logo" />` : `<span style="font-size:1.3rem;">🏢</span>`}
+            <div style="flex:1;min-width:0;font-size:0.76rem;">${s.logoDataUrl ? "<b>Custom Logo Active</b>" : "<span class='muted-text'>No Logo Uploaded</span>"}</div>
+            ${s.logoDataUrl ? `<button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.72rem;" onclick="deleteCmsMediaAsset('logo')">🗑️ Delete</button>` : ""}
+          </div>
+          <input type="file" id="cmsLogoFile" accept="image/*" />
+        </div>
+        <div>
+          <label>🖼️ Header Banner (Upload or Delete)</label>
+          <div class="cms-media-preview-box">
+            ${s.headerImageDataUrl ? `<img src="${esc(s.headerImageDataUrl)}" alt="Header" />` : `<span style="font-size:1.3rem;">🖼️</span>`}
+            <div style="flex:1;min-width:0;font-size:0.76rem;">${s.headerImageDataUrl ? "<b>Custom Header Active</b>" : (String(s.headerImageDeleted || "") === "true" ? "<span class='muted-text'>Deleted (Text Mode)</span>" : "<span class='muted-text'>Default Repo Banner</span>")}</div>
+            <button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.72rem;" onclick="deleteCmsMediaAsset('header')">🗑️ Delete</button>
+          </div>
+          <input type="file" id="cmsHeadImgFile" accept="image/*" />
+        </div>
+        <div>
+          <label>🖼️ Footer Banner (Upload or Delete)</label>
+          <div class="cms-media-preview-box">
+            ${s.footerImageDataUrl ? `<img src="${esc(s.footerImageDataUrl)}" alt="Footer" />` : `<span style="font-size:1.3rem;">🖼️</span>`}
+            <div style="flex:1;min-width:0;font-size:0.76rem;">${s.footerImageDataUrl ? "<b>Custom Footer Active</b>" : (String(s.footerImageDeleted || "") === "true" ? "<span class='muted-text'>Deleted (Text Mode)</span>" : "<span class='muted-text'>Default Repo Banner</span>")}</div>
+            <button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.72rem;" onclick="deleteCmsMediaAsset('footer')">🗑️ Delete</button>
+          </div>
+          <input type="file" id="cmsFootImgFile" accept="image/*" />
+        </div>
+        <div style="align-self:end;"><button class="btn btn-success" type="submit">✓ Save CMS &amp; Upload Selected Images</button></div>
       </form>
     </div>`;
 }
@@ -5042,6 +5112,22 @@ async function submitCms(e) {
     Object.assign((STATE.publicData ||= { settings: {} }).settings, settings);
     localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData));
     applySiteSettings(STATE.publicData.settings);
+    if (STATE.activeTab === "adminCms") renderActiveTab();
+  }
+}
+
+async function deleteCmsMediaAsset(kind) {
+  if (!confirm(`Delete the ${kind.toUpperCase()} image from this portal?`)) return;
+  const r = await apiCall({ action: "deleteCmsMedia", kind });
+  alert(r.ok ? r.message : r.error);
+  if (r.ok) {
+    const s = (STATE.publicData ||= { settings: {} }).settings;
+    if (kind === "logo") s.logoDataUrl = "";
+    else if (kind === "header") { s.headerImageDataUrl = ""; s.headerImageDeleted = "true"; }
+    else if (kind === "footer") { s.footerImageDataUrl = ""; s.footerImageDeleted = "true"; }
+    localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData));
+    applySiteSettings(s);
+    if (STATE.activeTab === "adminCms") renderActiveTab();
   }
 }
 
@@ -6263,11 +6349,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v34")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v34", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v38")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v38", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261215v34", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261215v38", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6355,7 +6441,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v34", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261215v38", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -6493,7 +6579,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v109_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v113_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -6553,6 +6639,12 @@ async function handleLaunchPushParams() {
     const quickAction = String(params.get("quickAction") || "").trim();
     if ((params.has("appVer") || params.has("t") || pushType) && window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    const urlVehQr = String(params.get("vehQr") || "").trim();
+    if (urlVehQr) sessionStorage.setItem("gvh_pending_veh_qr", urlVehQr);
+    const pendingVehQr = sessionStorage.getItem("gvh_pending_veh_qr") || "";
+    if (pendingVehQr) {
+      processPendingVehicleQrScan();
     }
     if (!pushType) return;
     if (pushType === "PENDENCY" && (STATE.user?.role === "Member" || STATE.user?.role === "Tenant")) {
@@ -7998,7 +8090,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v109_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v113_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -8153,6 +8245,18 @@ function isInsideNativeAndroidApp() {
   return typeof window.GvhAndroid !== "undefined" && window.GvhAndroid !== null;
 }
 
+function isInsideNativeIosApp() {
+  return typeof window.GvhIos !== "undefined" && window.GvhIos !== null;
+}
+
+function isInsideNativeMobileApp() {
+  return isInsideNativeAndroidApp() || isInsideNativeIosApp();
+}
+
+function getNativeBridge() {
+  return isInsideNativeAndroidApp() ? window.GvhAndroid : (isInsideNativeIosApp() ? window.GvhIos : null);
+}
+
 function isStandalonePwa() {
   return window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator?.standalone === true;
 }
@@ -8226,9 +8330,10 @@ function initMobileAppDownloadPrompt() {
   const installBtn = $("installAppBtn");
   if (!banner) return;
 
-  if (isInsideNativeAndroidApp() || window.Capacitor?.isNativePlatform?.()) {
+  if (isInsideNativeMobileApp() || window.Capacitor?.isNativePlatform?.()) {
     banner.classList.add("hidden");
     if (installBtn) installBtn.classList.add("hidden");
+    if ($("ribbonAppDlBtn")) $("ribbonAppDlBtn").classList.add("hidden");
     return;
   }
 
@@ -8254,17 +8359,10 @@ function initMobileAppDownloadPrompt() {
     btnEl.href = ANDROID_APK_DOWNLOAD_URL;
     banner.classList.remove("hidden");
   } else if (isIos && !isStandalonePwa()) {
-    if (IOS_APP_DOWNLOAD_URL) {
-      titleEl.textContent = "Install GVH Society iPhone App";
-      descEl.textContent = "Get instant Gate Visitor approval alerts and maintenance notifications on iPhone.";
-      btnEl.textContent = "📲 Get iOS App";
-      btnEl.href = IOS_APP_DOWNLOAD_URL;
-    } else {
-      titleEl.textContent = "Install GVH Society on iPhone / iPad";
-      descEl.textContent = "Add to your Home Screen in Safari (2 taps) to enable Gate Visitor & Society mobile notifications.";
-      btnEl.textContent = "📲 How to Install";
-      btnEl.href = "#";
-    }
+    titleEl.textContent = "Download Dixit Society iPhone (iOS) App";
+    descEl.textContent = "Install the full-screen iPhone App directly from this web portal (Camera, Mic, Calls, Video & Alerts).";
+    btnEl.textContent = "🍎 Download iPhone App";
+    btnEl.href = IOS_APP_DOWNLOAD_URL || IOS_PROFILE_DOWNLOAD_URL;
     banner.classList.remove("hidden");
   } else {
     banner.classList.add("hidden");
@@ -8286,6 +8384,15 @@ function dismissMobileAppBanner() {
 }
 
 function openIosInstallModal() {
+  const nativeLnk = $("iosNativeIpaLink");
+  if (nativeLnk) {
+    if (IOS_APP_DOWNLOAD_URL) {
+      nativeLnk.href = IOS_APP_DOWNLOAD_URL;
+      nativeLnk.classList.remove("hidden");
+    } else {
+      nativeLnk.classList.add("hidden");
+    }
+  }
   $("iosInstallModal")?.classList.remove("hidden");
 }
 
@@ -8295,6 +8402,7 @@ function closeIosInstallModal() {
 /* ==================== INSTANT TAB HISTORY & ANDROID HARDWARE BACK HANDLER ==================== */
 
 function switchPortalTab(tabId) {
+  if (tabId !== "electionPortal" && typeof stopElectionTimers === "function") stopElectionTimers();
   if (tabId !== "secureComm") {
     document.body.classList.remove("dc-mobile-lock");
     if (typeof COMM_STATE !== "undefined") COMM_STATE.mobileChatOpen = false;
@@ -8322,6 +8430,8 @@ window.handleGvhBackPress = function() {
     return true;
   }
   const openModals = [
+    ["scannedVehicleModal", closeScannedVehicleModal],
+    ["parkingStickerModal", closeParkingStickerModal],
     ["groupCallPickerModal", closeGroupCallPicker],
     ["recordViewerModal", closeRecordViewer],
     ["settleAdvanceModal", closeSettleAdvanceModal],
@@ -8432,43 +8542,78 @@ function autoRefreshVehiclesIfNeeded() {
 }
 
 async function refreshVehicleDirectory(btnEl = null, silent = false) {
-  const btn = btnEl || $("vsRefreshBtn");
-  const orig = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Loading..."; }
+  if (btnEl?.disabled) return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ Syncing..."; }
   try {
     const res = await apiCall({ action: "getVehicleDirectory" });
-    if (res && res.ok && Array.isArray(res.vehicleDirectory)) {
-      STATE.dashData = STATE.dashData || {};
-      STATE.dashData.vehicleDirectory = res.vehicleDirectory;
-      const k = "gvh_dash_v109_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
-      try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
+    if (res && res.ok) {
+      STATE.dashData.vehicleDirectory = res.vehicleDirectory || [];
+      if (Array.isArray(res.myRegisteredVehicles)) {
+        STATE.dashData.myRegisteredVehicles = res.myRegisteredVehicles;
+      }
+      LAST_VEHICLE_FETCH_TS = Date.now();
       if (STATE.activeTab === "vehicleSearch") {
-        updateVehicleCountsUI();
+        $("portalContent").innerHTML = viewVehicleSearch();
         renderVehicleSearchTable();
       }
-    } else if (!silent && res?.error) {
-      alert(res.error);
+    } else if (!silent) {
+      alert(res?.error || "Could not refresh vehicles.");
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = orig || "🔄 Refresh Vehicles"; }
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 Refresh Vehicles"; }
   }
 }
 
-function updateVehicleCountsUI() {
-  const list = getMergedVehicleDirectory();
-  const residentCnt = list.filter(v => v.source === "KYSM Resident").length;
-  const gateCnt = list.length - residentCnt;
-  if ($("vsResBadge")) $("vsResBadge").textContent = `🏠 Resident Vehicles: ${residentCnt}`;
-  if ($("vsGateBadge")) $("vsGateBadge").textContent = `🚧 Visitor / Guest Vehicles: ${gateCnt}`;
-  const sel = $("vsSourceFilter");
-  if (sel && sel.options.length >= 3) {
-    sel.options[0].textContent = `All Vehicles (${list.length})`;
-    sel.options[1].textContent = `Resident Vehicles — KYSM (${residentCnt})`;
-    sel.options[2].textContent = `Visitor & Guest Vehicles (${gateCnt})`;
-  }
+function getVehicleTypeIcon(vType) {
+  const t = String(vType || "").toLowerCase();
+  if (t.includes("bike") || t.includes("motor")) return "🏍️";
+  if (t.includes("scoot") || t.includes("activa")) return "🛵";
+  return "🚗";
 }
+
+function getVehicleQrScanUrl(qrToken) {
+  const base = window.location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "");
+  const cleanBase = base.startsWith("http") ? base : "https://socities.github.io/web/";
+  return `${cleanBase}?vehQr=${encodeURIComponent(String(qrToken || "").trim())}`;
+}
+
+function generateQrDataUrl(text, cellSize = 6, margin = 3) {
+  try {
+    if (typeof window.qrcode === "function") {
+      const qr = window.qrcode(0, "M");
+      qr.addData(String(text || ""));
+      qr.make();
+      const count = qr.getModuleCount();
+      const size = (count + margin * 2) * cellSize;
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#0f172a";
+      for (let r = 0; r < count; r++) {
+        for (let col = 0; col < count; col++) {
+          if (qr.isDark(r, col)) {
+            ctx.fillRect((col + margin) * cellSize, (r + margin) * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+      return c.toDataURL("image/png");
+    }
+  } catch (e) {}
+  return `https://api.qrserver.com/v1/create-qr-code/?size=260x260&ecc=M&data=${encodeURIComponent(String(text || ""))}`;
+}
+
+let LAST_VEHICLE_LOOKUP_MATCHES = null;
+let LAST_VEHICLE_LOOKUP_QUERY = "";
+let ACTIVE_STICKER_VEHICLE = null;
 
 function viewVehicleSearch() {
+  const isMemberOrTenant = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
+  if (isMemberOrTenant) {
+    return viewResidentPrivateVehicleAndQr();
+  }
+
   const list = getMergedVehicleDirectory();
   const residentCnt = list.filter(v => v.source === "KYSM Resident").length;
   const gateCnt = list.length - residentCnt;
@@ -8477,9 +8622,9 @@ function viewVehicleSearch() {
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
         <div>
-          <h3 style="margin:0;">🚗 Vehicle Owner &amp; Gate Vehicle Directory</h3>
+          <h3 style="margin:0;">🚗 Vehicle Owner &amp; Gate Vehicle Directory (Management View)</h3>
           <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
-            Search resident vehicles (from KYSM forms) and visitor/guest vehicles — tap any owner's contact number to copy &amp; open your mobile dialer immediately.
+            Search resident vehicles (from KYSM forms) and visitor/guest vehicles — tap any owner's contact number to copy &amp; dial, or generate any resident's Parking Sticker QR.
           </p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
@@ -8506,14 +8651,14 @@ function viewVehicleSearch() {
           <label for="vsTypeFilter">Vehicle Type</label>
           <select id="vsTypeFilter" onchange="renderVehicleSearchTable()" style="margin:0;">
             <option value="ALL">All Types</option>
-            <option value="Car">Car</option>
+            <option value="Car">Car (4-Wheeler)</option>
             <option value="Bike">Bike</option>
             <option value="Scooter">Scooter</option>
           </select>
         </div>
       </div>
 
-      <div class="dash-scroll-table" style="max-height:500px;">
+      <div class="dash-scroll-table" style="max-height:520px;">
         <table>
           <thead>
             <tr>
@@ -8522,7 +8667,7 @@ function viewVehicleSearch() {
               <th>Flat No.</th>
               <th>Owner / Visitor Name</th>
               <th>Source &amp; Status</th>
-              <th>Contact Number (Tap to Copy &amp; Call)</th>
+              <th>Contact &amp; Parking QR</th>
             </tr>
           </thead>
           <tbody id="vsTbody"></tbody>
@@ -8531,7 +8676,161 @@ function viewVehicleSearch() {
     </div>`;
 }
 
+function viewResidentPrivateVehicleAndQr() {
+  const isTenant = STATE.user?.role === "Tenant";
+  const myVehicles = STATE.dashData?.myRegisteredVehicles || [];
+
+  const stickerCardsHtml = myVehicles.length ? `
+    <div class="veh-sticker-grid">
+      ${myVehicles.map((v, idx) => {
+        const icon = getVehicleTypeIcon(v.vehicleType);
+        const qrUrl = getVehicleQrScanUrl(v.qrToken);
+        const qrImgSrc = generateQrDataUrl(qrUrl, 5, 3);
+        const themeCls = isTenant ? "theme-tenant" : "theme-member";
+        return `
+          <div class="veh-sticker-card ${themeCls}">
+            <div class="vsc-head">
+              <span class="vsc-role-pill">${isTenant ? "🏠 TENANT PASS" : "🔑 MEMBER / OWNER PASS"}</span>
+              <span class="vsc-type-pill">${icon} ${esc(v.vehicleType || "Vehicle")}</span>
+            </div>
+            <div class="vsc-body">
+              <div class="vsc-reg-plate">${esc(v.regNo)}</div>
+              <div style="font-size:0.84rem;font-weight:800;color:#1e293b;">${esc(v.model)}${v.fuel ? ` • ${esc(v.fuel)}` : ""}</div>
+              <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">Flat ${esc(v.flatNo)} • ${esc(v.ownerName)}</div>
+              <div class="vsc-qr-box">
+                <img src="${esc(qrImgSrc)}" alt="QR for ${esc(v.regNo)}" style="width:152px;height:152px;display:block;" />
+              </div>
+              <div style="font-size:0.68rem;color:#64748b;font-weight:700;">Sticker ID: <code>${esc(v.qrToken)}</code></div>
+              <div class="vsc-actions">
+                <button type="button" class="btn btn-outline" style="padding:0.35rem 0.65rem;font-size:0.76rem;" onclick="openMyParkingStickerModal(${idx})">👁️ Preview Sticker</button>
+                <button type="button" class="btn btn-success" style="padding:0.35rem 0.65rem;font-size:0.76rem;" onclick="downloadMyParkingStickerDirect(${idx})">⬇️ Download PNG</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("")}
+    </div>` : `
+    <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:1rem;text-align:center;">
+      <div style="font-size:1.5rem;margin-bottom:0.35rem;">🚗 🏍️ 🛵</div>
+      <div style="font-weight:800;color:#92400e;">No Registered Vehicles Found in Your KYSM Form</div>
+      <p class="muted-text" style="font-size:0.82rem;margin:0.3rem 0 0.75rem;">
+        Register your Car, Bike, or Scooter inside your <b>KYSM Form</b> to generate individual scannable Vehicle Parking Sticker QR Codes.
+      </p>
+      <button type="button" class="btn btn-success" onclick="openKysmModal()">📋 Open KYSM Form &amp; Register Vehicles</button>
+    </div>`;
+
+  return `
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">🔍 Stuck by a Parked Vehicle? Exact Vehicle Number Lookup</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
+            🔒 To protect resident privacy, the society's full vehicle directory is hidden. Enter the <b>exact Vehicle Registration Number</b> blocking you to find that individual vehicle owner's contact details.
+          </p>
+        </div>
+      </div>
+
+      <div class="veh-privacy-search-box">
+        <form onsubmit="submitPrivateVehicleLookup(event)" style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:flex-end;">
+          <div style="flex:1;min-width:220px;">
+            <label for="vsPrivateRegInput" style="font-weight:800;color:#1e1b4b;">Enter Exact Vehicle Registration Number</label>
+            <input id="vsPrivateRegInput" value="${esc(LAST_VEHICLE_LOOKUP_QUERY)}" placeholder="e.g., RJ14 XC 0377 (spaces optional)" required autocomplete="off" style="margin:0;text-transform:uppercase;font-weight:800;letter-spacing:0.05em;" />
+          </div>
+          <button id="vsPrivateLookupBtn" type="submit" class="btn" style="background:#312e81;color:#fff;padding:0.6rem 1.2rem;">🔍 Find Vehicle Owner</button>
+        </form>
+        <div id="vsPrivateResultSlot">${renderPrivateLookupResultHtml()}</div>
+      </div>
+    </div>
+
+    <div class="card" style="border-top:4px solid ${isTenant ? "#0f766e" : "#312e81"};">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.65rem;">
+        <div>
+          <h3 style="margin:0;color:${isTenant ? "#0f766e" : "#1e1b4b"};">🏷️ My Vehicle Parking Sticker QR Codes (${myVehicles.length})</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+            Each vehicle registered in your KYSM gets its own unique QR pass (${isTenant ? "<b>Emerald Teal — Tenant Format</b>" : "<b>Royal Indigo & Gold — Member/Owner Format</b>"}). Scanning with any Android or iPhone camera shows your vehicle card only to logged-in society users.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="openKysmModal()">✏️ Update KYSM Vehicles</button>
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Sync My Vehicles</button>
+        </div>
+      </div>
+      ${stickerCardsHtml}
+    </div>`;
+}
+
+function renderPrivateLookupResultHtml() {
+  if (LAST_VEHICLE_LOOKUP_MATCHES === null) return "";
+  if (!LAST_VEHICLE_LOOKUP_MATCHES.length) {
+    return `<div style="margin-top:0.85rem;padding:0.75rem 0.9rem;background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;color:#991b1b;font-size:0.85rem;font-weight:700;">
+      ❌ No vehicle found matching registration number <b>${esc(LAST_VEHICLE_LOOKUP_QUERY)}</b>. Double-check the full registration number (e.g., RJ14XC0377) or contact Security Desk.
+    </div>`;
+  }
+  return LAST_VEHICLE_LOOKUP_MATCHES.map(v => renderVehicleOwnerActionCardHtml(v)).join("");
+}
+
+function renderVehicleOwnerActionCardHtml(v) {
+  const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
+  const icon = getVehicleTypeIcon(v.vehicleType);
+  const digits = String(v.contactNo || "").replace(/\D/g, "");
+  return `
+    <div class="veh-lookup-result-card ${isTenant ? "is-tenant" : ""}">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <div>
+          <span class="badge" style="background:${isTenant ? "#ccfbf1;color:#0f766e" : "#e0e7ff;color:#312e81"};font-weight:800;">
+            ${icon} ${esc(v.vehicleType || "Vehicle")} • ${esc(v.roleLabel || v.source)}
+          </span>
+          <h4 style="margin:0.35rem 0 0;font-size:1.12rem;color:#0f172a;letter-spacing:0.04em;">${esc(v.regNo)} — ${esc(v.model)}</h4>
+        </div>
+        <span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.82rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>
+      </div>
+
+      <div class="sv-detail-grid" style="margin:0.5rem 0 0.85rem;">
+        <div class="sv-detail-tile">
+          <div class="sv-detail-lbl">Registered Owner / Resident</div>
+          <div class="sv-detail-val">${esc(v.ownerName)}</div>
+        </div>
+        <div class="sv-detail-tile">
+          <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
+          <div class="sv-detail-val">${icon} ${esc(v.vehicleType || "Vehicle")}${v.fuel ? ` • ${esc(v.fuel)}` : ""}</div>
+        </div>
+      </div>
+
+      <div class="sv-action-stack">
+        ${(v.canChatWithOwner || v.canCallWithOwner) ? `
+          <div class="sv-comm-row">
+            ${v.canChatWithOwner ? `<button type="button" class="btn" style="background:#312e81;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')">💬 Chat in App</button>` : ""}
+            ${v.canCallWithOwner ? `<button type="button" class="btn" style="background:#d97706;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')">📞 Call in App</button>` : ""}
+          </div>` : ""}
+        ${digits
+          ? `<button type="button" class="dial-copy-btn" style="width:100%;justify-content:center;padding:0.65rem 1rem;font-size:0.95rem;" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">📞 ${esc(digits)} — Tap to Copy &amp; Open Mobile Dialer</button>`
+          : `<div class="muted-text" style="font-size:0.8rem;text-align:center;">Mobile number not provided (${esc(v.source)}).</div>`}
+      </div>
+    </div>`;
+}
+
+async function submitPrivateVehicleLookup(e) {
+  e.preventDefault();
+  const regNo = ($("vsPrivateRegInput")?.value || "").trim().toUpperCase();
+  if (!regNo) return;
+  const btn = $("vsPrivateLookupBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Searching..."; }
+  try {
+    const res = await apiCall({ action: "lookupVehicleByRegNo", regNo });
+    if (!res.ok) {
+      alert(res.error || "Lookup failed.");
+      return;
+    }
+    LAST_VEHICLE_LOOKUP_QUERY = regNo;
+    LAST_VEHICLE_LOOKUP_MATCHES = res.matches || [];
+    const slot = $("vsPrivateResultSlot");
+    if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔍 Find Vehicle Owner"; }
+  }
+}
+
 function renderVehicleSearchTable() {
+  if (STATE.user?.role === "Member" || STATE.user?.role === "Tenant") return;
   const list = getMergedVehicleDirectory();
   const qRaw = ($("vsSearchInput")?.value || "").trim().toLowerCase();
   const qCompact = qRaw.replace(/[^a-z0-9]/g, "");
@@ -8552,19 +8851,23 @@ function renderVehicleSearchTable() {
 
   const tbody = $("vsTbody");
   if (!tbody) return;
-  tbody.innerHTML = filtered.length ? filtered.map(v => {
+  window._ADMIN_FILTERED_VEHICLES = filtered;
+  tbody.innerHTML = filtered.length ? filtered.map((v, idx) => {
     const isKysm = v.source === "KYSM Resident";
     const srcStyle = isKysm ? "background:#dcfce7;color:#166534;" : "background:#ffedd5;color:#9a3412;";
     const digits = String(v.contactNo || "").replace(/\D/g, "");
     const phoneBtn = digits
       ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">📞 ${esc(digits)}</button>`
       : `<small class="muted-text">${isKysm ? "Not provided" : "Gate Visitor"}</small>`;
+    const qrBtn = (isKysm && v.qrToken)
+      ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;margin-top:4px;" onclick="openAdminVehicleStickerModal(${idx})">🏷️ QR Sticker</button>`
+      : "";
     return `
       <tr>
         <td><strong style="font-size:0.95rem;color:#0f172a;letter-spacing:0.03em;">${esc(v.regNo)}</strong></td>
         <td>
           <b>${esc(v.model)}</b><br>
-          <small class="muted-text">${esc(v.vehicleType)}${v.fuel ? " • " + esc(v.fuel) : ""}${v.rtoType ? " • " + esc(v.rtoType) : ""}</small>
+          <small class="muted-text">${getVehicleTypeIcon(v.vehicleType)} ${esc(v.vehicleType)}${v.fuel ? " • " + esc(v.fuel) : ""}${v.rtoType ? " • " + esc(v.rtoType) : ""}</small>
         </td>
         <td><b>Flat ${esc(v.flatNo || "—")}</b></td>
         <td>
@@ -8575,9 +8878,330 @@ function renderVehicleSearchTable() {
           <span class="badge" style="${srcStyle}">${esc(v.source)}</span><br>
           <small class="muted-text">${esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
         </td>
-        <td>${phoneBtn}</td>
+        <td>${phoneBtn}${qrBtn ? `<br>${qrBtn}` : ""}</td>
       </tr>`;
-  }).join("") : `<tr><td colspan="6" style="text-align:center;padding:1.4rem;">No vehicles match your search.</td></tr>`;
+  }).join("") : `<tr><td colspan="6" style="text-align:center;padding:1.5rem;">No vehicles match your search.</td></tr>`;
+}
+
+/* ==================== PARKING STICKER HIGH-RES CANVAS & PRINT ENGINE ==================== */
+
+function drawParkingStickerOnCanvas(canvas, vehicle) {
+  if (!canvas || !vehicle) return;
+  const brand = getSocietyBrand();
+  const isTenant = String(vehicle.roleLabel || "").toLowerCase() === "tenant";
+  const vType = String(vehicle.vehicleType || "Car");
+  const isCar = vType.toLowerCase().includes("car");
+  const icon = getVehicleTypeIcon(vType);
+
+  const W = isCar ? 1040 : 760;
+  const H = isCar ? 640 : 1020;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  const cDark = isTenant ? "#064e3b" : "#1e1b4b";
+  const cMid = isTenant ? "#0f766e" : "#312e81";
+  const cAccent = isTenant ? "#f97316" : "#f59e0b";
+  const cLightBg = isTenant ? "#f0fdfa" : "#eef2ff";
+  const roleBannerText = isTenant ? "TENANT PARKING PASS" : "OWNER / MEMBER PARKING PASS";
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = cDark;
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+
+  const headH = isCar ? 142 : 168;
+  const grad = ctx.createLinearGradient(0, 0, W, headH);
+  grad.addColorStop(0, cDark);
+  grad.addColorStop(1, cMid);
+  ctx.fillStyle = grad;
+  ctx.fillRect(14, 14, W - 28, headH);
+
+  ctx.fillStyle = cAccent;
+  ctx.fillRect(14, 14 + headH, W - 28, 12);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.font = `900 ${isCar ? 34 : 30}px 'Segoe UI', Arial, sans-serif`;
+  ctx.fillText(brand.siteTitle.toUpperCase().slice(0, 34), W / 2, 68);
+
+  ctx.fillStyle = cAccent;
+  const pillW = isCar ? 560 : 520;
+  const pillX = (W - pillW) / 2;
+  const pillY = 90;
+  ctx.fillRect(pillX, pillY, pillW, 44);
+  ctx.fillStyle = isTenant ? "#ffffff" : "#1e1b4b";
+  ctx.font = "900 22px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText(`${roleBannerText}  •  ${vType.toUpperCase()}`, W / 2, pillY + 30);
+
+  const qrUrl = getVehicleQrScanUrl(vehicle.qrToken);
+  const drawQrBox = (qx, qy, qSize) => {
+    ctx.fillStyle = cLightBg;
+    ctx.fillRect(qx - 16, qy - 16, qSize + 32, qSize + 32);
+    ctx.strokeStyle = cMid;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(qx - 16, qy - 16, qSize + 32, qSize + 32);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(qx, qy, qSize, qSize);
+
+    if (typeof window.qrcode === "function") {
+      const qr = window.qrcode(0, "M");
+      qr.addData(qrUrl);
+      qr.make();
+      const count = qr.getModuleCount();
+      const pad = 2;
+      const cell = qSize / (count + pad * 2);
+      ctx.fillStyle = "#0f172a";
+      for (let r = 0; r < count; r++) {
+        for (let col = 0; col < count; col++) {
+          if (qr.isDark(r, col)) {
+            ctx.fillRect(qx + (col + pad) * cell, qy + (r + pad) * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+    }
+  };
+
+  if (isCar) {
+    const qSize = 330;
+    drawQrBox(W - qSize - 66, 206, qSize);
+
+    ctx.textAlign = "left";
+    const lx = 58;
+
+    ctx.fillStyle = cLightBg;
+    ctx.fillRect(lx, 202, 260, 48);
+    ctx.fillStyle = cDark;
+    ctx.font = "900 24px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(`${icon} ${vType.toUpperCase()} PASS`, lx + 18, 235);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(lx, 272, 520, 86);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(lx, 272, 520, 86);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "900 42px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(String(vehicle.regNo || "—"), lx + 22, 330);
+
+    ctx.fillStyle = cDark;
+    ctx.font = "900 32px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(`FLAT NO. ${String(vehicle.flatNo || "—").toUpperCase()}`, lx, 412);
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "700 24px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(`${vehicle.model || ""}${vehicle.fuel ? "  •  " + vehicle.fuel : ""}`, lx, 452);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 20px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText("Scan QR with Phone Camera to Contact Owner", lx, 502);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "600 17px monospace";
+    ctx.fillText(`ID: ${vehicle.qrToken || ""}`, lx, 536);
+  } else {
+    const qSize = 370;
+    drawQrBox((W - qSize) / 2, 226, qSize);
+
+    ctx.textAlign = "center";
+    const plateW = 540;
+    const plateX = (W - plateW) / 2;
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(plateX, 636, plateW, 82);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(plateX, 636, plateW, 82);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "900 40px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(String(vehicle.regNo || "—"), W / 2, 692);
+
+    ctx.fillStyle = cDark;
+    ctx.font = "900 34px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(`${icon} ${vType.toUpperCase()}  •  FLAT ${String(vehicle.flatNo || "—").toUpperCase()}`, W / 2, 772);
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "700 24px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText(`${vehicle.model || ""}${vehicle.fuel ? "  •  " + vehicle.fuel : ""}`, W / 2, 816);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 20px 'Segoe UI', Arial, sans-serif";
+    ctx.fillText("Scan QR with Mobile Camera to Contact Owner", W / 2, 872);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "600 17px monospace";
+    ctx.fillText(`Sticker ID: ${vehicle.qrToken || ""}`, W / 2, 906);
+  }
+
+  ctx.fillStyle = cDark;
+  ctx.fillRect(14, H - 62, W - 28, 48);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "center";
+  ctx.font = "700 17px 'Segoe UI', Arial, sans-serif";
+  ctx.fillText("Dixit Society App • Verified Parking Pass • Privacy Protected (Login Required on Scan)", W / 2, H - 32);
+}
+
+function openParkingStickerModalForVehicle(v) {
+  if (!v || !v.qrToken) return alert("Vehicle QR token missing. Please refresh your vehicles.");
+  ACTIVE_STICKER_VEHICLE = v;
+  const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
+  const banner = $("psModalBanner");
+  if (banner) {
+    banner.style.background = isTenant
+      ? "linear-gradient(135deg,#064e3b 0%,#0f766e 100%)"
+      : "linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)";
+  }
+  if ($("psModalIcon")) $("psModalIcon").textContent = getVehicleTypeIcon(v.vehicleType);
+  if ($("psModalTitle")) $("psModalTitle").textContent = `${v.regNo} — ${v.vehicleType || "Vehicle"} Sticker`;
+  if ($("psModalSub")) $("psModalSub").textContent = `${isTenant ? "Tenant Parking Pass (Emerald Teal)" : "Member/Owner Parking Pass (Royal Indigo & Gold)"} • Flat ${v.flatNo}`;
+
+  $("parkingStickerModal")?.classList.remove("hidden");
+  setTimeout(() => drawParkingStickerOnCanvas($("psStickerCanvas"), v), 30);
+}
+
+function openMyParkingStickerModal(idx) {
+  const v = (STATE.dashData?.myRegisteredVehicles || [])[idx];
+  if (v) openParkingStickerModalForVehicle(v);
+}
+
+function openAdminVehicleStickerModal(idx) {
+  const v = (window._ADMIN_FILTERED_VEHICLES || [])[idx];
+  if (v) openParkingStickerModalForVehicle(v);
+}
+
+function closeParkingStickerModal() {
+  $("parkingStickerModal")?.classList.add("hidden");
+}
+
+function downloadParkingStickerFromCanvas(canvas, vehicle) {
+  if (!canvas || !vehicle) return;
+  const dataUrl = canvas.toDataURL("image/png");
+  const safeReg = String(vehicle.regNo || "Vehicle").replace(/[^A-Za-z0-9_-]+/g, "_");
+  const safeRole = String(vehicle.roleLabel || "Member").replace(/[^A-Za-z0-9]+/g, "");
+  const fileName = `Parking_Sticker_${safeRole}_${vehicle.vehicleType || "Veh"}_${safeReg}.png`;
+  const nb = getNativeBridge();
+  if (nb && typeof nb.saveBase64File === "function") {
+    const cleanB64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+    nb.saveBase64File(fileName, "image/png", cleanB64);
+    showLiveFlashToast("⬇️ Sticker Saved", `${fileName} saved to your device.`);
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function downloadActiveParkingSticker() {
+  downloadParkingStickerFromCanvas($("psStickerCanvas"), ACTIVE_STICKER_VEHICLE);
+}
+
+function downloadMyParkingStickerDirect(idx) {
+  const v = (STATE.dashData?.myRegisteredVehicles || [])[idx];
+  if (!v) return;
+  const tmpCanvas = document.createElement("canvas");
+  drawParkingStickerOnCanvas(tmpCanvas, v);
+  downloadParkingStickerFromCanvas(tmpCanvas, v);
+}
+
+function printActiveParkingSticker() {
+  const canvas = $("psStickerCanvas");
+  const v = ACTIVE_STICKER_VEHICLE;
+  if (!canvas || !v) return;
+  const imgUrl = canvas.toDataURL("image/png");
+  const w = window.open("", "_blank");
+  if (!w) return alert("Popup blocked. Use 'Download Sticker (PNG)' to save and print.");
+  w.document.write(`<!DOCTYPE html><html><head><title>Parking Sticker - ${esc(v.regNo)}</title><style>body{margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f8fafc;}img{max-width:100%;max-height:90vh;border-radius:12px;}@media print{body{background:#fff;padding:0;}}</style></head><body><img src="${imgUrl}" onload="setTimeout(function(){window.print();},200)" /></body></html>`);
+  w.document.close();
+}
+
+/* ==================== QR CODE SCAN HANDLER (ANDROID, IOS & WEB) ==================== */
+
+window.handleScannedVehicleQr = function(qrToken) {
+  const tok = String(qrToken || "").trim();
+  if (!tok) return;
+  sessionStorage.setItem("gvh_pending_veh_qr", tok);
+  if (STATE.token && STATE.user) {
+    processPendingVehicleQrScan();
+  } else {
+    openAuthModal("login");
+  }
+};
+
+async function processPendingVehicleQrScan() {
+  const qrToken = String(sessionStorage.getItem("gvh_pending_veh_qr") || "").trim();
+  if (!qrToken) return;
+  if (!STATE.token || !STATE.user) {
+    openAuthModal("login");
+    return;
+  }
+  sessionStorage.removeItem("gvh_pending_veh_qr");
+
+  const body = $("svModalBody");
+  if (body) body.innerHTML = `<p style="text-align:center;padding:1.5rem;" class="muted-text">🔍 Verifying scanned vehicle QR code...</p>`;
+  $("scannedVehicleModal")?.classList.remove("hidden");
+
+  try {
+    const res = await apiCall({ action: "lookupVehicleByQrToken", vehQr: qrToken });
+    if (!res || !res.ok || !res.vehicle) {
+      if (body) {
+        body.innerHTML = `
+          <div style="text-align:center;padding:1rem;">
+            <div style="font-size:2rem;margin-bottom:0.4rem;">⚠️</div>
+            <h4 style="margin:0;color:#991b1b;">Vehicle Not Found</h4>
+            <p class="muted-text" style="font-size:0.84rem;margin:0.4rem 0 0.9rem;">${esc(res?.error || "This parking sticker QR code is no longer active.")}</p>
+            <button type="button" class="btn btn-outline full-width" onclick="closeScannedVehicleModal()">Close</button>
+          </div>`;
+      }
+      return;
+    }
+
+    const v = res.vehicle;
+    const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
+    const icon = getVehicleTypeIcon(v.vehicleType);
+    const banner = $("svModalBanner");
+    if (banner) {
+      banner.style.background = isTenant
+        ? "linear-gradient(135deg,#064e3b 0%,#0f766e 100%)"
+        : "linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)";
+    }
+    if ($("svModalIcon")) $("svModalIcon").textContent = icon;
+    if ($("svModalTitle")) $("svModalTitle").textContent = `${v.regNo} (${v.vehicleType || "Vehicle"})`;
+    if ($("svModalSub")) $("svModalSub").textContent = `${isTenant ? "Tenant Registered Vehicle" : "Member / Owner Registered Vehicle"} • Flat ${v.flatNo}`;
+
+    if (body) {
+      body.innerHTML = `
+        ${renderVehicleOwnerActionCardHtml(v)}
+        <button type="button" class="btn btn-outline full-width" style="margin-top:0.8rem;" onclick="closeScannedVehicleModal()">Close</button>`;
+    }
+  } catch (err) {
+    if (body) body.innerHTML = `<p class="error-text" style="text-align:center;padding:1rem;">Could not load scanned vehicle details.</p>`;
+  }
+}
+
+function closeScannedVehicleModal() {
+  $("scannedVehicleModal")?.classList.add("hidden");
+}
+
+function startCommFromVehicleCard(ownerCommKey, mode) {
+  if (!ownerCommKey) return alert("Owner is not linked to in-app communication.");
+  closeScannedVehicleModal();
+  const myComm = STATE.dashData?.myCommAccess || {};
+  if (mode === "chat" && !myComm.canChat) return alert("In-app Chat is not enabled for your portal by Admin.");
+  if (mode === "call" && !myComm.canCall) return alert("In-app Call is not enabled for your portal by Admin.");
+
+  switchPortalTab("secureComm");
+  setTimeout(() => {
+    const dir = STATE.dashData?.commDirectory || [];
+    const target = dir.find(u => String(u.userKey || "").toLowerCase() === String(ownerCommKey).toLowerCase());
+    const exactKey = target ? target.userKey : ownerCommKey;
+    if (mode === "call") {
+      startOutgoingVoiceCall(exactKey);
+    } else {
+      selectCommPeer(exactKey);
+    }
+  }, 220);
 }
 
 async function copyAndDialPhone(phoneRaw, ownerName = "") {
@@ -8610,9 +9234,13 @@ async function copyAndDialPhone(phoneRaw, ownerName = "") {
     `Opening mobile dialer${ownerName ? " for " + ownerName : ""}...`
   );
 
-  if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.openDialer === "function") {
-    window.GvhAndroid.openDialer(digits);
-    return;
+  const nb = getNativeBridge();
+  if (nb) {
+    try { if (typeof nb.copyText === "function") nb.copyText(digits); } catch (e) {}
+    if (typeof nb.openDialer === "function") {
+      nb.openDialer(digits);
+      return;
+    }
   }
   setTimeout(() => {
     window.location.href = `tel:${digits}`;
@@ -8638,7 +9266,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v109_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v113_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -8779,9 +9407,26 @@ function viewCommitteePositions() {
     "Executive Member", "Maintenance Head", "Security In-Charge"
   ].map(p => `<option value="${esc(p)}"></option>`).join("");
 
-  const rowsHtml = positions.map((p, idx) => `
+  const rowsHtml = positions.map((p, idx) => {
+    const av = getAvatarMeta(p.name || p.position);
+    const hasCustomUrl = p.photoUrl && p.photoUrl !== "NONE" && p.photoUrl.startsWith("http");
+    const thumbHtml = hasCustomUrl
+      ? `<span class="comm-pos-thumb"><img src="${esc(p.photoUrl)}" alt="${esc(p.name)}" onerror="this.parentElement.textContent='${esc(av.initials)}'" /></span>`
+      : `<span class="comm-pos-thumb" style="background:${av.bg};">${esc(av.initials)}</span>`;
+    return `
     <tr>
-      <td><b>${esc(p.position)}</b></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:0.55rem;">
+          ${thumbHtml}
+          <div>
+            <b>${esc(p.position)}</b>
+            <div style="margin-top:3px;display:flex;gap:0.3rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" style="padding:0.16rem 0.48rem;font-size:0.7rem;" onclick="triggerCommitteePhotoUpload(${idx})">📷 ${hasCustomUrl ? "Change" : "Upload"} Photo</button>
+              <button type="button" class="btn btn-danger" style="padding:0.16rem 0.48rem;font-size:0.7rem;" onclick="deleteCommitteeMemberPhotoAction(${idx})">🗑️ Del Photo</button>
+            </div>
+          </div>
+        </div>
+      </td>
       <td><span class="badge" style="background:${/head/i.test(p.service) ? "#fef3c7;color:#92400e" : /account/i.test(p.service) ? "#dcfce7;color:#166534" : "#e0e7ff;color:#3730a3"};">${esc(p.service || "Committee")}</span></td>
       <td><b>${p.flatNo ? "Flat " + esc(p.flatNo) : "—"}</b></td>
       <td><b>${esc(p.name || "—")}</b></td>
@@ -8789,7 +9434,8 @@ function viewCommitteePositions() {
         <button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="editCommitteePosition(${idx})">✏️ Edit / Re-assign</button>
         <button type="button" class="btn btn-danger" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="removeCommitteePosition(${idx})">🗑️ Remove</button>
       </td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
 
   return `
     <div class="acct-form-card">
@@ -8840,6 +9486,7 @@ function viewCommitteePositions() {
       </div>
     </div>
 
+    <input id="cpRowPhotoFile" type="file" accept="image/*" style="display:none;" onchange="handleCommitteeRowPhotoPicked(this)" />
     <div class="card">
       <div class="flex-between" style="margin-bottom:0.65rem;">
         <h3>📋 Current Committee Members (Society Positions Sheet — ${positions.length})</h3>
@@ -8866,6 +9513,58 @@ function cancelEditCommitteePosition() {
   EDITING_COMMITTEE_POS = null;
   renderActiveTab();
 }
+let CP_PHOTO_TARGET_IDX = -1;
+
+function triggerCommitteePhotoUpload(idx) {
+  CP_PHOTO_TARGET_IDX = idx;
+  const inp = $("cpRowPhotoFile");
+  if (inp) { inp.value = ""; inp.click(); }
+}
+
+async function handleCommitteeRowPhotoPicked(inputEl) {
+  const f = inputEl?.files?.[0];
+  if (!f) return;
+  inputEl.value = "";
+  const p = (STATE.dashData?.allPositions || [])[CP_PHOTO_TARGET_IDX];
+  if (!p) return;
+  if (f.size > 5 * 1024 * 1024) return alert("Committee photo must be under 5 MB.");
+  try {
+    const b64 = await fileToBase64(f, 640, 0.85);
+    const res = await apiCall({
+      action: "uploadCommitteeMemberPhoto",
+      rowIndex: p.rowIndex,
+      position: p.position,
+      memberName: p.name,
+      photo: { fileName: f.name, mimeType: "image/jpeg", base64: b64 }
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      localStorage.removeItem("gvh_public_cache");
+      await loadPublicData(true);
+      await refreshDashboard(true);
+    }
+  } catch (err) {
+    alert("Photo upload failed: " + (err.message || err));
+  }
+}
+
+async function deleteCommitteeMemberPhotoAction(idx) {
+  const p = (STATE.dashData?.allPositions || [])[idx];
+  if (!p) return;
+  if (!confirm(`Delete photo of ${p.name} (${p.position})?`)) return;
+  const res = await apiCall({
+    action: "deleteCommitteeMemberPhoto",
+    rowIndex: p.rowIndex,
+    position: p.position
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    localStorage.removeItem("gvh_public_cache");
+    await loadPublicData(true);
+    await refreshDashboard(true);
+  }
+}
+
 
 async function submitCommitteePosition(e) {
   e.preventDefault();
@@ -10319,7 +11018,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v10.9</b> yet.
+        Your web portal is on <b>v1.4.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v11.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -10686,6 +11385,7 @@ function renderSelectedPeerChatPanel() {
       </div>
 
       ${peer.e2eeReady ? `
+        <div id="dcUploadStrip" class="dc-upload-strip hidden">🔒 Encrypting &amp; uploading attachment...</div>
         <div id="dcRecStrip" class="dc-rec-strip hidden">
           <span id="dcRecTimer">🔴 Recording Encrypted Voice Note... 0:00 (Max 10s)</span>
           <div style="display:flex;gap:0.4rem;">
@@ -10713,18 +11413,17 @@ function renderSelectedPeerChatPanel() {
           <div id="dcStickerGrid" class="dc-sticker-grid"></div>
         </div>
 
+        <div id="dcAttachMenu" class="dc-attach-menu ${COMM_STATE.attachMenuOpen ? "" : "hidden"}">
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('document')"><span class="dc-att-ico dc-att-doc">📄</span><span>Document</span></button>
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('media')"><span class="dc-att-ico dc-att-media">🖼️</span><span>Photos &amp; videos</span></button>
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('camera')"><span class="dc-att-ico dc-att-cam">📷</span><span>Camera</span></button>
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('audio')"><span class="dc-att-ico dc-att-audio">🎧</span><span>Audio</span></button>
+          <button type="button" class="dc-attach-item" onclick="openCommStickerDrawer()"><span class="dc-att-ico dc-att-sticker">✨</span><span>New sticker</span></button>
+        </div>
+
         <form class="dc-composer" onsubmit="submitSecureChatMessage(event)">
           <div class="dc-composer-pill">
-            <div class="dc-attach-anchor">
-              <button type="button" class="dc-composer-icon" title="Attach Document, Photos & Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu()">📎</button>
-              <div id="dcAttachMenu" class="dc-attach-menu ${COMM_STATE.attachMenuOpen ? "" : "hidden"}">
-                <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('document')"><span class="dc-att-ico dc-att-doc">📄</span><span>Document</span></button>
-                <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('media')"><span class="dc-att-ico dc-att-media">🖼️</span><span>Photos &amp; videos</span></button>
-                <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('camera')"><span class="dc-att-ico dc-att-cam">📷</span><span>Camera</span></button>
-                <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('audio')"><span class="dc-att-ico dc-att-audio">🎧</span><span>Audio</span></button>
-                <button type="button" class="dc-attach-item" onclick="openCommStickerDrawer()"><span class="dc-att-ico dc-att-sticker">✨</span><span>New sticker</span></button>
-              </div>
-            </div>
+            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos & Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
             <button type="button" class="dc-composer-icon" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">😊</button>
             <input id="commMsgInput" placeholder="Type a secure message..." autocomplete="off" oninput="onCommInputChange()" />
           </div>
@@ -10796,14 +11495,27 @@ const DC_STICKER_PACK = [
   { icon: "✅", label: "Approved", bg: "#dcfce7" }
 ];
 
-function toggleCommAttachMenu() {
+function toggleCommAttachMenu(ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
   COMM_STATE.attachMenuOpen = !COMM_STATE.attachMenuOpen;
   if (COMM_STATE.attachMenuOpen) {
     COMM_STATE.emojiOpen = false;
+    COMM_STATE.stickerDrawerOpen = false;
     $("dcEmojiDrawer")?.classList.add("hidden");
+    $("dcStickerDrawer")?.classList.add("hidden");
   }
   $("dcAttachMenu")?.classList.toggle("hidden", !COMM_STATE.attachMenuOpen);
 }
+
+document.addEventListener("click", ev => {
+  if (!COMM_STATE.attachMenuOpen) return;
+  const menu = $("dcAttachMenu");
+  const btn = $("dcAttachToggleBtn");
+  if (!menu) return;
+  if (menu.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+  COMM_STATE.attachMenuOpen = false;
+  menu.classList.add("hidden");
+});
 
 function openCommStickerDrawer() {
   COMM_STATE.attachMenuOpen = false;
@@ -10930,7 +11642,9 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
   }
 
   const btn = $("commSendBtn");
+  const upStrip = $("dcUploadStrip");
   if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
+  if (upStrip) { upStrip.textContent = `🔒 Encrypting & uploading ${file.name || finalKind}...`; upStrip.classList.remove("hidden"); }
   COMM_STATE.stickerDrawerOpen = false;
   $("dcStickerDrawer")?.classList.add("hidden");
 
@@ -10989,6 +11703,7 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
   } catch (err) {
     alert("Could not send encrypted attachment: " + (err.message || err));
   } finally {
+    if (upStrip) upStrip.classList.add("hidden");
     if (btn) { btn.disabled = false; onCommInputChange(); }
   }
 }
@@ -11802,18 +12517,16 @@ function startAdaptiveVideoWatchdog(pc) {
 
 function setNativeKeepScreenOn(keepOn) {
   try {
-    if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.setKeepScreenOn === "function") {
-      window.GvhAndroid.setKeepScreenOn(Boolean(keepOn));
-    }
+    const nb = getNativeBridge();
+    if (nb && typeof nb.setKeepScreenOn === "function") nb.setKeepScreenOn(Boolean(keepOn));
   } catch (e) {}
 }
 
 function applyAudioSpeakerMode(useLoudSpeaker) {
   VC_STATE.speakerOn = Boolean(useLoudSpeaker);
   try {
-    if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.setAudioSpeakerMode === "function") {
-      window.GvhAndroid.setAudioSpeakerMode(VC_STATE.speakerOn);
-    }
+    const nb = getNativeBridge();
+    if (nb && typeof nb.setAudioSpeakerMode === "function") nb.setAudioSpeakerMode(VC_STATE.speakerOn);
   } catch (e) {}
 
   const audioEls = [$("remoteVoiceAudio"), $("remoteCallVideo"), ...document.querySelectorAll("#groupAudioSink audio, #cgTileGrid video")];
@@ -11854,9 +12567,8 @@ function toggleCallSpeakerMode() {
 
 function resetNativeAudioRoute() {
   try {
-    if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.resetAudioMode === "function") {
-      window.GvhAndroid.resetAudioMode();
-    }
+    const nb = getNativeBridge();
+    if (nb && typeof nb.resetAudioMode === "function") nb.resetAudioMode();
   } catch (e) {}
 }
 
@@ -13009,4 +13721,1620 @@ function cleanupGroupCallResources() {
   GC_STATE.cameraOff = false;
   $("vcBox")?.classList.remove("is-wide-stage");
   $("voiceCallModal")?.classList.add("hidden");
+}
+/* ==================== SOCIETY ELECTION PORTAL UI (ADMIN CONTROL + VOTER BALLOT + WINNERS CELEBRATION) ==================== */
+
+const EL_STATE = {
+  countdownTimer: null,
+  livePollTimer: null,
+  celebratedCycle: "",
+  ghPhotos: [],
+  ghFolderName: "Canditates",
+  ghRepoSlug: "",
+  drivePhotos: [],
+  driveFolderName: "Canditates",
+  selectedChoices: {}
+};
+
+function stopElectionTimers() {
+  if (EL_STATE.countdownTimer) { clearInterval(EL_STATE.countdownTimer); EL_STATE.countdownTimer = null; }
+  if (EL_STATE.livePollTimer) { clearInterval(EL_STATE.livePollTimer); EL_STATE.livePollTimer = null; }
+}
+
+function getCandidatePhotoSrcList(cand) {
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const out = [];
+  const pUrl = String(cand?.photoUrl || "").trim();
+  const pFile = String(cand?.photoFile || "").trim();
+  if (pUrl && (pUrl.startsWith("http") || pUrl.startsWith("data:"))) out.push(pUrl);
+  if (pFile) {
+    if (pFile.startsWith("http") || pFile.startsWith("data:")) {
+      out.push(pFile);
+    } else {
+      const clean = pFile.replace(/^\/+/, "");
+      const encClean = clean.split("/").map(encodeURIComponent).join("/");
+      out.push(`${base}Canditates/${encClean}`);
+      out.push(`${base}Candidates/${encClean}`);
+      out.push(`${base}Photos/${encClean}`);
+      out.push(`${base}${encClean}`);
+    }
+  }
+  return [...new Set(out)];
+}
+
+function renderCandidatePortraitHtml(cand, sizeClass = "el-cand-photo-wrap") {
+  const av = getAvatarMeta(cand?.name || "C");
+  const cands = getCandidatePhotoSrcList(cand);
+  if (!cands.length) {
+    return `<div class="${sizeClass}" style="background:${av.bg};">${esc(av.initials)}</div>`;
+  }
+  const encList = esc(JSON.stringify(cands));
+  return `
+    <div class="${sizeClass}" style="background:${av.bg};">
+      <img src="${esc(cands[0])}" data-fbs="${encList}" data-fb-idx="0" alt="${esc(cand.name)}"
+           onerror="handleCandPhotoFallback(this,'${esc(av.initials)}')" />
+    </div>`;
+}
+
+function handleCandPhotoFallback(imgEl, initials) {
+  try {
+    const list = JSON.parse(imgEl.dataset.fbs || "[]");
+    const nextIdx = Number(imgEl.dataset.fbIdx || 0) + 1;
+    if (nextIdx < list.length) {
+      imgEl.dataset.fbIdx = String(nextIdx);
+      imgEl.src = list[nextIdx];
+      return;
+    }
+  } catch (e) {}
+  const p = imgEl.parentElement;
+  if (p) p.innerHTML = esc(initials || "?");
+}
+
+function buildHomeElectionBannerHtml() {
+  const el = STATE.dashData?.election;
+  if (!el || !el.enabled || !el.canAccessPage) return "";
+  const cfg = el.config || {};
+  const isAdmin = STATE.user?.role === "Admin";
+  if (!isAdmin && !el.isEligibleVoter) return "";
+
+  const isEnded = el.phase === "ENDED";
+  const isSched = el.phase === "SCHEDULED";
+  const pill = isEnded ? "🏆 ELECTION RESULTS DECLARED" : (isSched ? "⏳ UPCOMING SOCIETY ELECTION" : "🗳️ SOCIETY ELECTION LIVE — CAST YOUR VOTE");
+  const sub = isEnded
+    ? "Voting has closed! Tap below to view the official Winners Showcase & final tally."
+    : (isSched
+      ? `Voting opens on ${cfg.startIso ? new Date(cfg.startIso).toLocaleString("en-IN") : "scheduled time"}. Preview candidates now.`
+      : (el.hasVotedOnline
+        ? "✅ Your vote is recorded! Tap to watch live election results & turnout."
+        : (el.isOfflineExcluded
+          ? "📄 Your flat is marked as Voted Offline (Paper Ballot). Tap to view live results."
+          : "Your confidential ballot is waiting! Cast your vote before voting closes.")));
+
+  return `
+    <div class="el-home-banner">
+      <div style="flex:1;min-width:220px;">
+        <span class="el-phase-pill ${isEnded ? "el-phase-ended" : (isSched ? "el-phase-sched" : "el-phase-live")}">${pill}</span>
+        <h3 style="margin:0.45rem 0 0.2rem;color:#ffffff;">${esc(cfg.title || "Society Managing Committee Election")}</h3>
+        <div style="font-size:0.84rem;color:#e0e7ff;">${esc(sub)}</div>
+      </div>
+      <button type="button" class="btn" style="background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%);color:#1e1b4b;font-weight:900;padding:0.65rem 1.2rem;border-radius:12px;" onclick="switchPortalTab('electionPortal')">
+        ${isEnded ? "🏆 View Winners" : (el.hasVotedOnline || isAdmin ? "📊 Open Election" : "🗳️ Cast Vote Now")}
+      </button>
+    </div>`;
+}
+
+function toLocalDatetimeInputVal(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "";
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function viewElectionPortal() {
+  const el = STATE.dashData?.election;
+  const isAdmin = STATE.user?.role === "Admin";
+  if (!el || (!isAdmin && (!el.enabled || !el.canAccessPage))) {
+    return `<div class="card"><h3>🗳️ Society Election</h3><p class="muted-text">No active election is currently enabled for your portal.</p></div>`;
+  }
+
+  const cfg = el.config || {};
+  const phase = el.phase || "DISABLED";
+  const posts = el.posts || [];
+  const t = el.turnout || { totalEligibleVoters: 0, onlineBallots: 0, offlineBallots: 0, totalBallots: 0, turnoutPct: 0 };
+
+  const phaseBadge = phase === "LIVE"
+    ? `<span class="el-phase-pill el-phase-live">● VOTING LIVE</span>`
+    : (phase === "SCHEDULED"
+      ? `<span class="el-phase-pill el-phase-sched">⏳ SCHEDULED</span>`
+      : (phase === "ENDED"
+        ? `<span class="el-phase-pill el-phase-ended">🏆 VOTING CLOSED — RESULTS DECLARED</span>`
+        : `<span class="el-phase-pill el-phase-off">○ ELECTION DISABLED</span>`));
+
+  const heroHtml = `
+    <div class="el-hero-card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.85rem;align-items:center;">
+        <div style="flex:1;min-width:230px;">
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;margin-bottom:0.45rem;">
+            ${phaseBadge}
+            <span class="badge" style="background:rgba(255,255,255,0.16);color:#f8fafc;">${cfg.mode === "ONLINE_OFFLINE" ? "🌐 Online + 📄 Offline Mode" : "🌐 Online Mode"}</span>
+            <span class="badge" style="background:rgba(255,255,255,0.16);color:#fde68a;">${cfg.allowTenantsVote ? "🔑 Members + 🏠 Tenants" : "🔑 Members (Flat Owners) Only"}</span>
+          </div>
+          <h2 style="margin:0;color:#ffffff;font-size:1.45rem;">🗳️ ${esc(cfg.title || "Managing Committee Election")}</h2>
+          ${cfg.description ? `<p style="margin:0.35rem 0 0;font-size:0.86rem;color:#c7d2fe;">${esc(cfg.description)}</p>` : ""}
+          <div style="font-size:0.78rem;color:#cbd5e1;margin-top:0.5rem;">
+            ${cfg.startIso ? `🟢 Start: <b>${esc(new Date(cfg.startIso).toLocaleString("en-IN"))}</b>` : ""}
+            ${cfg.endIso ? ` &nbsp;|&nbsp; 🔴 End: <b>${esc(new Date(cfg.endIso).toLocaleString("en-IN"))}</b>` : ""}
+          </div>
+        </div>
+        <div class="el-countdown-box">
+          <div id="elCountdownLabel" style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#c7d2fe;font-weight:800;">
+            ${phase === "SCHEDULED" ? "Voting Opens In" : (phase === "LIVE" ? "Voting Closes In" : (phase === "ENDED" ? "Election Status" : "Election Disabled"))}
+          </div>
+          <div id="elCountdownVal" class="el-countdown-time">${phase === "ENDED" ? "TIME'S UP!" : (phase === "DISABLED" ? "OFF" : "--:--:--")}</div>
+          <div style="font-size:0.72rem;color:#cbd5e1;margin-top:4px;">Turnout: <b>${t.totalBallots}</b> / ${t.totalEligibleVoters} (${t.turnoutPct}%)</div>
+        </div>
+      </div>
+    </div>`;
+
+  // WINNERS SHOWCASE (Automatically displayed when phase === "ENDED"!)
+  const allWinners = [];
+  posts.forEach(p => {
+    (p.winners || []).forEach(w => allWinners.push({ post: p.post, isTie: p.isTie, margin: p.margin, cand: w }));
+  });
+
+  const winnersShowcaseHtml = (phase === "ENDED" && allWinners.length) ? `
+    <div id="elWinnersStage" class="el-winners-stage">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;">
+        <div>
+          <span class="el-phase-pill el-phase-ended">🏆 OFFICIAL ELECTION WINNERS</span>
+          <h2 style="margin:0.45rem 0 0.15rem;color:#ffffff;">🎉 Congratulations to the Newly Elected Committee!</h2>
+          <div style="font-size:0.84rem;color:#c7d2fe;">${esc(cfg.title)} • Final Tally (${cfg.mode === "ONLINE_OFFLINE" ? "Online + Offline Combined" : "Online Votes"})</div>
+        </div>
+        <button type="button" class="btn" style="background:linear-gradient(135deg,#fbbf24 0%,#f59e0b 100%);color:#1e1b4b;font-weight:900;" onclick="launchElectionConfettiBurst(true)">🎉 Replay Celebration</button>
+      </div>
+
+      <div class="el-winners-grid">
+        ${allWinners.map((w, idx) => `
+          <div class="el-winner-card" style="animation-delay:${idx * 0.12}s;">
+            <span class="badge" style="background:#f59e0b;color:#1e1b4b;font-weight:900;font-size:0.75rem;">${esc(w.post)}${w.isTie ? " (TIE)" : ""}</span>
+            <div class="el-winner-portrait-wrap">
+              <div class="el-winner-crown">👑</div>
+              ${renderCandidatePortraitHtml(w.cand, "el-winner-photo")}
+            </div>
+            <div style="font-size:1.18rem;font-weight:900;color:#ffffff;">${esc(w.cand.name)}</div>
+            ${w.cand.flatNo ? `<div style="font-size:0.8rem;color:#fde68a;font-weight:700;margin-top:2px;">Flat ${esc(w.cand.flatNo)}</div>` : ""}
+            <div style="margin-top:0.65rem;padding:0.4rem 0.65rem;border-radius:10px;background:rgba(15,23,42,0.55);font-size:0.8rem;">
+              <b style="color:#34d399;font-size:1.02rem;">${w.cand.totalVotes} Vote${w.cand.totalVotes === 1 ? "" : "s"}</b>
+              ${cfg.mode === "ONLINE_OFFLINE" ? `<div style="font-size:0.7rem;color:#cbd5e1;">Online: ${w.cand.onlineVotes} + Offline: ${w.cand.offlineVotes}</div>` : ""}
+              ${!w.isTie && w.margin > 0 ? `<div style="font-size:0.7rem;color:#fde68a;margin-top:2px;">Won by +${w.margin} vote${w.margin === 1 ? "" : "s"}</div>` : ""}
+            </div>
+          </div>`).join("")}
+      </div>
+    </div>` : "";
+
+  // VOTER BALLOT SECTION (Shown to eligible Members & Tenants while LIVE!)
+  let voterBallotHtml = "";
+  if (el.isEligibleVoter && phase === "LIVE") {
+    if (el.hasVotedOnline) {
+      voterBallotHtml = `
+        <div class="card" style="border-left:5px solid #16a34a;background:#f0fdf4;">
+          <h3 style="margin:0;color:#166534;">✅ Your Vote Has Been Cast Securely!</h3>
+          <p style="margin:0.35rem 0 0;color:#15803d;font-size:0.88rem;">
+            Thank you for participating in <b>${esc(cfg.title)}</b>. Your ballot is locked and confidential${el.myVoteTime ? ` (Recorded at ${esc(new Date(el.myVoteTime).toLocaleString("en-IN"))})` : ""}. Watch live results below!
+          </p>
+        </div>`;
+    } else if (el.isOfflineExcluded) {
+      voterBallotHtml = `
+        <div class="card" style="border-left:5px solid #d97706;background:#fffbeb;">
+          <h3 style="margin:0;color:#92400e;">📄 Offline Paper Ballot Recorded — Flat ${esc(STATE.user.flatNo)}</h3>
+          <p style="margin:0.35rem 0 0;color:#92400e;font-size:0.88rem;">
+            Your flat has been marked as <b>Voted Offline</b> by the Election Admin, so online voting is disabled to prevent duplicate voting. You can follow the live results below.
+          </p>
+        </div>`;
+    } else if (posts.length) {
+      voterBallotHtml = `
+        <div class="card" style="border:2px solid #4338ca;">
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+            <div>
+              <h3 style="margin:0;color:#1e1b4b;">🗳️ Cast Your Confidential Ballot</h3>
+              <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">Select one candidate for each post below, then click <b>Submit Confidential Vote</b>. Votes cannot be changed once submitted.</p>
+            </div>
+          </div>
+          <form onsubmit="submitElectionBallot(event)">
+            ${posts.map(p => `
+              <div class="el-post-card">
+                <div class="flex-between">
+                  <h4 style="margin:0;color:#312e81;font-size:1.05rem;">🏛️ Post: ${esc(p.post)}</h4>
+                  <span class="badge">${p.candidates.length} Candidate(s)</span>
+                </div>
+                <div class="el-cand-grid">
+                  ${p.candidates.map(c => {
+                    const isSel = EL_STATE.selectedChoices[p.post] === c.candidateId;
+                    return `
+                      <label class="el-cand-card ${isSel ? "selected" : ""}" onclick="selectElectionCandidate('${esc(p.post)}','${esc(c.candidateId)}', this)">
+                        <input type="radio" name="el_post_${esc(p.post)}" value="${esc(c.candidateId)}" ${isSel ? "checked" : ""} style="position:absolute;top:12px;right:12px;width:20px;height:20px;margin:0;" />
+                        ${renderCandidatePortraitHtml(c, "el-cand-photo-wrap")}
+                        <div style="font-weight:800;font-size:0.96rem;color:#0f172a;">${esc(c.name)}</div>
+                        ${c.flatNo ? `<div style="font-size:0.78rem;color:#4338ca;font-weight:700;margin-top:2px;">Flat ${esc(c.flatNo)}</div>` : ""}
+                        ${c.slogan ? `<div style="font-size:0.76rem;color:#64748b;margin-top:4px;font-style:italic;">"${esc(c.slogan)}"</div>` : ""}
+                      </label>`;
+                  }).join("")}
+                </div>
+              </div>`).join("")}
+            <button id="elCastVoteBtn" type="submit" class="btn btn-success" style="width:100%;padding:0.85rem;font-size:1rem;font-weight:800;">✓ Submit Confidential Vote</button>
+          </form>
+        </div>`;
+    }
+  }
+
+  // LIVE / FINAL RESULTS SECTION (Visible to Admin always, and to Voters when showLiveResults or ENDED!)
+  const showResultsBlock = isAdmin || phase === "ENDED" || cfg.showLiveResults;
+  const resultsHtml = showResultsBlock && posts.length ? `
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">📊 ${phase === "ENDED" ? "Final Official Election Results" : "Live Election Results & Tally"}</h3>
+          <small class="muted-text">Auto-updates live • Turnout: <b>${t.onlineBallots} Online</b>${cfg.mode === "ONLINE_OFFLINE" ? ` + <b>${t.offlineBallots} Offline Flats</b>` : ""} (${t.turnoutPct}%)</small>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="refreshElectionStateNow()">🔄 Refresh Tally</button>
+          ${isAdmin ? `<button type="button" class="btn btn-success" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="exportConfidentialElectionExcel()">📥 Export Confidential Excel</button>` : ""}
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        ${posts.map(p => {
+          const sorted = p.candidates.slice().sort((a, b) => b.totalVotes - a.totalVotes);
+          return `
+            <div class="el-post-card" style="margin:0;">
+              <div class="flex-between" style="margin-bottom:0.65rem;">
+                <h4 style="margin:0;color:#312e81;">🏛️ ${esc(p.post)}</h4>
+                <span class="badge">${p.totalVotes} Total Vote(s)</span>
+              </div>
+              ${sorted.map((c, idx) => `
+                <div style="display:flex;align-items:center;gap:0.65rem;margin-bottom:0.75rem;">
+                  ${renderCandidatePortraitHtml(c, "el-cand-photo-wrap")}
+                  <div style="flex:1;min-width:0;">
+                    <div class="flex-between" style="gap:0.4rem;">
+                      <span style="font-weight:800;font-size:0.88rem;color:#0f172a;">${idx === 0 && c.totalVotes > 0 ? "👑 " : ""}${esc(c.name)}${c.flatNo ? ` <small class="muted-text">(Flat ${esc(c.flatNo)})</small>` : ""}</span>
+                      <span style="font-weight:900;color:#3730a3;white-space:nowrap;">${c.totalVotes} (${c.pct}%)</span>
+                    </div>
+                    ${cfg.mode === "ONLINE_OFFLINE" ? `<div style="font-size:0.72rem;color:#64748b;">Online: ${c.onlineVotes} • Offline: ${c.offlineVotes}</div>` : ""}
+                    <div class="el-vote-bar-track"><div class="el-vote-bar-fill" style="width:${c.pct}%;"></div></div>
+                  </div>
+                </div>`).join("")}
+            </div>`;
+        }).join("")}
+      </div>
+    </div>` : "";
+
+  // ADMIN ELECTION CONTROL PANEL (Config, 3-Stage Auto Notifs, Candidate Nominations + Canditates Folder, Online+Offline Reconciliation)
+  const adminPanelHtml = isAdmin ? buildAdminElectionControlHtml(el) : "";
+
+  return `${heroHtml}${winnersShowcaseHtml}${voterBallotHtml}${resultsHtml}${adminPanelHtml}`;
+}
+
+function buildAdminElectionControlHtml(el) {
+  const cfg = el.config || {};
+  const cands = el.candidates || [];
+  const audit = el.voterAudit || [];
+  const isHybrid = cfg.mode === "ONLINE_OFFLINE";
+
+  return `
+    <div class="card" style="border-left:5px solid #4338ca;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">⚙️ Admin Election Control &amp; Auto-Schedule</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+            Enabling Election immediately reveals the <b>Society Election</b> page to eligible voters and schedules the 3 automated notifications (Start, Mid-Time &amp; Final Minutes).
+          </p>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:0.45rem;font-weight:800;font-size:0.86rem;margin:0;cursor:pointer;background:#eef2ff;padding:0.45rem 0.9rem;border-radius:999px;border:1.5px solid #a5b4fc;color:#1e1b4b;">
+          <input id="elEnabledChk" type="checkbox" ${cfg.enabled ? "checked" : ""} style="width:18px;height:18px;margin:0;" />
+          <span>Enable Society Election</span>
+        </label>
+      </div>
+
+      <form onsubmit="submitElectionConfig(event)">
+        <div class="grid grid-3" style="gap:0.75rem;">
+          <div>
+            <label for="elTitleInp">Election Title *</label>
+            <input id="elTitleInp" required value="${esc(cfg.title || "Managing Committee Election")}" />
+          </div>
+          <div>
+            <label for="elModeSel">Election Mode *</label>
+            <select id="elModeSel" onchange="onElectionModeChange()">
+              <option value="ONLINE" ${cfg.mode === "ONLINE" ? "selected" : ""}>🌐 Online Voting Only</option>
+              <option value="ONLINE_OFFLINE" ${cfg.mode === "ONLINE_OFFLINE" ? "selected" : ""}>🌐 Online + 📄 Offline (Hybrid)</option>
+            </select>
+          </div>
+          <div>
+            <label for="elFinalRemMin">3rd Reminder (Minutes Before End)</label>
+            <input id="elFinalRemMin" type="number" min="2" max="180" value="${Number(cfg.finalReminderMinutes || 15)}" />
+          </div>
+          <div>
+            <label for="elStartInp">Auto-Start Date &amp; Time *</label>
+            <input id="elStartInp" type="datetime-local" value="${esc(toLocalDatetimeInputVal(cfg.startIso))}" required />
+          </div>
+          <div>
+            <label for="elEndInp">Auto-End Date &amp; Time *</label>
+            <input id="elEndInp" type="datetime-local" value="${esc(toLocalDatetimeInputVal(cfg.endIso))}" required />
+          </div>
+          <div>
+            <label for="elDescInp">Election Instructions / Note</label>
+            <input id="elDescInp" value="${esc(cfg.description || "")}" placeholder="Short instructions for voters" />
+          </div>
+        </div>
+
+        <div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin:0.85rem 0;">
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;cursor:pointer;font-weight:700;font-size:0.85rem;margin:0;">
+            <input id="elAllowTenantsChk" type="checkbox" ${cfg.allowTenantsVote ? "checked" : ""} style="width:17px;height:17px;margin:0;" />
+            <span>🏠 Allow Active Tenants to Cast Vote (Otherwise Flat Owners / Members Only)</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;cursor:pointer;font-weight:700;font-size:0.85rem;margin:0;">
+            <input id="elShowLiveChk" type="checkbox" ${cfg.showLiveResults ? "checked" : ""} style="width:17px;height:17px;margin:0;" />
+            <span>📊 Show Live Results to Voters During Voting</span>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+          <button id="elSaveCfgBtn" type="submit" class="btn btn-success">✓ Save &amp; Activate Election Schedule</button>
+          <button type="button" class="btn btn-outline" onclick="startFreshElectionCycle()">🔄 Start Fresh Election Cycle (Reset Votes)</button>
+        </div>
+      </form>
+
+      <div class="el-notif-strip">
+        <div class="el-notif-card">
+          <div>
+            <div style="font-weight:800;font-size:0.8rem;">1️⃣ Start Notification</div>
+            <small class="muted-text">${cfg.notifStartSent ? "✅ Sent to eligible voters" : "⏳ Auto-sends at Start Time"}</small>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:0.26rem 0.55rem;font-size:0.72rem;" onclick="triggerManualElectionNotif('START')">Send Now</button>
+        </div>
+        <div class="el-notif-card">
+          <div>
+            <div style="font-weight:800;font-size:0.8rem;">2️⃣ Mid-Time Reminder</div>
+            <small class="muted-text">${cfg.notifMidSent ? "✅ Sent at halfway mark" : "⏳ Auto-sends at 50% time"}</small>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:0.26rem 0.55rem;font-size:0.72rem;" onclick="triggerManualElectionNotif('MID')">Send Now</button>
+        </div>
+        <div class="el-notif-card">
+          <div>
+            <div style="font-weight:800;font-size:0.8rem;">3️⃣ Final Minutes Alert</div>
+            <small class="muted-text">${cfg.notifFinalSent ? "✅ Sent before closing" : `⏳ Auto-sends ${cfg.finalReminderMinutes || 15}m before end`}</small>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:0.26rem 0.55rem;font-size:0.72rem;" onclick="triggerManualElectionNotif('FINAL')">Send Now</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>📝 Add Nomination Candidate</h3>
+        <form onsubmit="submitElectionCandidate(event)">
+          <div class="grid grid-2" style="gap:0.65rem;">
+            <div>
+              <label for="elCandPost">Contesting Post *</label>
+              <input id="elCandPost" list="elPostSuggestions" required placeholder="e.g., President" />
+              <datalist id="elPostSuggestions">
+                <option value="President"></option>
+                <option value="Vice-President"></option>
+                <option value="Secretary"></option>
+                <option value="Treasurer"></option>
+                <option value="Joint Secretary"></option>
+                <option value="Executive Member"></option>
+              </datalist>
+            </div>
+            <div>
+              <label for="elCandFlat">Flat No.</label>
+              <input id="elCandFlat" placeholder="e.g., 401" />
+            </div>
+          </div>
+          <label for="elCandName">Candidate Full Name *</label>
+          <input id="elCandName" required placeholder="Enter nominee full name" />
+          <label for="elCandSlogan">Manifesto / Slogan (Optional)</label>
+          <input id="elCandSlogan" placeholder="e.g., Transparent Governance & Better Amenities" />
+
+          <div style="background:#f8fafc;border:1.5px solid #c7d2fe;border-radius:12px;padding:0.8rem;margin:0.65rem 0;">
+            <div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem;">
+              <strong style="font-size:0.82rem;color:#1e1b4b;">🖼️ Candidate Photo — GitHub <code>Canditates</code> Folder</strong>
+              <button type="button" class="btn btn-outline" style="padding:0.22rem 0.6rem;font-size:0.72rem;" onclick="loadGitHubCanditatesPhotos(true)">🔄 Reload GitHub Folder</button>
+            </div>
+            <div id="elGhStatusLine" style="font-size:0.73rem;color:#475569;margin-bottom:0.35rem;">Scanning GitHub <code>Canditates/</code> folder...</div>
+            <div id="elGhPhotoStrip" class="el-gh-photo-strip"></div>
+            <label for="elCandGhPhotoSelect" style="margin-top:0.45rem;">Pick Photo from GitHub <code>Canditates</code> Folder</label>
+            <select id="elCandGhPhotoSelect" onchange="onGitHubCandPhotoSelect()">
+              <option value="">-- Loading photos from GitHub Canditates folder... --</option>
+            </select>
+            <input type="hidden" id="elCandPhotoUrlHidden" value="" />
+            <label for="elCandPhotoFile" style="margin-top:0.4rem;">Selected Photo Filename (inside GitHub <code>Canditates/</code>)</label>
+            <input id="elCandPhotoFile" placeholder="e.g., Nisha.jpg (auto-filled when you pick a photo above)" />
+            <details style="margin-top:0.45rem;">
+              <summary style="cursor:pointer;font-size:0.75rem;font-weight:700;color:#4338ca;">Or Upload a New Photo Directly (Optional Fallback)</summary>
+              <input id="elCandPhotoUpload" type="file" accept="image/*" style="margin-top:0.35rem;" />
+            </details>
+          </div>
+
+          <button id="elAddCandBtn" type="submit" class="btn btn-success">+ Add Nomination Candidate</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem;">
+          <h3 style="margin:0;">👥 Nominated Candidates (${cands.length})</h3>
+          <button type="button" class="btn btn-outline" style="padding:0.24rem 0.6rem;font-size:0.74rem;" onclick="triggerCandLibPhotoUpload()">📤 Upload to Canditates Library</button>
+        </div>
+        <input id="elLibUploadInp" type="file" accept="image/*" style="display:none;" onchange="handleCandLibPhotoUpload(this)" />
+        <input id="elCandRowPhotoInp" type="file" accept="image/*" style="display:none;" onchange="handleCandRowPhotoUpload(this)" />
+
+        <div id="elDriveLibWrap" style="margin-bottom:0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.55rem 0.65rem;">
+          <div class="flex-between" style="margin-bottom:0.3rem;">
+            <strong style="font-size:0.76rem;color:#1e1b4b;">🗂️ Project Uploaded <code>Canditates</code> Library (Upload &amp; Delete Here)</strong>
+            <button type="button" class="btn btn-outline" style="padding:0.15rem 0.45rem;font-size:0.68rem;" onclick="loadProjectCandLibrary(true)">🔄 Refresh</button>
+          </div>
+          <div id="elDriveLibStrip" class="el-gh-photo-strip" style="margin-top:0.2rem;"></div>
+        </div>
+
+        <div class="dash-scroll-table" style="max-height:360px;">
+          <table>
+            <thead><tr><th>Candidate</th><th>Post</th><th>Photo Controls</th><th>Action</th></tr></thead>
+            <tbody>
+              ${cands.length ? cands.map(c => `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:0.45rem;">
+                      ${renderCandidatePortraitHtml(c, "comm-pos-thumb")}
+                      <div><b>${esc(c.name)}</b>${c.flatNo ? `<br><small class="muted-text">Flat ${esc(c.flatNo)}</small>` : ""}</div>
+                    </div>
+                  </td>
+                  <td><span class="badge">${esc(c.post)}</span></td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-outline" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="triggerCandRowPhotoChange('${esc(c.candidateId)}')">📷 Photo</button>
+                    ${(c.photoFile || c.photoUrl) ? `<button type="button" class="btn btn-danger" style="padding:0.2rem 0.48rem;font-size:0.72rem;" onclick="deleteCandidatePhotoAction('${esc(c.candidateId)}')">🗑️ Del Photo</button>` : ""}
+                  </td>
+                  <td><button type="button" class="btn btn-danger" style="padding:0.22rem 0.52rem;font-size:0.72rem;" onclick="removeElectionCandidate('${esc(c.candidateId)}')">Delete</button></td>
+                </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">No candidates nominated yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="elOfflinePanel" class="card ${isHybrid ? "" : "hidden"}" style="border-left:5px solid #d97706;">
+      <h3 style="margin:0 0 0.4rem;color:#92400e;">📄 Online + Offline Reconciliation (Paper Ballots &amp; Flat Exclusions)</h3>
+      <p class="muted-text" style="font-size:0.83rem;margin:0 0 0.8rem;">
+        Flats listed below are blocked from online voting so they cannot double-vote, and manual paper-ballot counts are merged automatically into live &amp; final totals.
+      </p>
+      <form onsubmit="submitElectionOfflineData(event)">
+        <label for="elExcludedFlatsInp">Offline Paper-Ballot Excluded Flats (Comma-separated, e.g., 101, 204, 305)</label>
+        <input id="elExcludedFlatsInp" value="${esc((cfg.offlineExcludedFlats || []).join(", "))}" placeholder="e.g., 101, 204, 305" />
+
+        ${cands.length ? `
+          <div style="margin-top:0.75rem;overflow-x:auto;">
+            <table>
+              <thead><tr><th>Post</th><th>Candidate</th><th>Online Votes</th><th>Offline Paper Votes</th></tr></thead>
+              <tbody>
+                ${cands.map(c => {
+                  const found = (el.posts || []).flatMap(p => p.candidates).find(x => x.candidateId === c.candidateId);
+                  return `<tr>
+                    <td><span class="badge">${esc(c.post)}</span></td>
+                    <td><b>${esc(c.name)}</b></td>
+                    <td><b>${found ? found.onlineVotes : 0}</b></td>
+                    <td><input type="number" min="0" class="el-off-vote-inp" data-cid="${esc(c.candidateId)}" value="${Number(c.offlineVotes || 0)}" style="width:110px;margin:0;padding:0.35rem 0.5rem;" /></td>
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}
+
+        <button id="elSaveOfflineBtn" type="submit" class="btn btn-success" style="margin-top:0.85rem;">✓ Save Offline Votes &amp; Exclusions</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+        <h3 style="margin:0;">📋 Confidential Voter Turnout Audit (${audit.length} Online Ballots)</h3>
+        <small class="muted-text">Individual candidate selections are strictly hidden to guarantee secret ballot confidentiality.</small>
+      </div>
+      <div class="dash-scroll-table" style="max-height:260px;">
+        <table>
+          <thead><tr><th>#</th><th>Flat No.</th><th>Voter Name</th><th>Role</th><th>Mode</th><th>Cast At</th></tr></thead>
+          <tbody>
+            ${audit.length ? audit.map((v, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><b>${esc(v.flatNo || "—")}</b></td>
+                <td>${esc(v.voterName)}</td>
+                <td><span class="badge">${esc(v.voterRole)}</span></td>
+                <td><span class="badge" style="background:#dcfce7;color:#166534;">${esc(v.mode)}</span></td>
+                <td><small>${esc(v.castAt ? new Date(v.castAt).toLocaleString("en-IN") : "—")}</small></td>
+              </tr>`).join("") : `<tr><td colspan="6" class="muted-text" style="text-align:center;">No online votes cast yet in this election cycle.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function initElectionPortalTab() {
+  stopElectionTimers();
+  const el = STATE.dashData?.election;
+  if (!el) return;
+  const cfg = el.config || {};
+
+  // Auto-load candidate photos from GitHub `Canditates` folder for Admin
+  if (STATE.user?.role === "Admin") {
+    if (EL_STATE.ghPhotos.length) renderGitHubCanditatesPickerUI();
+    else loadGitHubCanditatesPhotos(false);
+    if (EL_STATE.drivePhotos.length) renderProjectCandLibraryStrip();
+    else loadProjectCandLibrary(false);
+  }
+
+  // Launch multi-burst celebration confetti automatically once when results are declared!
+  if (el.phase === "ENDED" && (el.posts || []).some(p => (p.winners || []).length > 0)) {
+    const key = `${cfg.cycleId || "EL"}_ended`;
+    if (EL_STATE.celebratedCycle !== key) {
+      EL_STATE.celebratedCycle = key;
+      setTimeout(() => launchElectionConfettiBurst(true), 250);
+    }
+  }
+
+  // 1-second live countdown clock with automatic transition when time's up!
+  const tickClock = () => {
+    const valEl = $("elCountdownVal");
+    const lblEl = $("elCountdownLabel");
+    if (!valEl) return;
+    if (!cfg.enabled) { valEl.textContent = "OFF"; return; }
+    const now = Date.now();
+    const sMs = cfg.startIso ? (Date.parse(cfg.startIso) || 0) : 0;
+    const eMs = cfg.endIso ? (Date.parse(cfg.endIso) || 0) : 0;
+
+    let targetMs = 0;
+    let targetPhase = "LIVE";
+    if (sMs > 0 && now < sMs) {
+      targetMs = sMs;
+      targetPhase = "SCHEDULED";
+      if (lblEl) lblEl.textContent = "Voting Opens In";
+    } else if (eMs > 0 && now < eMs) {
+      targetMs = eMs;
+      targetPhase = "LIVE";
+      if (lblEl) lblEl.textContent = "Voting Closes In";
+    } else if (eMs > 0 && now >= eMs) {
+      valEl.textContent = "TIME'S UP!";
+      if (lblEl) lblEl.textContent = "Election Closed";
+      if (el.phase !== "ENDED") {
+        stopElectionTimers();
+        refreshElectionStateNow();
+      }
+      return;
+    } else {
+      valEl.textContent = "LIVE NOW";
+      return;
+    }
+
+    const diff = Math.max(0, targetMs - now);
+    if (diff === 0 && targetPhase !== el.phase) {
+      refreshElectionStateNow();
+      return;
+    }
+    const sec = Math.floor(diff / 1000);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = n => String(n).padStart(2, "0");
+    valEl.textContent = d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  };
+  tickClock();
+  EL_STATE.countdownTimer = setInterval(tickClock, 1000);
+
+  // Auto-refresh live results every 12 seconds while election is LIVE
+  if (el.phase === "LIVE") {
+    EL_STATE.livePollTimer = setInterval(() => {
+      if (STATE.activeTab === "electionPortal" && !document.hidden) {
+        refreshElectionStateNow(true);
+      }
+    }, 12000);
+  }
+}
+
+async function refreshElectionStateNow(silent = false) {
+  try {
+    const res = await apiCall({ action: "getElectionState" });
+    if (res && res.ok && res.election) {
+      STATE.dashData.election = res.election;
+      buildTabs();
+      if (STATE.activeTab === "electionPortal") {
+        $("portalContent").innerHTML = viewElectionPortal();
+        initElectionPortalTab();
+      }
+    }
+  } catch (e) {
+    if (!silent) alert("Could not refresh election data.");
+  }
+}
+
+function selectElectionCandidate(post, candId, cardEl) {
+  EL_STATE.selectedChoices[post] = candId;
+  const parent = cardEl?.parentElement;
+  if (parent) {
+    parent.querySelectorAll(".el-cand-card").forEach(c => c.classList.remove("selected"));
+  }
+  cardEl?.classList.add("selected");
+  const radio = cardEl?.querySelector("input[type='radio']");
+  if (radio) radio.checked = true;
+}
+
+async function submitElectionBallot(e) {
+  e.preventDefault();
+  const el = STATE.dashData?.election;
+  const posts = el?.posts || [];
+  const choices = {};
+  for (const p of posts) {
+    const checked = document.querySelector(`input[name="el_post_${CSS.escape(p.post)}"]:checked`)?.value || EL_STATE.selectedChoices[p.post];
+    if (!checked) {
+      return alert(`Please select a candidate for "${p.post}" before submitting.`);
+    }
+    choices[p.post] = checked;
+  }
+  if (!confirm("Confirm submitting your confidential ballot? Once cast, your vote cannot be changed.")) return;
+
+  const btn = $("elCastVoteBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Recording Confidential Vote..."; }
+  try {
+    const res = await apiCall({ action: "castElectionVote", choices });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok && res.election) {
+      EL_STATE.selectedChoices = {};
+      STATE.dashData.election = res.election;
+      buildTabs();
+      $("portalContent").innerHTML = viewElectionPortal();
+      initElectionPortalTab();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Submit Confidential Vote"; }
+  }
+}
+
+function onElectionModeChange() {
+  const mode = $("elModeSel")?.value || "ONLINE";
+  $("elOfflinePanel")?.classList.toggle("hidden", mode !== "ONLINE_OFFLINE");
+}
+
+async function submitElectionConfig(e, startNewCycle = false) {
+  if (e && e.preventDefault) e.preventDefault();
+  const startRaw = $("elStartInp")?.value || "";
+  const endRaw = $("elEndInp")?.value || "";
+  const startIso = startRaw ? new Date(startRaw).toISOString() : "";
+  const endIso = endRaw ? new Date(endRaw).toISOString() : "";
+
+  const btn = $("elSaveCfgBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Election Schedule..."; }
+  try {
+    const res = await apiCall({
+      action: "saveElectionConfig",
+      enabled: Boolean($("elEnabledChk")?.checked),
+      title: ($("elTitleInp")?.value || "Managing Committee Election").trim(),
+      description: ($("elDescInp")?.value || "").trim(),
+      mode: $("elModeSel")?.value || "ONLINE",
+      allowTenantsVote: Boolean($("elAllowTenantsChk")?.checked),
+      showLiveResults: Boolean($("elShowLiveChk")?.checked),
+      startIso,
+      endIso,
+      finalReminderMinutes: Number($("elFinalRemMin")?.value || 15),
+      offlineExcludedFlats: ($("elExcludedFlatsInp")?.value || "").trim(),
+      startNewCycle
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok && res.election) {
+      STATE.dashData.election = res.election;
+      EL_STATE.celebratedCycle = "";
+      buildTabs();
+      $("portalContent").innerHTML = viewElectionPortal();
+      initElectionPortalTab();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save & Activate Election Schedule"; }
+  }
+}
+
+async function startFreshElectionCycle() {
+  if (!confirm("Start a brand-new Election Cycle? Previous cycle votes stay archived in the Google Sheet while turnout & tallies reset to 0 for the new election.")) return;
+  await submitElectionConfig(null, true);
+}
+
+async function triggerManualElectionNotif(stage) {
+  if (!confirm(`Send the ${stage} election notification right now to all eligible voters?`)) return;
+  const res = await apiCall({ action: "sendElectionReminderManual", stage });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok && res.election) {
+    STATE.dashData.election = res.election;
+    $("portalContent").innerHTML = viewElectionPortal();
+    initElectionPortalTab();
+  }
+}
+
+function detectGitHubRepoForPortal() {
+  const host = String(window.location.hostname || "").toLowerCase();
+  const pathParts = String(window.location.pathname || "").split("/").filter(Boolean);
+  if (host.endsWith(".github.io")) {
+    const owner = host.replace(".github.io", "");
+    const repo = pathParts.length ? pathParts[0] : `${owner}.github.io`;
+    return { owner, repo };
+  }
+  return { owner: "socities", repo: "web" };
+}
+
+async function loadGitHubCanditatesPhotos(showToast = false) {
+  const statusEl = $("elGhStatusLine");
+  if (statusEl) statusEl.textContent = "⏳ Loading candidate images from GitHub Canditates folder...";
+  const { owner, repo } = detectGitHubRepoForPortal();
+  EL_STATE.ghRepoSlug = `${owner}/${repo}`;
+  const base = window.location.href.replace(/[^/]*$/, "");
+  const folderCandidates = ["Canditates", "Candidates", "canditates", "candidates"];
+  let loaded = [];
+  let matchedFolder = "Canditates";
+
+  for (const folder of folderCandidates) {
+    try {
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeURIComponent(folder)}`;
+      const resp = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
+      if (!resp.ok) continue;
+      const items = await resp.json();
+      if (!Array.isArray(items)) continue;
+      const imgs = items
+        .filter(it => it && it.type === "file" && /\.(jpg|jpeg|png|webp|gif)$/i.test(String(it.name || "")))
+        .map(it => ({
+          name: String(it.name || ""),
+          folder,
+          pagesUrl: `${base}${folder}/${encodeURIComponent(it.name)}`,
+          rawUrl: String(it.download_url || `${base}${folder}/${encodeURIComponent(it.name)}`)
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      loaded = imgs;
+      matchedFolder = folder;
+      if (imgs.length) break;
+    } catch (e) {}
+  }
+
+  EL_STATE.ghPhotos = loaded;
+  EL_STATE.ghFolderName = matchedFolder;
+  renderGitHubCanditatesPickerUI();
+  if (showToast) {
+    alert(loaded.length
+      ? `Loaded ${loaded.length} photo(s) from GitHub folder "${owner}/${repo}/${matchedFolder}"!`
+      : `No images found yet in GitHub folder "${owner}/${repo}/Canditates". Upload candidate photos into the Canditates folder on GitHub or type the filename manually.`);
+  }
+}
+
+function renderGitHubCanditatesPickerUI() {
+  const sel = $("elCandGhPhotoSelect");
+  const strip = $("elGhPhotoStrip");
+  const statusEl = $("elGhStatusLine");
+  const list = EL_STATE.ghPhotos || [];
+  const curFile = ($("elCandPhotoFile")?.value || "").trim().toLowerCase();
+
+  if (statusEl) {
+    statusEl.innerHTML = list.length
+      ? `✅ Found <b>${list.length}</b> photo(s) in GitHub <code>${esc(EL_STATE.ghRepoSlug)}/${esc(EL_STATE.ghFolderName)}</code> — click any photo below:`
+      : `ℹ️ GitHub folder <code>${esc(EL_STATE.ghRepoSlug || "socities/web")}/Canditates</code> has no images detected yet (you can still enter a filename or upload below).`;
+  }
+
+  if (sel) {
+    sel.innerHTML = `<option value="">-- Select from GitHub '${esc(EL_STATE.ghFolderName)}' (${list.length} photos) --</option>` +
+      list.map(p => `<option value="${esc(p.pagesUrl)}" data-name="${esc(p.name)}" ${p.name.toLowerCase() === curFile ? "selected" : ""}>🖼️ ${esc(p.name)}</option>`).join("");
+  }
+
+  if (strip) {
+    strip.innerHTML = list.length ? list.map((p, idx) => `
+      <button type="button" class="el-gh-thumb ${p.name.toLowerCase() === curFile ? "selected" : ""}" onclick="pickGitHubCandPhotoIdx(${idx})" title="${esc(p.name)}">
+        <img src="${esc(p.rawUrl)}" onerror="this.src='${esc(p.pagesUrl)}'" alt="${esc(p.name)}" />
+        <span>${esc(p.name)}</span>
+      </button>`).join("") : "";
+  }
+}
+
+function pickGitHubCandPhotoIdx(idx) {
+  const p = (EL_STATE.ghPhotos || [])[idx];
+  if (!p) return;
+  if ($("elCandPhotoFile")) $("elCandPhotoFile").value = p.name;
+  if ($("elCandPhotoUrlHidden")) $("elCandPhotoUrlHidden").value = p.pagesUrl;
+  if ($("elCandGhPhotoSelect")) $("elCandGhPhotoSelect").value = p.pagesUrl;
+  const nmEl = $("elCandName");
+  if (nmEl && !nmEl.value.trim()) {
+    nmEl.value = p.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  }
+  renderGitHubCanditatesPickerUI();
+}
+
+function onGitHubCandPhotoSelect() {
+  const sel = $("elCandGhPhotoSelect");
+  if (!sel || !sel.value) return;
+  const opt = sel.options[sel.selectedIndex];
+  const nm = opt?.dataset?.name || "";
+  if ($("elCandPhotoFile") && nm) $("elCandPhotoFile").value = nm;
+  if ($("elCandPhotoUrlHidden")) $("elCandPhotoUrlHidden").value = sel.value;
+  const nmEl = $("elCandName");
+  if (nmEl && !nmEl.value.trim() && nm) {
+    nmEl.value = nm.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  }
+  renderGitHubCanditatesPickerUI();
+}
+
+async function submitElectionCandidate(e) {
+  e.preventDefault();
+  const btn = $("elAddCandBtn");
+  const upFile = $("elCandPhotoUpload")?.files?.[0];
+  let photoUpload = null;
+  if (upFile) {
+    if (upFile.size > 5 * 1024 * 1024) return alert("Candidate photo must be under 5 MB.");
+    photoUpload = {
+      fileName: upFile.name,
+      mimeType: "image/jpeg",
+      base64: await fileToBase64(upFile, 640, 0.85)
+    };
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Nomination..."; }
+  try {
+    const res = await apiCall({
+      action: "saveElectionCandidate",
+      post: ($("elCandPost")?.value || "").trim(),
+      name: ($("elCandName")?.value || "").trim(),
+      flatNo: ($("elCandFlat")?.value || "").trim(),
+      slogan: ($("elCandSlogan")?.value || "").trim(),
+      photoFile: ($("elCandPhotoFile")?.value || "").trim(),
+      photoUrl: ($("elCandPhotoUrlHidden")?.value || $("elCandGhPhotoSelect")?.value || "").trim(),
+      photoUpload
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok && res.election) {
+      STATE.dashData.election = res.election;
+      EL_STATE.drivePhotos = []; // Refresh folder list if new photo uploaded
+      $("portalContent").innerHTML = viewElectionPortal();
+      initElectionPortalTab();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "+ Add Nomination Candidate"; }
+  }
+}
+
+async function removeElectionCandidate(candId) {
+  if (!confirm("Remove this candidate nomination?")) return;
+  const res = await apiCall({ action: "deleteElectionCandidate", candidateId: candId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok && res.election) {
+    STATE.dashData.election = res.election;
+    $("portalContent").innerHTML = viewElectionPortal();
+    initElectionPortalTab();
+  }
+}
+
+async function submitElectionOfflineData(e) {
+  e.preventDefault();
+  const offlineVotesByCandidate = {};
+  document.querySelectorAll(".el-off-vote-inp").forEach(inp => {
+    const cid = inp.dataset.cid;
+    if (cid) offlineVotesByCandidate[cid] = Math.max(0, Math.floor(Number(inp.value || 0)));
+  });
+  const btn = $("elSaveOfflineBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Offline Data..."; }
+  try {
+    const res = await apiCall({
+      action: "saveElectionOfflineData",
+      offlineExcludedFlats: ($("elExcludedFlatsInp")?.value || "").trim(),
+      offlineVotesByCandidate
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok && res.election) {
+      STATE.dashData.election = res.election;
+      $("portalContent").innerHTML = viewElectionPortal();
+      initElectionPortalTab();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Offline Votes & Exclusions"; }
+  }
+}
+
+function exportConfidentialElectionExcel() {
+  const el = STATE.dashData?.election;
+  if (!el) return alert("No election data available.");
+  const brand = getSocietyBrand();
+  const cfg = el.config || {};
+  const t = el.turnout || {};
+  const fn = `${brand.shortCode}_Election_Results_${getLocalTodayIso()}.xlsx`;
+  if (typeof XLSX === "undefined") return alert("Excel library still loading. Please try again.");
+
+  const sumAoA = [
+    [`${brand.fullName.toUpperCase()} — CONFIDENTIAL ELECTION REPORT`],
+    [`Election: ${cfg.title || "Managing Committee Election"} | Cycle: ${cfg.cycleId || ""}`],
+    ["Metric", "Value"],
+    ["Election Mode", cfg.mode === "ONLINE_OFFLINE" ? "Online + Offline" : "Online Only"],
+    ["Voter Eligibility", cfg.allowTenantsVote ? "Members (Flat Owners) + Active Tenants" : "Members (Flat Owners) Only"],
+    ["Start Time", cfg.startIso || "—"],
+    ["End Time", cfg.endIso || "—"],
+    ["Total Eligible Voters", Number(t.totalEligibleVoters || 0)],
+    ["Online Ballots Cast", Number(t.onlineBallots || 0)],
+    ["Offline Excluded Flats", Number(t.offlineBallots || 0)],
+    ["Total Turnout", `${Number(t.totalBallots || 0)} (${Number(t.turnoutPct || 0)}%)`]
+  ];
+
+  const tallyAoA = [["Post", "Candidate Name", "Flat No.", "Online Votes", "Offline Votes", "Total Votes", "Vote Share (%)", "Result"]];
+  (el.posts || []).forEach(p => {
+    const winIds = new Set((p.winners || []).map(w => w.candidateId));
+    p.candidates.slice().sort((a, b) => b.totalVotes - a.totalVotes).forEach(c => {
+      tallyAoA.push([
+        sanitizeExcelCell(p.post),
+        sanitizeExcelCell(c.name),
+        sanitizeExcelCell(c.flatNo || "—"),
+        Number(c.onlineVotes || 0),
+        Number(c.offlineVotes || 0),
+        Number(c.totalVotes || 0),
+        Number(c.pct || 0),
+        winIds.has(c.candidateId) ? (p.isTie ? "TIE" : "WINNER") : ""
+      ]);
+    });
+  });
+
+  // Strictly confidential turnout audit — NO individual candidate choices exported!
+  const auditAoA = [["Sr. No.", "Flat No.", "Voter Name", "Portal Role", "Voting Mode", "Timestamp"]];
+  (el.voterAudit || []).forEach((v, i) => {
+    auditAoA.push([i + 1, sanitizeExcelCell(v.flatNo), sanitizeExcelCell(v.voterName), sanitizeExcelCell(v.voterRole), sanitizeExcelCell(v.mode), sanitizeExcelCell(v.castAt)]);
+  });
+  (cfg.offlineExcludedFlats || []).forEach(f => {
+    auditAoA.push([auditAoA.length, sanitizeExcelCell(f), "Offline Paper Ballot Flat", "Member", "Offline", "Excluded from Online"]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.aoa_to_sheet(sumAoA); ws1["!cols"] = [{ wch: 32 }, { wch: 44 }];
+  const ws2 = XLSX.utils.aoa_to_sheet(tallyAoA); ws2["!cols"] = [{ wch: 22 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+  const ws3 = XLSX.utils.aoa_to_sheet(auditAoA); ws3["!cols"] = [{ wch: 8 }, { wch: 12 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 24 }];
+  XLSX.utils.book_append_sheet(wb, ws1, "Summary");
+  XLSX.utils.book_append_sheet(wb, ws2, "Post-Wise Tally");
+  XLSX.utils.book_append_sheet(wb, ws3, "Confidential Turnout");
+  saveExcelWorkbook(wb, fn);
+}
+
+/* ==================== MULTI-BURST WINNERS CONFETTI & VICTORY FANFARE ==================== */
+
+function playElectionVictoryFanfare() {
+  try {
+    const ctx = unlockCallAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [[523.25, 0.0, 0.16], [659.25, 0.14, 0.16], [783.99, 0.28, 0.18], [1046.5, 0.44, 0.45]].forEach(([f, off, dur]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, now + off);
+      gain.gain.setValueAtTime(0.001, now + off);
+      gain.gain.linearRampToValueAtTime(0.18, now + off + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + dur + 0.03);
+    });
+  } catch (e) {}
+}
+
+function launchElectionConfettiBurst(withSound = false) {
+  if (withSound) playElectionVictoryFanfare();
+  const existing = document.getElementById("elConfettiCanvas");
+  if (existing) existing.remove();
+
+  const canvas = document.createElement("canvas");
+  canvas.id = "elConfettiCanvas";
+  canvas.className = "el-confetti-canvas";
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d");
+  const colors = ["#fbbf24", "#f59e0b", "#6366f1", "#38bdf8", "#34d399", "#f43f5e", "#ffffff"];
+  const particles = [];
+
+  const spawnBurst = (cx, cy, count) => {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 4 + Math.random() * 11;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 4.5,
+        w: 6 + Math.random() * 7,
+        h: 4 + Math.random() * 5,
+        rot: Math.random() * 360,
+        vRot: (Math.random() - 0.5) * 14,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 1.0
+      });
+    }
+  };
+
+  // Multi-burst staggered fireworks explosion (matches Society Election Portal effect!)
+  spawnBurst(canvas.width * 0.5, canvas.height * 0.35, 95);
+  setTimeout(() => spawnBurst(canvas.width * 0.25, canvas.height * 0.42, 70), 320);
+  setTimeout(() => spawnBurst(canvas.width * 0.75, canvas.height * 0.42, 70), 620);
+  setTimeout(() => spawnBurst(canvas.width * 0.5, canvas.height * 0.28, 85), 980);
+
+  let frames = 0;
+  const step = () => {
+    frames++;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.24;
+      p.vx *= 0.988;
+      p.rot += p.vRot;
+      p.life -= 0.009;
+      if (p.life <= 0 || p.y > canvas.height + 40) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life * 1.4);
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if ((particles.length > 0 || frames < 95) && frames < 260) {
+      requestAnimationFrame(step);
+    } else {
+      canvas.remove();
+    }
+  };
+  requestAnimationFrame(step);
+}
+/* ==================== ELECTION CANDIDATES LIBRARY UPLOAD / DELETE HELPERS ==================== */
+
+let EL_ROW_PHOTO_CAND_ID = "";
+
+async function loadProjectCandLibrary(showToast = false) {
+  try {
+    const res = await apiCall({ action: "listCandidateFolderPhotos" });
+    if (res && res.ok) {
+      EL_STATE.drivePhotos = res.photos || [];
+      renderProjectCandLibraryStrip();
+      if (showToast) alert(`Loaded ${EL_STATE.drivePhotos.length} uploaded photo(s) from project Canditates library.`);
+    }
+  } catch (e) {}
+}
+
+function renderProjectCandLibraryStrip() {
+  const strip = $("elDriveLibStrip");
+  if (!strip) return;
+  const list = EL_STATE.drivePhotos || [];
+  if (!list.length) {
+    strip.innerHTML = `<small class="muted-text" style="padding:0.25rem;">No uploaded candidate photos yet. Click <b>📤 Upload to Canditates Library</b> above.</small>`;
+    return;
+  }
+  strip.innerHTML = list.map((p, idx) => `
+    <div class="el-gh-thumb" style="width:92px;">
+      <img src="${esc(p.thumbUrl)}" alt="${esc(p.name)}" onclick="pickDriveCandLibIdx(${idx})" title="Click to select for new candidate" />
+      <span title="${esc(p.name)}">${esc(p.name)}</span>
+      <button type="button" class="btn btn-danger" style="padding:0.12rem 0.35rem;font-size:0.64rem;width:100%;margin-top:3px;" onclick="deleteCandLibPhoto('${esc(p.fileId)}','${esc(p.name)}')">🗑️ Delete</button>
+    </div>`).join("");
+}
+
+function pickDriveCandLibIdx(idx) {
+  const p = (EL_STATE.drivePhotos || [])[idx];
+  if (!p) return;
+  if ($("elCandPhotoFile")) $("elCandPhotoFile").value = p.name;
+  if ($("elCandPhotoUrlHidden")) $("elCandPhotoUrlHidden").value = p.thumbUrl;
+  const nmEl = $("elCandName");
+  if (nmEl && !nmEl.value.trim()) nmEl.value = p.name.replace(/^\d+_/, "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  alert(`Selected photo "${p.name}" for the new candidate form.`);
+}
+
+function triggerCandLibPhotoUpload() {
+  const inp = $("elLibUploadInp");
+  if (inp) { inp.value = ""; inp.click(); }
+}
+
+async function handleCandLibPhotoUpload(inputEl) {
+  const f = inputEl?.files?.[0];
+  if (!f) return;
+  inputEl.value = "";
+  if (f.size > 5 * 1024 * 1024) return alert("Photo must be under 5 MB.");
+  try {
+    const b64 = await fileToBase64(f, 640, 0.85);
+    const res = await apiCall({
+      action: "uploadCandidateLibraryPhoto",
+      labelName: f.name,
+      photo: { fileName: f.name, mimeType: "image/jpeg", base64: b64 }
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      EL_STATE.drivePhotos = res.photos || [];
+      renderProjectCandLibraryStrip();
+    }
+  } catch (err) {
+    alert("Upload failed: " + (err.message || err));
+  }
+}
+
+async function deleteCandLibPhoto(fileId, name) {
+  if (!confirm(`Delete candidate photo "${name}" permanently from the Canditates library?`)) return;
+  const res = await apiCall({ action: "deleteCandidateLibraryPhoto", fileId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    EL_STATE.drivePhotos = res.photos || [];
+    if (res.election) STATE.dashData.election = res.election;
+    if (STATE.activeTab === "electionPortal") {
+      $("portalContent").innerHTML = viewElectionPortal();
+      initElectionPortalTab();
+    }
+  }
+}
+
+function triggerCandRowPhotoChange(candId) {
+  EL_ROW_PHOTO_CAND_ID = candId;
+  const inp = $("elCandRowPhotoInp");
+  if (inp) { inp.value = ""; inp.click(); }
+}
+
+async function handleCandRowPhotoUpload(inputEl) {
+  const f = inputEl?.files?.[0];
+  if (!f || !EL_ROW_PHOTO_CAND_ID) return;
+  inputEl.value = "";
+  if (f.size > 5 * 1024 * 1024) return alert("Photo must be under 5 MB.");
+  const b64 = await fileToBase64(f, 640, 0.85);
+  const res = await apiCall({
+    action: "updateCandidatePhoto",
+    candidateId: EL_ROW_PHOTO_CAND_ID,
+    photoUpload: { fileName: f.name, mimeType: "image/jpeg", base64: b64 }
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok && res.election) {
+    STATE.dashData.election = res.election;
+    EL_STATE.drivePhotos = [];
+    $("portalContent").innerHTML = viewElectionPortal();
+    initElectionPortalTab();
+  }
+}
+
+async function deleteCandidatePhotoAction(candId) {
+  if (!confirm("Delete this candidate's photo?")) return;
+  const res = await apiCall({ action: "updateCandidatePhoto", candidateId: candId, deleteOnly: true });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok && res.election) {
+    STATE.dashData.election = res.election;
+    EL_STATE.drivePhotos = [];
+    $("portalContent").innerHTML = viewElectionPortal();
+    initElectionPortalTab();
+  }
+}
+
+/* ==================== ADMIN MEMBERS & TENANTS MANAGER + PREVIOUS RECORDS ARCHIVE ==================== */
+
+const RM_STATE = {
+  subTab: "members",
+  editingMember: null,
+  editingTenant: null
+};
+
+function viewResidentManager() {
+  if (STATE.user?.role !== "Admin") {
+    return `<div class="card"><h3>🔒 Restricted</h3><p class="muted-text">Only Admin and Master Admin can manage Members, Tenants &amp; Previous Records.</p></div>`;
+  }
+  const mCnt = (STATE.dashData?.flats || []).length;
+  const tCnt = (STATE.dashData?.tenants || []).length;
+  const hCnt = (STATE.dashData?.residentHistory || []).length;
+
+  return `
+    <div class="card" style="border-left:5px solid #312e81;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">👥 Members &amp; Tenants Manager (Direct Google Sheet Sync + Permanent History Archive)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
+            Add, edit, or delete Flat Owners (<b>FLAT Details</b>) and Tenants (<b>Tenant</b>) directly in Google Sheets. Every edited or deleted record is <b>automatically preserved in Previous Records Archive</b> (<code>Member_Tenant_History</code>) and remains visible only to Admin users.
+          </p>
+        </div>
+      </div>
+
+      <div class="rm-subtabs">
+        <button type="button" class="rm-subtab-btn ${RM_STATE.subTab === "members" ? "active" : ""}" onclick="switchResidentSubTab('members')">🔑 Flat Owners / Members (${mCnt})</button>
+        <button type="button" class="rm-subtab-btn ${RM_STATE.subTab === "tenants" ? "active" : ""}" onclick="switchResidentSubTab('tenants')">🏠 Active Tenants (${tCnt})</button>
+        <button type="button" class="rm-subtab-btn ${RM_STATE.subTab === "history" ? "active" : ""}" onclick="switchResidentSubTab('history')">📜 Previous Records Archive (${hCnt})</button>
+      </div>
+
+      <div id="rmSubContent"></div>
+    </div>`;
+}
+
+function switchResidentSubTab(tab) {
+  RM_STATE.subTab = tab;
+  RM_STATE.editingMember = null;
+  RM_STATE.editingTenant = null;
+  if (STATE.activeTab === "residentManager") {
+    $("portalContent").innerHTML = viewResidentManager();
+    renderResidentManagerContent();
+  }
+}
+
+function renderResidentManagerContent() {
+  const box = $("rmSubContent");
+  if (!box) return;
+
+  if (RM_STATE.subTab === "members") {
+    const ed = RM_STATE.editingMember;
+    const flats = STATE.dashData?.flats || [];
+    box.innerHTML = `
+      <div class="card" style="background:#f8fafc;border:1.5px solid #cbd5e1;">
+        <h4 style="margin:0 0 0.65rem;color:#1e1b4b;">${ed ? `✏️ Edit Flat Owner — Flat ${esc(ed.flatNo)} (Previous record auto-archived)` : "➕ Add New Flat Owner / Member (to FLAT Details Sheet)"}</h4>
+        <form onsubmit="submitAdminMemberForm(event)">
+          <div class="grid grid-3" style="gap:0.7rem;">
+            <div><label>Tower / Wing</label><input id="rmMemTower" value="${esc(ed ? ed.tower : "")}" placeholder="e.g., A / Main" /></div>
+            <div><label>Flat No. *</label><input id="rmMemFlat" required value="${esc(ed ? ed.flatNo : "")}" placeholder="e.g., 401" /></div>
+            <div><label>Owner / Member Full Name *</label><input id="rmMemName" required value="${esc(ed ? ed.ownerName : "")}" placeholder="Enter owner full name" /></div>
+            <div><label>Mobile Number (10 digits)</label><input id="rmMemMobile" value="${esc(ed ? ed.mobile : "")}" placeholder="10-digit mobile" /></div>
+            <div><label>Flat Type (e.g., 2BHK / 3BHK)</label><input id="rmMemType" value="${esc(ed ? ed.flatType : "")}" placeholder="e.g., 3BHK" /></div>
+            <div>
+              <label>Flat Occupancy Status</label>
+              <select id="rmMemStatus">
+                <option value="Open" ${(!ed || String(ed.flatStatus || "Open").toLowerCase() !== "closed") ? "selected" : ""}>Open / Occupied</option>
+                <option value="Closed" ${(ed && String(ed.flatStatus || "").toLowerCase() === "closed") ? "selected" : ""}>Closed / Locked</option>
+              </select>
+            </div>
+            <div><label>${ed ? "New Password (Optional)" : "Initial Password (Defaults to Flat@<No>)"}</label><input id="rmMemPass" type="text" placeholder="${ed ? "Leave blank to keep existing" : "Optional min 4 chars"}" /></div>
+            <div style="grid-column:span 2;"><label>Reason / Remarks (Recorded in Previous Records Archive)</label><input id="rmMemReason" placeholder="e.g., Ownership transfer / Name correction / Mobile update" /></div>
+          </div>
+          <div style="margin-top:0.8rem;display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <button id="rmMemSaveBtn" type="submit" class="btn btn-success">${ed ? "✓ Update Member & Archive Previous Record" : "✓ Add Member to Google Sheet"}</button>
+            ${ed ? `<button type="button" class="btn btn-outline" onclick="cancelEditAdminMember()">Cancel Edit</button>` : ""}
+          </div>
+        </form>
+      </div>
+
+      <div class="flex-between" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.5rem;">
+        <h4 style="margin:0;">All Active Members in <code>FLAT Details</code> (${flats.length})</h4>
+        <input id="rmMemSearch" placeholder="Search Flat No., Name, Mobile..." oninput="filterRmMembersTable()" style="width:240px;margin:0;padding:0.4rem 0.65rem;font-size:0.82rem;" />
+      </div>
+      <div class="dash-scroll-table" style="max-height:420px;">
+        <table>
+          <thead><tr><th>Flat No.</th><th>Tower</th><th>Owner / Member Name</th><th>Mobile</th><th>Type &amp; Status</th><th>Actions</th></tr></thead>
+          <tbody id="rmMemTbody"></tbody>
+        </table>
+      </div>`;
+    filterRmMembersTable();
+    return;
+  }
+
+  if (RM_STATE.subTab === "tenants") {
+    const ed = RM_STATE.editingTenant;
+    const flats = STATE.dashData?.flats || [];
+    const tenants = STATE.dashData?.tenants || [];
+    const flatOpts = flats.map(f => `<option value="${esc(f.flatNo)}" data-owner="${esc(f.ownerName)}" ${ed && ed["Flat No."] === f.flatNo ? "selected" : ""}>Flat ${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`).join("");
+
+    box.innerHTML = `
+      <div class="card" style="background:#f8fafc;border:1.5px solid #cbd5e1;">
+        <h4 style="margin:0 0 0.65rem;color:#1e1b4b;">${ed ? `✏️ Edit Tenant — ${esc(ed["Tenant Name"])} (Flat ${esc(ed["Flat No."])}) • Previous record auto-archived` : "➕ Add New Active Tenant (to Tenant Sheet)"}</h4>
+        <form onsubmit="submitAdminTenantForm(event)">
+          <div class="grid grid-3" style="gap:0.7rem;">
+            <div>
+              <label>Flat No. *</label>
+              <select id="rmTenFlat" required onchange="onRmTenantFlatPick()">
+                <option value="">-- Select Flat --</option>
+                ${flatOpts}
+              </select>
+            </div>
+            <div><label>Flat Owner Name</label><input id="rmTenOwner" value="${esc(ed ? (ed["Flat Owner"] || "") : "")}" placeholder="Auto-filled from flat" /></div>
+            <div><label>Tenant Full Name *</label><input id="rmTenName" required value="${esc(ed ? (ed["Tenant Name"] || "") : "")}" placeholder="Enter tenant full name" /></div>
+            <div><label>Tenant Mobile (10 digits)</label><input id="rmTenMobile" value="${esc(ed ? (ed["Mobile Number"] || "") : "")}" placeholder="10-digit mobile" /></div>
+            <div><label>Tower / Wing</label><input id="rmTenTower" value="${esc(ed ? (ed["Tower/ Wing"] || "") : "")}" placeholder="Optional" /></div>
+            <div><label>${ed ? "New Password (Optional)" : "Initial Password (Defaults to Tenant@123)"}</label><input id="rmTenPass" type="text" placeholder="${ed ? "Leave blank to keep existing" : "Optional min 4 chars"}" /></div>
+            <div><label>Rent Deed Start Date</label><input id="rmTenStart" type="date" value="${esc(ed ? String(ed["Rent Deed Start Date"] || "").slice(0, 10) : "")}" /></div>
+            <div><label>Rent Deed End Date</label><input id="rmTenEnd" type="date" value="${esc(ed ? String(ed["Rent Deed End Date"] || "").slice(0, 10) : "")}" /></div>
+            <div>
+              <label>Police Verification Status</label>
+              <select id="rmTenPvStat">
+                ${["Verified", "Submitted", "Pending"].map(v => `<option value="${v}" ${(ed && String(ed["Police Verification Status"] || "") === v) ? "selected" : ""}>${v}</option>`).join("")}
+              </select>
+            </div>
+            <div><label>PV Document (Optional PDF/Image)</label><input id="rmTenPvFile" type="file" accept="image/*,.pdf" /></div>
+            <div style="grid-column:span 2;"><label>Reason / Remarks (Recorded in Previous Records Archive)</label><input id="rmTenReason" placeholder="e.g., Lease renewal / Name spelling fix / Mobile updated" /></div>
+          </div>
+          <div style="margin-top:0.8rem;display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <button id="rmTenSaveBtn" type="submit" class="btn btn-success">${ed ? "✓ Update Tenant & Archive Previous Record" : "✓ Add Tenant to Google Sheet"}</button>
+            ${ed ? `<button type="button" class="btn btn-outline" onclick="cancelEditAdminTenant()">Cancel Edit</button>` : ""}
+          </div>
+        </form>
+      </div>
+
+      <div class="flex-between" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.5rem;">
+        <h4 style="margin:0;">Active Tenants in <code>Tenant</code> Sheet (${tenants.length})</h4>
+        <input id="rmTenSearch" placeholder="Search Flat, Tenant Name, Owner..." oninput="filterRmTenantsTable()" style="width:240px;margin:0;padding:0.4rem 0.65rem;font-size:0.82rem;" />
+      </div>
+      <div class="dash-scroll-table" style="max-height:420px;">
+        <table>
+          <thead><tr><th>Flat</th><th>Tenant Name</th><th>Flat Owner</th><th>Mobile</th><th>Rent Tenure</th><th>PV Status</th><th>Actions</th></tr></thead>
+          <tbody id="rmTenTbody"></tbody>
+        </table>
+      </div>`;
+    filterRmTenantsTable();
+    return;
+  }
+
+  const hist = STATE.dashData?.residentHistory || [];
+  box.innerHTML = `
+    <div class="flex-between" style="flex-wrap:wrap;gap:0.55rem;margin-bottom:0.75rem;">
+      <div>
+        <h4 style="margin:0;color:#1e1b4b;">📜 Previous Members &amp; Tenants Archive (<code>Member_Tenant_History</code> — ${hist.length} Records)</h4>
+        <small class="muted-text">Permanent audit log of every edited, deleted, vacated, or restored Member &amp; Tenant record.</small>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <select id="rmHistTypeFilter" onchange="filterRmHistoryTable()" style="width:155px;margin:0;padding:0.38rem 0.55rem;font-size:0.8rem;">
+          <option value="ALL">All Types</option>
+          <option value="Member">Previous Members</option>
+          <option value="Tenant">Previous Tenants</option>
+        </select>
+        <input id="rmHistSearch" placeholder="Search Flat, Name, Reason..." oninput="filterRmHistoryTable()" style="width:210px;margin:0;padding:0.38rem 0.65rem;font-size:0.8rem;" />
+        <button type="button" class="btn btn-success" style="padding:0.38rem 0.75rem;font-size:0.78rem;" onclick="exportResidentHistoryExcel()">📥 Export Excel</button>
+      </div>
+    </div>
+    <div class="dash-scroll-table" style="max-height:480px;">
+      <table>
+        <thead><tr><th>Date &amp; Action</th><th>Type</th><th>Flat</th><th>Previous Name &amp; Details</th><th>Change Summary &amp; Reason</th><th>By</th><th>Restore</th></tr></thead>
+        <tbody id="rmHistTbody"></tbody>
+      </table>
+    </div>`;
+  filterRmHistoryTable();
+}
+
+function filterRmMembersTable() {
+  const tbody = $("rmMemTbody");
+  if (!tbody) return;
+  const q = ($("rmMemSearch")?.value || "").trim().toLowerCase();
+  const list = (STATE.dashData?.flats || []).filter(f => {
+    if (!q) return true;
+    return `${f.flatNo} ${f.tower} ${f.ownerName} ${f.mobile} ${f.flatType}`.toLowerCase().includes(q);
+  });
+  tbody.innerHTML = list.length ? list.map(f => `
+    <tr>
+      <td><b>Flat ${esc(f.flatNo)}</b></td>
+      <td>${esc(f.tower || "—")}</td>
+      <td><b>${esc(f.ownerName)}</b></td>
+      <td>${esc(f.mobile || "—")}</td>
+      <td><span class="badge">${esc(f.flatType || "—")}</span> <span class="badge" style="background:${String(f.flatStatus).toLowerCase() === "closed" ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};">${esc(f.flatStatus || "Open")}</span></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.76rem;" onclick="startEditAdminMember('${esc(f.flatNo)}')">✏️ Edit</button>
+        <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.76rem;" onclick="deleteAdminMemberAction(${Number(f.rowIndex || 0)},'${esc(f.flatNo)}','${esc(f.ownerName)}')">🗑️ Delete</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="6" class="muted-text" style="text-align:center;">No matching members found.</td></tr>`;
+}
+
+function startEditAdminMember(flatNo) {
+  const f = (STATE.dashData?.flats || []).find(x => String(x.flatNo) === String(flatNo));
+  if (!f) return;
+  RM_STATE.editingMember = Object.assign({}, f);
+  renderResidentManagerContent();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelEditAdminMember() {
+  RM_STATE.editingMember = null;
+  renderResidentManagerContent();
+}
+
+async function submitAdminMemberForm(e) {
+  e.preventDefault();
+  const ed = RM_STATE.editingMember;
+  const btn = $("rmMemSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving to Google Sheet..."; }
+  try {
+    const res = await apiCall({
+      action: "adminSaveMember",
+      mode: ed ? "edit" : "add",
+      rowIndex: ed ? Number(ed.rowIndex || 0) : 0,
+      originalFlatNo: ed ? ed.flatNo : "",
+      tower: ($("rmMemTower")?.value || "").trim(),
+      flatNo: ($("rmMemFlat")?.value || "").trim(),
+      ownerName: ($("rmMemName")?.value || "").trim(),
+      mobile: ($("rmMemMobile")?.value || "").trim(),
+      flatType: ($("rmMemType")?.value || "").trim(),
+      flatStatus: $("rmMemStatus")?.value || "Open",
+      password: ($("rmMemPass")?.value || "").trim(),
+      reason: ($("rmMemReason")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      RM_STATE.editingMember = null;
+      localStorage.removeItem("gvh_public_cache");
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteAdminMemberAction(rowIndex, flatNo, ownerName) {
+  const reason = prompt(`Delete Member "${ownerName}" (Flat ${flatNo}) from FLAT Details Google Sheet?\n\nTheir previous record will be saved permanently in Previous Records Archive.\nEnter reason (optional):`, "Ownership transferred / Removed by Admin");
+  if (reason === null) return;
+  const res = await apiCall({ action: "adminDeleteMember", rowIndex, flatNo, reason });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    localStorage.removeItem("gvh_public_cache");
+    await refreshDashboard(true);
+  }
+}
+
+function onRmTenantFlatPick() {
+  const sel = $("rmTenFlat");
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  const owner = opt?.dataset?.owner || "";
+  if (owner && $("rmTenOwner")) $("rmTenOwner").value = owner;
+}
+
+function filterRmTenantsTable() {
+  const tbody = $("rmTenTbody");
+  if (!tbody) return;
+  const q = ($("rmTenSearch")?.value || "").trim().toLowerCase();
+  const list = (STATE.dashData?.tenants || []).filter(t => {
+    if (!q) return true;
+    return `${t["Flat No."]} ${t["Tenant Name"]} ${t["Flat Owner"]} ${t["Mobile Number"]}`.toLowerCase().includes(q);
+  });
+  tbody.innerHTML = list.length ? list.map(t => `
+    <tr>
+      <td><b>Flat ${esc(t["Flat No."])}</b></td>
+      <td><b>${esc(t["Tenant Name"])}</b></td>
+      <td>${esc(t["Flat Owner"] || "—")}</td>
+      <td>${esc(t["Mobile Number"] || "—")}</td>
+      <td><small>${esc(String(t["Rent Deed Start Date"] || "").slice(0, 10) || "—")} → ${esc(String(t["Rent Deed End Date"] || "").slice(0, 10) || "Ongoing")}</small></td>
+      <td><span class="badge">${esc(t["Police Verification Status"] || "Pending")}</span></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.76rem;" onclick="startEditAdminTenant(${Number(t._row || 0)},'${esc(t["Tenant ID"] || "")}')">✏️ Edit</button>
+        <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.76rem;" onclick="deleteAdminTenantAction(${Number(t._row || 0)},'${esc(t["Tenant ID"] || "")}','${esc(t["Flat No."])}','${esc(t["Tenant Name"])}')">🗑️ Delete</button>
+      </td>
+    </tr>`).join("") : `<tr><td colspan="7" class="muted-text" style="text-align:center;">No active tenants found.</td></tr>`;
+}
+
+function startEditAdminTenant(rowIdx, tenantId) {
+  const t = (STATE.dashData?.tenants || []).find(x => (tenantId && String(x["Tenant ID"]) === String(tenantId)) || Number(x._row) === Number(rowIdx));
+  if (!t) return;
+  RM_STATE.editingTenant = Object.assign({}, t);
+  renderResidentManagerContent();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelEditAdminTenant() {
+  RM_STATE.editingTenant = null;
+  renderResidentManagerContent();
+}
+
+async function submitAdminTenantForm(e) {
+  e.preventDefault();
+  const ed = RM_STATE.editingTenant;
+  const btn = $("rmTenSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Tenant..."; }
+  try {
+    let pvFile = null;
+    const f = $("rmTenPvFile")?.files?.[0];
+    if (f) {
+      if (f.size > 8 * 1024 * 1024) return alert("PV document must be under 8 MB.");
+      pvFile = { fileName: f.name, mimeType: f.type || "application/pdf", base64: await readRawFileAsBase64(f) };
+    }
+    const payload = {
+      action: ed ? "adminEditTenant" : "saveTenantDetails",
+      rowIndex: ed ? Number(ed._row || 0) : 0,
+      tenantId: ed ? String(ed["Tenant ID"] || "") : "",
+      tower: ($("rmTenTower")?.value || "").trim(),
+      flatNo: ($("rmTenFlat")?.value || "").trim(),
+      flatOwner: ($("rmTenOwner")?.value || "").trim(),
+      tenantName: ($("rmTenName")?.value || "").trim(),
+      tenantMobile: ($("rmTenMobile")?.value || "").trim(),
+      tenantPassword: ($("rmTenPass")?.value || "").trim(),
+      startDate: $("rmTenStart")?.value || "",
+      endDate: $("rmTenEnd")?.value || "",
+      policeStatus: $("rmTenPvStat")?.value || "Pending",
+      tenantStatus: "Active",
+      reason: ($("rmTenReason")?.value || "").trim(),
+      pvFile
+    };
+    const res = await apiCall(payload);
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      RM_STATE.editingTenant = null;
+      localStorage.removeItem("gvh_public_cache");
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteAdminTenantAction(rowIdx, tenantId, flatNo, tenantName) {
+  const reason = prompt(`Delete Tenant "${tenantName}" (Flat ${flatNo}) from Tenant Google Sheet?\n\nTheir complete previous record will be preserved in Previous Records Archive.\nEnter reason (optional):`, "Tenant vacated / Deleted by Admin");
+  if (reason === null) return;
+  const res = await apiCall({ action: "deleteTenant", rowIndex: rowIdx, tenantId, flatNo, tenantName, reason });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    localStorage.removeItem("gvh_public_cache");
+    await refreshDashboard(true);
+  }
+}
+
+function filterRmHistoryTable() {
+  const tbody = $("rmHistTbody");
+  if (!tbody) return;
+  const tf = $("rmHistTypeFilter")?.value || "ALL";
+  const q = ($("rmHistSearch")?.value || "").trim().toLowerCase();
+  const list = (STATE.dashData?.residentHistory || []).filter(h => {
+    if (tf !== "ALL" && h.recordType !== tf) return false;
+    if (q) {
+      const hay = `${h.flatNo} ${h.name} ${h.ownerName} ${h.mobile} ${h.action} ${h.reason} ${h.newSummary}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  tbody.innerHTML = list.length ? list.map(h => {
+    const dt = h.archivedAt ? (h.archivedAt.includes("T") ? new Date(h.archivedAt).toLocaleString("en-IN") : h.archivedAt) : "—";
+    const actBg = h.action === "DELETED" ? "#fee2e2;color:#991b1b" : (h.action === "RESTORED" ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e");
+    const canRestore = h.action === "DELETED" || h.action === "VACATED";
+    return `
+      <tr>
+        <td><small>${esc(dt)}</small><br><span class="badge" style="background:${actBg};">${esc(h.action)}</span></td>
+        <td><span class="badge" style="background:${h.recordType === "Member" ? "#e0e7ff;color:#3730a3" : "#dbeafe;color:#1e40af"};">${esc(h.recordType)}</span></td>
+        <td><b>Flat ${esc(h.flatNo)}</b>${h.tower ? `<br><small class="muted-text">${esc(h.tower)}</small>` : ""}</td>
+        <td>
+          <b>${esc(h.name)}</b>
+          ${h.mobile ? `<br><small class="muted-text">📞 ${esc(h.mobile)}</small>` : ""}
+          ${h.recordType === "Tenant" && h.ownerName ? `<br><small class="muted-text">Owner: ${esc(h.ownerName)}</small>` : ""}
+          ${h.rentStart || h.rentEnd ? `<br><small class="muted-text">Tenure: ${esc(h.rentStart || "—")} → ${esc(h.rentEnd || "—")}</small>` : ""}
+          ${h.pvDoc ? `<br><a href="${esc(h.pvDoc)}" target="_blank" rel="noopener" style="font-size:0.72rem;">📄 PV Doc</a>` : ""}
+        </td>
+        <td><small>${esc(h.newSummary || "—")}</small>${h.reason ? `<br><small style="color:#4338ca;font-weight:700;">Reason: ${esc(h.reason)}</small>` : ""}</td>
+        <td><small>${esc(h.actionBy || "Admin")}</small></td>
+        <td>${canRestore ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.72rem;" onclick="restoreArchivedResidentAction('${esc(h.historyId)}')">♻️ Restore</button>` : "—"}</td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="7" class="muted-text" style="text-align:center;padding:1.4rem;">No archived previous records yet.</td></tr>`;
+}
+
+async function restoreArchivedResidentAction(historyId) {
+  const rec = (STATE.dashData?.residentHistory || []).find(x => x.historyId === historyId);
+  if (!rec) return;
+  if (!confirm(`Restore ${rec.recordType} "${rec.name}" (Flat ${rec.flatNo}) back to the live Google Sheet?`)) return;
+  const res = await apiCall({
+    action: "restoreArchivedResident",
+    historyId: rec.historyId,
+    recordType: rec.recordType,
+    oldSnapshotJson: rec.oldSnapshotJson
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    localStorage.removeItem("gvh_public_cache");
+    await refreshDashboard(true);
+  }
+}
+
+function exportResidentHistoryExcel() {
+  const hist = STATE.dashData?.residentHistory || [];
+  if (!hist.length) return alert("No archived previous records to export.");
+  if (typeof XLSX === "undefined") return alert("Excel library loading, please retry.");
+  const brand = getSocietyBrand();
+  const aoa = [
+    [`${brand.fullName.toUpperCase()} — PREVIOUS MEMBERS & TENANTS ARCHIVE`],
+    ["Archived At", "Action", "Type", "Flat No.", "Tower", "Previous Name", "Owner Name", "Mobile", "Flat Type", "Rent Start", "Rent End", "PV Status", "Change Summary", "Reason", "Action By"]
+  ];
+  hist.forEach(h => {
+    aoa.push([
+      sanitizeExcelCell(h.archivedAt), sanitizeExcelCell(h.action), sanitizeExcelCell(h.recordType),
+      sanitizeExcelCell(h.flatNo), sanitizeExcelCell(h.tower), sanitizeExcelCell(h.name),
+      sanitizeExcelCell(h.ownerName), sanitizeExcelCell(h.mobile), sanitizeExcelCell(h.flatType),
+      sanitizeExcelCell(h.rentStart), sanitizeExcelCell(h.rentEnd), sanitizeExcelCell(h.pvStatus),
+      sanitizeExcelCell(h.newSummary), sanitizeExcelCell(h.reason), sanitizeExcelCell(h.actionBy)
+    ]);
+  });
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [22, 12, 10, 10, 10, 22, 20, 14, 10, 12, 12, 12, 28, 24, 18].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, "Previous Records");
+  saveExcelWorkbook(wb, `${brand.shortCode}_Previous_Members_Tenants_Archive_${getLocalTodayIso()}.xlsx`);
 }
