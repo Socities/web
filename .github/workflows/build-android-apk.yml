@@ -53,8 +53,8 @@ jobs:
       - name: Publish GVH-Society.apk to Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0-android
-          name: "Dixit Society App v1.6.0 (by Dixit Softwares - Kapil Dixit)"
-          body: "Dixit Society App v1.6.0 — Complete 5-Screen Call & Video Suite (Melody Ringtone, Native Ear Speaker <-> Loud Speaker Toggle, Full-Bleed HD Video, Group Video Calls & Audio Conferences up to 6 Members, Multi-Device E2EE Key Vault, and Mobile Full-Screen Chat)."
+          tag_name: v1.6.3-android
+          name: "Dixit Society App v1.6.3 (by Dixit Softwares - Kapil Dixit)"
+          body: "Dixit Society App v1.6.3 — Privacy-Safe Exact Vehicle Lookup, Individual KYSM Vehicle Parking Sticker QR Codes (Distinct Member vs Tenant Color Formats & Car/Bike/Scooter Passes), Camera QR Deep-Link Opening, and 1-Tap Copy + Dialer."
           files: GVH-Society.apk
           make_latest: true
