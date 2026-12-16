@@ -937,7 +937,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v122_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v1223_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1140,7 +1140,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v122_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v1223_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1370,7 +1370,7 @@ function renderActiveTab() {
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
-    case "commAccessAdmin": el.innerHTML = viewCommAccessAdmin(); renderCommUserOverridesTable(); break;
+    case "commAccessAdmin": el.innerHTML = viewCommAccessAdmin(); renderCommUserOverridesTable(); autoSyncCommAdminUsersIfNeeded(); break;
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
@@ -6650,11 +6650,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v43")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v43", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v44")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v44", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261216v43", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261216v44", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6742,7 +6742,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261216v43", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261216v44", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -6919,7 +6919,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v122_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v1223_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8430,7 +8430,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v122_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v1223_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9608,7 +9608,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v122_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1223_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -10835,9 +10835,9 @@ function viewCommAccessAdmin() {
             <h4 style="margin:0;color:#312e81;">2. Individual User Assignment (Override Any Specific Member / Tenant / Guard)</h4>
             <small class="muted-text">Give Chat, Call, Both, or Revoke access for a specific person even if their role default is different.</small>
           </div>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-            <input id="cpUserSearch" placeholder="Search Name, Flat No., Role..." oninput="renderCommUserOverridesTable()" style="width:220px;margin:0;padding:0.4rem 0.65rem;font-size:0.8rem;" />
-            <select id="cpUserRoleFilter" onchange="renderCommUserOverridesTable()" style="width:160px;margin:0;padding:0.4rem 0.55rem;font-size:0.8rem;">
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <input id="cpUserSearch" placeholder="Search Name, Flat No., Role..." oninput="renderCommUserOverridesTable()" style="width:210px;margin:0;padding:0.4rem 0.65rem;font-size:0.8rem;" />
+            <select id="cpUserRoleFilter" onchange="renderCommUserOverridesTable()" style="width:155px;margin:0;padding:0.4rem 0.55rem;font-size:0.8rem;">
               <option value="ALL">All Roles</option>
               <option value="Admin">Admin</option>
               <option value="Head">Society Head</option>
@@ -10847,6 +10847,7 @@ function viewCommAccessAdmin() {
               <option value="Tenant">Tenants</option>
               <option value="Securities">Securities</option>
             </select>
+            <button id="cpSyncUsersBtn" type="button" class="btn btn-outline" style="padding:0.38rem 0.7rem;font-size:0.78rem;margin:0;" onclick="syncCommAdminUsersNow(this)">🔄 Sync Users</button>
           </div>
         </div>
 
@@ -10904,10 +10905,100 @@ function onIndividualCommOverrideChange(userKeyLow, val) {
   renderCommUserOverridesTable();
 }
 
+function getResolvedCommAdminUsers() {
+  const d = STATE.dashData || {};
+  if (Array.isArray(d.allCommUsers) && d.allCommUsers.length > 0) {
+    return d.allCommUsers;
+  }
+
+  const list = [];
+  const seen = new Set();
+  const pushItem = (userKey, displayName, roleLabel, roleKey, flatNo, subtitle) => {
+    const kLow = String(userKey || "").trim().toLowerCase();
+    if (!kLow || seen.has(kLow)) return;
+    seen.add(kLow);
+    list.push({
+      userKey,
+      displayName: String(displayName || "").trim(),
+      roleLabel: String(roleLabel || roleKey).trim(),
+      roleKey,
+      flatNo: String(flatNo || "").trim(),
+      subtitle: String(subtitle || "").trim()
+    });
+  };
+
+  pushItem("Admin::Admin", "System Administrator", "Admin", "Admin", "ALL", "Society Administration");
+
+  (d.allPositions || []).forEach(p => {
+    const pos = String(p.position || "").trim();
+    const nm = String(p.name || "").trim();
+    const svc = String(p.service || "Committee").trim();
+    const fNo = String(p.flatNo || "").trim();
+    if (!pos) return;
+    const rk = /head/i.test(svc) ? "Head" : (/account/i.test(svc) || /treasurer/i.test(pos) ? "Account" : "Committee");
+    pushItem(`Society::${pos}`, nm ? `${nm} (${pos})` : pos, pos, rk, fNo, fNo ? `Flat ${fNo} • ${svc}` : svc);
+  });
+
+  (d.flats || []).forEach(f => {
+    const fNo = String(f.flatNo || f["Flat No."] || "").trim();
+    const owner = String(f.ownerName || f["Owner Name"] || "").trim();
+    if (!fNo) return;
+    pushItem(`Member::${fNo}`, owner || `Flat ${fNo} Owner`, "Member (Owner)", "Member", fNo, `Flat ${fNo}`);
+  });
+
+  (d.allTenantsBrief || d.tenants || []).forEach(t => {
+    const fNo = String(t.flatNo || t["Flat No."] || "").trim();
+    const tName = String(t.tenantName || t["Tenant Name"] || "").trim();
+    if (!fNo || !tName) return;
+    pushItem(`Tenant::${tName}::${fNo}`, tName, "Tenant", "Tenant", fNo, `Flat ${fNo} • Tenant`);
+  });
+
+  (d.allSecuritiesBrief || []).forEach(s => {
+    const uname = String(s.username || "").trim();
+    const nm = String(s.name || uname).trim();
+    if (!uname) return;
+    pushItem(`Securities::${uname}`, nm, "Security Desk", "Securities", "", s.gate ? `${s.gate} (${s.shift || "Gate"})` : "Main Gate");
+  });
+
+  (d.commDirectory || []).forEach(u => {
+    pushItem(u.userKey, u.displayName, u.roleLabel, u.roleKey, u.flatNo, u.subtitle);
+  });
+
+  return list;
+}
+
+let COMM_ADMIN_USERS_SYNCED = false;
+async function autoSyncCommAdminUsersIfNeeded() {
+  if (STATE.user?.role !== "Admin") return;
+  const existing = STATE.dashData?.allCommUsers;
+  if (COMM_ADMIN_USERS_SYNCED && Array.isArray(existing) && existing.length > 0) return;
+  await syncCommAdminUsersNow(null, true);
+}
+
+async function syncCommAdminUsersNow(btnEl = null, silent = false) {
+  if (btnEl?.disabled) return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ Syncing..."; }
+  try {
+    const res = await apiCall({ action: "getCommAdminUsers" });
+    if (res && res.ok && Array.isArray(res.allCommUsers)) {
+      STATE.dashData.allCommUsers = res.allCommUsers;
+      if (res.commPermissions) {
+        STATE.dashData.commPermissions = res.commPermissions;
+      }
+      COMM_ADMIN_USERS_SYNCED = true;
+      renderCommUserOverridesTable();
+    } else if (!silent && res && res.error) {
+      alert(res.error);
+    }
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 Sync Users"; }
+  }
+}
+
 function renderCommUserOverridesTable() {
   const tbody = $("cpUserOverridesTbody");
   if (!tbody) return;
-  const users = STATE.dashData?.allCommUsers || STATE.dashData?.commDirectory || [];
+  const users = getResolvedCommAdminUsers();
   const q = ($("cpUserSearch")?.value || "").trim().toLowerCase();
   const rf = $("cpUserRoleFilter")?.value || "ALL";
   const ovMap = COMM_ADMIN_DRAFTS.overrides || {};
