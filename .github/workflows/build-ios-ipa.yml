@@ -1,0 +1,53 @@
+name: Build Dixit Society iOS App (IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios-app/**'
+      - '.github/workflows/build-ios-ipa.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build iOS App Bundle (Unsigned Release)
+        working-directory: ios-app
+        run: |
+          xcodebuild             -project DixitSocietyApp.xcodeproj             -scheme DixitSocietyApp             -configuration Release             -sdk iphoneos             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             CODE_SIGN_IDENTITY=""             BUILD_DIR=build             clean build
+
+      - name: Package Dixit-Society-iOS-Unsigned.ipa
+        run: |
+          mkdir -p Payload
+          cp -r ios-app/build/Release-iphoneos/DixitSocietyApp.app Payload/
+          zip -r Dixit-Society-iOS-Unsigned.ipa Payload
+          ls -lh Dixit-Society-iOS-Unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dixit-Society-iOS-IPA
+          path: Dixit-Society-iOS-Unsigned.ipa
+
+      - name: Publish iOS Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.6.3-ios
+          name: "Dixit Society App v1.6.3 — iPhone / iOS Build"
+          body: "Includes Dixit-Society-iOS.mobileconfig (1-tap free iPhone Home Screen installer directly from web portal) and Dixit-Society-iOS-Unsigned.ipa (native Swift WKWebView bundle ready for Apple Developer signing / TestFlight / App Store)."
+          files: |
+            Dixit-Society-iOS-Unsigned.ipa
+            Dixit-Society-iOS.mobileconfig
