@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwm4Zhtoq3Ai8NmS3hnpZQklXDc3wMGXOB5Z8T9vOmJNh6jnYO3_vITcq-o8EVX5s9C/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "";
+const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
