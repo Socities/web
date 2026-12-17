@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwxVkBpJ9dFDO455Jdv0RWCRTn3xenX_Dk2q7lPUEC3y7Px3ARX2Fg0YMvS55QQM1XS/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbw3BRiL5dkSzXNbzUh3SpaWNi0PQ-ziVg4KNG12A8I4Xb_-X9bDUXZC7oQbJcLfjPVB/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1699,9 +1699,12 @@ function viewOverview() {
           </div>`;
         })()}
       </div>
-      <div style="text-align:right;">
-        <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.9;">Total Pending Payable</div>
-        <div class="pendency-flash-amount">₹${Number(mp.flatPendingTotal || 0).toLocaleString("en-IN")}</div>
+      <div class="pendency-right-col">
+        <div style="text-align:right;">
+          <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.9;">Total Pending Payable</div>
+          <div class="pendency-flash-amount">₹${Number(mp.flatPendingTotal || 0).toLocaleString("en-IN")}</div>
+        </div>
+        <button type="button" class="pendency-paynow-btn" onclick="goToPayMaintenanceNow()">💳 Pay Now →</button>
       </div>
     </div>` : "";
 
@@ -6897,11 +6900,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v56")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v56", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v57")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v57", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v56", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v57", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6989,7 +6992,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v56", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v57", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9088,6 +9091,7 @@ window.handleGvhBackPress = function() {
     return true;
   }
   const openModals = [
+    ["resReceiptReviewModal", closeResReceiptReviewModal],
     ["commMsgInfoModal", closeCommMsgInfoModal],
     ["forgotPwdModal", closeForgotPasswordModal],
     ["commDeleteModal", closeCommDeleteModal],
@@ -11790,7 +11794,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.8.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.2</b> yet.
+        Your web portal is on <b>v1.8.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.2</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18684,8 +18688,9 @@ function buildAccountV13ActionPanelsHtml() {
                   <td>${esc(r.date)}<br><small class="muted-text">${esc(r.coveredMonths)}</small></td>
                   <td style="font-weight:900;color:#15803d;">₹${Number(r.amount || 0).toLocaleString("en-IN")}</td>
                   <td>${esc(r.paymentMode)}${r.refNo ? `<br><small>${esc(r.refNo)}</small>` : ""}</td>
-                  <td>${r.attachmentUrl ? `<a class="btn btn-outline" style="padding:0.2rem 0.5rem;font-size:0.74rem;text-decoration:none;" href="${esc(r.attachmentUrl)}" target="_blank" rel="noopener">📎 Slip</a>` : "—"}</td>
+                  <td>${r.attachmentUrl ? `<button type="button" class="btn btn-outline" style="padding:0.2rem 0.5rem;font-size:0.74rem;" onclick="openResReceiptReviewModal('${esc(r.subId)}')">📎 View Slip</button>` : `<span class="muted-text" style="font-size:0.78rem;">No file</span>`}</td>
                   <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-outline" style="padding:0.25rem 0.6rem;font-size:0.75rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openResReceiptReviewModal('${esc(r.subId)}')">👁️ View Details</button>
                     <button type="button" class="btn btn-success" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="decideResidentReceiptAction('${esc(r.subId)}','Approved')">✓ Approve &amp; Credit</button>
                     <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.75rem;" onclick="decideResidentReceiptAction('${esc(r.subId)}','Rejected')">✕ Reject</button>
                   </td>
@@ -18818,7 +18823,7 @@ function buildResidentSelfReceiptSectionHtml() {
   const at = (!ri.isClosed && a.activeTenantByFlat?.[flatNo]) ? a.activeTenantByFlat[flatNo] : "";
 
   return `
-    <div class="acct-form-card" style="margin-bottom:1.25rem;">
+    <div id="residentSelfReceiptCard" class="acct-form-card" style="margin-bottom:1.25rem;">
       <div class="acct-card-header acct-header-receipt" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
         <div style="display:flex;align-items:center;gap:0.75rem;">
           <div class="acct-header-icon">💰</div>
@@ -19628,4 +19633,229 @@ function dismissSocitiesSplash() {
   setTimeout(() => {
     el.classList.add("is-gone");
   }, 560);
+}
+/* ==================== V14.3: PENDENCY PAY NOW REDIRECT & ACCOUNT RECEIPT FORM-FORMAT REVIEW POPUP ==================== */
+
+async function goToPayMaintenanceNow() {
+  const pm = $("pendencyModal");
+  if (pm && !pm.classList.contains("hidden")) {
+    pm.classList.add("hidden");
+    STATE.justLoggedIn = false;
+    $("portalView")?.classList.remove("hidden");
+    if (!STATE.dashData && STATE.dashPromise) {
+      const res = await STATE.dashPromise;
+      if (!res || !res.ok) return;
+    }
+    updateNotifBellUI(false);
+    startNotificationPolling();
+    startSecurityLivePolling();
+    startDashboardLiveAutoRefresh();
+    tryAutoSyncNativePush();
+    initE2eeKeyAndCommWatch();
+  }
+
+  switchPortalTab("accounts");
+
+  setTimeout(() => {
+    const mp = STATE.dashData?.accounts?.myPendency;
+    if (mp && Number(mp.flatPendingTotal || 0) > 0) {
+      const hasOld = Number(mp.oldPending || 0) > 0;
+      const unpaid = Array.isArray(mp.unpaidMonths) ? mp.unpaidMonths.slice().sort() : [];
+      const scenEl = $("rrMaintType");
+      if (scenEl) {
+        if (hasOld && unpaid.length > 1) scenEl.value = "Old Dues + Current + Advance Maintenance";
+        else if (hasOld && unpaid.length === 1) scenEl.value = "Old Dues + Current Maintenance";
+        else if (hasOld && unpaid.length === 0) scenEl.value = "Old Dues Only";
+        else if (unpaid.length > 1) scenEl.value = "Advance Maintenance";
+        else scenEl.value = "Current Maintenance Only";
+        onResReceiptScenarioChange();
+      }
+      if (unpaid.length === 1 && $("rrCurMonth")) $("rrCurMonth").value = unpaid[0];
+      if (unpaid.length > 1) {
+        if ($("rrFromMonth")) $("rrFromMonth").value = unpaid[0];
+        if ($("rrToMonth")) $("rrToMonth").value = unpaid[unpaid.length - 1];
+      }
+      if (hasOld && $("rrOldDuesAmt")) $("rrOldDuesAmt").value = Number(mp.oldPending || 0);
+      if (unpaid.length > 0 && $("rrMaintAmt")) $("rrMaintAmt").value = Number(mp.monthsPendingAmount || 0);
+      if ($("rrAmount")) $("rrAmount").value = Number(mp.flatPendingTotal || 0);
+      if ($("rrDesc") && !$("rrDesc").value) {
+        const ranges = formatMonthRanges(mp.allPendingMonths?.length ? mp.allPendingMonths : unpaid);
+        $("rrDesc").value = ranges.length ? `Maintenance payment (${ranges.join(", ")})` : "Pending maintenance payment";
+      }
+    }
+    const card = $("residentSelfReceiptCard");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      card.classList.add("rr-highlight-focus");
+      setTimeout(() => card.classList.remove("rr-highlight-focus"), 2400);
+    }
+  }, 120);
+}
+
+function getDrivePreviewImgUrl(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  const m1 = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (m1 && m1[1]) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w1000`;
+  const m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m2 && m2[1] && /drive\.google\.com/i.test(u)) return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w1000`;
+  return u;
+}
+
+function openResReceiptReviewModal(subId) {
+  const list = STATE.dashData?.residentReceiptRequests || [];
+  const r = list.find(x => x.subId === subId);
+  if (!r) return alert("Receipt submission details not found. Please refresh.");
+
+  const a = STATE.dashData?.accounts || {};
+  const f = String(r.flatNo || "").trim();
+  const ri = a.flatRateMap?.[f] || { flatType: "3BHK", flatStatus: "Open", isClosed: false, applicableRate: 1500 };
+  const pm = a.paidMonthsByFlat?.[f] || [];
+  const op = Number(a.oldPendingByFlat?.[f] || 0);
+  const at = (!ri.isClosed && a.activeTenantByFlat?.[f]) ? a.activeTenantByFlat[f] : "";
+  const flatInfo = (STATE.dashData?.flats || []).find(x => String(x.flatNo || "").trim().toLowerCase() === f.toLowerCase());
+  const ownerDisplay = flatInfo?.ownerName || r.payerName || "";
+
+  const isPdfAtt = /\.pdf(\?|$)/i.test(String(r.attachmentName || r.attachmentUrl || ""));
+  const imgPreviewSrc = (!isPdfAtt && r.attachmentUrl) ? getDrivePreviewImgUrl(r.attachmentUrl) : "";
+
+  if ($("rrRevTitle")) $("rrRevTitle").textContent = `Record Receipt (Account-receive) — Flat ${f}`;
+  if ($("rrRevSub")) $("rrRevSub").textContent = `Submitted by ${r.payerName} (${r.payerRole}) • ID: ${r.subId}`;
+
+  const body = $("rrRevBody");
+  if (body) {
+    body.innerHTML = `
+      <div class="flat-status-strip" style="margin-bottom:0.9rem;">
+        <strong>Flat ${esc(f)} (${esc(ri.flatType)} • ${ri.isClosed ? "Closed — Half Rate" : esc(ri.flatStatus)}):</strong>
+        Monthly Rate: <b>₹${Number(ri.applicableRate || 0).toLocaleString("en-IN")}</b> |
+        Old Dues: <b style="color:${op > 0 ? "#dc2626" : "#16a34a"};">₹${op.toLocaleString("en-IN")}</b>${at ? ` | Tenant: <b>${esc(at)}</b>` : ""}
+        <br><strong>Already Paid Months:</strong> ${pm.length ? pm.map(m => `<span class="badge" style="margin-right:4px;">${esc(m)}</span>`).join("") : "None"}
+      </div>
+
+      <div class="acct-field-grid">
+        <div class="acct-field-full">
+          <label>RECEIVED FROM SOURCE *</label>
+          <div class="rr-readonly-val">🏠 Society Flat (${esc(r.payerRole || "Member")})</div>
+        </div>
+        <div>
+          <label>DATE</label>
+          <div class="rr-readonly-val">${esc(r.date || "—")}</div>
+        </div>
+        <div>
+          <label>FLAT NO. &amp; OWNER / PAYER</label>
+          <div class="rr-readonly-val">${esc(f)} — ${esc(ownerDisplay || r.payerName)}</div>
+        </div>
+        <div>
+          <label>PAID BY</label>
+          <div class="rr-readonly-val">${esc(r.paidBy || (r.payerRole === "Tenant" ? `Tenant (${r.payerName})` : "Flat Owner (Member)"))}</div>
+        </div>
+        <div>
+          <label>PAYMENT CATEGORY</label>
+          <div class="rr-readonly-val">${esc(r.category || "Monthly Maintenance")}</div>
+        </div>
+        <div class="acct-field-full">
+          <label>PAYMENT SCENARIO</label>
+          <div class="rr-readonly-val">${esc(r.maintenanceType || "Current Maintenance Only")}</div>
+        </div>
+        <div class="acct-field-full">
+          <label>COVERED MAINTENANCE MONTH(S)</label>
+          <div class="rr-readonly-val">${esc(r.coveredMonths || "—")}</div>
+        </div>
+        ${Number(r.oldDuesAmount || 0) > 0 ? `
+          <div>
+            <label>OLD DUES AMOUNT (₹)</label>
+            <div class="rr-readonly-val">₹${Number(r.oldDuesAmount || 0).toLocaleString("en-IN")}</div>
+          </div>
+          <div>
+            <label>MAINTENANCE AMOUNT (₹)</label>
+            <div class="rr-readonly-val">₹${Number(r.maintAmount || 0).toLocaleString("en-IN")}</div>
+          </div>` : ""}
+        <div class="acct-field-full">
+          <label>PAYMENT DESCRIPTION</label>
+          <div class="rr-readonly-val">${esc(r.description || "—")}</div>
+        </div>
+        <div>
+          <label>PAYMENT MODE</label>
+          <div class="rr-readonly-val">${esc(r.paymentMode || "—")}</div>
+        </div>
+        <div>
+          <label>PAYMENT PAID TO / RECEIVED IN</label>
+          <div class="rr-readonly-val">${esc(r.receivedIn || "Society Bank Account")}</div>
+        </div>
+        <div class="acct-field-full">
+          <label>TRANSACTION / UPI / CHEQUE / DD REF</label>
+          <div class="rr-readonly-val">${esc(r.refNo || "—")}</div>
+        </div>
+        <div>
+          <label>TOTAL AMOUNT (₹)</label>
+          <div class="rr-readonly-val is-amount">₹${Number(r.amount || 0).toLocaleString("en-IN")}</div>
+        </div>
+        <div>
+          <label>RESIDENT REMARKS</label>
+          <div class="rr-readonly-val">${esc(r.remarks || "—")}</div>
+        </div>
+
+        <div class="acct-field-full" style="margin-top:0.25rem;">
+          <label>📎 PAYMENT RECEIPT ATTACHMENT / SLIP</label>
+          ${r.attachmentUrl ? `
+            <div class="rr-att-preview-box">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                <span style="font-size:0.82rem;font-weight:800;color:#0f172a;">📎 ${esc(r.attachmentName || "Payment Receipt Slip")}</span>
+                <a class="btn btn-outline" style="padding:0.28rem 0.7rem;font-size:0.78rem;text-decoration:none;" href="${esc(r.attachmentUrl)}" target="_blank" rel="noopener">🔗 Open Full Attachment</a>
+              </div>
+              ${imgPreviewSrc ? `<img class="rr-att-preview-img" src="${esc(imgPreviewSrc)}" alt="Payment Slip Preview" onerror="this.style.display='none'" />` : `<p class="muted-text" style="margin:0.55rem 0 0;font-size:0.8rem;">PDF attachment ready — click <b>Open Full Attachment</b> above to inspect.</p>`}
+            </div>` : `
+            <div class="rr-att-preview-box" style="background:#fffbeb;border-color:#f59e0b;color:#92400e;">
+              <b>No attachment uploaded by resident.</b><br>
+              <small>You can still verify the transaction reference &amp; bank statement and Approve or Reject below.</small>
+            </div>`}
+        </div>
+
+        <div class="acct-field-full" style="margin-top:0.25rem;">
+          <label for="rrRevRemarkInp">ACCOUNT VERIFICATION REMARK (OPTIONAL FOR APPROVAL / REASON IF REJECTING)</label>
+          <input id="rrRevRemarkInp" placeholder="e.g., Verified in bank statement — OR — UTR mismatch, please re-submit" style="margin:0;" />
+        </div>
+      </div>`;
+  }
+
+  const ftr = $("rrRevFooter");
+  if (ftr) {
+    ftr.innerHTML = `
+      <button type="button" class="btn btn-outline" onclick="closeResReceiptReviewModal()">Close</button>
+      <button id="rrRevRejectBtn" type="button" class="btn btn-danger" onclick="decideResidentReceiptFromModal('${esc(r.subId)}','Rejected')">✕ Reject</button>
+      <button id="rrRevApproveBtn" type="button" class="btn btn-success" onclick="decideResidentReceiptFromModal('${esc(r.subId)}','Approved')">✓ Approve &amp; Credit</button>`;
+  }
+
+  $("resReceiptReviewModal")?.classList.remove("hidden");
+}
+
+function closeResReceiptReviewModal() {
+  $("resReceiptReviewModal")?.classList.add("hidden");
+}
+
+async function decideResidentReceiptFromModal(subId, decision) {
+  let remark = ($("rrRevRemarkInp")?.value || "").trim();
+  if (decision === "Rejected" && !remark) {
+    const p = prompt("Enter rejection reason for the resident:", "Transaction reference / amount mismatch. Please re-check and submit again.");
+    if (p === null) return;
+    remark = p.trim() || "Rejected by Account";
+  } else if (decision === "Approved" && !remark) {
+    remark = "Verified & Approved";
+  }
+
+  const appBtn = $("rrRevApproveBtn");
+  const rejBtn = $("rrRevRejectBtn");
+  if (appBtn) appBtn.disabled = true;
+  if (rejBtn) rejBtn.disabled = true;
+  try {
+    const res = await apiCall({ action: "decideResidentMaintenanceReceipt", subId, decision, remark });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeResReceiptReviewModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (appBtn) appBtn.disabled = false;
+    if (rejBtn) rejBtn.disabled = false;
+  }
 }

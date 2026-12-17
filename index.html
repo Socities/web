@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261218v56" />
+  <link rel="stylesheet" href="styles.css?v=20261218v57" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -25,7 +25,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
-  <script src="app.js?v=20261218v56" defer></script>
+  <script src="app.js?v=20261218v57" defer></script>
 </head>
 <body>
 
@@ -48,7 +48,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v1.8.2</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v1.8.3</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -147,7 +147,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.8.2
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.8.3
     </div>
   </div>
 </footer>
@@ -286,9 +286,14 @@
       <p id="pendencyModalGreeting" style="font-weight:600;color:#0f172a;margin-bottom:0.75rem;"></p>
       <div id="pendencyModalAmountBox" class="pendency-modal-amount-box"></div>
       <div id="pendencyModalDetails" class="pendency-modal-details"></div>
-      <button class="btn pendency-ok-btn full-width" type="button" onclick="acknowledgePendencyModal()">
-        OK — Proceed to Home Page
-      </button>
+      <div class="pendency-modal-actions">
+        <button class="btn pendency-modal-pay-btn" type="button" onclick="goToPayMaintenanceNow()">
+          💳 Pay Now
+        </button>
+        <button class="btn pendency-ok-btn" style="flex:1;min-width:140px;" type="button" onclick="acknowledgePendencyModal()">
+          OK — Home Page
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -1072,6 +1077,25 @@
       <button class="close-btn auth-close" type="button" onclick="closeCommMsgInfoModal()" aria-label="Close">&times;</button>
     </div>
     <div id="commMsgInfoBody" class="auth-modal-body"></div>
+  </div>
+</div>
+
+
+<!-- ACCOUNT: RESIDENT RECEIPT REVIEW POPUP (RECORD RECEIPT FORM FORMAT + APPROVE / REJECT) -->
+<div id="resReceiptReviewModal" class="modal-backdrop hidden" style="z-index:1310;">
+  <div class="modal rr-review-modal-box">
+    <div class="acct-card-header acct-header-receipt" style="justify-content:space-between;align-items:center;border-radius:0;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+        <div class="acct-header-icon">💰</div>
+        <div style="min-width:0;">
+          <h3 id="rrRevTitle" style="margin:0;">Record Receipt (Account-receive) — Verification</h3>
+          <p id="rrRevSub" style="margin:2px 0 0;font-size:0.8rem;opacity:0.94;">Resident Self-Submitted Payment Receipt Details</p>
+        </div>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeResReceiptReviewModal()" aria-label="Close">&times;</button>
+    </div>
+    <div id="rrRevBody" class="rr-review-scroll"></div>
+    <div id="rrRevFooter" class="rr-review-footer"></div>
   </div>
 </div>
 

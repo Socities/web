@@ -218,17 +218,17 @@ th { background: #f8fafc; font-weight: 700; }
   gap: 0.9rem;
   border: 2.5px solid #fde047;
   box-shadow: 0 10px 28px rgba(220, 38, 38, 0.35);
-  animation: pendencyCardBlink 1.35s ease-in-out infinite;
+  animation: pendencyCardBlink 1.2s ease-in-out infinite;
 }
 
 @keyframes pendencyCardBlink {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), 0 10px 28px rgba(220, 38, 38, 0.35);
+    box-shadow: 0 0 0 0 rgba(253, 224, 71, 0.72), 0 10px 28px rgba(220, 38, 38, 0.35);
     border-color: #fde047;
   }
   50% {
-    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0), 0 10px 32px rgba(234, 179, 8, 0.45);
-    border-color: #ffffff;
+    box-shadow: 0 0 0 7px rgba(253, 224, 71, 0), 0 10px 30px rgba(220, 38, 38, 0.42);
+    border-color: rgba(253, 224, 71, 0.38);
   }
 }
 
@@ -244,20 +244,25 @@ th { background: #f8fafc; font-weight: 700; }
   text-transform: uppercase;
   padding: 0.28rem 0.75rem;
   border-radius: 999px;
-  animation: textBlinkFlash 1s linear infinite;
+  animation: pendencyYellowSyncBlink 1.2s ease-in-out infinite;
+}
+
+@keyframes pendencyYellowSyncBlink {
+  0%, 100% { opacity: 1; filter: brightness(1.06); }
+  50% { opacity: 0.42; filter: brightness(0.92); }
 }
 
 @keyframes textBlinkFlash {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.45; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
 }
 
 .pendency-flash-amount {
   font-size: 1.9rem;
   font-weight: 800;
-  color: #fef08a;
+  color: #fde047;
   letter-spacing: -0.02em;
-  animation: textBlinkFlash 1.2s ease-in-out infinite;
+  animation: pendencyYellowSyncBlink 1.2s ease-in-out infinite;
 }
 
 .pendency-month-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
@@ -312,7 +317,7 @@ th { background: #f8fafc; font-weight: 700; }
   justify-content: center;
   font-size: 1.4rem;
   flex-shrink: 0;
-  animation: textBlinkFlash 1.1s infinite;
+  animation: textBlinkFlash 1.2s ease-in-out infinite;
 }
 
 .pendency-modal-header h3 { font-size: 1.12rem; font-weight: 800; margin: 0; }
@@ -339,7 +344,7 @@ th { background: #f8fafc; font-weight: 700; }
   font-weight: 800;
   color: #dc2626;
   margin-top: 0.2rem;
-  animation: textBlinkFlash 1.15s infinite;
+  animation: textBlinkFlash 1.2s ease-in-out infinite;
 }
 
 .pendency-modal-details {
@@ -6082,4 +6087,132 @@ body.dc-mobile-lock {
   color: #cbd5e1 !important;
   font-size: 0.8rem;
   margin-top: 2px;
+}
+
+/* ==================== V14.3: PENDENCY PAY NOW BUTTON & ACCOUNT RECEIPT REVIEW POPUP ==================== */
+.pendency-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.pendency-paynow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: linear-gradient(135deg, #fde047 0%, #facc15 100%);
+  color: #7f1d1d !important;
+  border: 2px solid #fef9c3;
+  border-radius: 999px;
+  padding: 0.48rem 1.15rem;
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.pendency-paynow-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 8px 22px rgba(253, 224, 71, 0.45);
+}
+
+.pendency-modal-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.pendency-modal-pay-btn {
+  flex: 1;
+  min-width: 140px;
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  color: #ffffff !important;
+  padding: 0.82rem 1rem;
+  border-radius: 10px;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+}
+
+.rr-highlight-focus {
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.42), 0 14px 36px rgba(22, 163, 74, 0.22) !important;
+  transition: box-shadow 0.4s ease;
+}
+
+.rr-review-modal-box {
+  width: 100%;
+  max-width: 720px !important;
+  max-height: 92vh;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.rr-review-scroll {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rr-readonly-val {
+  width: 100%;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.56rem 0.78rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  word-break: break-word;
+}
+
+.rr-readonly-val.is-amount {
+  color: #15803d;
+  font-size: 1.05rem;
+  font-weight: 900;
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.rr-att-preview-box {
+  background: #f8fafc;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 12px;
+  padding: 0.85rem;
+  text-align: center;
+}
+
+.rr-att-preview-img {
+  max-width: 100%;
+  max-height: 290px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  object-fit: contain;
+  margin-top: 0.55rem;
+  background: #ffffff;
+}
+
+.rr-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.25rem;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  flex-shrink: 0;
 }
