@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbye9YQuKZMwYcGvzKX2IPoaSA6qnvDoV2Lv3MjEo8mQoWccKxWpcb7mJLRkC8Qq9USS/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
+const FIREBASE_VAPID_KEY = "";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
@@ -171,14 +171,21 @@ async function apiCall(payload) {
     return { ok: false, error: "API_URL is not configured in app.js." };
   }
   try {
+    const isBgPoll = Boolean(payload && payload._bgSilent);
+    const cleanPayload = { ...payload, token: payload.token || STATE.token };
+    delete cleanPayload._bgSilent;
+
+    const timeoutMs = Number(payload?._timeoutMs || (isBgPoll ? 30000 : 55000));
+    delete cleanPayload._timeoutMs;
+
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tOut = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 22000) : null;
+    const tOut = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs) : null;
     let res;
     try {
       res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ ...payload, token: payload.token || STATE.token }),
+        body: JSON.stringify(cleanPayload),
         signal: ctrl ? ctrl.signal : undefined
       });
     } finally {
@@ -202,12 +209,18 @@ async function apiCall(payload) {
       }
       return json;
     } catch (e) {
-      showApiBanner("Backend returned HTML instead of JSON. Redeploy as New version with Access = Anyone.");
-      return { ok: false, error: "Invalid JSON response from Apps Script." };
+      if (!isBgPoll) showApiBanner("Backend returned HTML instead of JSON. Redeploy as New version with Access = Anyone.");
+      return { ok: false, isNetworkError: true, error: "Invalid JSON response from Apps Script." };
     }
   } catch (err) {
-    showApiBanner("Could not reach Apps Script API: " + esc(err.message));
-    return { ok: false, error: err.message };
+    const isAbort = err && (err.name === "AbortError" || /abort/i.test(String(err.message || "")));
+    const friendlyMsg = isAbort
+      ? "Server took longer than expected to wake up. Please tap Retry."
+      : (err?.message || "Network connection error.");
+    if (!payload?._bgSilent) {
+      showApiBanner(esc(friendlyMsg));
+    }
+    return { ok: false, isTimeout: Boolean(isAbort), isNetworkError: true, error: friendlyMsg };
   }
 }
 
@@ -1062,14 +1075,35 @@ async function enterPortal() {
   };
 
   const finishPortalHydration = async (alreadyRenderedFromCache) => {
-    const res = await STATE.dashPromise;
+    let res = await STATE.dashPromise;
+    if ((!res || !res.ok) && (res?.isTimeout || res?.isNetworkError)) {
+      if (!alreadyRenderedFromCache && $("portalContent")) {
+        $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2rem;"><h3>⏳ Waking Up Server...</h3><p class="muted-text">Connecting to your live Google Sheet data (retrying automatically)...</p></div>`;
+      }
+      await new Promise(r => setTimeout(r, 900));
+      res = await apiCall({ action: "getDashboardData" });
+      if (res && res.ok) {
+        STATE.dashData = res;
+        try { localStorage.setItem(cacheKey, JSON.stringify(res)); } catch (e) {}
+      }
+    }
     if (!res || !res.ok) {
-      if (!alreadyRenderedFromCache) {
-        alert(res?.error || "Session expired.");
+      const errLow = String(res?.error || "").toLowerCase();
+      const isAuthErr = errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired");
+      if (isAuthErr) {
+        alert(res?.error || "Session expired. Please log in again.");
         return logout();
       }
-      if (String(res?.error || "").toLowerCase().includes("session")) return logout();
-      showApiBanner("Could not sync latest data from server: " + esc(res?.error || "Check Apps Script deployment"));
+      showApiBanner(`${esc(res?.error || "Unable to load latest data.")} <button type="button" class="btn btn-outline" style="margin-left:8px;padding:0.22rem 0.65rem;font-size:0.78rem;" onclick="refreshDashboard(true)">🔄 Retry</button>`);
+      if (!alreadyRenderedFromCache && $("portalContent")) {
+        $("portalContent").innerHTML = `
+          <div class="card" style="text-align:center;padding:2.1rem;border-left:5px solid #d97706;">
+            <h3 style="margin:0 0 0.5rem;">⏳ Server Busy — Ready to Retry</h3>
+            <p class="muted-text" style="margin:0 0 1rem;">${esc(res?.error || "Could not reach Google Sheet in time.")}</p>
+            <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Retry Loading Home Page</button>
+          </div>`;
+      }
+      startDeferredBackgroundWatchers();
       return;
     }
     if (applyExpiredTenantLockIfNeeded(res)) return;
@@ -6863,11 +6897,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v55")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v55", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v56")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v56", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v55", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v56", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6955,7 +6989,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v55", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v56", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -11756,7 +11790,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.8.1</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.1</b> yet.
+        Your web portal is on <b>v1.8.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.2</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18321,7 +18355,7 @@ function startPublicLandingLiveRefresh() {
 
     PUBLIC_LANDING_REFRESH_BUSY = true;
     try {
-      const pubRes = await apiCall({ action: "getPublicData" });
+      const pubRes = await apiCall({ action: "getPublicData", _bgSilent: true });
       if (pubRes && pubRes.ok) {
         const sig = computePublicLiveSig(pubRes);
         if (sig !== LAST_PUBLIC_SIG) {
@@ -18343,7 +18377,7 @@ function startPublicLandingLiveRefresh() {
     } finally {
       PUBLIC_LANDING_REFRESH_BUSY = false;
     }
-  }, 6000);
+  }, 10000);
 }
 
 function computeDashLiveSig(d) {
@@ -18409,7 +18443,7 @@ function startDashboardLiveAutoRefresh() {
 
     DASH_AUTO_REFRESH_BUSY = true;
     try {
-      const res = await apiCall({ action: "getDashboardData" });
+      const res = await apiCall({ action: "getDashboardData", _bgSilent: true });
       if (res && res.ok) {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
@@ -18435,7 +18469,7 @@ function startDashboardLiveAutoRefresh() {
     } finally {
       DASH_AUTO_REFRESH_BUSY = false;
     }
-  }, 4000);
+  }, 8000);
 }
 
 /* ==================== V13.0: QUICK ELECTION ENABLE/DISABLE ==================== */
