@@ -1,0 +1,22 @@
+name: DixitSocietyApp
+options:
+  bundleIdPrefix: com.gvhrws
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  DixitSocietyApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+    info:
+      path: Sources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gvhrws.societyportal
+        MARKETING_VERSION: "1.8.0"
+        CURRENT_PROJECT_VERSION: "14"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: Sources/Info.plist
