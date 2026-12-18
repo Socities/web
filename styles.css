@@ -6494,3 +6494,585 @@ body.dc-mobile-lock {
     flex-shrink: 0;
   }
 }
+
+/* ==================== V15.0: FANCY TOGGLE, RED TAB BADGES, CLICKABLE ALERTS, STAFF, COMPLAINTS, FUN CHAR & ADS ==================== */
+.tab-red-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff !important;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.45);
+  vertical-align: middle;
+}
+
+.comm-tab-badge {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+}
+
+.notif-item-row.is-clickable {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.notif-item-row.is-clickable:hover {
+  transform: translateY(-1px);
+  border-color: #2563eb;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.14);
+}
+
+.notif-open-chip {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+}
+
+/* Fancy Animated Toggle Switch */
+.fancy-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+  border: 1.5px solid #c7d2fe;
+  border-radius: 14px;
+  padding: 0.85rem 1.05rem;
+  margin-bottom: 0.85rem;
+}
+
+.fancy-switch {
+  position: relative;
+  display: inline-block;
+  width: 62px;
+  height: 32px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fancy-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.fancy-slider {
+  position: absolute;
+  inset: 0;
+  background: #cbd5e1;
+  border-radius: 999px;
+  transition: background 0.28s ease, box-shadow 0.28s ease;
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.18);
+}
+
+.fancy-slider::before {
+  content: "";
+  position: absolute;
+  height: 24px;
+  width: 24px;
+  left: 4px;
+  bottom: 4px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fancy-switch input:checked + .fancy-slider {
+  background: linear-gradient(135deg, #16a34a 0%, #10b981 100%);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+}
+
+.fancy-switch input:checked + .fancy-slider::before {
+  transform: translateX(30px);
+}
+
+/* Pay & Submit Action Row */
+.rr-submit-row {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.85rem;
+}
+
+.rr-pay-submit-btn {
+  flex: 1;
+  min-width: 210px;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900;
+  padding: 0.78rem 1rem;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+}
+
+.rr-pay-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed !important;
+}
+
+/* Society Welfare Payment Notice Card */
+.welfare-pay-card {
+  background: linear-gradient(135deg, #064e3b 0%, #047857 55%, #0f766e 100%);
+  color: #ffffff;
+  border: 2px solid #6ee7b7;
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  box-shadow: 0 10px 26px rgba(4, 120, 87, 0.25);
+}
+
+.welfare-pay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #fde047;
+  color: #064e3b;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 0.22rem 0.68rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+
+/* UPI App Quick Launch Buttons */
+.upi-app-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+}
+
+.upi-app-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.56rem 0.7rem;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.82rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.upi-app-btn:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+/* Staff Face Detection + Geo-Tag Camera */
+.staff-cam-stage {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.staff-face-box {
+  position: absolute;
+  width: 155px;
+  height: 190px;
+  border: 3px dashed #fde047;
+  border-radius: 50% 50% 45% 45%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  color: #fef08a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.staff-face-box.is-detected {
+  border: 3px solid #22c55e;
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.55);
+  color: #86efac;
+}
+
+.staff-status-pills {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.staff-geo-pill {
+  flex: 1;
+  min-width: 180px;
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.42rem 0.68rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.staff-geo-pill.is-ok {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #166534;
+}
+
+/* Complaints & Suggestions Emoji Reactions */
+.emoji-react-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.emoji-react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.emoji-react-btn:hover {
+  transform: scale(1.06);
+  border-color: #6366f1;
+}
+
+.emoji-react-btn.is-mine {
+  border-color: #4f46e5;
+  background: #eef2ff;
+  color: #312e81;
+}
+
+/* Funny Moving Character Floating Stage */
+.fun-char-widget {
+  position: fixed;
+  bottom: 22px;
+  right: 18px;
+  z-index: 9500;
+  max-width: 260px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2.5px solid #f59e0b;
+  border-radius: 22px;
+  padding: 0.68rem 0.85rem;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: funCharEnter 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), funCharRoam 4.5s ease-in-out 0.6s infinite;
+}
+
+.fun-char-widget.is-dragging {
+  animation: none !important;
+  cursor: grabbing;
+}
+
+.fun-char-avatar {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: funCharBounce 1.15s ease-in-out infinite;
+}
+
+.fun-char-close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid #f59e0b;
+  background: #ffffff;
+  color: #78350f;
+  font-weight: 900;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+@keyframes funCharEnter {
+  from { opacity: 0; transform: translateY(45px) scale(0.7); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes funCharBounce {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-7px) rotate(5deg); }
+}
+
+@keyframes funCharRoam {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-18px); }
+}
+
+/* Society Earning Advertisement Overlay */
+.soc-ad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.soc-ad-overlay.hidden {
+  display: none !important;
+}
+
+.soc-ad-card {
+  width: 100%;
+  max-width: 520px;
+  background: #ffffff;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid #f59e0b;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+  animation: modalPopIn 0.25s ease-out;
+}
+
+.soc-ad-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  color: #ffffff;
+  padding: 0.55rem 0.9rem;
+}
+
+.soc-ad-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.soc-ad-timer-pill {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.18rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.soc-ad-media-wrap {
+  background: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  max-height: 62vh;
+  overflow: hidden;
+}
+
+.soc-ad-media-wrap img,
+.soc-ad-media-wrap video,
+.soc-ad-media-wrap iframe {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  display: block;
+  border: none;
+}
+
+.soc-ad-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.68rem 0.9rem;
+  background: #f8fafc;
+}
+
+/* ==================== V15.1: MOBILE BIOMETRIC LOGIN & INITIAL PERMISSION MODAL ==================== */
+.bio-login-box {
+  margin-top: 0.9rem;
+  padding-top: 0.25rem;
+}
+
+.bio-login-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 0.35rem 0 0.65rem;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.bio-login-divider::before,
+.bio-login-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1.5px dashed #cbd5e1;
+}
+
+.bio-login-divider span {
+  padding: 0 0.55rem;
+}
+
+.bio-saved-acct {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 9px;
+  padding: 0.38rem 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.bio-login-btn {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  padding: 0.78rem 1rem !important;
+  border-radius: 11px !important;
+  border: none !important;
+  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.32);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.bio-login-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed !important;
+  box-shadow: none;
+}
+
+.bio-unlink-link {
+  border: none;
+  background: transparent;
+  color: #dc2626;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.bio-setup-hint {
+  margin-top: 0.75rem;
+  text-align: center;
+  font-size: 0.76rem;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 0.48rem 0.65rem;
+}
+
+.bio-perm-box {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0.85rem;
+}
+
+.bio-perm-check-label {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0 !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: #0f172a !important;
+  text-transform: none !important;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.bio-perm-check-label input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  margin: 2px 0 0 !important;
+  flex-shrink: 0;
+  accent-color: #0f766e;
+}
+
+.bio-setup-status {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.52rem 0.75rem;
+  border-radius: 9px;
+  margin-bottom: 0.75rem;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.bio-setup-status.is-err {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.bio-setup-status.is-ok {
+  background: #f0fdf4;
+  color: #166534;
+  border-color: #86efac;
+}

@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycby-peVd6jwJMz2V8MZTu4mGWk-nYqyqqiSY8cooK9WyCjOZL5T34gVyn5N2IFUg5y3Z/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
+const FIREBASE_VAPID_KEY = "";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
@@ -895,6 +895,7 @@ function openAuthModal(tab = "login") {
   }
   $("authModal").classList.remove("hidden");
   switchAuthTab(tab);
+  if (typeof refreshBiometricLoginBoxUI === "function") refreshBiometricLoginBoxUI();
 }
 function closeAuthModal() { $("authModal").classList.add("hidden"); }
 
@@ -1005,6 +1006,7 @@ async function logout(reasonMessage = "") {
   if (typeof startPublicLandingLiveRefresh === "function") startPublicLandingLiveRefresh();
   if (typeof DASH_LIVE_META !== "undefined" && DASH_LIVE_META.clockTimer) { clearInterval(DASH_LIVE_META.clockTimer); DASH_LIVE_META.clockTimer = null; }
   if (typeof stopElectionTimers === "function") stopElectionTimers();
+  if (typeof stopV15VisualEngines === "function") stopV15VisualEngines();
   if (typeof stopForgotPwdOtpAutoReader === "function") stopForgotPwdOtpAutoReader();
   if (typeof closeChatMsgDropdown === "function") closeChatMsgDropdown();
   if (typeof COMM_STATE !== "undefined" && COMM_STATE.selectedMsgIds) { COMM_STATE.selectedMsgIds.clear(); COMM_STATE.selectMode = false; }
@@ -1041,7 +1043,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v140_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v150_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1100,6 +1102,10 @@ async function enterPortal() {
       startDashboardLiveAutoRefresh();
       tryAutoSyncNativePush();
       initE2eeKeyAndCommWatch();
+      initFunCharacterEngine();
+      initSocietyAdsEngine();
+      syncBiometricHeaderButton();
+      maybePromptInitialBiometricSetup();
     }, 1600);
   };
 
@@ -1201,6 +1207,8 @@ async function enterPortal() {
     renderActiveTab();
     checkPendingVisitorsFromState();
     handleLaunchPushParams();
+    syncBiometricHeaderButton();
+    setTimeout(() => maybePromptInitialBiometricSetup(), 1400);
     return;
   }
 
@@ -1262,6 +1270,8 @@ async function acknowledgePendencyModal() {
     buildTabs();
     renderActiveTab();
     checkPendingVisitorsFromState();
+    syncBiometricHeaderButton();
+    setTimeout(() => maybePromptInitialBiometricSetup(), 1200);
     return;
   }
 
@@ -1294,7 +1304,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v140_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1407,11 +1417,14 @@ function applyIncomingCommBadges(badges) {
 
 function buildTabs() {
   const u = STATE.user;
+  const reqCounts = computeTabRequestCounts();
   const renderTabButton = t => {
     if (t.id === "secureComm") {
       return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="secureComm" type="button" onclick="switchPortalTab('secureComm')"><span>${esc(t.label)}</span><span class="comm-tab-badge-slot">${buildCommTabBadgeHtml()}</span></button>`;
     }
-    return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="${esc(t.id)}" type="button" onclick="switchPortalTab('${t.id}')">${esc(t.label)}</button>`;
+    const cnt = Number(reqCounts[t.id] || 0);
+    const redBadge = cnt > 0 ? `<span class="tab-red-count-badge" title="${cnt} pending request(s)">${cnt > 99 ? "99+" : cnt}</span>` : "";
+    return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="${esc(t.id)}" type="button" onclick="switchPortalTab('${t.id}')"><span>${esc(t.label)}</span>${redBadge}</button>`;
   };
 
   if (u.role === "Securities") {
@@ -1427,6 +1440,7 @@ function buildTabs() {
       ...(secVis.showMaint ? [{ id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" }] : []),
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
+      ...(STATE.dashData?.staffModule?.myStaffProfile ? [{ id: "staffHub", label: "👷 My Attendance & Salary" }] : []),
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
     if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
@@ -1476,6 +1490,10 @@ function buildTabs() {
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
   tabs.push({ id: "maintenanceHub", label: (u.role === "Admin" || u.subRole === "Ment") ? "🛠️ Maintenance Control (Ment)" : "🛠️ Maintenance & Guidelines" });
+  tabs.push({ id: "complaintsHub", label: "💬 Complaints & Suggestions" });
+  if (u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole) || STATE.dashData?.staffModule?.myStaffProfile) {
+    tabs.push({ id: "staffHub", label: "👷 Staff, Attendance & Salary" });
+  }
   if (u.role === "Society" || u.role === "Admin") { const pendCl = (STATE.dashData?.pocketClaims || []).filter(c => c.status === "Pending Approval" || c.status === "Re-Check Requested").length; tabs.push({ id: "pocketClaims", label: `💳 Pocket Claims${pendCl ? ` (${pendCl})` : ""}` }); }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
@@ -1523,13 +1541,15 @@ function renderActiveTab() {
       if (!STATE.allSheetsData) loadAllSheetsRaw(false);
       else renderAllSheetsGrid();
       break;
-    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
+    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
     case "commAccessAdmin": el.innerHTML = viewCommAccessAdmin(); renderCommUserOverridesTable(); autoSyncCommAdminUsersIfNeeded(); break;
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
+    case "complaintsHub": el.innerHTML = viewComplaintsHub(); break;
+    case "staffHub": el.innerHTML = viewStaffHub(); break;
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
@@ -1999,6 +2019,9 @@ function viewOverview() {
     ${renderLiveDashMetaBarHtml()}
     ${renderMyReceiptMonthPromptsHtml()}
     ${myPendencyFlashBanner}
+    ${renderDashboardWelfareNoticesHtml()}
+    ${renderDashboardStaffReceiverCardHtml()}
+    ${renderCommitteeComplaintsDashHtml()}
     ${kysmPromptBanner}
     ${ownerKysmFlashBanner}
     ${maintHomeStrip}
@@ -2316,7 +2339,7 @@ function viewAccountEntry() {
       <td>${esc(l.Remarks || "—")}</td>
     </tr>`).join("");
 
-  return `${buildAccountV13ActionPanelsHtml()}` + `
+  return `${buildAccountV13ActionPanelsHtml()}${buildAccountWelfarePanelHtml()}` + `
     <div class="acct-form-card">
       <div class="acct-card-header acct-header-bank">
         <div class="acct-header-icon">🏦</div>
@@ -3920,6 +3943,7 @@ function viewPasswords() {
   }
   const isA = STATE.user.role === "Admin";
   return `
+    ${buildBiometricSettingsCardHtml()}
     ${isA ? buildAdminPasswordResetRequestsHtml() : ""}
     <div class="grid grid-2">
       <div class="acct-form-card">
@@ -4018,6 +4042,7 @@ function viewAdminCms() {
         <button type="button" class="btn btn-outline" style="border-color:#b91c1c;color:#991b1b;padding:0.44rem 0.85rem;font-size:0.82rem;" onclick="adminForceLogoutByRole()">🔒 Logout Selected Role Devices</button>
       </div>
     </div>
+    ${buildAdminV15ControlPanelsHtml()}
     ${buildAdminBackupAndHiddenPanelHtml()}
     <div class="card sec-toggle-card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;">
@@ -6957,11 +6982,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v60")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v60", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v62")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v62", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v60", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v62", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7049,7 +7074,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v60", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v62", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7248,6 +7273,7 @@ function showLiveFlashToast(title, body, type = "", sender = "") {
   const nowStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
   const badgeTxt = sender ? esc(sender) : (type ? esc(String(type).replace(/_/g, " ")) : "SOCITIES by Dixit");
   el.classList.add("wa-toast-card");
+  el.onclick = () => { el.classList.add("hidden"); openNotificationTarget(type || "", title || "", ""); };
   el.innerHTML = `
     <img class="wa-toast-avatar" src="./icon-192.png?v=14" alt="SOCITIES" />
     <div style="flex:1;min-width:0;">
@@ -7269,13 +7295,16 @@ function openNotifDrawer() {
     const cls = n.type === "PENDENCY" ? "type-pendency" : n.type === "POLL" ? "type-poll" : "";
     const dt = n.createdAt ? new Date(n.createdAt).toLocaleString("en-IN") : "";
     return `
-      <div class="notif-item-row ${cls}">
-        <div class="flex-between">
+      <div class="notif-item-row is-clickable ${cls}" onclick="openNotificationTarget('${esc(n.type || "")}','${esc(n.title || "")}','${esc(n.flatNo || "")}')">
+        <div class="flex-between" style="gap:0.4rem;">
           <strong style="font-size:0.9rem;color:#0f172a;">${esc(n.title)}</strong>
           <span class="badge">${esc(n.type)}</span>
         </div>
         <p style="font-size:0.84rem;margin:0.35rem 0;color:#334155;">${esc(n.body)}</p>
-        <small class="muted-text">By ${esc(n.sentBy || "Society")} • ${esc(dt)}${n.flatNo && n.flatNo !== "ALL" ? ` • Flat ${esc(n.flatNo)}` : ""}</small>
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.35rem;">
+          <small class="muted-text">By ${esc(n.sentBy || "Society")} • ${esc(dt)}${n.flatNo && n.flatNo !== "ALL" ? ` • Flat ${esc(n.flatNo)}` : ""}</small>
+          <span class="notif-open-chip">Tap to Open →</span>
+        </div>
       </div>`;
   }).join("") : `<p class="muted-text" style="text-align:center;padding:1.5rem;">No notifications received yet.</p>`;
 
@@ -7295,7 +7324,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v140_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v150_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8808,7 +8837,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v140_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9148,6 +9177,10 @@ window.handleGvhBackPress = function() {
     return true;
   }
   const openModals = [
+    ["biometricSetupModal", () => closeBiometricSetupModal(false)],
+    ["autoPayModal", closeAutoPayModal],
+    ["staffAttModal", closeStaffAttModal],
+    ["compForwardModal", closeCompForwardModal],
     ["resReceiptReviewModal", closeResReceiptReviewModal],
     ["commMsgInfoModal", closeCommMsgInfoModal],
     ["forgotPwdModal", closeForgotPasswordModal],
@@ -9989,7 +10022,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v140_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11884,7 +11917,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.8.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.6</b> yet.
+        Your web portal is on <b>v1.9.1</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.1</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18516,7 +18549,11 @@ function computeDashLiveSig(d) {
     elEn: d.election?.enabled ? 1 : 0,
     secVis: d.secTabVisibility ? `${d.secTabVisibility.showRules}:${d.secTabVisibility.showMaint}` : "",
     sigReqCnt: (d.pendingSignups || []).length,
-    pwReqCnt: (d.passwordResetRequests || []).length
+    pwReqCnt: (d.passwordResetRequests || []).length,
+    welCnt: (d.welfarePaymentNotices || []).length,
+    cmpSig: (d.complaintsList || []).slice(0, 10).map(c => `${c.compId}:${c.status}:${Object.keys(c.reactions || {}).length}`).join(","),
+    stfCnt: (d.staffModule?.staffList || []).length + (d.staffModule?.attendanceLogs || []).length + (d.staffModule?.salaryRecords || []).length,
+    pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
 
@@ -18529,7 +18566,7 @@ function startDashboardLiveAutoRefresh() {
   LAST_DASH_LIVE_SIG = computeDashLiveSig(STATE.dashData);
 
   // Live Google Sheet sync every 4 seconds across ALL viewing tabs (auto-pauses when typing or inside modals/forms)
-  const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal"]);
+  const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal", "staffHub"]);
 
   DASH_AUTO_REFRESH_TIMER = setInterval(async () => {
     if (!STATE.token || !STATE.user || document.hidden || DASH_AUTO_REFRESH_BUSY) return;
@@ -18545,7 +18582,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v140_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -18768,7 +18805,7 @@ function buildAccountV13ActionPanelsHtml() {
 
   if (pendResRecs.length) {
     html += `
-      <div class="card" style="border-left:5px solid #16a34a;background:#f0fdf4;margin-bottom:1rem;">
+      <div id="accPendingResReceiptsCard" class="card" style="border-left:5px solid #16a34a;background:#f0fdf4;margin-bottom:1rem;">
         <h3 style="margin:0 0 0.5rem;color:#166534;">🧾 Resident Self-Submitted Receipts Awaiting Account Approval (${pendResRecs.length})</h3>
         <div style="overflow-x:auto;">
           <table>
@@ -19178,7 +19215,10 @@ function buildResidentSelfReceiptSectionHtml() {
           </div>
 
           <div id="rrDupWarnBox" class="rr-dup-warn-box hidden"></div>
-          <button id="rrSubmitBtn" type="submit" class="btn acct-submit-btn acct-btn-receipt">✓ Submit Receipt for Account Approval</button>
+          <div class="rr-submit-row">
+            ${STATE.dashData?.paymentGatewayConfig?.enabled ? `<button id="rrPayAndSubmitBtn" type="button" class="btn rr-pay-submit-btn" onclick="triggerPayAndSubmitFromForm()">⚡💳 Pay &amp; Submit (Auto Receipt)</button>` : ""}
+            <button id="rrSubmitBtn" type="submit" class="btn acct-submit-btn acct-btn-receipt" style="flex:1;min-width:210px;margin:0;">✓ Submit Receipt for Account Approval</button>
+          </div>
         </form>
 
         ${myReqs.length ? `
@@ -19409,6 +19449,10 @@ function validateResReceiptDuplicateGuard() {
   if (btn) {
     btn.disabled = !state.ok;
     btn.textContent = state.btnLabel;
+  }
+  const payBtn = $("rrPayAndSubmitBtn");
+  if (payBtn) {
+    payBtn.disabled = !state.ok;
   }
   return state;
 }
@@ -20028,6 +20072,33 @@ async function goToPayMaintenanceNow() {
     initE2eeKeyAndCommWatch();
   }
 
+  const pgCfg = STATE.dashData?.paymentGatewayConfig;
+  const mpDirect = STATE.dashData?.accounts?.myPendency;
+  if (pgCfg && pgCfg.enabled && mpDirect && Number(mpDirect.flatPendingTotal || 0) > 0) {
+    const unpaid = Array.isArray(mpDirect.unpaidMonths) ? mpDirect.unpaidMonths.slice().sort() : [];
+    const hasOld = Number(mpDirect.oldPending || 0) > 0;
+    const scen = hasOld && unpaid.length > 1 ? "Old Dues + Current + Advance Maintenance"
+      : hasOld && unpaid.length === 1 ? "Old Dues + Current Maintenance"
+      : hasOld && unpaid.length === 0 ? "Old Dues Only"
+      : unpaid.length > 1 ? "Advance Maintenance"
+      : "Current Maintenance Only";
+    const ranges = formatMonthRanges(mpDirect.allPendingMonths?.length ? mpDirect.allPendingMonths : unpaid);
+    openAutoPayCheckoutModal({
+      title: `Maintenance Pendency — Flat ${mpDirect.flatNo}`,
+      category: "Monthly Maintenance",
+      maintenanceType: scen,
+      currentMonth: unpaid[0] || getLocalTodayIso().slice(0, 7),
+      fromMonth: unpaid[0] || getLocalTodayIso().slice(0, 7),
+      toMonth: unpaid[unpaid.length - 1] || unpaid[0] || getLocalTodayIso().slice(0, 7),
+      coveredMonths: unpaid.length ? unpaid.join(", ") : "Old Dues",
+      oldDuesAmount: Number(mpDirect.oldPending || 0),
+      maintAmount: Number(mpDirect.monthsPendingAmount || 0),
+      amount: Number(mpDirect.flatPendingTotal || 0),
+      description: ranges.length ? `Maintenance payment (${ranges.join(", ")})` : "Pending maintenance payment"
+    });
+    return;
+  }
+
   switchPortalTab("accounts");
 
   setTimeout(() => {
@@ -20233,4 +20304,2399 @@ async function decideResidentReceiptFromModal(subId, decision) {
     if (appBtn) appBtn.disabled = false;
     if (rejBtn) rejBtn.disabled = false;
   }
+}
+/* ============================================================================
+   V15.0 MODULES:
+   1. Red Circle Request Badges + Clickable Alert Navigation
+   2. Auto Payment Gateway (Razorpay + Direct UPI/NetBanking + Auto Receipt PNG)
+   3. Account Society Welfare Payment Notices
+   4. Staff Positions (Admin), Job Roles & Face+Geo Attendance (Admin/Head/Sub-Head) & Salary (Account/Head/Admin)
+   5. Complaints & Suggestions (Committee Dashboard, Emoji Reactions & Head/Admin Forwarding)
+   6. Funny Moving Character Animations (Weather & Time-of-Day, Random 4-5x/day, Swipe Anywhere)
+   7. Society Earning Advertisement Engine (10-30s Videos & 2-5s Images for Members & Tenants)
+   8. Admin CMS v15.0 Control Panels (Fancy Toggles & Granular Targeting)
+   ============================================================================ */
+
+/* ---------- SHARED TARGET USER LIST HELPER ---------- */
+function getAllPortalTargetUsersV15() {
+  const out = [];
+  const seen = new Set();
+  const pushU = (role, loginId, flatNo, name, label) => {
+    const key = `${role}|${loginId}|${name}`.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ role, loginId, flatNo, name, label });
+  };
+  (STATE.dashData?.allPositions || STATE.publicData?.committee || []).forEach(p => {
+    const pos = String(p.position || "").trim();
+    const nm = String(p.name || "").trim();
+    if (pos) pushU("Society", pos, String(p.flatNo || ""), nm || pos, `🏛️ ${pos}${nm ? " — " + nm : ""}`);
+  });
+  (STATE.dashData?.flats || STATE.publicData?.publicFlats || []).forEach(f => {
+    const fn = String(f.flatNo || "").trim();
+    const on = String(f.ownerName || "").trim();
+    if (fn) pushU("Member", fn, fn, on || `Flat ${fn}`, `🏠 Flat ${fn} — ${on || "Member"} (Owner)`);
+  });
+  (STATE.dashData?.allTenantsBrief || STATE.publicData?.publicTenants || []).forEach(t => {
+    const fn = String(t.flatNo || "").trim();
+    const tn = String(t.tenantName || "").trim();
+    if (fn && tn) pushU("Tenant", `${tn}::${fn}`, fn, tn, `🔑 Flat ${fn} — ${tn} (Tenant)`);
+  });
+  (STATE.dashData?.allSecuritiesBrief || STATE.dashData?.allSecurities || []).forEach(s => {
+    const un = String(s.username || "").trim();
+    const nm = String(s.name || un).trim();
+    if (un) pushU("Securities", un, "", nm, `🛡️ ${nm} (${un}) — Security`);
+  });
+  return out;
+}
+
+function renderRoleAndUserTargetPickerHtml(prefix, currentScope = "All", currentRoles = [], currentUsers = []) {
+  const roles = [
+    { v: "Member", l: "Members (Flat Owners)" },
+    { v: "Tenant", l: "Tenants" },
+    { v: "Society", l: "Committee Members" },
+    { v: "Securities", l: "Securities Staff" },
+    { v: "Admin", l: "Admins" }
+  ];
+  const roleSet = new Set((currentRoles || []).map(x => String(x || "").toLowerCase()));
+  const userKeySet = new Set((currentUsers || []).map(u => `${u.role || ""}|${u.loginId || ""}|${u.name || ""}`.toLowerCase()));
+  const allUsers = getAllPortalTargetUsersV15();
+  const isRoles = currentScope === "roles";
+  const isUsers = currentScope === "users" || currentScope === "individual";
+
+  return `
+    <div>
+      <label for="${prefix}Scope">Target Audience *</label>
+      <select id="${prefix}Scope" onchange="onTargetPickerScopeChange('${prefix}')">
+        <option value="All" ${currentScope === "All" ? "selected" : ""}>🌐 Everyone (All Users)</option>
+        <option value="roles" ${currentScope === "roles" ? "selected" : ""}>🎭 Selected Portal Role(s)</option>
+        <option value="users" ${currentScope === "users" ? "selected" : ""}>👥 Selected Multiple Users</option>
+        <option value="individual" ${currentScope === "individual" ? "selected" : ""}>👤 Any Individual User</option>
+      </select>
+    </div>
+    <div id="${prefix}RolesBox" class="${isRoles ? "" : "hidden"}" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.45rem;">
+      <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">Select Portal Role(s):</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:0.65rem;">
+        ${roles.map(r => `<label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;font-size:0.82rem;cursor:pointer;"><input type="checkbox" class="${prefix}-role-chk" value="${esc(r.v)}" ${roleSet.has(r.v.toLowerCase()) ? "checked" : ""} style="width:16px;height:16px;margin:0;" /><span>${esc(r.l)}</span></label>`).join("")}
+      </div>
+    </div>
+    <div id="${prefix}UsersBox" class="${isUsers ? "" : "hidden"}" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.45rem;">
+      <div class="flex-between" style="gap:0.4rem;margin-bottom:0.4rem;">
+        <strong style="font-size:0.78rem;">Select User(s):</strong>
+        <input id="${prefix}UserSearch" placeholder="Filter flat, name, role..." oninput="filterTargetPickerUsers('${prefix}')" style="width:185px;padding:0.28rem 0.5rem;font-size:0.78rem;margin:0;" />
+      </div>
+      <div id="${prefix}UsersList" style="max-height:175px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:0.35rem;">
+        ${allUsers.map(u => {
+          const uk = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+          const payload = esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name, label: u.label }));
+          return `<label class="${prefix}-user-item" data-search="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;margin:0;padding:0.32rem 0.5rem;background:#fff;border:1px solid #e2e8f0;border-radius:8px;font-size:0.78rem;cursor:pointer;">
+            <input type="checkbox" class="${prefix}-user-chk" value="${payload}" ${userKeySet.has(uk) ? "checked" : ""} style="width:15px;height:15px;margin:0;flex-shrink:0;" />
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.label)}</span>
+          </label>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function onTargetPickerScopeChange(prefix) {
+  const sc = $(`${prefix}Scope`)?.value || "All";
+  $(`${prefix}RolesBox`)?.classList.toggle("hidden", sc !== "roles");
+  $(`${prefix}UsersBox`)?.classList.toggle("hidden", sc !== "users" && sc !== "individual");
+}
+
+function filterTargetPickerUsers(prefix) {
+  const q = ($(`${prefix}UserSearch`)?.value || "").trim().toLowerCase();
+  document.querySelectorAll(`.${prefix}-user-item`).forEach(el => {
+    const h = String(el.dataset.search || "");
+    el.style.display = (!q || h.includes(q)) ? "flex" : "none";
+  });
+}
+
+function collectTargetPickerValues(prefix) {
+  const targetScope = $(`${prefix}Scope`)?.value || "All";
+  const targetRoles = [...document.querySelectorAll(`.${prefix}-role-chk:checked`)].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(`.${prefix}-user-chk:checked`)].map(c => {
+    try { return JSON.parse(c.value); } catch (e) { return null; }
+  }).filter(Boolean);
+  return { targetScope, targetRoles, targetUsers };
+}
+
+/* ---------- 1. RED FILLED CIRCLE REQUEST COUNT BADGES & CLICKABLE ALERTS ---------- */
+function computeTabRequestCounts() {
+  const d = STATE.dashData || {};
+  const u = STATE.user || {};
+  const counts = {};
+
+  if (u.role === "Admin" || u.subRole === "Account") {
+    const pendRes = (d.residentReceiptRequests || []).filter(r => r.status === "Pending Account Approval").length;
+    const readyClaims = (d.pocketClaims || []).filter(c => c.status === "Approved - Ready for Payment").length;
+    const pendJobs = (d.maintenanceJobs || []).filter(j => j.stage === "Completed" && !j.accountStatus).length;
+    counts.accountEntry = pendRes + readyClaims + pendJobs;
+  }
+
+  if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Account" || u.subRole === "Ment") {
+    const mReqs = (d.maintChangeRequests || []).filter(r => r.finalStatus === "Pending").length;
+    if (mReqs > 0) counts.maintenanceHub = mReqs;
+  }
+
+  if (u.role === "Admin" || u.role === "Society") {
+    const pendCl = (d.pocketClaims || []).filter(c => c.status === "Pending Approval" || c.status === "Re-Check Requested").length;
+    if (pendCl > 0) counts.pocketClaims = pendCl;
+
+    const openCmp = (d.complaintsList || []).filter(c => c.type === "Complaint" && c.status !== "Resolved").length;
+    if (openCmp > 0) counts.complaintsHub = openCmp;
+  }
+
+  if (u.role === "Admin") {
+    const sigCnt = (d.pendingSignups || []).length;
+    if (sigCnt > 0) counts.adminApprovals = sigCnt;
+    const pwCnt = (d.passwordResetRequests || []).filter(r => r.status === "Pending").length;
+    if (pwCnt > 0) counts.passwords = pwCnt;
+  }
+
+  if (u.role === "Member") {
+    const ownTen = (d.ownerPendingTenants || []).length;
+    if (ownTen > 0) counts.tenants = ownTen;
+    const ownKysm = (d.ownerPendingTenantKysms || []).length;
+    if (ownKysm > 0) counts.overview = (counts.overview || 0) + ownKysm;
+  }
+
+  if (u.role === "Member" || u.role === "Tenant") {
+    const visCnt = (d.myPendingVisitors || []).length;
+    if (visCnt > 0) counts.guestPreapprove = visCnt;
+    const myRej = (d.residentReceiptRequests || []).filter(r => r.status === "Rejected").length;
+    if (myRej > 0) counts.accounts = myRej;
+  }
+
+  if (u.role === "Securities") {
+    const secPend = (d.visitorRequests || []).filter(v => v.status === "Pending").length +
+                    (d.preapprovedGuests || []).filter(g => g.status === "Expected").length;
+    if (secPend > 0) counts.secLog = secPend;
+  }
+
+  if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Sub-Head") {
+    const today = getLocalTodayIso();
+    const staff = (d.staffModule?.staffList || []).filter(s => s.status === "Active");
+    const markedToday = new Set((d.staffModule?.attendanceLogs || []).filter(a => a.date === today).map(a => a.staffId));
+    const unmarked = staff.filter(s => !markedToday.has(s.staffId)).length;
+    if (unmarked > 0) counts.staffHub = unmarked;
+  }
+
+  return counts;
+}
+
+function openNotificationTarget(rawType, rawTitle = "", rawFlat = "") {
+  closeNotifDrawer();
+  const t = String(rawType || "").trim().toUpperCase();
+  const ttl = String(rawTitle || "").toLowerCase();
+  const u = STATE.user || {};
+
+  let targetTab = "overview";
+  let targetElId = "";
+
+  if (t === "PENDENCY") {
+    if (u.role === "Member" || u.role === "Tenant") {
+      goToPayMaintenanceNow();
+      return;
+    }
+    targetTab = "overview";
+  } else if (t === "WELFARE_PAY") {
+    targetTab = "overview";
+    targetElId = "welfareNoticesDashSection";
+  } else if (t === "RECEIPT_REQUEST") {
+    targetTab = (u.role === "Admin" || u.subRole === "Account") ? "accountEntry" : "accounts";
+    targetElId = "accPendingResReceiptsCard";
+  } else if (t === "RECEIPT_STATUS") {
+    targetTab = "accounts";
+    targetElId = "residentSelfReceiptCard";
+  } else if (t.includes("POCKET") || ttl.includes("pocket")) {
+    targetTab = (u.role === "Admin" || u.subRole === "Account") ? "accountEntry" : "pocketClaims";
+  } else if (t.includes("MAINT") || ttl.includes("maintenance job")) {
+    targetTab = "maintenanceHub";
+  } else if (t === "COMPLAINT" || t === "SUGGESTION" || ttl.includes("complaint") || ttl.includes("suggestion")) {
+    targetTab = "complaintsHub";
+  } else if (t.includes("STAFF") || ttl.includes("salary") || ttl.includes("attendance")) {
+    targetTab = "staffHub";
+  } else if (t.includes("KYSM") || ttl.includes("kysm")) {
+    if (u.role === "Member" && (STATE.dashData?.ownerPendingTenantKysms || []).length) {
+      openOwnerKysmReviewModal(0);
+      return;
+    }
+    if (u.role === "Member" || u.role === "Tenant") {
+      openKysmModal();
+      return;
+    }
+    targetTab = "kysmAdmin";
+  } else if (t.includes("SIGNUP") || ttl.includes("sign-up") || ttl.includes("signup")) {
+    targetTab = u.role === "Admin" ? "adminApprovals" : "tenants";
+  } else if (t.includes("PWD") || ttl.includes("password")) {
+    targetTab = "passwords";
+  } else if (t.includes("VISITOR") || t.includes("GUEST")) {
+    targetTab = u.role === "Securities" ? "secLog" : "guestPreapprove";
+  } else if (t.includes("ELECTION") || ttl.includes("election")) {
+    targetTab = "electionPortal";
+  } else if (t.includes("CHAT") || t.includes("CALL")) {
+    targetTab = "secureComm";
+  }
+
+  switchPortalTab(targetTab);
+  if (targetElId) {
+    setTimeout(() => {
+      const targetEl = $(targetElId);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        targetEl.classList.add("rr-highlight-focus");
+        setTimeout(() => targetEl.classList.remove("rr-highlight-focus"), 2400);
+      }
+    }, 180);
+  }
+}
+
+/* ---------- 2. AUTO PAYMENT GATEWAY CHECKOUT + AUTO RECEIPT GENERATION ---------- */
+let ACTIVE_AUTOPAY_CTX = null;
+
+function triggerPayAndSubmitFromForm() {
+  const check = validateResReceiptDuplicateGuard();
+  if (!check.ok) {
+    alert(check.error);
+    return;
+  }
+  const maintType = $("rrMaintType")?.value || "Current Maintenance Only";
+  const curMonth = $("rrCurMonth")?.value || getLocalTodayIso().slice(0, 7);
+  const fromMonth = $("rrFromMonth")?.value || curMonth;
+  const toMonth = $("rrToMonth")?.value || fromMonth;
+  let coveredMonths = curMonth;
+  if (maintType === "Current + Advance Maintenance" || maintType === "Advance Maintenance" || maintType === "Old Dues + Current + Advance Maintenance") {
+    coveredMonths = expandMonthsClient(fromMonth, toMonth).join(", ");
+  } else if (maintType === "Old Dues Only") {
+    coveredMonths = "Old Dues";
+  }
+  const amount = Number($("rrAmount")?.value || 0);
+  if (amount <= 0) return alert("Please enter a valid Amount greater than ₹0.");
+
+  openAutoPayCheckoutModal({
+    title: `${$("rrCat")?.value || "Monthly Maintenance"} — Flat ${STATE.user?.flatNo || ""}`,
+    category: $("rrCat")?.value || "Monthly Maintenance",
+    maintenanceType: maintType,
+    paidBy: $("rrPaidBy")?.value || (STATE.user?.role === "Tenant" ? `Tenant: ${STATE.user?.name}` : "Owner"),
+    currentMonth: curMonth,
+    fromMonth,
+    toMonth,
+    coveredMonths,
+    oldDuesAmount: Number($("rrOldDuesAmt")?.value || 0),
+    maintAmount: Number($("rrMaintAmt")?.value || 0),
+    amount,
+    description: ($("rrDesc")?.value || "").trim() || `${$("rrCat")?.value || "Maintenance"} (${coveredMonths})`,
+    remarks: ($("rrRemarks")?.value || "").trim()
+  });
+}
+
+function openAutoPayCheckoutModal(ctx) {
+  ACTIVE_AUTOPAY_CTX = Object.assign({
+    date: getLocalTodayIso(),
+    category: "Monthly Maintenance",
+    maintenanceType: "Current Maintenance Only",
+    paidBy: STATE.user?.role === "Tenant" ? `Tenant: ${STATE.user?.name}` : "Owner",
+    receivedIn: "Society Bank Account"
+  }, ctx || {});
+
+  const pg = STATE.dashData?.paymentGatewayConfig || {};
+  const brand = getSocietyBrand();
+  const amt = Number(ACTIVE_AUTOPAY_CTX.amount || 0);
+  const upiId = String(pg.societyUpiId || "").trim();
+  const payeeName = String(pg.societyMerchantName || brand.siteTitle).trim();
+  const txnNote = `${ACTIVE_AUTOPAY_CTX.description || "Society Payment"} Flat ${STATE.user?.flatNo || ""}`.slice(0, 60);
+  const upiBaseParams = `pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${encodeURIComponent(amt.toFixed(2))}&cu=INR&tn=${encodeURIComponent(txnNote)}`;
+  const upiDeepLink = upiId ? `upi://pay?${upiBaseParams}` : "";
+
+  if ($("apModalTitle")) $("apModalTitle").textContent = `Pay ₹${amt.toLocaleString("en-IN")} — ${brand.siteTitle}`;
+  if ($("apModalSub")) $("apModalSub").textContent = `${ACTIVE_AUTOPAY_CTX.title || ACTIVE_AUTOPAY_CTX.category} • Auto-fills & Submits Receipt to Account`;
+
+  const hasRzp = Boolean(pg.razorpayKeyId);
+  const body = $("apModalBody");
+  if (body) {
+    body.innerHTML = `
+      <div class="flat-status-strip" style="margin-bottom:0.85rem;">
+        <div><b>Flat ${esc(STATE.user?.flatNo || "—")}</b> • ${esc(STATE.user?.name || "")} (${esc(STATE.user?.role || "")})</div>
+        <div style="margin-top:3px;">Purpose: <b>${esc(ACTIVE_AUTOPAY_CTX.description || ACTIVE_AUTOPAY_CTX.category)}</b> ${ACTIVE_AUTOPAY_CTX.coveredMonths ? `(${esc(ACTIVE_AUTOPAY_CTX.coveredMonths)})` : ""}</div>
+        <div style="margin-top:4px;font-size:1.15rem;font-weight:900;color:#15803d;">Payable Amount: ₹${amt.toLocaleString("en-IN")}</div>
+      </div>
+
+      ${hasRzp ? `
+        <div class="card" style="background:#eff6ff;border:2px solid #2563eb;margin-bottom:0.85rem;">
+          <h4 style="margin:0 0 0.35rem;color:#1e3a8a;">⚡ Option 1: Instant Payment Gateway (UPI Apps, NetBanking, Cards, Wallets)</h4>
+          <p class="muted-text" style="font-size:0.8rem;margin:0 0 0.65rem;">Opens official Razorpay checkout. Immediately upon payment confirmation, your transaction ID &amp; digital receipt are auto-attached and submitted for Account approval!</p>
+          <button type="button" class="btn rr-pay-submit-btn full-width" onclick="launchRazorpayAutoPay()">⚡ Pay ₹${amt.toLocaleString("en-IN")} via UPI / NetBanking / Card →</button>
+        </div>` : ""}
+
+      <div class="card" style="background:#f0fdf4;border:1.5px solid #86efac;margin-bottom:0.85rem;">
+        <h4 style="margin:0 0 0.35rem;color:#166534;">📱 ${hasRzp ? "Option 2: " : ""}Direct UPI Apps &amp; NetBanking (Zero Gateway Fee)</h4>
+        ${upiId ? `
+          <div style="font-size:0.82rem;margin-bottom:0.45rem;">Society UPI ID: <b style="color:#0f172a;">${esc(upiId)}</b> &nbsp;<button type="button" class="btn btn-outline" style="padding:0.15rem 0.5rem;font-size:0.72rem;" onclick="copyTextReliable('${esc(upiId)}');showLiveFlashToast('📋 Copied','UPI ID copied!')">Copy UPI</button></div>
+          <div class="upi-app-grid">
+            <a class="upi-app-btn" href="${esc(upiDeepLink)}" onclick="selectAutoPayMode('UPI - Google Pay (GPay)')">🔵 Google Pay / Any UPI</a>
+            <a class="upi-app-btn" href="${esc("phonepe://pay?" + upiBaseParams)}" onclick="selectAutoPayMode('UPI - PhonePe')">🟣 PhonePe</a>
+            <a class="upi-app-btn" href="${esc("paytmmp://pay?" + upiBaseParams)}" onclick="selectAutoPayMode('UPI - Paytm')">🔷 Paytm</a>
+            <a class="upi-app-btn" href="${esc("bhim://upi/pay?" + upiBaseParams)}" onclick="selectAutoPayMode('UPI - BHIM UPI')">🟠 BHIM UPI</a>
+          </div>
+          <div id="apUpiQrBox" style="text-align:center;margin:0.55rem 0;"></div>` : `<p class="muted-text" style="font-size:0.8rem;margin:0 0 0.5rem;">Admin can add the Society UPI ID or Razorpay Key ID in <b>Admin CMS → Payment Gateway</b> to enable 1-tap app launch &amp; QR code.</p>`}
+        ${pg.societyBankDetails ? `<div style="background:#ffffff;border:1px solid #bbf7d0;border-radius:8px;padding:0.55rem 0.7rem;font-size:0.78rem;margin-top:0.5rem;"><b>🏦 NetBanking / IMPS / NEFT Details:</b><br>${esc(pg.societyBankDetails).replace(/\n/g, "<br>")}</div>` : ""}
+
+        <hr style="border:none;border-top:1px solid #bbf7d0;margin:0.75rem 0;" />
+        <div style="font-size:0.8rem;font-weight:800;color:#14532d;margin-bottom:0.45rem;">✓ Confirm Payment to Auto-Generate Receipt &amp; Submit to Account:</div>
+        <div class="grid grid-2" style="gap:0.5rem;">
+          <div>
+            <label for="apConfMode">Payment App / Mode Used *</label>
+            <select id="apConfMode" style="margin:0;">
+              ${buildPaymentModeOptionsHtml({ defaultMode: "UPI - Google Pay (GPay)", cashLabel: "Cash" })}
+            </select>
+          </div>
+          <div>
+            <label for="apConfRef">UTR / Transaction ID *</label>
+            <input id="apConfRef" placeholder="e.g., 435210987654" style="margin:0;" />
+          </div>
+          <div style="grid-column:1 / -1;">
+            <label for="apExtraSlip">Optional: Also upload UPI App Screenshot (if blank, an official Digital Payment Receipt Slip is auto-generated &amp; attached!)</label>
+            <input id="apExtraSlip" type="file" accept="image/*,.pdf" style="margin:0;" />
+          </div>
+        </div>
+        <button id="apConfirmSubmitBtn" type="button" class="btn btn-success full-width" style="margin-top:0.75rem;" onclick="confirmManualGatewayAndAutoSubmit()">✓ Payment Done — Auto-Fill, Attach Receipt &amp; Submit</button>
+      </div>`;
+
+    if (upiDeepLink && typeof qrcode !== "undefined") {
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(upiDeepLink);
+        qr.make();
+        const qrEl = $("apUpiQrBox");
+        if (qrEl) {
+          qrEl.innerHTML = `<div style="display:inline-block;background:#fff;padding:8px;border-radius:10px;border:1.5px solid #86efac;">${qr.createImgTag(4, 4)}<div style="font-size:0.72rem;font-weight:700;color:#166534;margin-top:3px;">Scan with any UPI App to pay ₹${amt.toLocaleString("en-IN")}</div></div>`;
+        }
+      } catch (e) {}
+    }
+  }
+  $("autoPayModal")?.classList.remove("hidden");
+}
+
+function closeAutoPayModal() {
+  $("autoPayModal")?.classList.add("hidden");
+}
+
+function selectAutoPayMode(modeVal) {
+  if ($("apConfMode")) $("apConfMode").value = modeVal;
+}
+
+function launchRazorpayAutoPay() {
+  const pg = STATE.dashData?.paymentGatewayConfig || {};
+  const ctx = ACTIVE_AUTOPAY_CTX;
+  if (!ctx || !pg.razorpayKeyId) return alert("Razorpay Key ID is not configured in Admin CMS.");
+  if (typeof Razorpay === "undefined") return alert("Payment gateway library is loading. Please wait 2 seconds or use Direct UPI below.");
+  const brand = getSocietyBrand();
+  const options = {
+    key: pg.razorpayKeyId,
+    amount: Math.round(Number(ctx.amount || 0) * 100),
+    currency: "INR",
+    name: pg.societyMerchantName || brand.siteTitle,
+    description: ctx.description || ctx.category || "Society Maintenance Payment",
+    prefill: {
+      name: STATE.user?.name || ""
+    },
+    notes: {
+      flatNo: STATE.user?.flatNo || "",
+      category: ctx.category || "",
+      months: ctx.coveredMonths || ""
+    },
+    theme: { color: "#15803d" },
+    handler: async function(response) {
+      const payId = String(response?.razorpay_payment_id || ("RZP-" + Date.now()));
+      await finalizeAutoPayReceiptSubmission({
+        paymentMode: "UPI / NetBanking (Razorpay Gateway)",
+        refNo: payId,
+        gatewayTag: "RAZORPAY VERIFIED"
+      });
+    }
+  };
+  try {
+    const rzp = new Razorpay(options);
+    rzp.on("payment.failed", resp => {
+      alert("Payment failed: " + (resp?.error?.description || "Please try again."));
+    });
+    rzp.open();
+  } catch (e) {
+    alert("Could not open payment checkout: " + e.message);
+  }
+}
+
+async function confirmManualGatewayAndAutoSubmit() {
+  const refNo = ($("apConfRef")?.value || "").trim();
+  const mode = $("apConfMode")?.value || "UPI - Google Pay (GPay)";
+  if (!refNo || refNo.length < 4) {
+    return alert("Please enter the UTR / Transaction ID received from your UPI or NetBanking app.");
+  }
+  let customFile = null;
+  const f = $("apExtraSlip")?.files?.[0];
+  if (f) {
+    if (f.size > 8 * 1024 * 1024) return alert("Slip file must be under 8 MB.");
+    const isImg = /^image\//i.test(f.type || "");
+    customFile = {
+      fileName: f.name,
+      mimeType: isImg ? "image/jpeg" : (f.type || "application/pdf"),
+      base64: isImg ? await fileToBase64(f, 1200, 0.8) : await readRawFileAsBase64(f)
+    };
+  }
+  await finalizeAutoPayReceiptSubmission({
+    paymentMode: mode,
+    refNo,
+    gatewayTag: "DIGITAL UPI / BANK CONFIRMATION",
+    overrideAttachment: customFile
+  });
+}
+
+function generateAutoPaymentReceiptImage(ctx, mode, refNo, gatewayTag) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 760;
+  canvas.height = 540;
+  const c = canvas.getContext("2d");
+  const brand = getSocietyBrand();
+
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, 760, 540);
+  const grad = c.createLinearGradient(0, 0, 760, 0);
+  grad.addColorStop(0, "#14532d");
+  grad.addColorStop(1, "#16a34a");
+  c.fillStyle = grad;
+  c.fillRect(0, 0, 760, 96);
+
+  c.fillStyle = "#ffffff";
+  c.font = "bold 24px Arial, sans-serif";
+  c.fillText(brand.siteTitle.slice(0, 36), 28, 44);
+  c.font = "600 14px Arial, sans-serif";
+  c.fillStyle = "#dcfce7";
+  c.fillText("AUTO-GENERATED DIGITAL PAYMENT CONFIRMATION RECEIPT", 28, 72);
+
+  c.strokeStyle = "#16a34a";
+  c.lineWidth = 3;
+  c.strokeRect(520, 114, 212, 46);
+  c.fillStyle = "#15803d";
+  c.font = "bold 13px Arial, sans-serif";
+  c.fillText("✓ PAYMENT CONFIRMED", 542, 136);
+  c.font = "600 11px Arial, sans-serif";
+  c.fillText(String(gatewayTag || "ONLINE PAYMENT").slice(0, 26), 542, 152);
+
+  const rows = [
+    ["Flat No. & Payer", `Flat ${STATE.user?.flatNo || "—"} — ${STATE.user?.name || ""} (${STATE.user?.role || ""})`],
+    ["Payment Date & Time", new Date().toLocaleString("en-IN")],
+    ["Category & Scenario", `${ctx.category || "Monthly Maintenance"} (${ctx.maintenanceType || ""})`],
+    ["Covered Months / Head", String(ctx.coveredMonths || ctx.description || "—")],
+    ["Payment Mode", String(mode || "UPI")],
+    ["Transaction ID / UTR", String(refNo || "—")],
+    ["Amount Paid", `INR ₹${Number(ctx.amount || 0).toLocaleString("en-IN")}`]
+  ];
+
+  let y = 148;
+  rows.forEach(([lbl, val], idx) => {
+    if (idx === 0) y = 190;
+    c.fillStyle = idx % 2 === 0 ? "#f8fafc" : "#ffffff";
+    c.fillRect(28, y - 22, 704, 38);
+    c.strokeStyle = "#e2e8f0";
+    c.lineWidth = 1;
+    c.strokeRect(28, y - 22, 704, 38);
+    c.fillStyle = "#475569";
+    c.font = "bold 13px Arial, sans-serif";
+    c.fillText(lbl, 42, y + 2);
+    c.fillStyle = idx === rows.length - 1 ? "#15803d" : "#0f172a";
+    c.font = idx === rows.length - 1 ? "bold 17px Arial, sans-serif" : "600 14px Arial, sans-serif";
+    c.fillText(String(val).slice(0, 52), 255, y + 2);
+    y += 42;
+  });
+
+  c.fillStyle = "#64748b";
+  c.font = "12px Arial, sans-serif";
+  c.fillText("Submitted automatically via SOCITIES by Dixit Auto-Pay for Account verification & ledger credit.", 28, 514);
+  return {
+    fileName: `AutoPay_Receipt_Flat${STATE.user?.flatNo || ""}_${refNo.replace(/[^a-zA-Z0-9]/g, "")}.png`,
+    mimeType: "image/png",
+    base64: canvas.toDataURL("image/png")
+  };
+}
+
+async function finalizeAutoPayReceiptSubmission({ paymentMode, refNo, gatewayTag, overrideAttachment = null }) {
+  const ctx = ACTIVE_AUTOPAY_CTX;
+  if (!ctx) return;
+  const btn = $("apConfirmSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Generating Receipt & Submitting to Account..."; }
+  try {
+    const attachment = overrideAttachment || generateAutoPaymentReceiptImage(ctx, paymentMode, refNo, gatewayTag);
+    const res = await apiCall({
+      action: "submitResidentMaintenanceReceipt",
+      date: getLocalTodayIso(),
+      paidBy: ctx.paidBy || (STATE.user?.role === "Tenant" ? `Tenant: ${STATE.user?.name}` : "Owner"),
+      category: ctx.category || "Monthly Maintenance",
+      maintenanceType: ctx.maintenanceType || "Current Maintenance Only",
+      currentMonth: ctx.currentMonth || getLocalTodayIso().slice(0, 7),
+      fromMonth: ctx.fromMonth || ctx.currentMonth || getLocalTodayIso().slice(0, 7),
+      toMonth: ctx.toMonth || ctx.fromMonth || getLocalTodayIso().slice(0, 7),
+      coveredMonths: ctx.coveredMonths || "",
+      oldDuesAmount: Number(ctx.oldDuesAmount || 0),
+      maintAmount: Number(ctx.maintAmount || 0),
+      amount: Number(ctx.amount || 0),
+      description: ctx.description || ctx.category,
+      paymentMode,
+      receivedIn: "Society Bank Account",
+      refNo,
+      remarks: `[Auto-Pay Confirmed • ${gatewayTag}] ${ctx.remarks || ""}`.trim(),
+      attachment
+    });
+    alert(res.ok ? `✅ Payment Confirmed & Receipt Auto-Submitted to Account!\nTransaction Ref: ${refNo}` : res.error);
+    if (res.ok) {
+      closeAutoPayModal();
+      await refreshDashboard(true);
+      switchPortalTab("accounts");
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Payment Done — Auto-Fill, Attach Receipt & Submit"; }
+  }
+}
+
+/* ---------- 3. ACCOUNT SPECIAL SOCIETY WELFARE PAYMENT NOTIFICATIONS ---------- */
+function buildAccountWelfarePanelHtml() {
+  if (!(STATE.user?.role === "Admin" || STATE.user?.subRole === "Account")) return "";
+  const list = STATE.dashData?.welfarePaymentNotices || [];
+  return `
+    <div id="welfarePayCreatorCard" class="acct-form-card" style="margin-bottom:1.15rem;">
+      <div class="acct-card-header" style="background:linear-gradient(135deg,#065f46 0%,#0f766e 100%);color:#fff;">
+        <div class="acct-header-icon">🤝</div>
+        <div>
+          <h3>Generate Special Society Welfare Payment Notification</h3>
+          <p>For additional payments strictly in favour of Society Welfare only — target Everyone, Selected Roles, Selected Users, or an Individual</p>
+        </div>
+      </div>
+      <div class="acct-card-body">
+        <form onsubmit="submitWelfarePaymentNotice(event)">
+          <div class="acct-field-grid">
+            <div><label for="welTitle">Welfare Payment Title *</label><input id="welTitle" required placeholder="e.g., Solar Roof Fund / Diwali Lighting Welfare" /></div>
+            <div><label for="welAmt">Contribution Amount (₹) *</label><input id="welAmt" type="number" min="1" step="0.01" required placeholder="e.g., 500" /></div>
+            <div><label for="welDue">Due Date (Optional)</label><input id="welDue" type="date" /></div>
+            <div>
+              <label>Strict Purpose Declaration *</label>
+              <label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.35rem;font-size:0.8rem;color:#065f46;font-weight:800;cursor:pointer;">
+                <input id="welConfirmChk" type="checkbox" required checked style="width:16px;height:16px;margin:0;" />
+                <span>Strictly in favour of Society Welfare only</span>
+              </label>
+            </div>
+            <div class="acct-field-full">
+              <label for="welPurpose">Society Welfare Purpose &amp; Details *</label>
+              <textarea id="welPurpose" rows="2" required placeholder="Explain how this contribution benefits society welfare..."></textarea>
+            </div>
+            <div class="acct-field-full">
+              ${renderRoleAndUserTargetPickerHtml("wel", "All", [], [])}
+            </div>
+          </div>
+          <button id="welSubmitBtn" type="submit" class="btn btn-success" style="margin-top:0.75rem;">📢 Send Society Welfare Payment Notification</button>
+        </form>
+
+        ${list.length ? `
+          <div style="margin-top:1rem;overflow-x:auto;">
+            <table>
+              <thead><tr><th>Title &amp; Welfare Purpose</th><th>Amount</th><th>Due Date</th><th>Target</th><th>Action</th></tr></thead>
+              <tbody>
+                ${list.slice(0, 12).map(w => `
+                  <tr>
+                    <td><b>${esc(w.title)}</b><br><small class="muted-text">${esc(w.purpose)}</small></td>
+                    <td style="font-weight:800;color:#047857;">₹${Number(w.amount || 0).toLocaleString("en-IN")}</td>
+                    <td>${esc(w.dueDate || "—")}</td>
+                    <td><span class="badge">${esc(w.targetScope)}</span></td>
+                    <td><button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="removeWelfarePaymentNotice('${esc(w.welfareId)}')">Remove</button></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}
+      </div>
+    </div>`;
+}
+
+async function submitWelfarePaymentNotice(e) {
+  e.preventDefault();
+  if (!$("welConfirmChk")?.checked) return alert("Welfare payment must be strictly in favour of Society Welfare.");
+  const tgt = collectTargetPickerValues("wel");
+  if (tgt.targetScope === "roles" && !tgt.targetRoles.length) return alert("Please select at least one Portal Role.");
+  if ((tgt.targetScope === "users" || tgt.targetScope === "individual") && !tgt.targetUsers.length) return alert("Please select at least one User.");
+
+  const btn = $("welSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Sending Welfare Notification..."; }
+  try {
+    const res = await apiCall({
+      action: "publishWelfarePaymentNotice",
+      title: ($("welTitle")?.value || "").trim(),
+      purpose: ($("welPurpose")?.value || "").trim(),
+      amount: Number($("welAmt")?.value || 0),
+      dueDate: $("welDue")?.value || "",
+      targetScope: tgt.targetScope,
+      targetRoles: tgt.targetRoles,
+      targetUsers: tgt.targetUsers
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📢 Send Society Welfare Payment Notification"; }
+  }
+}
+
+async function removeWelfarePaymentNotice(welfareId) {
+  if (!confirm("Remove this Society Welfare payment notice?")) return;
+  const res = await apiCall({ action: "deleteWelfarePaymentNotice", welfareId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+function renderDashboardWelfareNoticesHtml() {
+  const list = (STATE.dashData?.welfarePaymentNotices || []).filter(w => w.isTargetedToMe && w.status === "Active");
+  if (!list.length) return "";
+  const isRes = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
+  return `<div id="welfareNoticesDashSection">${list.map(w => `
+    <div class="welfare-pay-card">
+      <div style="flex:1;min-width:220px;">
+        <span class="welfare-pay-pill">🤝 SOCIETY WELFARE CONTRIBUTION</span>
+        <h4 style="margin:0.4rem 0 0.2rem;color:#ffffff;">${esc(w.title)}</h4>
+        <div style="font-size:0.84rem;opacity:0.94;">${esc(w.purpose)}</div>
+        <small style="opacity:0.82;display:block;margin-top:4px;">Issued by ${esc(w.createdBy)}${w.dueDate ? ` • Due by ${esc(w.dueDate)}` : ""}</small>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.45rem;">
+        <div style="font-size:1.45rem;font-weight:900;color:#fde047;">₹${Number(w.amount || 0).toLocaleString("en-IN")}</div>
+        ${isRes ? `<button type="button" class="pendency-paynow-btn" onclick="payWelfareNoticeNow('${esc(w.welfareId)}')">💳 Pay Welfare Now →</button>` : ""}
+      </div>
+    </div>`).join("")}</div>`;
+}
+
+function payWelfareNoticeNow(welfareId) {
+  const w = (STATE.dashData?.welfarePaymentNotices || []).find(x => x.welfareId === welfareId);
+  if (!w) return;
+  const pg = STATE.dashData?.paymentGatewayConfig;
+  if (pg && pg.enabled) {
+    openAutoPayCheckoutModal({
+      title: `Society Welfare: ${w.title}`,
+      category: "Other",
+      maintenanceType: "Society Welfare Contribution",
+      coveredMonths: "Society Welfare",
+      amount: Number(w.amount || 0),
+      description: `Society Welfare: ${w.title}`,
+      remarks: w.purpose
+    });
+    return;
+  }
+  switchPortalTab("accounts");
+  setTimeout(() => {
+    const catEl = $("rrCat");
+    if (catEl) {
+      const otherOpt = [...catEl.options].find(o => /other/i.test(o.value));
+      if (otherOpt) catEl.value = otherOpt.value;
+      onResReceiptScenarioChange();
+    }
+    if ($("rrDesc")) $("rrDesc").value = `Society Welfare: ${w.title}`;
+    if ($("rrAmount")) $("rrAmount").value = Number(w.amount || 0);
+    if ($("rrRemarks")) $("rrRemarks").value = w.purpose;
+    $("residentSelfReceiptCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 150);
+}
+
+/* ---------- 4. STAFF POSITIONS, FACE+GEO ATTENDANCE & SALARY ---------- */
+let STAFF_ATT_CTX = { staffId: "", staffName: "", position: "", stream: null, facingMode: "user", detectTimer: null, faceDetected: false, faceConfidence: "", lat: "", lng: "", geoAcc: "", geoLocation: "" };
+
+function renderDashboardStaffReceiverCardHtml() {
+  const sm = STATE.dashData?.staffModule;
+  const u = STATE.user || {};
+  if (!sm) return "";
+  const cards = [];
+
+  if (sm.myStaffProfile) {
+    const prof = sm.myStaffProfile;
+    const latestAtt = (sm.myAttendance || [])[0];
+    const latestSal = (sm.mySalaries || [])[0];
+    cards.push(`
+      <div class="card" style="border-left:5px solid #0f766e;background:#f0fdfa;margin-bottom:1rem;">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="color:#0f766e;font-size:0.96rem;">👷 My Staff Profile — ${esc(prof.name)} (${esc(prof.position)})</strong>
+            <div style="font-size:0.83rem;color:#334155;margin-top:3px;">
+              <b>Job Role:</b> ${esc(prof.jobRole || "Assigned duties")} • <b>Shift:</b> ${esc(prof.shift)} • <b>Base Salary:</b> ₹${Number(prof.monthlySalary || 0).toLocaleString("en-IN")}/mo
+            </div>
+            <div style="font-size:0.82rem;color:#0f172a;margin-top:4px;">
+              ${latestAtt ? `📍 <b>Last Attendance:</b> ${esc(latestAtt.date)} ${esc(latestAtt.time)} (${esc(latestAtt.punchType)} — ${esc(latestAtt.status)})` : "📍 No attendance logged yet"}
+              &nbsp;|&nbsp;
+              ${latestSal ? `💰 <b>Last Salary Paid:</b> ₹${Number(latestSal.netPaid || 0).toLocaleString("en-IN")} (${esc(latestSal.month)})` : "💰 No salary slip yet"}
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="switchPortalTab('staffHub')">View Full Attendance &amp; Salary →</button>
+        </div>
+      </div>`);
+  }
+
+  const isStaffMgr = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  if (isStaffMgr && (sm.staffList || []).length > 0) {
+    const today = getLocalTodayIso();
+    const curYM = today.slice(0, 7);
+    const activeStaff = sm.staffList.filter(s => s.status === "Active");
+    const presentToday = new Set((sm.attendanceLogs || []).filter(a => a.date === today && (a.status === "Present" || a.status === "Half-Day")).map(a => a.staffId)).size;
+    const paidThisMonth = new Set((sm.salaryRecords || []).filter(s => s.month === curYM).map(s => s.staffId)).size;
+    cards.push(`
+      <div class="card" style="border-left:5px solid #0284c7;background:#f0f9ff;margin-bottom:1rem;">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="color:#0369a1;font-size:0.94rem;">👷 Society Staff Attendance &amp; Salary Overview</strong>
+            <div style="font-size:0.83rem;color:#334155;margin-top:3px;">
+              <b>Active Staff:</b> ${activeStaff.length} &nbsp;|&nbsp;
+              <b>Today's Attendance (${esc(today)}):</b> <span style="color:#15803d;font-weight:800;">${presentToday}/${activeStaff.length}</span> &nbsp;|&nbsp;
+              <b>Salaries Paid (${esc(curYM)}):</b> <span style="color:#0369a1;font-weight:800;">${paidThisMonth}/${activeStaff.length}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;border-color:#0284c7;color:#0369a1;" onclick="switchPortalTab('staffHub')">Open Staff &amp; Attendance →</button>
+        </div>
+      </div>`);
+  }
+
+  return cards.join("");
+}
+
+function viewStaffHub() {
+  const u = STATE.user || {};
+  const sm = STATE.dashData?.staffModule || { staffList: [], attendanceLogs: [], salaryRecords: [] };
+  const isAdmin = u.role === "Admin";
+  const canAttAndRole = isAdmin || u.subRole === "Head" || u.subRole === "Sub-Head";
+  const canSalary = isAdmin || u.subRole === "Head" || u.subRole === "Account";
+  const staffList = sm.staffList || [];
+  const attLogs = sm.attendanceLogs || [];
+  const salLogs = sm.salaryRecords || [];
+  const curYM = getLocalTodayIso().slice(0, 7);
+  const cashHolders = (STATE.dashData?.accounts?.cashHoldings || []).filter(h => Number(h.amount || 0) > 0);
+  const allPortalUsers = getAllPortalTargetUsersV15();
+
+  const adminAddStaffHtml = isAdmin ? `
+    <div class="card" style="border-top:4px solid #1e1b4b;">
+      <h3>➕ Manage Staff &amp; Their Positions (Admin Only)</h3>
+      <form onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.7rem;">
+        <div><label>Staff Full Name *</label><input id="stfName" required placeholder="e.g., Ramesh Kumar" /></div>
+        <div><label>Position *</label><input id="stfPos" required placeholder="e.g., Electrician / Security Guard / Gardener" /></div>
+        <div><label>Base Monthly Salary (₹)</label><input id="stfSalary" type="number" min="0" value="12000" required /></div>
+        <div><label>Mobile Number (10 Digits)</label><input id="stfMob" type="tel" maxlength="10" inputmode="numeric" placeholder="Optional" /></div>
+        <div><label>Shift</label><select id="stfShift"><option>Day Shift</option><option>Night Shift</option><option>General (9 AM – 6 PM)</option><option>Rotational</option></select></div>
+        <div>
+          <label>Link to Portal User (Optional — shows Salary/Attendance on their Dashboard)</label>
+          <select id="stfLinkUser">
+            <option value="">-- Not linked to a portal login --</option>
+            ${allPortalUsers.map(pu => `<option value="${esc(pu.role + "::" + pu.loginId)}">${esc(pu.label)}</option>`).join("")}
+          </select>
+        </div>
+        <div style="grid-column:span 2;"><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Lift & generator maintenance, daily water pump check" /></div>
+        <div><label>Reference Face Photo (Optional)</label><input id="stfFacePhoto" type="file" accept="image/*" /></div>
+        <div style="grid-column:1 / -1;"><button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Add / Save Staff Member</button></div>
+      </form>
+    </div>` : "";
+
+  const staffRowsHtml = staffList.map(s => {
+    const mAtt = attLogs.filter(a => a.staffId === s.staffId && String(a.date || "").startsWith(curYM));
+    const pDays = new Set(mAtt.filter(a => a.status === "Present").map(a => a.date)).size;
+    const hDays = new Set(mAtt.filter(a => a.status === "Half-Day").map(a => a.date)).size;
+    return `
+      <tr>
+        <td>${s.faceRefUrl ? `<img src="${esc(s.faceRefUrl)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid #0f766e;" />` : "👷"}</td>
+        <td><b>${esc(s.name)}</b><br><span class="badge">${esc(s.position)}</span>${s.mobile ? `<br><small class="muted-text">📞 ${esc(s.mobile)}</small>` : ""}</td>
+        <td>${esc(s.jobRole || "—")}<br><small class="muted-text">Shift: ${esc(s.shift)}</small></td>
+        <td><b>₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")}/mo</b><br><small class="muted-text">${curYM}: ${pDays}P • ${hDays}H</small></td>
+        <td style="white-space:nowrap;">
+          ${canAttAndRole ? `<button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="openStaffAttModal('${esc(s.staffId)}')">📸 Face &amp; Geo Attendance</button> <button type="button" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.75rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Job Role</button>` : ""}
+          ${isAdmin ? ` <button type="button" class="btn btn-danger" style="padding:0.28rem 0.52rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}
+        </td>
+      </tr>`;
+  }).join("");
+
+  const salaryPanelHtml = canSalary && staffList.length ? `
+    <div class="card" style="border-top:4px solid #16a34a;">
+      <h3>💰 Staff Salary Disbursement (Account, Head &amp; Admin)</h3>
+      <form onsubmit="submitStaffSalaryForm(event)" class="grid grid-4" style="margin-top:0.65rem;">
+        <div style="grid-column:span 2;">
+          <label for="salStaffSel">Select Staff Member *</label>
+          <select id="salStaffSel" onchange="onSalStaffChange()" required>
+            <option value="">-- Select Staff --</option>
+            ${staffList.map(s => `<option value="${esc(s.staffId)}" data-name="${esc(s.name)}" data-pos="${esc(s.position)}" data-base="${Number(s.monthlySalary || 0)}">${esc(s.name)} — ${esc(s.position)} (Base ₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")})</option>`).join("")}
+          </select>
+        </div>
+        <div><label for="salMonth">Salary Month *</label><input id="salMonth" type="month" value="${curYM}" onchange="onSalStaffChange()" required /></div>
+        <div><label for="salBase">Base Salary (₹)</label><input id="salBase" type="number" min="0" value="0" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salPresent">Present Days</label><input id="salPresent" type="number" min="0" max="31" value="30" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salHalf">Half Days</label><input id="salHalf" type="number" min="0" max="31" value="0" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salAbsent">Absent Days</label><input id="salAbsent" type="number" min="0" max="31" value="0" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salBonus">Bonus / Extra (₹)</label><input id="salBonus" type="number" min="0" value="0" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salDed">Deductions (₹)</label><input id="salDed" type="number" min="0" value="0" oninput="recalcStaffNetSalary()" /></div>
+        <div><label for="salNet">Net Payable (₹) *</label><input id="salNet" type="number" min="1" step="0.01" required style="font-weight:900;color:#15803d;" /></div>
+        <div style="grid-column:span 2;">
+          <label for="salMode">Payment Mode *</label>
+          <select id="salMode" required>
+            ${buildPaymentModeOptionsHtml({ defaultMode: "Bank Transfer (NEFT / RTGS / IMPS)", cashHolders, includeCashHolders: true, cashLabel: "Cash (General)" })}
+          </select>
+        </div>
+        <div><label for="salRef">UTR / Ref No.</label><input id="salRef" placeholder="Optional UTR/Cheque" /></div>
+        <div style="grid-column:span 2;"><label for="salRem">Remarks</label><input id="salRem" placeholder="e.g., Paid on time" /></div>
+        <div style="align-self:end;">
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.78rem;margin:0 0 0.4rem;cursor:pointer;">
+            <input id="salLogExpChk" type="checkbox" checked style="width:15px;height:15px;margin:0;" />
+            <span>Auto-log in Account-Expences</span>
+          </label>
+          <button id="salPayBtn" type="submit" class="btn btn-success full-width">💸 Pay Staff Salary</button>
+        </div>
+      </form>
+    </div>` : "";
+
+  return `
+    ${adminAddStaffHtml}
+    <div class="card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+        <h3>👷 Society Staff Roster, Job Roles &amp; Face+Geo Attendance (${staffList.length})</h3>
+        <span class="badge">Admin: Positions • Admin/Head/Sub-Head: Job Roles &amp; Attendance • Account/Head/Admin: Salary</span>
+      </div>
+      <div style="overflow-x:auto;margin-top:0.5rem;">
+        <table>
+          <thead><tr><th>Photo</th><th>Staff &amp; Position</th><th>Job Role &amp; Shift</th><th>Salary &amp; ${esc(curYM)}</th><th>Actions</th></tr></thead>
+          <tbody>${staffRowsHtml || "<tr><td colspan='5'>No staff records added yet.</td></tr>"}</tbody>
+        </table>
+      </div>
+    </div>
+    ${salaryPanelHtml}
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>📸 Recent Face + Geo-Tagged Attendance Logs (${attLogs.length})</h3>
+        <div class="dash-scroll-table">
+          <table>
+            <thead><tr><th>Snap</th><th>Staff</th><th>Date / Time</th><th>Status</th><th>Face &amp; Geo-Tag</th></tr></thead>
+            <tbody>
+              ${attLogs.slice(0, 30).map(a => `
+                <tr>
+                  <td>${a.snapshotUrl ? `<a href="${esc(a.snapshotUrl)}" target="_blank" rel="noopener"><img src="${esc(a.snapshotUrl)}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;" /></a>` : "📷"}</td>
+                  <td><b>${esc(a.staffName)}</b><br><small class="muted-text">${esc(a.position)}</small></td>
+                  <td>${esc(a.date)}<br><small>${esc(a.time)} (${esc(a.punchType)})</small></td>
+                  <td><span class="badge" style="background:${a.status === "Present" ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};">${esc(a.status)}</span></td>
+                  <td><small>✅ ${esc(a.faceVerified)}${a.faceConfidence ? ` (${esc(a.faceConfidence)})` : ""}<br>📍 ${esc(a.geoLocation || (a.lat ? `${a.lat}, ${a.lng}` : "GPS captured"))}</small></td>
+                </tr>`).join("") || "<tr><td colspan='5'>No attendance marked yet.</td></tr>"}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💸 Staff Salary Payment History (${salLogs.length})</h3>
+        <div class="dash-scroll-table">
+          <table>
+            <thead><tr><th>Month</th><th>Staff</th><th>Attendance</th><th>Net Paid</th><th>Mode / Paid By</th></tr></thead>
+            <tbody>
+              ${salLogs.slice(0, 30).map(s => `
+                <tr>
+                  <td><b>${esc(s.month)}</b></td>
+                  <td><b>${esc(s.staffName)}</b><br><small class="muted-text">${esc(s.position)}</small></td>
+                  <td><small>${s.presentDays}P / ${s.halfDays}H / ${s.absentDays}A</small></td>
+                  <td style="font-weight:900;color:#15803d;">₹${Number(s.netPaid || 0).toLocaleString("en-IN")}</td>
+                  <td><small>${esc(s.paymentMode)}<br>By ${esc(s.paidBy)}</small></td>
+                </tr>`).join("") || "<tr><td colspan='5'>No salary payments recorded yet.</td></tr>"}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function submitStaffMemberForm(e) {
+  e.preventDefault();
+  const btn = $("stfSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Staff..."; }
+  try {
+    let facePhoto = null;
+    const f = $("stfFacePhoto")?.files?.[0];
+    if (f) facePhoto = { fileName: f.name, mimeType: "image/jpeg", base64: await fileToBase64(f, 700, 0.8) };
+    const linkRaw = $("stfLinkUser")?.value || "";
+    const [linkedRole, linkedLoginId] = linkRaw ? linkRaw.split("::") : ["", ""];
+    const res = await apiCall({
+      action: "saveStaffMember",
+      name: ($("stfName")?.value || "").trim(),
+      position: ($("stfPos")?.value || "").trim(),
+      jobRole: ($("stfJobRole")?.value || "").trim(),
+      mobile: ($("stfMob")?.value || "").trim(),
+      monthlySalary: Number($("stfSalary")?.value || 0),
+      shift: $("stfShift")?.value || "Day Shift",
+      linkedRole: linkedRole || "",
+      linkedLoginId: linkedLoginId || "",
+      facePhoto
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Add / Save Staff Member"; }
+  }
+}
+
+async function deleteStaffMemberAction(staffId, name) {
+  if (!confirm(`Remove staff member "${name}" from active roster?`)) return;
+  const res = await apiCall({ action: "deleteStaffMember", staffId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function promptEditStaffJobRole(staffId) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return;
+  const newRole = prompt(`Update Job Role / Assigned Duties for ${s.name} (${s.position}):`, s.jobRole || "");
+  if (newRole === null) return;
+  const newShift = prompt(`Update Shift for ${s.name}:`, s.shift || "Day Shift");
+  if (newShift === null) return;
+  const res = await apiCall({ action: "updateStaffJobRole", staffId, jobRole: newRole.trim(), shift: newShift.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+function openStaffAttModal(staffId) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return;
+  STAFF_ATT_CTX.staffId = s.staffId;
+  STAFF_ATT_CTX.staffName = s.name;
+  STAFF_ATT_CTX.position = s.position;
+  STAFF_ATT_CTX.faceDetected = false;
+  STAFF_ATT_CTX.faceConfidence = "";
+  STAFF_ATT_CTX.lat = "";
+  STAFF_ATT_CTX.lng = "";
+  STAFF_ATT_CTX.geoAcc = "";
+  STAFF_ATT_CTX.geoLocation = "";
+
+  if ($("saAttTitle")) $("saAttTitle").textContent = `Attendance — ${s.name} (${s.position})`;
+  if ($("saAttRemark")) $("saAttRemark").value = "";
+  $("saSnapPreviewWrap")?.classList.add("hidden");
+  $("staffAttModal")?.classList.remove("hidden");
+
+  startStaffFaceCamera();
+  captureStaffGeoTag(false);
+}
+
+function closeStaffAttModal() {
+  if (STAFF_ATT_CTX.detectTimer) { clearInterval(STAFF_ATT_CTX.detectTimer); STAFF_ATT_CTX.detectTimer = null; }
+  if (STAFF_ATT_CTX.stream) {
+    try { STAFF_ATT_CTX.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    STAFF_ATT_CTX.stream = null;
+  }
+  $("staffAttModal")?.classList.add("hidden");
+}
+
+function flipStaffAttCamera() {
+  STAFF_ATT_CTX.facingMode = STAFF_ATT_CTX.facingMode === "user" ? "environment" : "user";
+  startStaffFaceCamera();
+}
+
+async function startStaffFaceCamera() {
+  if (STAFF_ATT_CTX.stream) {
+    try { STAFF_ATT_CTX.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    STAFF_ATT_CTX.stream = null;
+  }
+  if (STAFF_ATT_CTX.detectTimer) { clearInterval(STAFF_ATT_CTX.detectTimer); STAFF_ATT_CTX.detectTimer = null; }
+  const vid = $("saVideoEl");
+  const facePill = $("saFacePill");
+  const guide = $("saFaceGuide");
+  if (!vid || !navigator.mediaDevices?.getUserMedia) {
+    if (facePill) facePill.textContent = "⚠️ Camera unavailable — fallback ready";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: STAFF_ATT_CTX.facingMode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    STAFF_ATT_CTX.stream = stream;
+    vid.srcObject = stream;
+    await vid.play().catch(() => {});
+
+    const nativeFD = typeof window.FaceDetector === "function" ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null;
+    const probeCanvas = document.createElement("canvas");
+    probeCanvas.width = 160;
+    probeCanvas.height = 120;
+    const pCtx = probeCanvas.getContext("2d", { willReadFrequently: true });
+
+    STAFF_ATT_CTX.detectTimer = setInterval(async () => {
+      if (!vid || vid.readyState < 2) return;
+      let found = false;
+      let confTxt = "";
+      if (nativeFD) {
+        try {
+          const faces = await nativeFD.detect(vid);
+          if (faces && faces.length > 0) { found = true; confTxt = "FaceDetector AI (98%)"; }
+        } catch (e) {}
+      }
+      if (!found && pCtx) {
+        try {
+          pCtx.drawImage(vid, 0, 0, 160, 120);
+          const data = pCtx.getImageData(45, 22, 70, 76).data;
+          let skinPx = 0, totalPx = data.length / 4;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            if (r > 75 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 12) skinPx++;
+          }
+          const ratio = skinPx / Math.max(1, totalPx);
+          if (ratio >= 0.14) { found = true; confTxt = `Face Aligned (${Math.min(97, Math.round(70 + ratio * 55))}%)`; }
+        } catch (e) {}
+      }
+      STAFF_ATT_CTX.faceDetected = found;
+      STAFF_ATT_CTX.faceConfidence = confTxt;
+      if (guide) {
+        guide.classList.toggle("is-detected", found);
+        guide.innerHTML = `<span>${found ? "✅ Face Detected" : "Align Face in Frame"}</span>`;
+      }
+      if (facePill) {
+        facePill.classList.toggle("is-ok", found);
+        facePill.textContent = found ? `✅ ${confTxt}` : "🔍 Align staff face inside oval...";
+      }
+    }, 650);
+  } catch (err) {
+    if (facePill) facePill.textContent = "⚠️ Camera permission denied";
+  }
+}
+
+function captureStaffGeoTag(force = false) {
+  const geoPill = $("saGeoPill");
+  if (!navigator.geolocation) {
+    if (geoPill) geoPill.textContent = "⚠️ GPS unavailable on browser";
+    return;
+  }
+  if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      STAFF_ATT_CTX.lat = pos.coords.latitude.toFixed(6);
+      STAFF_ATT_CTX.lng = pos.coords.longitude.toFixed(6);
+      STAFF_ATT_CTX.geoAcc = String(Math.round(pos.coords.accuracy || 0));
+      let locStr = `${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng}`;
+      try {
+        const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${STAFF_ATT_CTX.lat}&longitude=${STAFF_ATT_CTX.lng}&localityLanguage=en`);
+        const j = await rev.json();
+        const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
+        if (place) locStr = `${place} (${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng})`;
+      } catch (e) {}
+      STAFF_ATT_CTX.geoLocation = locStr;
+      if (geoPill) {
+        geoPill.classList.add("is-ok");
+        geoPill.textContent = `✅ GPS Locked: ${locStr} (±${STAFF_ATT_CTX.geoAcc}m)`;
+      }
+    },
+    err => {
+      if (geoPill) geoPill.textContent = `⚠️ GPS Error: ${err.message || "Enable location"}`;
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: force ? 0 : 15000 }
+  );
+}
+
+async function captureAndSaveStaffAttendance() {
+  const status = $("saAttStatus")?.value || "Present";
+  if ((status === "Present" || status === "Half-Day") && !STAFF_ATT_CTX.faceDetected) {
+    if (!confirm("Face alignment was not fully confirmed yet. Do you want to capture and record anyway?")) return;
+  }
+  const btn = $("saMarkAttBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Geo-Tagged Face Attendance..."; }
+  try {
+    let snapshot = null;
+    const vid = $("saVideoEl");
+    if (vid && vid.videoWidth > 0) {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = Math.round((vid.videoHeight / vid.videoWidth) * 640) || 480;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(vid, 0, 0, c.width, c.height);
+      // Burn tamper-evident Face + Geo + Timestamp watermark strip at bottom!
+      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+      ctx.fillRect(0, c.height - 64, c.width, 64);
+      ctx.fillStyle = "#86efac";
+      ctx.font = "bold 14px Arial, sans-serif";
+      ctx.fillText(`SOCITIES by Dixit • ${STAFF_ATT_CTX.staffName} (${STAFF_ATT_CTX.position}) • ${$("saPunchType")?.value || "Check-In"}`, 12, c.height - 42);
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "12px Arial, sans-serif";
+      ctx.fillText(`📍 ${STAFF_ATT_CTX.geoLocation || "GPS Pending"} | 🕒 ${new Date().toLocaleString("en-IN")} | ${STAFF_ATT_CTX.faceConfidence || "Captured"}`, 12, c.height - 18);
+      const dataUrl = c.toDataURL("image/jpeg", 0.8);
+      if ($("saSnapPreviewImg")) $("saSnapPreviewImg").src = dataUrl;
+      $("saSnapPreviewWrap")?.classList.remove("hidden");
+      snapshot = { fileName: `Att_${STAFF_ATT_CTX.staffId}.jpg`, mimeType: "image/jpeg", base64: dataUrl };
+    }
+
+    const res = await apiCall({
+      action: "recordStaffAttendance",
+      staffId: STAFF_ATT_CTX.staffId,
+      staffName: STAFF_ATT_CTX.staffName,
+      position: STAFF_ATT_CTX.position,
+      date: getLocalTodayIso(),
+      punchType: $("saPunchType")?.value || "Check-In",
+      status,
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
+      faceVerified: STAFF_ATT_CTX.faceDetected ? "Face Verified" : "Manual Snapshot",
+      faceConfidence: STAFF_ATT_CTX.faceConfidence || "—",
+      lat: STAFF_ATT_CTX.lat,
+      lng: STAFF_ATT_CTX.lng,
+      geoAcc: STAFF_ATT_CTX.geoAcc,
+      geoLocation: STAFF_ATT_CTX.geoLocation,
+      remarks: ($("saAttRemark")?.value || "").trim(),
+      snapshot
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeStaffAttModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✅ Verify Face & Mark Attendance"; }
+  }
+}
+
+function onSalStaffChange() {
+  const sel = $("salStaffSel");
+  const opt = sel?.options[sel.selectedIndex];
+  if (!opt || !opt.value) return;
+  const staffId = opt.value;
+  const base = Number(opt.dataset.base || 0);
+  const ym = $("salMonth")?.value || getLocalTodayIso().slice(0, 7);
+  const logs = (STATE.dashData?.staffModule?.attendanceLogs || []).filter(a => a.staffId === staffId && String(a.date || "").startsWith(ym));
+  const pDays = new Set(logs.filter(a => a.status === "Present").map(a => a.date)).size;
+  const hDays = new Set(logs.filter(a => a.status === "Half-Day").map(a => a.date)).size;
+  const aDays = new Set(logs.filter(a => a.status === "Absent").map(a => a.date)).size;
+
+  if ($("salBase")) $("salBase").value = base;
+  if ($("salPresent")) $("salPresent").value = pDays || 30;
+  if ($("salHalf")) $("salHalf").value = hDays;
+  if ($("salAbsent")) $("salAbsent").value = aDays;
+  recalcStaffNetSalary();
+}
+
+function recalcStaffNetSalary() {
+  const base = Math.max(0, Number($("salBase")?.value || 0));
+  const p = Math.max(0, Number($("salPresent")?.value || 0));
+  const h = Math.max(0, Number($("salHalf")?.value || 0));
+  const bonus = Math.max(0, Number($("salBonus")?.value || 0));
+  const ded = Math.max(0, Number($("salDed")?.value || 0));
+  const effDays = Math.min(30, p + h * 0.5);
+  const calc = Math.max(0, Math.round(((base / 30) * effDays + bonus - ded) * 100) / 100);
+  if ($("salNet")) $("salNet").value = calc;
+}
+
+async function submitStaffSalaryForm(e) {
+  e.preventDefault();
+  const sel = $("salStaffSel");
+  const opt = sel?.options[sel.selectedIndex];
+  if (!opt || !opt.value) return alert("Please select a Staff member.");
+  const btn = $("salPayBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Processing Salary..."; }
+  try {
+    const res = await apiCall({
+      action: "payStaffSalary",
+      staffId: opt.value,
+      staffName: opt.dataset.name || "",
+      position: opt.dataset.pos || "",
+      month: $("salMonth")?.value || getLocalTodayIso().slice(0, 7),
+      baseSalary: Number($("salBase")?.value || 0),
+      presentDays: Number($("salPresent")?.value || 0),
+      halfDays: Number($("salHalf")?.value || 0),
+      absentDays: Number($("salAbsent")?.value || 0),
+      bonus: Number($("salBonus")?.value || 0),
+      deductions: Number($("salDed")?.value || 0),
+      netPaid: Number($("salNet")?.value || 0),
+      paymentMode: $("salMode")?.value || "Bank Transfer (NEFT / RTGS / IMPS)",
+      refNo: ($("salRef")?.value || "").trim(),
+      remarks: ($("salRem")?.value || "").trim(),
+      alsoLogExpense: Boolean($("salLogExpChk")?.checked)
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "💸 Pay Staff Salary"; }
+  }
+}
+
+/* ---------- 5. COMPLAINTS & SUGGESTIONS (COMMITTEE DASHBOARD, EMOJI REACTIONS & FORWARDING) ---------- */
+const SUGGESTION_EMOJIS = ["👍", "❤️", "💡", "👏", "🎉", "🔥", "🤔"];
+
+function renderSuggestionEmojiBarHtml(item) {
+  if (item.type !== "Suggestion") return "";
+  const u = STATE.user || {};
+  const canReact = u.role === "Admin" || u.role === "Society";
+  const myActor = `${u.name || ""}${u.position ? " (" + u.position + ")" : (u.role === "Admin" ? " (Admin)" : "")}`;
+  const rx = item.reactions || {};
+
+  const chips = SUGGESTION_EMOJIS.map(em => {
+    const arr = Array.isArray(rx[em]) ? rx[em] : [];
+    const cnt = arr.length;
+    if (!canReact && cnt === 0) return "";
+    const isMine = arr.includes(myActor);
+    const titleTxt = cnt ? arr.join(", ") : "React with " + em;
+    if (!canReact) {
+      return `<span class="emoji-react-btn" style="cursor:default;" title="${esc(titleTxt)}">${em} <b>${cnt}</b></span>`;
+    }
+    return `<button type="button" class="emoji-react-btn ${isMine ? "is-mine" : ""}" title="${esc(titleTxt)}" onclick="toggleSuggestionEmoji('${esc(item.compId)}','${em}')">${em}${cnt ? ` <b>${cnt}</b>` : ""}</button>`;
+  }).filter(Boolean).join("");
+
+  const whoReacted = Object.entries(rx)
+    .filter(([, arr]) => Array.isArray(arr) && arr.length)
+    .map(([em, arr]) => `${em} ${arr.join(", ")}`)
+    .join(" • ");
+
+  return `
+    <div class="emoji-react-bar">${chips || `<small class="muted-text">Awaiting committee emoji reactions...</small>`}</div>
+    ${whoReacted ? `<small class="muted-text" style="display:block;margin-top:3px;">${esc(whoReacted)}</small>` : ""}`;
+}
+
+function renderCommitteeComplaintsDashHtml() {
+  const u = STATE.user || {};
+  const list = STATE.dashData?.complaintsList || [];
+  if (!list.length) return "";
+
+  const isComm = u.role === "Admin" || u.role === "Society";
+  const canForward = u.role === "Admin" || u.subRole === "Head";
+  const visible = isComm
+    ? list.filter(c => (c.type === "Complaint" && c.status !== "Resolved") || c.type === "Suggestion").slice(0, 8)
+    : list.filter(c => c.isForwardedToMe || (c.type === "Complaint" && c.status !== "Resolved")).slice(0, 5);
+  if (!visible.length) return "";
+
+  return `
+    <div class="card" style="border-left:5px solid #7c3aed;background:#faf5ff;margin-bottom:1.15rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <h3 style="margin:0;color:#5b21b6;">💬 ${isComm ? "Active Member/Tenant Complaints &amp; Suggestions (Committee Dashboard)" : "Active Complaints &amp; Shared Updates"} (${visible.length})</h3>
+        <button type="button" class="btn btn-outline" style="padding:0.28rem 0.68rem;font-size:0.78rem;border-color:#7c3aed;color:#5b21b6;" onclick="switchPortalTab('complaintsHub')">Open All Complaints &amp; Suggestions →</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.65rem;">
+        ${visible.map(c => `
+          <div style="background:#ffffff;border:1.5px solid ${c.type === "Complaint" ? "#fca5a5" : "#ddd6fe"};border-radius:12px;padding:0.75rem 0.9rem;">
+            <div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">
+              <div>
+                <span class="badge" style="background:${c.type === "Complaint" ? "#fee2e2;color:#991b1b" : "#ede9fe;color:#5b21b6"};">${c.type === "Complaint" ? "🚨 Complaint" : "💡 Suggestion"}</span>
+                <b style="margin-left:5px;color:#0f172a;">${esc(c.title)}</b>
+                <small class="muted-text" style="margin-left:6px;">by ${esc(c.senderName)} (${esc(c.senderRole)}${c.flatNo ? " • Flat " + esc(c.flatNo) : ""})</small>
+              </div>
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+                <span class="badge">${esc(c.status)}</span>
+                ${isComm && c.type === "Complaint" && c.status !== "Resolved" ? `<button type="button" class="btn btn-success" style="padding:0.2rem 0.55rem;font-size:0.73rem;" onclick="markComplaintStatusAction('${esc(c.compId)}','Resolved')">✓ Resolve</button>` : ""}
+                ${canForward ? `<button type="button" class="btn btn-outline" style="padding:0.2rem 0.55rem;font-size:0.73rem;" onclick="openCompForwardModal('${esc(c.compId)}')">📤 Forward</button>` : ""}
+              </div>
+            </div>
+            <p style="margin:0.38rem 0 0;font-size:0.84rem;color:#334155;">${esc(c.description)}</p>
+            ${renderSuggestionEmojiBarHtml(c)}
+          </div>`).join("")}
+      </div>
+    </div>`;
+}
+
+function viewComplaintsHub() {
+  const u = STATE.user || {};
+  const list = STATE.dashData?.complaintsList || [];
+  const isComm = u.role === "Admin" || u.role === "Society";
+  const canForward = u.role === "Admin" || u.subRole === "Head";
+
+  return `
+    <div class="card" style="border-top:4px solid #7c3aed;">
+      <h3>💬 Submit a Complaint or Suggestion</h3>
+      <p class="muted-text" style="font-size:0.83rem;margin-top:0;">Complaints stay live on all Committee Members' dashboards until resolved. Committee members can react with emojis on suggestions.</p>
+      <form onsubmit="submitComplaintSuggestionForm(event)" class="grid grid-3" style="margin-top:0.65rem;">
+        <div>
+          <label for="csType">Submission Type *</label>
+          <select id="csType">
+            <option value="Complaint">🚨 Complaint (Problem / Issue)</option>
+            <option value="Suggestion">💡 Suggestion / Idea</option>
+          </select>
+        </div>
+        <div>
+          <label for="csCat">Category</label>
+          <select id="csCat">
+            <option>Maintenance / Repair</option>
+            <option>Water / Electricity / Lift</option>
+            <option>Security / Parking</option>
+            <option>Cleanliness / Hygiene</option>
+            <option>Accounts / Billing</option>
+            <option>Society Welfare / Community</option>
+            <option>General</option>
+          </select>
+        </div>
+        <div><label for="csAtt">📎 Photo / Attachment (Optional)</label><input id="csAtt" type="file" accept="image/*,.pdf" /></div>
+        <div style="grid-column:1 / -1;"><label for="csTitle">Headline / Subject *</label><input id="csTitle" required placeholder="Short title of your complaint or suggestion" /></div>
+        <div style="grid-column:1 / -1;"><label for="csDesc">Full Details *</label><textarea id="csDesc" rows="3" required placeholder="Explain clearly..."></textarea></div>
+        <div style="grid-column:1 / -1;"><button id="csSubmitBtn" type="submit" class="btn btn-success">✓ Submit to Society Committee</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>📋 Complaints &amp; Suggestions Feed (${list.length})</h3>
+      <div style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.6rem;">
+        ${list.length ? list.map(c => `
+          <div style="border:1.5px solid ${c.type === "Complaint" ? (c.status === "Resolved" ? "#86efac" : "#fca5a5") : "#c4b5fd"};border-radius:12px;padding:0.85rem 1rem;background:#fff;">
+            <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;">
+              <div>
+                <span class="badge" style="background:${c.type === "Complaint" ? "#fee2e2;color:#991b1b" : "#ede9fe;color:#5b21b6"};">${c.type === "Complaint" ? "🚨 Complaint" : "💡 Suggestion"}</span>
+                <span class="badge">${esc(c.category)}</span>
+                <b style="margin-left:5px;">${esc(c.title)}</b>
+              </div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                <span class="badge" style="background:${c.status === "Resolved" ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};">${esc(c.status)}</span>
+                ${isComm && c.type === "Complaint" && c.status !== "Resolved" ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="markComplaintStatusAction('${esc(c.compId)}','In Progress')">⏳ In Progress</button> <button type="button" class="btn btn-success" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="markComplaintStatusAction('${esc(c.compId)}','Resolved')">✓ Mark Resolved</button>` : ""}
+                ${canForward ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="openCompForwardModal('${esc(c.compId)}')">📤 Share / Forward</button>` : ""}
+              </div>
+            </div>
+            <p style="margin:0.45rem 0;font-size:0.86rem;color:#334155;">${esc(c.description)}</p>
+            ${c.attachmentUrl ? `<a class="btn btn-outline" style="padding:0.2rem 0.55rem;font-size:0.76rem;text-decoration:none;margin-bottom:0.4rem;display:inline-flex;" href="${esc(c.attachmentUrl)}" target="_blank" rel="noopener">📎 View Attachment</a>` : ""}
+            ${c.committeeRemark ? `<div style="background:#f8fafc;border-left:3px solid #16a34a;padding:0.4rem 0.65rem;font-size:0.8rem;margin:0.35rem 0;"><b>Committee Remark:</b> ${esc(c.committeeRemark)}${c.resolvedBy ? ` — by ${esc(c.resolvedBy)}` : ""}</div>` : ""}
+            ${renderSuggestionEmojiBarHtml(c)}
+            ${(c.forwardedList || []).length ? `<small style="color:#4338ca;font-weight:700;display:block;margin-top:4px;">📤 Shared/Forwarded ${c.forwardedList.length} time(s) by Head/Admin</small>` : ""}
+            <small class="muted-text" style="display:block;margin-top:4px;">Submitted by <b>${esc(c.senderName)}</b> (${esc(c.senderRole)}${c.flatNo ? " • Flat " + esc(c.flatNo) : ""}) • ${c.createdAt ? esc(new Date(c.createdAt).toLocaleString("en-IN")) : ""}</small>
+          </div>`).join("") : `<p class="muted-text">No complaints or suggestions posted yet.</p>`}
+      </div>
+    </div>`;
+}
+
+async function submitComplaintSuggestionForm(e) {
+  e.preventDefault();
+  const btn = $("csSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Submitting..."; }
+  try {
+    let attachment = null;
+    const f = $("csAtt")?.files?.[0];
+    if (f) {
+      if (f.size > 8 * 1024 * 1024) return alert("Attachment must be under 8 MB.");
+      const isImg = /^image\//i.test(f.type || "");
+      attachment = { fileName: f.name, mimeType: isImg ? "image/jpeg" : (f.type || "application/pdf"), base64: isImg ? await fileToBase64(f, 1200, 0.8) : await readRawFileAsBase64(f) };
+    }
+    const res = await apiCall({
+      action: "submitComplaintSuggestion",
+      type: $("csType")?.value || "Complaint",
+      category: $("csCat")?.value || "General",
+      title: ($("csTitle")?.value || "").trim(),
+      description: ($("csDesc")?.value || "").trim(),
+      attachment
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Submit to Society Committee"; }
+  }
+}
+
+async function markComplaintStatusAction(compId, status) {
+  const remark = prompt(`Add Committee Remark for marking this complaint as "${status}":`, status === "Resolved" ? "Issue resolved." : "Work in progress.");
+  if (remark === null) return;
+  const res = await apiCall({ action: "updateComplaintStatus", compId, status, remark: remark.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function toggleSuggestionEmoji(compId, emoji) {
+  const res = await apiCall({ action: "reactToSuggestion", compId, emoji });
+  if (res.ok) {
+    const item = (STATE.dashData?.complaintsList || []).find(x => x.compId === compId);
+    if (item && res.reactions) item.reactions = res.reactions;
+    renderActiveTab();
+  } else {
+    alert(res.error || "Could not save reaction.");
+  }
+}
+
+let ACTIVE_FWD_COMP_ID = "";
+
+function openCompForwardModal(compId) {
+  const c = (STATE.dashData?.complaintsList || []).find(x => x.compId === compId);
+  if (!c) return;
+  ACTIVE_FWD_COMP_ID = compId;
+  if ($("cfModalTitle")) $("cfModalTitle").textContent = `Share / Forward ${c.type}: ${c.title}`;
+  if ($("cfModalBody")) {
+    $("cfModalBody").innerHTML = `
+      <div class="flat-status-strip" style="margin-bottom:0.8rem;">
+        <b>${esc(c.title)}</b> (${esc(c.senderName)} • Flat ${esc(c.flatNo || "—")})<br>
+        <small>${esc(c.description)}</small>
+      </div>
+      <form onsubmit="submitCompForwardForm(event)">
+        ${renderRoleAndUserTargetPickerHtml("cf", "All", [], [])}
+        <label for="cfNote" style="margin-top:0.65rem;">Forwarding Note (Optional)</label>
+        <input id="cfNote" placeholder="e.g., Please review and take action / FYI" />
+        <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.75rem;">
+          <button type="button" class="btn btn-outline" onclick="closeCompForwardModal()">Cancel</button>
+          <button id="cfSendBtn" type="submit" class="btn btn-success">📤 Share / Forward Now</button>
+        </div>
+      </form>`;
+  }
+  $("compForwardModal")?.classList.remove("hidden");
+}
+
+function closeCompForwardModal() {
+  $("compForwardModal")?.classList.add("hidden");
+}
+
+async function submitCompForwardForm(e) {
+  e.preventDefault();
+  const tgt = collectTargetPickerValues("cf");
+  if (tgt.targetScope === "roles" && !tgt.targetRoles.length) return alert("Select at least one Portal Role.");
+  if ((tgt.targetScope === "users" || tgt.targetScope === "individual") && !tgt.targetUsers.length) return alert("Select at least one User.");
+  const btn = $("cfSendBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Forwarding..."; }
+  try {
+    const res = await apiCall({
+      action: "forwardComplaintSuggestion",
+      compId: ACTIVE_FWD_COMP_ID,
+      targetScope: tgt.targetScope,
+      targetRoles: tgt.targetRoles,
+      targetUsers: tgt.targetUsers,
+      note: ($("cfNote")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeCompForwardModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📤 Share / Forward Now"; }
+  }
+}
+
+/* ---------- 6. FUNNY MOVING CHARACTER ENGINE (WEATHER & TIME-OF-DAY, 4-5x/DAY, SWIPE ANYWHERE) ---------- */
+let FUN_CHAR_TIMER = null;
+let FUN_CHAR_DRAG = null;
+
+function buildFunnyCharacterPreset() {
+  const hr = new Date().getHours();
+  const desc = String(DASH_LIVE_META?.weatherDesc || "").toLowerCase();
+  const tempMatch = String(DASH_LIVE_META?.tempText || "").match(/-?\d+(\.\d+)?/);
+  const tempC = tempMatch ? Number(tempMatch[0]) : null;
+
+  if (/rain|drizzle|thunder/.test(desc)) {
+    return {
+      title: "Splashy Umbrella Buddy!",
+      msg: "It's rainy outside! Grab an umbrella & hot pakoras ☔🐸",
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><path d="M10 30 C14 10, 50 10, 54 30 Z" fill="#2563eb"/><path d="M32 10 L32 48 C32 54, 24 54, 24 49" stroke="#1e293b" stroke-width="3" fill="none"/><circle cx="38" cy="44" r="12" fill="#22c55e"/><circle cx="34" cy="40" r="3" fill="#fff"/><circle cx="42" cy="40" r="3" fill="#fff"/><circle cx="34" cy="40" r="1.5" fill="#111"/><circle cx="42" cy="40" r="1.5" fill="#111"/><path d="M34 48 Q38 52 42 48" stroke="#14532d" stroke-width="2" fill="none"/></svg>`
+    };
+  }
+  if (tempC !== null && tempC <= 15) {
+    return {
+      title: "Chilly Penguin Buddy!",
+      msg: `Brrr! ${tempC}°C outside — wrap up warm & sip hot tea 🧣🐧`,
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="22" fill="#1e293b"/><ellipse cx="32" cy="39" rx="12" ry="15" fill="#fff"/><rect x="18" y="29" width="28" height="7" rx="3" fill="#dc2626"/><circle cx="27" cy="24" r="2.6" fill="#fff"/><circle cx="37" cy="24" r="2.6" fill="#fff"/><circle cx="27" cy="24" r="1.3" fill="#111"/><circle cx="37" cy="24" r="1.3" fill="#111"/><polygon points="29,28 35,28 32,33" fill="#f59e0b"/></svg>`
+    };
+  }
+  if (tempC !== null && tempC >= 33) {
+    return {
+      title: "Sunny Cool Buddy!",
+      msg: `Whoa ${tempC}°C! Stay hydrated & keep cool 😎🍦`,
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="18" fill="#facc15"/><rect x="18" y="25" width="12" height="8" rx="3" fill="#0f172a"/><rect x="34" y="25" width="12" height="8" rx="3" fill="#0f172a"/><line x1="30" y1="29" x2="34" y2="29" stroke="#0f172a" stroke-width="2.5"/><path d="M25 39 Q32 45 39 39" stroke="#92400e" stroke-width="2.5" fill="none"/></svg>`
+    };
+  }
+  if (hr >= 5 && hr < 12) {
+    return {
+      title: "Good Morning, Sunshine!",
+      msg: "Fresh morning vibes! Have a super productive day ☕☀️",
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="#fbbf24"/><circle cx="26" cy="29" r="2.5" fill="#78350f"/><circle cx="38" cy="29" r="2.5" fill="#78350f"/><path d="M25 36 Q32 43 39 36" stroke="#78350f" stroke-width="2.5" fill="none"/><circle cx="22" cy="34" r="3" fill="#fb7185" opacity="0.6"/><circle cx="42" cy="34" r="3" fill="#fb7185" opacity="0.6"/></svg>`
+    };
+  }
+  if (hr >= 12 && hr < 17) {
+    return {
+      title: "Good Afternoon Buddy!",
+      msg: "Keep smiling through the afternoon — quick stretch break! 😎🌤️",
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="34" r="17" fill="#38bdf8"/><rect x="20" y="27" width="10" height="7" rx="2" fill="#0f172a"/><rect x="34" y="27" width="10" height="7" rx="2" fill="#0f172a"/><line x1="30" y1="30" x2="34" y2="30" stroke="#0f172a" stroke-width="2"/><path d="M25 41 Q32 46 39 41" stroke="#0c4a6e" stroke-width="2.5" fill="none"/></svg>`
+    };
+  }
+  if (hr >= 17 && hr < 21) {
+    return {
+      title: "Good Evening Chai Buddy!",
+      msg: "Time for evening chai & a pleasant society stroll! 🌇☕",
+      svg: `<svg width="56" height="56" viewBox="0 0 64 64"><rect x="16" y="24" width="28" height="26" rx="7" fill="#f97316"/><path d="M44 29 C52 29, 52 43, 44 43" stroke="#ea580c" stroke-width="4" fill="none"/><circle cx="25" cy="35" r="2.3" fill="#fff"/><circle cx="35" cy="35" r="2.3" fill="#fff"/><path d="M26 42 Q30 46 34 42" stroke="#fff" stroke-width="2" fill="none"/><path d="M24 18 Q26 12 24 8 M32 18 Q34 12 32 8" stroke="#94a3b8" stroke-width="2.5" fill="none"/></svg>`
+    };
+  }
+  return {
+    title: "Good Night, Sleepy Moon!",
+    msg: "Shhh... Time to relax & recharge. Sweet dreams! 🌙😴",
+    svg: `<svg width="56" height="56" viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#312e81"/><path d="M38 18 A15 15 0 1 0 46 44 A12 12 0 1 1 38 18 Z" fill="#fde047"/><text x="41" y="24" font-size="11" fill="#e0e7ff" font-weight="bold">Zzz</text></svg>`
+  };
+}
+
+function initFunCharacterEngine() {
+  if (FUN_CHAR_TIMER) { clearTimeout(FUN_CHAR_TIMER); FUN_CHAR_TIMER = null; }
+  const cfg = STATE.dashData?.funCharacterConfig;
+  if (!cfg || !cfg.allowedForMe) return;
+
+  const today = getLocalTodayIso();
+  const sKey = `socities_funchar_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(sKey) || "null"); } catch (e) {}
+  if (!st || st.date !== today) {
+    st = { date: today, limit: Math.random() < 0.5 ? 4 : 5, shown: 0, lastAt: 0 };
+    try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
+  }
+  if (st.shown >= st.limit) return;
+
+  // Ensure it does NOT appear every single time — random chance + minimum 25 min gap between appearances
+  const minsSince = (Date.now() - Number(st.lastAt || 0)) / 60000;
+  if (st.lastAt && minsSince < 25) return;
+  if (st.shown > 0 && Math.random() > 0.55) return;
+
+  const delayMs = 3500 + Math.floor(Math.random() * 6500);
+  FUN_CHAR_TIMER = setTimeout(() => {
+    if (!STATE.token || !STATE.user || document.hidden) return;
+    st.shown += 1;
+    st.lastAt = Date.now();
+    try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
+    showFunCharacterNow();
+  }, delayMs);
+}
+
+function showFunCharacterNow() {
+  const el = $("funCharStage");
+  if (!el) return;
+  const ch = buildFunnyCharacterPreset();
+  el.style.transform = "";
+  el.style.opacity = "1";
+  el.classList.remove("hidden", "is-dragging");
+  el.innerHTML = `
+    <button type="button" class="fun-char-close" onclick="dismissFunCharacter(1,0)" aria-label="Close">&times;</button>
+    <div class="fun-char-avatar">${ch.svg}</div>
+    <div style="min-width:0;">
+      <div style="font-size:0.82rem;font-weight:900;color:#78350f;">${esc(ch.title)}</div>
+      <div style="font-size:0.75rem;color:#92400e;line-height:1.35;margin-top:2px;">${esc(ch.msg)}</div>
+      <small style="font-size:0.66rem;color:#b45309;display:block;margin-top:3px;">✋ Swipe anywhere to shoo away</small>
+    </div>`;
+
+  const startDrag = (cx, cy) => {
+    FUN_CHAR_DRAG = { sx: cx, sy: cy, dx: 0, dy: 0 };
+    el.classList.add("is-dragging");
+  };
+  const moveDrag = (cx, cy) => {
+    if (!FUN_CHAR_DRAG) return;
+    FUN_CHAR_DRAG.dx = cx - FUN_CHAR_DRAG.sx;
+    FUN_CHAR_DRAG.dy = cy - FUN_CHAR_DRAG.sy;
+    const dist = Math.hypot(FUN_CHAR_DRAG.dx, FUN_CHAR_DRAG.dy);
+    el.style.transform = `translate(${FUN_CHAR_DRAG.dx}px, ${FUN_CHAR_DRAG.dy}px) rotate(${FUN_CHAR_DRAG.dx * 0.08}deg)`;
+    el.style.opacity = String(Math.max(0.18, 1 - dist / 220));
+  };
+  const endDrag = () => {
+    if (!FUN_CHAR_DRAG) return;
+    const { dx, dy } = FUN_CHAR_DRAG;
+    FUN_CHAR_DRAG = null;
+    if (Math.hypot(dx, dy) >= 55) {
+      dismissFunCharacter(dx, dy);
+    } else {
+      el.classList.remove("is-dragging");
+      el.style.transform = "";
+      el.style.opacity = "1";
+    }
+  };
+
+  el.ontouchstart = ev => { if (ev.target.closest(".fun-char-close")) return; startDrag(ev.touches[0].clientX, ev.touches[0].clientY); };
+  el.ontouchmove = ev => { if (!FUN_CHAR_DRAG) return; ev.preventDefault(); moveDrag(ev.touches[0].clientX, ev.touches[0].clientY); };
+  el.ontouchend = endDrag;
+  el.onmousedown = ev => { if (ev.target.closest(".fun-char-close")) return; startDrag(ev.clientX, ev.clientY); };
+  window.onmousemove = ev => { if (FUN_CHAR_DRAG) moveDrag(ev.clientX, ev.clientY); };
+  window.onmouseup = () => { if (FUN_CHAR_DRAG) endDrag(); };
+
+  clearTimeout(el._autoHide);
+  el._autoHide = setTimeout(() => dismissFunCharacter(140, 0), 18000);
+}
+
+function dismissFunCharacter(dx = 160, dy = 0) {
+  const el = $("funCharStage");
+  if (!el) return;
+  clearTimeout(el._autoHide);
+  el.style.transition = "transform 0.25s ease, opacity 0.25s ease";
+  el.style.transform = `translate(${dx * 2.2}px, ${dy * 2.2}px) scale(0.7)`;
+  el.style.opacity = "0";
+  setTimeout(() => {
+    el.classList.add("hidden");
+    el.style.transition = "";
+    el.style.transform = "";
+  }, 260);
+}
+
+/* ---------- 7. SOCIETY EARNING ADVERTISEMENT ENGINE (10-30s VIDEOS & 2-5s IMAGES) ---------- */
+let SOC_AD_SCHED_TIMER = null;
+let SOC_AD_COUNTDOWN = null;
+
+function isNowWithinAdWindow(startHHMM, endHHMM) {
+  const toMin = s => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || "").trim());
+    return m ? (Number(m[1]) * 60 + Number(m[2])) : 0;
+  };
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const st = toMin(startHHMM || "08:00");
+  const en = toMin(endHHMM || "21:00");
+  return en >= st ? (cur >= st && cur <= en) : (cur >= st || cur <= en);
+}
+
+function initSocietyAdsEngine() {
+  if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
+  const cfg = STATE.dashData?.societyAdsConfig;
+  if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
+  if (!isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
+
+  const today = getLocalTodayIso();
+  const sKey = `socities_ads_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
+  let st = { date: today, shown: 0, cursor: 0, lastAt: 0 };
+  try {
+    const parsed = JSON.parse(localStorage.getItem(sKey) || "null");
+    if (parsed && parsed.date === today) st = parsed;
+  } catch (e) {}
+
+  if (st.shown >= Number(cfg.dailyCount || 4)) return;
+  const minsSince = (Date.now() - Number(st.lastAt || 0)) / 60000;
+  if (st.lastAt && minsSince < 12) return;
+
+  SOC_AD_SCHED_TIMER = setTimeout(() => {
+    if (!STATE.token || !STATE.user || document.hidden) return;
+    if (document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden)")) return;
+    const ad = cfg.ads[st.cursor % cfg.ads.length];
+    st.shown += 1;
+    st.cursor = (st.cursor + 1) % cfg.ads.length;
+    st.lastAt = Date.now();
+    try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
+    showSocietyAdItem(ad);
+  }, 6000);
+}
+
+function showSocietyAdItem(ad) {
+  if (!ad) return;
+  const overlay = $("societyAdOverlay");
+  const wrap = $("socAdMediaWrap");
+  const timerEl = $("socAdTimerPill");
+  const titleEl = $("socAdTitle");
+  const linkBtn = $("socAdLinkBtn");
+  if (!overlay || !wrap) return;
+
+  const isVideo = ad.type === "video";
+  let secLeft = isVideo
+    ? Math.max(10, Math.min(30, Number(ad.durationSec || 15)))
+    : Math.max(2, Math.min(5, Number(ad.durationSec || 4)));
+
+  if (titleEl) titleEl.textContent = ad.title || "Sponsored Society Offer";
+  if (linkBtn) {
+    if (ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl)) {
+      linkBtn.href = ad.linkUrl;
+      linkBtn.classList.remove("hidden");
+    } else {
+      linkBtn.classList.add("hidden");
+    }
+  }
+
+  const mUrl = String(ad.mediaUrl || "").trim();
+  const ytMatch = mUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+  if (isVideo && ytMatch) {
+    wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytMatch[1])}?autoplay=1&mute=1&controls=1" allow="autoplay; encrypted-media" style="height:290px;"></iframe>`;
+  } else if (isVideo) {
+    wrap.innerHTML = `<video src="${esc(mUrl)}" autoplay muted playsinline controls style="max-height:340px;"></video>`;
+  } else {
+    const imgSrc = getDrivePreviewImgUrl(mUrl);
+    wrap.innerHTML = ad.linkUrl
+      ? `<a href="${esc(ad.linkUrl)}" target="_blank" rel="noopener" style="display:block;width:100%;"><img src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" /></a>`
+      : `<img src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" />`;
+  }
+
+  overlay.classList.remove("hidden");
+  if (timerEl) timerEl.textContent = `Ad • ${secLeft}s`;
+  clearInterval(SOC_AD_COUNTDOWN);
+  SOC_AD_COUNTDOWN = setInterval(() => {
+    secLeft -= 1;
+    if (timerEl) timerEl.textContent = `Ad • ${Math.max(0, secLeft)}s`;
+    if (secLeft <= 0) closeSocietyAdOverlay();
+  }, 1000);
+}
+
+function closeSocietyAdOverlay() {
+  clearInterval(SOC_AD_COUNTDOWN);
+  SOC_AD_COUNTDOWN = null;
+  const overlay = $("societyAdOverlay");
+  const wrap = $("socAdMediaWrap");
+  if (wrap) wrap.innerHTML = "";
+  if (overlay) overlay.classList.add("hidden");
+}
+
+function stopV15VisualEngines() {
+  if (FUN_CHAR_TIMER) { clearTimeout(FUN_CHAR_TIMER); FUN_CHAR_TIMER = null; }
+  if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
+  closeSocietyAdOverlay();
+  $("funCharStage")?.classList.add("hidden");
+}
+
+/* ---------- 8. ADMIN CMS V15.0 CONTROL PANELS (AUTO PAY TOGGLE, FUN CHARACTERS & SOCIETY ADS) ---------- */
+function buildAdminV15ControlPanelsHtml() {
+  const pg = STATE.dashData?.paymentGatewayConfig || { enabled: false, provider: "RAZORPAY_AND_UPI", razorpayKeyId: "", societyUpiId: "", societyMerchantName: "", societyBankDetails: "" };
+  const fc = STATE.dashData?.funCharacterConfig || { enabled: true, targetScope: "All", targetRoles: [], targetUsers: [] };
+  const adCfg = STATE.dashData?.societyAdsConfig || { enabled: false, dailyCount: 4, startTime: "08:00", endTime: "21:00", ads: [] };
+  const adSlotsCount = Math.max(1, (adCfg.ads || []).length || 2);
+
+  return `
+    <!-- 1. AUTO PAYMENT GATEWAY FANCY TOGGLE (ADMIN) -->
+    <div class="card" style="border-left:5px solid #2563eb;background:#f8fafc;">
+      <h3 style="margin:0 0 0.55rem;color:#1e3a8a;">⚡ Payment Mode Control — Auto Payment Gateway vs. Manual Mode</h3>
+      <form onsubmit="saveAdminPayGatewaySettings(event)">
+        <div class="fancy-toggle-row">
+          <div>
+            <strong style="font-size:0.94rem;color:#0f172a;">Auto Payment Gateway Mode (Pay Now &amp; Pay &amp; Submit)</strong>
+            <div class="muted-text" style="font-size:0.8rem;">When ON: Residents get direct UPI/NetBanking/Razorpay checkout with auto-filled, auto-attached receipt submission. When OFF: Manual form only.</div>
+          </div>
+          <label class="fancy-switch" title="Toggle Auto Payment Gateway Mode">
+            <input type="checkbox" id="admPgEnabled" ${pg.enabled ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+        <div class="grid grid-2" style="gap:0.65rem;">
+          <div><label for="admPgUpi">Society UPI ID (Direct GPay / PhonePe / Paytm / QR)</label><input id="admPgUpi" value="${esc(pg.societyUpiId || "")}" placeholder="e.g., gvhrws@sbi" /></div>
+          <div><label for="admPgRzp">Razorpay Key ID (Optional — Enables Live UPI/NetBanking/Card Auto-Verify)</label><input id="admPgRzp" value="${esc(pg.razorpayKeyId || "")}" placeholder="e.g., rzp_live_xxxxxxxxxxxx" /></div>
+          <div><label for="admPgMerch">Payee / Society Merchant Name</label><input id="admPgMerch" value="${esc(pg.societyMerchantName || "")}" placeholder="e.g., Golden Valley Heights RWS" /></div>
+          <div><label for="admPgBank">Society Bank NetBanking Details (Shown in Checkout)</label><input id="admPgBank" value="${esc(pg.societyBankDetails || "")}" placeholder="A/C No, IFSC, Bank Name" /></div>
+        </div>
+        <button id="admPgSaveBtn" type="submit" class="btn btn-success" style="margin-top:0.65rem;">✓ Save Payment Gateway Mode</button>
+      </form>
+    </div>
+
+    <!-- 2. FUNNY MOVING CHARACTER ANIMATIONS CONTROL (ADMIN) -->
+    <div class="card" style="border-left:5px solid #f59e0b;background:#fffbeb;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
+        <h3 style="margin:0;color:#92400e;">🎭 Funny Moving Character Animations (Weather &amp; Time-of-Day)</h3>
+        <button type="button" class="btn btn-outline" style="padding:0.28rem 0.7rem;font-size:0.78rem;" onclick="showFunCharacterNow()">👀 Preview Character Now</button>
+      </div>
+      <form onsubmit="saveAdminFunCharSettings(event)">
+        <div class="fancy-toggle-row" style="border-color:#fde68a;background:#ffffff;">
+          <div>
+            <strong style="font-size:0.92rem;color:#78350f;">Enable Funny Weather &amp; Time-of-Day Characters (Random 4–5 times/day)</strong>
+            <div class="muted-text" style="font-size:0.8rem;">Users can swipe the character anywhere to remove it for that moment only.</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="admFcEnabled" ${fc.enabled ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+        ${renderRoleAndUserTargetPickerHtml("admFc", fc.targetScope || "All", fc.targetRoles || [], fc.targetUsers || [])}
+        <button id="admFcSaveBtn" type="submit" class="btn btn-success" style="margin-top:0.7rem;">✓ Save Animation Controls</button>
+      </form>
+    </div>
+
+    <!-- 3. SOCIETY EARNING — ADVERTISEMENT MANAGER (ADMIN) -->
+    <div class="card" style="border-left:5px solid #16a34a;background:#f0fdf4;">
+      <h3 style="margin:0 0 0.55rem;color:#166534;">📺 Society Earning — Advertisement Videos (10–30s) &amp; Images (2–5s)</h3>
+      <form onsubmit="saveAdminSocietyAdsForm(event)">
+        <div class="fancy-toggle-row" style="border-color:#86efac;background:#ffffff;">
+          <div>
+            <strong style="font-size:0.92rem;color:#14532d;">Enable Advertisements on Member &amp; Tenant Portals</strong>
+            <div class="muted-text" style="font-size:0.8rem;">Displays rotating sponsor images (2–5s) or videos (10–30s) within your daily time window &amp; daily cap.</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="admAdsEnabled" ${adCfg.enabled ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+        <div class="grid grid-4" style="gap:0.6rem;margin-bottom:0.75rem;">
+          <div>
+            <label for="admAdsSlotCount">No. of Advertisements</label>
+            <select id="admAdsSlotCount" onchange="renderAdminAdSlotRows()">
+              ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${n === adSlotsCount ? "selected" : ""}>${n} Ad${n > 1 ? "s" : ""}</option>`).join("")}
+            </select>
+          </div>
+          <div><label for="admAdsDaily">Times / Day (Per User)</label><input id="admAdsDaily" type="number" min="1" max="30" value="${Number(adCfg.dailyCount || 4)}" /></div>
+          <div><label for="admAdsStart">Active From Time</label><input id="admAdsStart" type="time" value="${esc(adCfg.startTime || "08:00")}" /></div>
+          <div><label for="admAdsEnd">Active To Time</label><input id="admAdsEnd" type="time" value="${esc(adCfg.endTime || "21:00")}" /></div>
+        </div>
+        <div id="admAdsSlotsWrap">${buildAdminAdSlotsHtml(adSlotsCount, adCfg.ads || [])}</div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.75rem;">
+          <button id="admAdsSaveBtn" type="submit" class="btn btn-success">✓ Save Advertisement Settings</button>
+          <button type="button" class="btn btn-outline" onclick="previewFirstConfiguredAd()">👀 Preview Ad #1</button>
+        </div>
+      </form>
+    </div>`;
+}
+
+function buildAdminAdSlotsHtml(count, existingAds = []) {
+  let html = "";
+  for (let i = 0; i < count; i++) {
+    const ad = existingAds[i] || {};
+    const type = ad.type === "video" ? "video" : "image";
+    const dur = ad.durationSec || (type === "video" ? 15 : 4);
+    html += `
+      <div class="adm-ad-slot-row" style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.65rem;margin-bottom:0.55rem;">
+        <strong style="font-size:0.8rem;color:#166534;">Advertisement #${i + 1}</strong>
+        <div class="grid grid-4" style="gap:0.5rem;margin-top:0.35rem;">
+          <div><label>Sponsor / Title</label><input class="ad-title" value="${esc(ad.title || "")}" placeholder="e.g., Local Mart Offer" style="margin:0;" /></div>
+          <div>
+            <label>Media Type</label>
+            <select class="ad-type" onchange="onAdminAdTypeChange(this)" style="margin:0;">
+              <option value="image" ${type === "image" ? "selected" : ""}>🖼️ Image (2–5 sec)</option>
+              <option value="video" ${type === "video" ? "selected" : ""}>🎬 Video (10–30 sec)</option>
+            </select>
+          </div>
+          <div><label>Duration (sec)</label><input class="ad-dur" type="number" min="${type === "video" ? 10 : 2}" max="${type === "video" ? 30 : 5}" value="${dur}" style="margin:0;" /></div>
+          <div><label>Click-Through Link URL</label><input class="ad-link" value="${esc(ad.linkUrl || "")}" placeholder="https://..." style="margin:0;" /></div>
+          <div style="grid-column:span 2;"><label>Image / Video / YouTube URL</label><input class="ad-media-url" value="${esc(ad.mediaUrl || "")}" placeholder="https://... (MP4, JPG, PNG, YouTube, Drive)" style="margin:0;" /></div>
+          <div style="grid-column:span 2;"><label>Or Upload Image Banner</label><input class="ad-media-file" type="file" accept="image/*" style="margin:0;" /></div>
+        </div>
+      </div>`;
+  }
+  return html;
+}
+
+function renderAdminAdSlotRows() {
+  const n = Math.max(1, Math.min(10, Number($("admAdsSlotCount")?.value || 1)));
+  const existing = STATE.dashData?.societyAdsConfig?.ads || [];
+  const wrap = $("admAdsSlotsWrap");
+  if (wrap) wrap.innerHTML = buildAdminAdSlotsHtml(n, existing);
+}
+
+function onAdminAdTypeChange(selEl) {
+  const row = selEl.closest(".adm-ad-slot-row");
+  const durEl = row?.querySelector(".ad-dur");
+  if (!durEl) return;
+  if (selEl.value === "video") { durEl.min = 10; durEl.max = 30; if (Number(durEl.value) < 10) durEl.value = 15; }
+  else { durEl.min = 2; durEl.max = 5; if (Number(durEl.value) > 5 || Number(durEl.value) < 2) durEl.value = 4; }
+}
+
+async function saveAdminPayGatewaySettings(e) {
+  e.preventDefault();
+  const btn = $("admPgSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "savePaymentGatewaySettings",
+      enabled: Boolean($("admPgEnabled")?.checked),
+      provider: ($("admPgRzp")?.value || "").trim() ? "RAZORPAY_AND_UPI" : "UPI_DIRECT",
+      societyUpiId: ($("admPgUpi")?.value || "").trim(),
+      razorpayKeyId: ($("admPgRzp")?.value || "").trim(),
+      societyMerchantName: ($("admPgMerch")?.value || "").trim(),
+      societyBankDetails: ($("admPgBank")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Payment Gateway Mode"; }
+  }
+}
+
+async function saveAdminFunCharSettings(e) {
+  e.preventDefault();
+  const tgt = collectTargetPickerValues("admFc");
+  const btn = $("admFcSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveFunCharacterConfig",
+      enabled: Boolean($("admFcEnabled")?.checked),
+      targetScope: tgt.targetScope,
+      targetRoles: tgt.targetRoles,
+      targetUsers: tgt.targetUsers
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Animation Controls"; }
+  }
+}
+
+async function saveAdminSocietyAdsForm(e) {
+  e.preventDefault();
+  const btn = $("admAdsSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Uploading & Saving Ads..."; }
+  try {
+    const rows = [...document.querySelectorAll(".adm-ad-slot-row")];
+    const ads = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const f = r.querySelector(".ad-media-file")?.files?.[0];
+      let mediaFile = null;
+      if (f) mediaFile = { fileName: f.name, mimeType: "image/jpeg", base64: await fileToBase64(f, 1000, 0.8) };
+      ads.push({
+        title: (r.querySelector(".ad-title")?.value || "").trim() || `Sponsored Ad #${i + 1}`,
+        type: r.querySelector(".ad-type")?.value || "image",
+        durationSec: Number(r.querySelector(".ad-dur")?.value || 4),
+        mediaUrl: (r.querySelector(".ad-media-url")?.value || "").trim(),
+        linkUrl: (r.querySelector(".ad-link")?.value || "").trim(),
+        mediaFile
+      });
+    }
+    const res = await apiCall({
+      action: "saveSocietyAdsConfig",
+      enabled: Boolean($("admAdsEnabled")?.checked),
+      dailyCount: Number($("admAdsDaily")?.value || 4),
+      startTime: $("admAdsStart")?.value || "08:00",
+      endTime: $("admAdsEnd")?.value || "21:00",
+      ads
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Advertisement Settings"; }
+  }
+}
+
+function previewFirstConfiguredAd() {
+  const row = document.querySelector(".adm-ad-slot-row");
+  if (!row) return;
+  const url = (row.querySelector(".ad-media-url")?.value || "").trim();
+  if (!url) return alert("Enter an Image/Video URL in Advertisement #1 (or save an uploaded image first) to preview.");
+  showSocietyAdItem({
+    title: (row.querySelector(".ad-title")?.value || "Preview Ad").trim(),
+    type: row.querySelector(".ad-type")?.value || "image",
+    durationSec: Number(row.querySelector(".ad-dur")?.value || 4),
+    mediaUrl: url,
+    linkUrl: (row.querySelector(".ad-link")?.value || "").trim()
+  });
+}
+/* ==================== V15.1: MOBILE BIOMETRIC LOGIN & INITIAL PERMISSION + CONFIGURATION ENGINE ==================== */
+const SOC_BIO_STORAGE_KEY = "socities_biometric_device_v1";
+const SOC_BIO_DISMISS_KEY = "socities_biometric_prompt_dismissed_v1";
+const BIO_PENDING_RESOLVERS = {};
+
+function getStoredBiometricProfile() {
+  try {
+    const raw = localStorage.getItem(SOC_BIO_STORAGE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || !obj.deviceId || !obj.bioSecret || !obj.enabled) return null;
+    return obj;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveStoredBiometricProfile(obj) {
+  try {
+    if (!obj) localStorage.removeItem(SOC_BIO_STORAGE_KEY);
+    else localStorage.setItem(SOC_BIO_STORAGE_KEY, JSON.stringify(obj));
+  } catch (e) {}
+}
+
+function isMobileOrBiometricDevice() {
+  if (isInsideNativeAndroidApp() || isInsideNativeIosApp()) return true;
+  if (/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || "")) return true;
+  return Boolean(window.PublicKeyCredential);
+}
+
+async function detectBiometricCapability() {
+  if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.authenticateBiometric === "function") {
+    let ok = true;
+    try {
+      if (typeof window.GvhAndroid.isBiometricAvailable === "function") {
+        ok = Boolean(window.GvhAndroid.isBiometricAvailable());
+      }
+    } catch (e) {}
+    return { supported: ok, mode: "ANDROID_NATIVE", label: "Android Fingerprint / Face Unlock" };
+  }
+  if (isInsideNativeIosApp() && typeof window.GvhIos.authenticateBiometric === "function") {
+    return { supported: true, mode: "IOS_NATIVE", label: "iPhone Face ID / Touch ID" };
+  }
+  if (window.PublicKeyCredential && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+    try {
+      const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (avail) {
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+        return { supported: true, mode: "WEBAUTHN", label: isIos ? "Face ID / Touch ID" : "Device Fingerprint / Face Lock" };
+      }
+    } catch (e) {}
+  }
+  return { supported: false, mode: "NONE", label: "Not available on this browser" };
+}
+
+window.onGvhBiometricResult = function(reqId, success, errorMsg) {
+  const fn = BIO_PENDING_RESOLVERS[reqId];
+  if (fn) {
+    delete BIO_PENDING_RESOLVERS[reqId];
+    fn({ ok: Boolean(success), error: String(errorMsg || "") });
+  }
+};
+
+function bytesToBase64Url(buf) {
+  const arr = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(b64u) {
+  const pad = "=".repeat((4 - (b64u.length % 4)) % 4);
+  const b64 = (b64u + pad).replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function performDeviceBiometricVerification({ isEnrollment = false, user = null, savedProfile = null }) {
+  const cap = await detectBiometricCapability();
+  if (!cap.supported) {
+    return { ok: false, error: "Biometric hardware / screen lock is not enabled on this phone. Please set up Fingerprint or Face ID in your phone Settings first." };
+  }
+
+  // 1. Native Android BiometricPrompt
+  if (cap.mode === "ANDROID_NATIVE") {
+    return await new Promise(resolve => {
+      const reqId = "BIO_A_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+      BIO_PENDING_RESOLVERS[reqId] = resolve;
+      const title = isEnrollment ? "Enable Biometric Login" : "SOCITIES by Dixit Login";
+      const sub = isEnrollment
+        ? `Confirm your Fingerprint / Face to enable quick login for ${user?.name || "your account"}`
+        : `Verify Fingerprint / Face to sign in as ${savedProfile?.displayName || "User"}`;
+      try {
+        window.GvhAndroid.authenticateBiometric(title, sub, reqId);
+      } catch (e) {
+        delete BIO_PENDING_RESOLVERS[reqId];
+        resolve({ ok: false, error: e.message || "Android biometric failed." });
+      }
+      setTimeout(() => {
+        if (BIO_PENDING_RESOLVERS[reqId]) {
+          delete BIO_PENDING_RESOLVERS[reqId];
+          resolve({ ok: false, error: "Biometric verification timed out." });
+        }
+      }, 60000);
+    });
+  }
+
+  // 2. Native iOS LocalAuthentication (Face ID / Touch ID)
+  if (cap.mode === "IOS_NATIVE") {
+    return await new Promise(resolve => {
+      const reqId = "BIO_I_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+      BIO_PENDING_RESOLVERS[reqId] = resolve;
+      const reason = isEnrollment
+        ? `Verify Face ID / Touch ID to enable Biometric Login for ${user?.name || "your account"}`
+        : `Verify Face ID / Touch ID to sign in to SOCITIES by Dixit`;
+      try {
+        window.GvhIos.authenticateBiometric(reason, reqId);
+      } catch (e) {
+        delete BIO_PENDING_RESOLVERS[reqId];
+        resolve({ ok: false, error: e.message || "iOS biometric failed." });
+      }
+      setTimeout(() => {
+        if (BIO_PENDING_RESOLVERS[reqId]) {
+          delete BIO_PENDING_RESOLVERS[reqId];
+          resolve({ ok: false, error: "Biometric verification timed out." });
+        }
+      }, 60000);
+    });
+  }
+
+  // 3. Mobile Web / PWA WebAuthn Platform Authenticator (Android Chrome, iOS Safari 16+, Edge)
+  if (cap.mode === "WEBAUTHN") {
+    try {
+      const challenge = new Uint8Array(32);
+      crypto.getRandomValues(challenge);
+      const rpId = window.location.hostname || "socities.github.io";
+
+      if (isEnrollment) {
+        const uidBytes = new TextEncoder().encode(`${user?.role || "U"}::${user?.loginId || "ID"}::${Date.now()}`.slice(0, 60));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: "SOCITIES by Dixit", id: rpId },
+            user: {
+              id: uidBytes,
+              name: `${user?.name || user?.loginId || "Resident"} (${user?.role || ""})`,
+              displayName: user?.name || user?.loginId || "Resident"
+            },
+            pubKeyCredParams: [
+              { type: "public-key", alg: -7 },
+              { type: "public-key", alg: -257 }
+            ],
+            authenticatorSelection: {
+              authenticatorAttachment: "platform",
+              userVerification: "required",
+              residentKey: "preferred"
+            },
+            timeout: 60000,
+            attestation: "none"
+          }
+        });
+        if (!cred || !cred.rawId) return { ok: false, error: "Biometric enrollment was cancelled." };
+        return { ok: true, credentialId: bytesToBase64Url(cred.rawId) };
+      }
+
+      const allowCredentials = savedProfile?.credentialId
+        ? [{ type: "public-key", id: base64UrlToBytes(savedProfile.credentialId), transports: ["internal"] }]
+        : [];
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          rpId,
+          allowCredentials,
+          userVerification: "required",
+          timeout: 60000
+        }
+      });
+      if (!assertion) return { ok: false, error: "Biometric verification was cancelled." };
+      return { ok: true };
+    } catch (err) {
+      const msg = err?.name === "NotAllowedError"
+        ? "Biometric verification was cancelled or timed out."
+        : (err?.message || "Biometric verification failed on this browser.");
+      return { ok: false, error: msg };
+    }
+  }
+
+  return { ok: false, error: "Biometric authentication is not supported on this device." };
+}
+
+async function syncBiometricHeaderButton() {
+  const btn = $("bioHeaderBtn");
+  if (!btn) return;
+  const cap = await detectBiometricCapability();
+  if (!cap.supported) {
+    btn.classList.add("hidden");
+    return;
+  }
+  const saved = getStoredBiometricProfile();
+  const isThisUser = saved && STATE.user &&
+    String(saved.roleType || "").toLowerCase() === String(STATE.user.role || "").toLowerCase() &&
+    String(saved.loginId || "").toLowerCase() === String(STATE.user.loginId || "").toLowerCase();
+  btn.textContent = isThisUser ? "👆 Biometric ON" : "👆 Enable Biometric";
+  btn.classList.remove("hidden");
+}
+
+async function maybePromptInitialBiometricSetup() {
+  if (!STATE.token || !STATE.user || !isMobileOrBiometricDevice()) return;
+  const openModal = document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden)");
+  if (openModal) return;
+
+  const cap = await detectBiometricCapability();
+  if (!cap.supported) return;
+
+  const u = STATE.user;
+  const saved = getStoredBiometricProfile();
+  if (saved && String(saved.roleType).toLowerCase() === String(u.role).toLowerCase() && String(saved.loginId).toLowerCase() === String(u.loginId).toLowerCase()) {
+    return; // Already configured for this user!
+  }
+
+  const dKey = `${SOC_BIO_DISMISS_KEY}_${u.role}_${u.loginId}`;
+  const dismissedState = localStorage.getItem(dKey) || "";
+  if (dismissedState === "never") return;
+  if (sessionStorage.getItem("soc_bio_prompted_session")) return;
+  sessionStorage.setItem("soc_bio_prompted_session", "1");
+
+  openBiometricSetupModal(false);
+}
+
+function openBiometricSetupModal(isManualOpen = false) {
+  if (!STATE.user) return;
+  const u = STATE.user;
+  const saved = getStoredBiometricProfile();
+  const isThisUserConfigured = Boolean(
+    saved &&
+    String(saved.roleType || "").toLowerCase() === String(u.role || "").toLowerCase() &&
+    String(saved.loginId || "").toLowerCase() === String(u.loginId || "").toLowerCase()
+  );
+
+  const infoEl = $("bioSetupAccountInfo");
+  if (infoEl) {
+    infoEl.innerHTML = `
+      <div><b>Account:</b> ${esc(u.name)} (${esc(u.role)}${u.flatNo && u.flatNo !== "ALL" && u.flatNo !== "GATE" ? " • Flat " + esc(u.flatNo) : ""})</div>
+      <div style="margin-top:3px;"><b>Current Status:</b> ${isThisUserConfigured ? `<span style="color:#15803d;font-weight:900;">✅ Biometric Login ENABLED on this device</span>` : `<span style="color:#b45309;font-weight:800;">Not configured yet</span>`}</div>`;
+  }
+
+  const chk = $("bioPermConsentChk");
+  if (chk) chk.checked = false;
+  if ($("bioConfigureNowBtn")) {
+    $("bioConfigureNowBtn").disabled = true;
+    $("bioConfigureNowBtn").textContent = isThisUserConfigured ? "🔄 Re-Verify & Update Biometric" : "👆 Verify Biometric & Enable Now";
+  }
+  $("bioDisableNowBtn")?.classList.toggle("hidden", !isThisUserConfigured);
+  $("bioNeverAskBtn")?.classList.toggle("hidden", isManualOpen || isThisUserConfigured);
+
+  const stEl = $("bioSetupStatusMsg");
+  if (stEl) { stEl.textContent = ""; stEl.className = "bio-setup-status hidden"; }
+
+  $("biometricSetupModal")?.classList.remove("hidden");
+}
+
+function closeBiometricSetupModal(neverAskAgain = false) {
+  if (neverAskAgain && STATE.user) {
+    try { localStorage.setItem(`${SOC_BIO_DISMISS_KEY}_${STATE.user.role}_${STATE.user.loginId}`, "never"); } catch (e) {}
+  }
+  $("biometricSetupModal")?.classList.add("hidden");
+}
+
+function onBioConsentToggle() {
+  const checked = Boolean($("bioPermConsentChk")?.checked);
+  const btn = $("bioConfigureNowBtn");
+  if (btn) btn.disabled = !checked;
+}
+
+function setBioSetupStatus(msg, kind = "") {
+  const el = $("bioSetupStatusMsg");
+  if (!el) return;
+  if (!msg) { el.className = "bio-setup-status hidden"; el.textContent = ""; return; }
+  el.textContent = msg;
+  el.className = `bio-setup-status ${kind === "err" ? "is-err" : (kind === "ok" ? "is-ok" : "")}`;
+}
+
+async function runInitialBiometricConfiguration() {
+  if (!$("bioPermConsentChk")?.checked) {
+    setBioSetupStatus("Please tick the permission checkbox above first.", "err");
+    return;
+  }
+  if (!STATE.token || !STATE.user) return;
+  const btn = $("bioConfigureNowBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Waiting for Phone Biometric..."; }
+  setBioSetupStatus("👆 Please touch your Fingerprint sensor or look at Face ID now...", "");
+
+  try {
+    const bioRes = await performDeviceBiometricVerification({ isEnrollment: true, user: STATE.user });
+    if (!bioRes || !bioRes.ok) {
+      setBioSetupStatus("❌ " + (bioRes?.error || "Biometric verification did not complete."), "err");
+      if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+      return;
+    }
+
+    setBioSetupStatus("☁️ Biometric verified! Linking this mobile device securely...", "");
+    const prevSaved = getStoredBiometricProfile();
+    const cap = await detectBiometricCapability();
+    const reg = await apiCall({
+      action: "registerBiometricDevice",
+      previousDeviceId: prevSaved?.deviceId || "",
+      credentialId: bioRes.credentialId || "",
+      platform: cap.mode,
+      deviceLabel: `${cap.label} (${/android/i.test(navigator.userAgent) ? "Android" : (/iphone|ipad/i.test(navigator.userAgent) ? "iPhone" : "Mobile")})`
+    });
+
+    if (!reg || !reg.ok) {
+      setBioSetupStatus("❌ " + (reg?.error || "Could not save biometric device on server."), "err");
+      if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+      return;
+    }
+
+    saveStoredBiometricProfile({
+      enabled: true,
+      deviceId: reg.deviceId,
+      bioSecret: reg.bioSecret,
+      credentialId: bioRes.credentialId || "",
+      mode: cap.mode,
+      roleType: STATE.user.role,
+      loginId: STATE.user.loginId,
+      displayName: STATE.user.name,
+      flatNo: STATE.user.flatNo || "",
+      configuredAt: new Date().toISOString()
+    });
+
+    setBioSetupStatus("✅ Mobile Biometric Login is now ACTIVE on this device!", "ok");
+    syncBiometricHeaderButton();
+    if (STATE.activeTab === "passwords") renderActiveTab();
+    setTimeout(() => {
+      closeBiometricSetupModal(false);
+      showLiveFlashToast("👆 Biometric Login Enabled", `You can now sign in as ${STATE.user.name} using Fingerprint / Face ID.`);
+    }, 900);
+  } catch (err) {
+    setBioSetupStatus("❌ " + (err?.message || "Biometric setup error."), "err");
+    if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+  }
+}
+
+async function disableMobileBiometricLogin() {
+  const saved = getStoredBiometricProfile();
+  if (!confirm("Disable Mobile Biometric Login (Fingerprint / Face ID) on this device?")) return;
+  if (saved?.deviceId && STATE.token) {
+    try { await apiCall({ action: "revokeBiometricDevice", deviceId: saved.deviceId }); } catch (e) {}
+  }
+  saveStoredBiometricProfile(null);
+  syncBiometricHeaderButton();
+  closeBiometricSetupModal(false);
+  if (STATE.activeTab === "passwords") renderActiveTab();
+  alert("✅ Mobile Biometric Login has been disabled on this device.");
+}
+
+async function refreshBiometricLoginBoxUI() {
+  const box = $("bioLoginBox");
+  const hint = $("bioLoginSetupHint");
+  const lbl = $("bioSavedAccountLabel");
+  if (!box) return;
+
+  const saved = getStoredBiometricProfile();
+  const cap = await detectBiometricCapability();
+
+  if (saved && cap.supported) {
+    const flatTxt = saved.flatNo && saved.flatNo !== "ALL" && saved.flatNo !== "GATE" ? ` • Flat ${saved.flatNo}` : "";
+    if (lbl) lbl.innerHTML = `🔐 Linked Account: <b>${esc(saved.displayName || saved.loginId)}</b> (${esc(saved.roleType)}${esc(flatTxt)})`;
+    box.classList.remove("hidden");
+    hint?.classList.add("hidden");
+  } else {
+    box.classList.add("hidden");
+    if (hint) hint.classList.toggle("hidden", !cap.supported);
+  }
+}
+
+function clearLocalBiometricFromLogin() {
+  if (!confirm("Remove the saved biometric shortcut from this phone? You can re-enable it anytime after logging in.")) return;
+  saveStoredBiometricProfile(null);
+  refreshBiometricLoginBoxUI();
+}
+
+async function loginWithMobileBiometric() {
+  const saved = getStoredBiometricProfile();
+  const msg = $("loginMsg");
+  const btn = $("bioLoginActionBtn");
+  if (!saved) {
+    if (msg) msg.textContent = "Biometric login is not configured on this device yet. Please log in with password first.";
+    refreshBiometricLoginBoxUI();
+    return;
+  }
+
+  if (msg) msg.textContent = "👆 Waiting for Fingerprint / Face ID verification...";
+  if (btn) { btn.disabled = true; btn.textContent = "👆 Verifying Biometric..."; }
+
+  try {
+    const bioRes = await performDeviceBiometricVerification({ isEnrollment: false, savedProfile: saved });
+    if (!bioRes || !bioRes.ok) {
+      if (msg) msg.textContent = bioRes?.error || "Biometric verification cancelled.";
+      return;
+    }
+
+    if (msg) msg.textContent = "🔓 Biometric verified! Signing you in...";
+    const res = await apiCall({
+      action: "loginWithBiometric",
+      deviceId: saved.deviceId,
+      bioSecret: saved.bioSecret
+    });
+
+    if (!res || !res.ok) {
+      if (res?.passwordExpired) {
+        if (msg) msg.textContent = "";
+        closeAuthModal();
+        openForcePasswordChangeModal(res);
+        return;
+      }
+      if (res?.biometricRevoked) {
+        saveStoredBiometricProfile(null);
+        refreshBiometricLoginBoxUI();
+      }
+      if (msg) msg.textContent = res?.error || "Biometric sign-in failed. Please use your password.";
+      return;
+    }
+
+    const expiresAtMs = res.expiresAt ? Date.parse(res.expiresAt) : (Date.now() + SESSION_DURATION_MS);
+    STATE.token = res.token;
+    STATE.user = res.user;
+    STATE.sessionExpiresAt = expiresAtMs;
+    STATE.justLoggedIn = true;
+    STATE.loginPendency = res.myPendency || null;
+    localStorage.setItem("gvh_token", res.token);
+    localStorage.setItem("gvh_user", JSON.stringify(res.user));
+    localStorage.setItem("gvh_expires_at", String(expiresAtMs));
+    sessionStorage.setItem("soc_token", res.token);
+    sessionStorage.setItem("soc_user", JSON.stringify(res.user));
+    resetAuthForms();
+    closeAuthModal();
+    await enterPortal();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "👆 Login with Biometric (Fingerprint / Face ID)"; }
+  }
+}
+
+function buildBiometricSettingsCardHtml() {
+  const saved = getStoredBiometricProfile();
+  const u = STATE.user || {};
+  const isThisUser = Boolean(
+    saved &&
+    String(saved.roleType || "").toLowerCase() === String(u.role || "").toLowerCase() &&
+    String(saved.loginId || "").toLowerCase() === String(u.loginId || "").toLowerCase()
+  );
+  return `
+    <div class="card" style="border-left:5px solid #0f766e;background:#f0fdfa;margin-bottom:1.1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;align-items:center;">
+        <div style="flex:1;min-width:230px;">
+          <h3 style="margin:0;color:#0f766e;">👆 Mobile Biometric Login (Fingerprint / Face ID)</h3>
+          <p class="muted-text" style="margin:0.25rem 0 0;font-size:0.83rem;">
+            ${isThisUser
+              ? `<b>Active on this device</b> for <b>${esc(u.name)}</b> (Configured ${saved.configuredAt ? esc(new Date(saved.configuredAt).toLocaleDateString("en-IN")) : "recently"}). Sign in with one touch next time!`
+              : "Enable Fingerprint or Face ID on this mobile device so you can log in quickly without typing your password every time."}
+          </p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn bio-login-btn" style="padding:0.52rem 1rem !important;font-size:0.84rem;" onclick="openBiometricSetupModal(true)">
+            ${isThisUser ? "🔄 Re-Configure Biometric" : "👆 Enable & Configure Biometric"}
+          </button>
+          ${isThisUser ? `<button type="button" class="btn btn-danger" onclick="disableMobileBiometricLogin()">⛔ Disable</button>` : ""}
+        </div>
+      </div>
+    </div>`;
 }

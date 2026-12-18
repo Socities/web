@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261218v60" />
+  <link rel="stylesheet" href="styles.css?v=20261218v62" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -25,7 +25,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
-  <script src="app.js?v=20261218v60" defer></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+  <script src="app.js?v=20261218v62" defer></script>
 </head>
 <body>
 
@@ -48,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v1.8.6</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v1.9.1</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -117,6 +118,7 @@
       </div>
       <div class="action-group">
         <button id="installAppBtn" class="btn btn-outline hidden" type="button" onclick="triggerPwaInstall()">📲 Install App</button>
+        <button id="bioHeaderBtn" class="btn btn-outline hidden" type="button" onclick="openBiometricSetupModal(true)">👆 Biometric</button>
         <button id="enablePushBtn" class="btn btn-outline" type="button" onclick="enableMobilePushNotifications()">🔔 Enable Mobile Alerts</button>
         <button id="notifBellBtn" class="btn btn-outline notif-bell-btn" type="button" onclick="openNotifDrawer()">
           🔔 Alerts <span id="notifBadgeCount" class="notif-badge hidden">0</span>
@@ -147,7 +149,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.8.6
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.1
     </div>
   </div>
 </footer>
@@ -213,6 +215,21 @@
           <span>Secure Login</span>
           <span class="btn-arrow">→</span>
         </button>
+
+        <!-- MOBILE BIOMETRIC ONE-TAP LOGIN BOX (VISIBLE WHEN CONFIGURED ON THIS DEVICE) -->
+        <div id="bioLoginBox" class="bio-login-box hidden">
+          <div class="bio-login-divider"><span>OR QUICK BIOMETRIC SIGN IN</span></div>
+          <div id="bioSavedAccountLabel" class="bio-saved-acct"></div>
+          <button id="bioLoginActionBtn" type="button" class="btn bio-login-btn full-width" onclick="loginWithMobileBiometric()">
+            👆 Login with Biometric (Fingerprint / Face ID)
+          </button>
+          <div style="text-align:center;margin-top:0.4rem;">
+            <button type="button" class="bio-unlink-link" onclick="clearLocalBiometricFromLogin()">Remove saved biometric on this phone</button>
+          </div>
+        </div>
+        <div id="bioLoginSetupHint" class="bio-setup-hint hidden">
+          👆 Tip: Log in once with your password to enable <b>Fingerprint / Face ID</b> login on this mobile device.
+        </div>
         <div style="text-align:center;margin-top:0.65rem;">
           <button type="button" class="btn btn-outline" style="padding:0.32rem 0.85rem;font-size:0.8rem;" onclick="openForgotPasswordModal()">🔑 Forgot Password? (OTP / Request Admin)</button>
         </div>
@@ -1101,6 +1118,155 @@
     </div>
     <div id="rrRevBody" class="rr-review-scroll"></div>
     <div id="rrRevFooter" class="rr-review-footer"></div>
+  </div>
+</div>
+
+
+<!-- V15.0: AUTO PAYMENT GATEWAY CHECKOUT MODAL (UPI / NETBANKING / RAZORPAY + AUTO RECEIPT) -->
+<div id="autoPayModal" class="modal-backdrop hidden" style="z-index:1320;">
+  <div class="modal rr-review-modal-box" style="max-width:560px !important;">
+    <div class="acct-card-header acct-header-receipt" style="justify-content:space-between;align-items:center;border-radius:0;flex-shrink:0;">
+      <div style="display:flex;align-items:center;gap:0.7rem;">
+        <div class="acct-header-icon">⚡</div>
+        <div>
+          <h3 id="apModalTitle" style="margin:0;">Instant Society Payment Gateway</h3>
+          <p id="apModalSub" style="margin:2px 0 0;font-size:0.78rem;opacity:0.94;">Pay via UPI / NetBanking / Cards — Auto-attaches Receipt for Account Approval</p>
+        </div>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeAutoPayModal()" aria-label="Close">&times;</button>
+    </div>
+    <div id="apModalBody" class="rr-review-scroll"></div>
+  </div>
+</div>
+
+<!-- V15.0: STAFF LIVE FACE DETECTION & GPS GEO-TAG ATTENDANCE MODAL -->
+<div id="staffAttModal" class="modal-backdrop hidden" style="z-index:1330;">
+  <div class="modal rr-review-modal-box" style="max-width:600px !important;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#115e59 100%);border-radius:0;flex-shrink:0;">
+      <div class="auth-brand-badge">📸</div>
+      <div>
+        <h3 id="saAttTitle" style="margin:0;">Face Detection &amp; Geo-Tag Attendance</h3>
+        <p id="saAttSub" class="auth-subtitle">Live Face Verification + GPS Location Stamp</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeStaffAttModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="rr-review-scroll">
+      <div id="saCamStage" class="staff-cam-stage">
+        <video id="saVideoEl" autoplay playsinline muted style="width:100%;max-height:290px;border-radius:12px;background:#0f172a;object-fit:cover;"></video>
+        <div id="saFaceGuide" class="staff-face-box"><span>Align Face</span></div>
+        <canvas id="saCanvasEl" class="hidden"></canvas>
+      </div>
+      <div class="staff-status-pills">
+        <span id="saFacePill" class="staff-geo-pill">🔍 Detecting face...</span>
+        <span id="saGeoPill" class="staff-geo-pill">📍 Acquiring GPS...</span>
+      </div>
+      <div id="saSnapPreviewWrap" class="hidden" style="margin-top:0.65rem;text-align:center;">
+        <img id="saSnapPreviewImg" style="max-width:100%;max-height:220px;border-radius:10px;border:2px solid #16a34a;" alt="Attendance Snapshot" />
+      </div>
+      <div class="grid grid-2" style="margin-top:0.75rem;gap:0.6rem;">
+        <div>
+          <label for="saPunchType">Punch Type</label>
+          <select id="saPunchType" style="margin:0;">
+            <option value="Check-In">Check-In</option>
+            <option value="Check-Out">Check-Out</option>
+          </select>
+        </div>
+        <div>
+          <label for="saAttStatus">Attendance Status</label>
+          <select id="saAttStatus" style="margin:0;">
+            <option value="Present">Present</option>
+            <option value="Half-Day">Half-Day</option>
+            <option value="Absent">Absent</option>
+            <option value="Leave">Leave</option>
+          </select>
+        </div>
+        <div style="grid-column:1 / -1;">
+          <label for="saAttRemark">Remarks (Optional)</label>
+          <input id="saAttRemark" placeholder="e.g., On time at Main Gate" style="margin:0;" />
+        </div>
+      </div>
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.85rem;">
+        <button type="button" class="btn btn-outline" onclick="flipStaffAttCamera()">🔄 Flip Camera</button>
+        <button type="button" class="btn btn-outline" onclick="captureStaffGeoTag(true)">📍 Refresh GPS</button>
+        <button id="saMarkAttBtn" type="button" class="btn btn-success" style="flex:1;" onclick="captureAndSaveStaffAttendance()">✅ Verify Face &amp; Mark Attendance</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- V15.0: HEAD / ADMIN SHARE & FORWARD COMPLAINT / SUGGESTION MODAL -->
+<div id="compForwardModal" class="modal-backdrop hidden" style="z-index:1325;">
+  <div class="modal rr-review-modal-box" style="max-width:560px !important;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#312e81 100%);border-radius:0;flex-shrink:0;">
+      <div class="auth-brand-badge">📤</div>
+      <div>
+        <h3 id="cfModalTitle" style="margin:0;">Share / Forward Complaint or Suggestion</h3>
+        <p class="auth-subtitle">Head &amp; Admin Forwarding Control</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCompForwardModal()" aria-label="Close">&times;</button>
+    </div>
+    <div id="cfModalBody" class="rr-review-scroll"></div>
+  </div>
+</div>
+
+<!-- V15.0: FUNNY MOVING CHARACTER FLOATING STAGE (SWIPE ANYWHERE TO DISMISS) -->
+<div id="funCharStage" class="fun-char-widget hidden" aria-live="polite"></div>
+
+<!-- V15.0: SOCIETY EARNING ADVERTISEMENT OVERLAY (MEMBERS & TENANTS) -->
+<div id="societyAdOverlay" class="soc-ad-overlay hidden">
+  <div class="soc-ad-card">
+    <div class="soc-ad-topbar">
+      <span class="soc-ad-badge">📢 Sponsored • Society Welfare Earning</span>
+      <span id="socAdTimerPill" class="soc-ad-timer-pill">Ad • 5s</span>
+    </div>
+    <div id="socAdMediaWrap" class="soc-ad-media-wrap"></div>
+    <div class="soc-ad-footer">
+      <div id="socAdTitle" style="font-weight:800;font-size:0.88rem;color:#0f172a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+      <div style="display:flex;gap:0.45rem;align-items:center;flex-shrink:0;">
+        <a id="socAdLinkBtn" class="btn btn-success hidden" style="padding:0.32rem 0.72rem;font-size:0.78rem;text-decoration:none;" href="#" target="_blank" rel="noopener">🔗 Visit Offer</a>
+        <button id="socAdCloseBtn" type="button" class="btn btn-outline" style="padding:0.3rem 0.65rem;font-size:0.76rem;" onclick="closeSocietyAdOverlay()">Skip</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- V15.1: INITIAL MOBILE BIOMETRIC PERMISSION & CONFIGURATION MODAL -->
+<div id="biometricSetupModal" class="modal-backdrop hidden" style="z-index:1340;">
+  <div class="modal auth-modal-modern" style="max-width:450px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#0f766e 100%);">
+      <div class="auth-brand-badge">👆</div>
+      <div>
+        <h3>Enable Mobile Biometric Login</h3>
+        <p id="bioSetupSub" class="auth-subtitle">Fast &amp; Secure Fingerprint / Face ID Sign-In</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeBiometricSetupModal(false)" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body">
+      <div id="bioSetupAccountInfo" class="flat-status-strip" style="margin-bottom:0.85rem;"></div>
+      <div class="bio-perm-box">
+        <div style="font-weight:800;font-size:0.88rem;color:#0f172a;margin-bottom:0.45rem;">🔐 Step 1: Permission to Enable Biometric Login</div>
+        <p style="font-size:0.8rem;color:#475569;margin:0 0 0.65rem;line-height:1.45;">
+          When enabled, your phone will ask for your <b>Fingerprint or Face ID</b> to verify your identity right now and securely link this mobile device to your <b>SOCITIES by Dixit</b> account (your password is never stored in plain text).
+        </p>
+        <label class="bio-perm-check-label">
+          <input id="bioPermConsentChk" type="checkbox" onchange="onBioConsentToggle()" />
+          <span>I allow <b>SOCITIES by Dixit</b> to enable and configure <b>Biometric Login (Fingerprint / Face ID)</b> on this mobile device.</span>
+        </label>
+      </div>
+
+      <div id="bioSetupStatusMsg" class="bio-setup-status hidden"></div>
+
+      <button id="bioConfigureNowBtn" type="button" class="btn bio-login-btn full-width" disabled onclick="runInitialBiometricConfiguration()">
+        👆 Verify Biometric &amp; Enable Now
+      </button>
+
+      <div style="display:flex;gap:0.55rem;margin-top:0.65rem;">
+        <button id="bioDisableNowBtn" type="button" class="btn btn-danger hidden" style="flex:1;" onclick="disableMobileBiometricLogin()">⛔ Disable Biometric</button>
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeBiometricSetupModal(false)">Not Now</button>
+        <button id="bioNeverAskBtn" type="button" class="btn btn-outline" style="flex:1;font-size:0.78rem;" onclick="closeBiometricSetupModal(true)">Don't Ask Again</button>
+      </div>
+    </div>
   </div>
 </div>
 
