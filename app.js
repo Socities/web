@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzKhfVLFgttMf6BpKFYjzJeHZYWb6vV5uig3rsh_eNO1atTvq8k5g_8M9g4mvK9TKPK/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyVpIJz1MXmcbrRVUMxoJRlJEcPJA3RL3g6zwdCwW5KEoJd1xZWqMGXFL4m7WJ4Glnv/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -834,6 +834,12 @@ function onLoginRoleChange() {
         }
       });
     }
+  } else if (role === "Staff") {
+    lbl.textContent = "Select Staff User ID";
+    const list = pub.publicStaff || [];
+    sel.innerHTML = list.length
+      ? `<option value="">-- Select Staff User ID --</option>` + list.map(s => `<option value="${esc(s.loginId)}">${esc(s.loginId)} — ${esc(s.name)} (${esc(s.position)})</option>`).join("")
+      : `<option value="">-- No Dedicated Staff User IDs Registered Yet --</option>`;
   } else {
     lbl.textContent = "Select Registered Tenant";
     const list = pub.publicTenants || [];
@@ -1036,14 +1042,16 @@ async function enterPortal() {
   $("portalWelcome").textContent = `Welcome, ${STATE.user.name}`;
   $("portalRoleBadge").textContent = STATE.user.role === "Securities"
     ? `🛡️ Security Gate Desk${STATE.user.gate ? " • " + STATE.user.gate : ""}${STATE.user.shift ? " (" + STATE.user.shift + ")" : ""}`
-    : `${STATE.user.role}${STATE.user.subRole && STATE.user.subRole !== STATE.user.role ? " • " + STATE.user.subRole : ""} (Flat: ${STATE.user.flatNo})`;
+    : (STATE.user.role === "Staff"
+      ? `👷 Staff Portal • ${STATE.user.position || "Staff"} (ID: ${STATE.user.loginId})`
+      : `${STATE.user.role}${STATE.user.subRole && STATE.user.subRole !== STATE.user.role ? " • " + STATE.user.subRole : ""} (Flat: ${STATE.user.flatNo})`);
   $("notifBellBtn")?.classList.toggle("hidden", STATE.user.role === "Securities");
   startSessionExpiryWatch();
   syncSessionToNativeAndroidApp();
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v153_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v154_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1308,7 +1316,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1452,6 +1460,17 @@ function buildTabs() {
     if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
     $("portalTabs").innerHTML = secTabs.map(renderTabButton).join("");
     updateCommTabBadgeUI();
+    return;
+  }
+
+  if (u.role === "Staff") {
+    const staffTabs = [
+      { id: "staffHub", label: "👷 My Attendance (IN/OUT) & Salary" },
+      { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
+      { id: "rulesHandbook", label: "📘 Rules & Handbook" }
+    ];
+    if (!staffTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "staffHub";
+    $("portalTabs").innerHTML = staffTabs.map(renderTabButton).join("");
     return;
   }
 
@@ -6986,11 +7005,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v64")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v64", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v65")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v65", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v64", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v65", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7078,7 +7097,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v64", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v65", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7328,7 +7347,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v153_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v154_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8842,7 +8861,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9184,6 +9203,7 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["staffAttRecordModal", closeStaffAttRecordModal],
     ["staffAttModal", closeStaffAttModal],
     ["compForwardModal", closeCompForwardModal],
     ["resReceiptReviewModal", closeResReceiptReviewModal],
@@ -10027,7 +10047,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11922,7 +11942,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.3</b> yet.
+        Your web portal is on <b>v1.9.4</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18587,7 +18607,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -20554,13 +20574,10 @@ function computeTabRequestCounts() {
     if (secPend > 0) counts.secLog = secPend;
   }
 
-  // 9. Staff Hub (Admin / Head / Sub-Head): clears once today's attendance is marked for active staff
-  if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Sub-Head") {
-    const today = getLocalTodayIso();
-    const staff = (d.staffModule?.staffList || []).filter(s => s.status === "Active");
-    const markedToday = new Set((d.staffModule?.attendanceLogs || []).filter(a => String(a.date || "").slice(0, 10) === today).map(a => a.staffId));
-    const unmarked = staff.filter(s => !markedToday.has(s.staffId)).length;
-    if (unmarked > 0) counts.staffHub = unmarked;
+  // 9. Staff Hub: For a staff member, badge shows 1 until they punch IN today (clears automatically once punched!).
+  if (d.staffModule?.myStaffProfile && d.staffModule.myStaffProfile.hasFaceId && d.staffModule.myStaffProfile.hasGeoTag) {
+    const { inRec } = getMyTodayPunchState(d.staffModule.myStaffProfile, d.staffModule.myAttendance || d.staffModule.attendanceLogs || []);
+    if (!inRec) counts.staffHub = 1;
   }
 
   return counts;
@@ -21080,8 +21097,103 @@ function payWelfareNoticeNow(welfareId) {
   }, 150);
 }
 
-/* ---------- 4. STAFF POSITIONS, FACE+GEO ATTENDANCE & SALARY ---------- */
-let STAFF_ATT_CTX = { staffId: "", staffName: "", position: "", stream: null, facingMode: "user", detectTimer: null, faceDetected: false, faceConfidence: "", lat: "", lng: "", geoAcc: "", geoLocation: "" };
+/* ---------- 4. STAFF CAMERA REGISTRATION, MANDATORY AADHAR, PV, PDF FORM, SELF IN/OUT FACE+GEO ATTENDANCE & RECORD POPUP ---------- */
+let STAFF_ATT_CTX = {
+  staffId: "", staffName: "", position: "", punchType: "IN",
+  regLat: "", regLng: "", regGeoAddress: "", regFaceVector: [],
+  stream: null, facingMode: "user", detectTimer: null,
+  faceMatched: false, faceMatchPct: 0, liveFaceVector: null,
+  lat: "", lng: "", geoAcc: "", geoLocation: "", distanceMeters: null, geoAlertFlag: ""
+};
+
+let STAFF_REG_CAM = {
+  stream: null,
+  facingMode: "environment",
+  capturedPhotoB64: "",
+  capturedFaceVector: null
+};
+
+let SAR_MODAL_STAFF_ID = "";
+
+function haversineMetersClient(lat1, lng1, lat2, lng2) {
+  const a1 = Number(lat1), o1 = Number(lng1), a2 = Number(lat2), o2 = Number(lng2);
+  if (!isFinite(a1) || !isFinite(o1) || !isFinite(a2) || !isFinite(o2) || (a1 === 0 && o1 === 0) || (a2 === 0 && o2 === 0)) {
+    return null;
+  }
+  const R = 6371000;
+  const toRad = deg => (deg * Math.PI) / 180;
+  const dLat = toRad(a2 - a1);
+  const dLng = toRad(o2 - o1);
+  const s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(a1)) * Math.cos(toRad(a2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s)));
+}
+
+function getGeoBadgeMeta(distM, flag) {
+  if (distM === null || distM === undefined || !isFinite(Number(distM))) {
+    return { cls: "", rowCls: "", label: "No Registered Geo-Tag" };
+  }
+  const d = Math.round(Number(distM));
+  if (d > 200 || flag === "EXCEEDED_200M") {
+    return { cls: "is-exceeded", rowCls: "geo-alert-row", label: `🚨 ${d} m (>200m Exceeded)` };
+  }
+  if (d >= 150 || flag === "WARN_150_200M") {
+    return { cls: "is-warn", rowCls: "geo-warn-row", label: `⚠️ ${d} m (150–200m Alert)` };
+  }
+  return { cls: "is-ok", rowCls: "", label: `✅ ${d} m (Within Range)` };
+}
+
+function getMyTodayPunchState(prof, myAttList) {
+  const today = getLocalTodayIso();
+  const todayRows = (myAttList || []).filter(a => String(a.date || "").slice(0, 10) === today && a.staffId === prof.staffId);
+  const inRec = todayRows.find(a => String(a.punchType || "").toUpperCase() === "IN" || String(a.punchType || "").toUpperCase() === "CHECK-IN") || null;
+  const outRec = todayRows.find(a => String(a.punchType || "").toUpperCase() === "OUT" || String(a.punchType || "").toUpperCase() === "CHECK-OUT") || null;
+  return { today, inRec, outRec };
+}
+
+function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
+  if (!prof) return "";
+  const { today, inRec, outRec } = getMyTodayPunchState(prof, myAttList);
+  const ready = Boolean(prof.hasFaceId && prof.hasGeoTag);
+
+  return `
+    <div class="stf-self-punch-card">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;align-items:center;">
+        <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+          ${prof.faceRefUrl ? `<img src="${esc(prof.faceRefUrl)}" alt="Photo" style="width:56px;height:56px;border-radius:12px;object-fit:cover;border:2px solid #fde047;flex-shrink:0;" />` : `<div style="font-size:2rem;">👷</div>`}
+          <div style="min-width:0;">
+            <strong style="font-size:1rem;color:#fef08a;">👷 Daily Self Attendance — ${esc(prof.name)} (${esc(prof.position)})</strong>
+            <div style="font-size:0.8rem;opacity:0.92;margin-top:2px;">
+              User ID: <b>${esc(prof.linkedRole)}:${esc(prof.linkedLoginId)}</b> • Date: <b>${esc(today)}</b> • Shift: <b>${esc(prof.shift)}</b>
+            </div>
+            <div style="font-size:0.78rem;opacity:0.9;margin-top:3px;">
+              ${prof.hasFaceId ? "✅ Registered Face ID Active" : "⚠️ Face ID not registered by Admin"} &nbsp;|&nbsp;
+              ${prof.hasGeoTag ? `📍 Registered Site: ${esc(prof.regGeoAddress || `${prof.regLat}, ${prof.regLng}`)}` : "⚠️ Geo-Tag not registered by Admin"}
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(prof.staffId)}')">📄 My Staff Form PDF</button>
+      </div>
+
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.65rem;font-size:0.82rem;">
+        <span class="badge" style="background:${inRec ? "#dcfce7;color:#166534" : "rgba(255,255,255,0.18);color:#fff"};">🟢 IN Today: ${inRec ? esc(inRec.time) : "Not Punched"}</span>
+        <span class="badge" style="background:${outRec ? "#fee2e2;color:#991b1b" : "rgba(255,255,255,0.18);color:#fff"};">🔴 OUT Today: ${outRec ? esc(outRec.time) : "Not Punched"}</span>
+      </div>
+
+      ${ready ? `
+        <div class="stf-punch-btn-row">
+          <button type="button" class="btn stf-punch-in-btn" ${inRec ? "disabled" : ""} onclick="openStaffAttModal('${esc(prof.staffId)}','IN')">
+            ${inRec ? `✅ Punched IN at ${esc(inRec.time)}` : "🟢 Punch IN (Face ID + GPS)"}
+          </button>
+          <button type="button" class="btn stf-punch-out-btn" ${(!inRec || outRec) ? "disabled" : ""} onclick="openStaffAttModal('${esc(prof.staffId)}','OUT')">
+            ${outRec ? `✅ Punched OUT at ${esc(outRec.time)}` : (!inRec ? "🔒 Punch IN First to Punch OUT" : "🔴 Punch OUT (Face ID + GPS)")}
+          </button>
+        </div>` : `
+        <div style="margin-top:0.65rem;background:rgba(254,243,199,0.2);border:1px solid #fde047;border-radius:10px;padding:0.55rem 0.75rem;font-size:0.8rem;color:#fef08a;">
+          ⚠️ Admin must complete your one-time <b>Camera Face ID</b> &amp; <b>Registered Geo-Location Tag</b> setup in <b>Staff → Edit</b> before you can punch IN/OUT.
+        </div>`}
+    </div>`;
+}
 
 function renderDashboardStaffReceiverCardHtml() {
   const sm = STATE.dashData?.staffModule;
@@ -21090,26 +21202,7 @@ function renderDashboardStaffReceiverCardHtml() {
   const cards = [];
 
   if (sm.myStaffProfile) {
-    const prof = sm.myStaffProfile;
-    const latestAtt = (sm.myAttendance || [])[0];
-    const latestSal = (sm.mySalaries || [])[0];
-    cards.push(`
-      <div class="card" style="border-left:5px solid #0f766e;background:#f0fdfa;margin-bottom:1rem;">
-        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
-          <div>
-            <strong style="color:#0f766e;font-size:0.96rem;">👷 My Staff Profile — ${esc(prof.name)} (${esc(prof.position)})</strong>
-            <div style="font-size:0.83rem;color:#334155;margin-top:3px;">
-              <b>Job Role:</b> ${esc(prof.jobRole || "Assigned duties")} • <b>Shift:</b> ${esc(prof.shift)} • <b>Base Salary:</b> ₹${Number(prof.monthlySalary || 0).toLocaleString("en-IN")}/mo
-            </div>
-            <div style="font-size:0.82rem;color:#0f172a;margin-top:4px;">
-              ${latestAtt ? `📍 <b>Last Attendance:</b> ${esc(latestAtt.date)} ${esc(latestAtt.time)} (${esc(latestAtt.punchType)} — ${esc(latestAtt.status)})` : "📍 No attendance logged yet"}
-              &nbsp;|&nbsp;
-              ${latestSal ? `💰 <b>Last Salary Paid:</b> ₹${Number(latestSal.netPaid || 0).toLocaleString("en-IN")} (${esc(latestSal.month)})` : "💰 No salary slip yet"}
-            </div>
-          </div>
-          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="switchPortalTab('staffHub')">View Full Attendance &amp; Salary →</button>
-        </div>
-      </div>`);
+    cards.push(renderStaffSelfAttendanceCardHtml(sm.myStaffProfile, sm.myAttendance || sm.attendanceLogs || []));
   }
 
   const isStaffMgr = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
@@ -21117,20 +21210,22 @@ function renderDashboardStaffReceiverCardHtml() {
     const today = getLocalTodayIso();
     const curYM = today.slice(0, 7);
     const activeStaff = sm.staffList.filter(s => s.status === "Active");
-    const presentToday = new Set((sm.attendanceLogs || []).filter(a => a.date === today && (a.status === "Present" || a.status === "Half-Day")).map(a => a.staffId)).size;
+    const presentToday = new Set((sm.attendanceLogs || []).filter(a => String(a.date || "").slice(0, 10) === today).map(a => a.staffId)).size;
     const paidThisMonth = new Set((sm.salaryRecords || []).filter(s => s.month === curYM).map(s => s.staffId)).size;
+    const geoAlertsToday = (sm.attendanceLogs || []).filter(a => String(a.date || "").slice(0, 10) === today && (a.geoAlertFlag === "WARN_150_200M" || a.geoAlertFlag === "EXCEEDED_200M")).length;
     cards.push(`
       <div class="card" style="border-left:5px solid #0284c7;background:#f0f9ff;margin-bottom:1rem;">
         <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
           <div>
-            <strong style="color:#0369a1;font-size:0.94rem;">👷 Society Staff Attendance &amp; Salary Overview</strong>
+            <strong style="color:#0369a1;font-size:0.94rem;">👷 Society Staff Attendance, Geo-Tag &amp; Salary Overview</strong>
             <div style="font-size:0.83rem;color:#334155;margin-top:3px;">
               <b>Active Staff:</b> ${activeStaff.length} &nbsp;|&nbsp;
-              <b>Today's Attendance (${esc(today)}):</b> <span style="color:#15803d;font-weight:800;">${presentToday}/${activeStaff.length}</span> &nbsp;|&nbsp;
+              <b>Punched Today (${esc(today)}):</b> <span style="color:#15803d;font-weight:800;">${presentToday}/${activeStaff.length}</span> &nbsp;|&nbsp;
               <b>Salaries Paid (${esc(curYM)}):</b> <span style="color:#0369a1;font-weight:800;">${paidThisMonth}/${activeStaff.length}</span>
+              ${geoAlertsToday > 0 ? ` &nbsp;|&nbsp; <span class="badge" style="background:#dc2626;color:#fff;">🚨 ${geoAlertsToday} Geo Alert(s) &gt;150m Today</span>` : ""}
             </div>
           </div>
-          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;border-color:#0284c7;color:#0369a1;" onclick="switchPortalTab('staffHub')">Open Staff &amp; Attendance →</button>
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;border-color:#0284c7;color:#0369a1;" onclick="switchPortalTab('staffHub')">Open Staff Portal →</button>
         </div>
       </div>`);
   }
@@ -21145,6 +21240,12 @@ function acknowledgeRejectedReceiptBadge(subId) {
 }
 
 let STAFF_EDIT_ID = "";
+
+function onStaffAccountModeChange() {
+  const mode = $("stfAcctMode")?.value || "DEDICATED";
+  $("stfDedicatedWrap")?.classList.toggle("hidden", mode !== "DEDICATED");
+  $("stfLinkPortalWrap")?.classList.toggle("hidden", mode !== "LINKED");
+}
 
 function onStaffQuickPickPortalUser() {
   const sel = $("stfLinkUser");
@@ -21163,10 +21264,121 @@ function onStaffQuickPickPortalUser() {
   }
 }
 
+/* ---------- ADMIN STAFF REGISTRATION: LIVE CAMERA PHOTO + FACE ID CAPTURE ---------- */
+function stopAdminStaffRegCamera() {
+  if (STAFF_REG_CAM.stream) {
+    try { STAFF_REG_CAM.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    STAFF_REG_CAM.stream = null;
+  }
+  $("stfRegCamStage")?.classList.add("hidden");
+}
+
+async function openAdminStaffRegCamera() {
+  stopAdminStaffRegCamera();
+  const stage = $("stfRegCamStage");
+  const vid = $("stfRegCamVideo");
+  const st = $("stfRegCamStatus");
+  if (!stage || !vid || !navigator.mediaDevices?.getUserMedia) {
+    alert("Live Camera is not accessible in this browser. Please allow Camera permission.");
+    return;
+  }
+  stage.classList.remove("hidden");
+  if (st) st.textContent = "📷 Opening camera... Position staff member's face clearly in the oval.";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: STAFF_REG_CAM.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    STAFF_REG_CAM.stream = stream;
+    vid.srcObject = stream;
+    await vid.play().catch(() => {});
+  } catch (err) {
+    stopAdminStaffRegCamera();
+    alert("Camera permission denied or unavailable: " + err.message);
+  }
+}
+
+function flipAdminStaffRegCamera() {
+  STAFF_REG_CAM.facingMode = STAFF_REG_CAM.facingMode === "user" ? "environment" : "user";
+  openAdminStaffRegCamera();
+}
+
+function captureAdminStaffCameraPhotoAndFace() {
+  const vid = $("stfRegCamVideo");
+  const st = $("stfRegCamStatus");
+  if (!vid || vid.videoWidth < 20) {
+    alert("Camera is still starting. Wait 1 second and tap Capture again.");
+    return;
+  }
+
+  const desc = extractNormalizedFaceDescriptor(vid);
+  if (!desc || !desc.vec || !desc.vec.length) {
+    alert("Could not detect a clear face in the camera frame. Please ensure good lighting and center the staff member's face.");
+    return;
+  }
+
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = Math.round((vid.videoHeight / vid.videoWidth) * 640) || 480;
+  c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
+  const dataUrl = c.toDataURL("image/jpeg", 0.84);
+
+  STAFF_REG_CAM.capturedPhotoB64 = dataUrl;
+  STAFF_REG_CAM.capturedFaceVector = desc.vec;
+  stopAdminStaffRegCamera();
+
+  const prev = $("stfRegPhotoPreview");
+  if (prev) {
+    prev.innerHTML = `
+      <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-top:0.5rem;">
+        <img src="${dataUrl}" alt="Captured Staff Photo" style="width:74px;height:74px;border-radius:12px;object-fit:cover;border:2px solid #16a34a;" />
+        <div>
+          <span class="badge" style="background:#dcfce7;color:#166534;">✅ Live Camera Photo Captured</span><br>
+          <span class="badge" style="background:#eef2ff;color:#312e81;margin-top:4px;">😊 Registered Face ID Vector Ready (${desc.vec.length} pts)</span>
+        </div>
+      </div>`;
+  }
+  if (st) st.textContent = "✅ Photo & Face ID captured successfully!";
+}
+
+function captureAdminStaffRegisteredGeo() {
+  const st = $("stfRegGeoStatus");
+  if (!navigator.geolocation) {
+    alert("GPS / Geolocation is not supported on this browser.");
+    return;
+  }
+  if (st) st.textContent = "📍 Locking exact GPS coordinates for Registered Geo-Tag...";
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      if ($("stfRegLat")) $("stfRegLat").value = lat;
+      if ($("stfRegLng")) $("stfRegLng").value = lng;
+      let addr = `${lat}, ${lng}`;
+      try {
+        const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
+        const j = await rev.json();
+        const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
+        if (place) addr = place;
+      } catch (e) {}
+      if ($("stfRegGeoAddr") && !$("stfRegGeoAddr").value) $("stfRegGeoAddr").value = addr;
+      if (st) st.textContent = `✅ Registered GPS Captured: ${lat}, ${lng} (±${Math.round(pos.coords.accuracy || 0)}m)`;
+    },
+    err => {
+      if (st) st.textContent = `⚠️ GPS Error: ${err.message || "Enable location permission"}`;
+    },
+    { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 }
+  );
+}
+
 function editStaffMemberInForm(staffId) {
   const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
   if (!s) return;
+  stopAdminStaffRegCamera();
   STAFF_EDIT_ID = s.staffId;
+  STAFF_REG_CAM.capturedPhotoB64 = "";
+  STAFF_REG_CAM.capturedFaceVector = null;
+
   if ($("stfEditId")) $("stfEditId").value = s.staffId;
   if ($("stfName")) $("stfName").value = s.name || "";
   if ($("stfPos")) $("stfPos").value = s.position || "";
@@ -21174,20 +21386,53 @@ function editStaffMemberInForm(staffId) {
   if ($("stfMob")) $("stfMob").value = s.mobile || "";
   if ($("stfShift") && s.shift) $("stfShift").value = s.shift;
   if ($("stfJobRole")) $("stfJobRole").value = s.jobRole || "";
-  if ($("stfLinkUser")) {
-    const val = (s.linkedRole && s.linkedLoginId) ? `${s.linkedRole}::${s.linkedLoginId}` : "";
-    $("stfLinkUser").value = val;
+  if ($("stfRegLat")) $("stfRegLat").value = s.regLat || "";
+  if ($("stfRegLng")) $("stfRegLng").value = s.regLng || "";
+  if ($("stfRegGeoAddr")) $("stfRegGeoAddr").value = s.regGeoAddress || "";
+  if ($("stfGeoRadius")) $("stfGeoRadius").value = Number(s.geoRadiusM || 150);
+
+  if (String(s.linkedRole || "").toLowerCase() === "staff") {
+    if ($("stfAcctMode")) $("stfAcctMode").value = "DEDICATED";
+    if ($("stfUserId")) $("stfUserId").value = s.linkedLoginId || "";
+    if ($("stfUserPass")) $("stfUserPass").value = "";
+  } else {
+    if ($("stfAcctMode")) $("stfAcctMode").value = "LINKED";
+    if ($("stfLinkUser")) $("stfLinkUser").value = (s.linkedRole && s.linkedLoginId) ? `${s.linkedRole}::${s.linkedLoginId}` : "";
   }
-  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = `✓ Update Staff: ${s.name}`;
+  onStaffAccountModeChange();
+
+  if ($("stfRegPhotoPreview")) {
+    $("stfRegPhotoPreview").innerHTML = s.faceRefUrl
+      ? `<div style="display:flex;align-items:center;gap:0.75rem;margin-top:0.45rem;"><img src="${esc(s.faceRefUrl)}" style="width:66px;height:66px;border-radius:10px;object-fit:cover;border:2px solid #0f766e;" /><div><span class="badge" style="background:#dcfce7;color:#166534;">Existing Photo Saved</span><br><span class="badge" style="margin-top:3px;background:${s.hasFaceId ? "#eef2ff;color:#312e81" : "#fef3c7;color:#92400e"};">${s.hasFaceId ? "😊 Registered Face ID Active" : "⚠️ Capture Camera Photo to Register Face ID"}</span></div></div>`
+      : `<small class="muted-text">No camera photo captured yet.</small>`;
+  }
+  if ($("stfAadharExistingHint")) {
+    $("stfAadharExistingHint").innerHTML = s.aadharDocUrl
+      ? `✅ Existing Aadhar attached: <a href="${esc(s.aadharDocUrl)}" target="_blank" rel="noopener">${esc(s.aadharDocName || "View Aadhar")}</a> (upload new file to replace)`
+      : `⚠️ Mandatory: Please upload Aadhar Card copy (Image or PDF).`;
+  }
+  if ($("stfPvExistingHint")) {
+    $("stfPvExistingHint").innerHTML = s.pvDocUrl
+      ? `✅ Existing Police Verification attached: <a href="${esc(s.pvDocUrl)}" target="_blank" rel="noopener">${esc(s.pvDocName || "View PV")}</a>`
+      : `Optional: Upload Police Verification (Image or PDF).`;
+  }
+  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = `✓ Update Staff Registration: ${s.name}`;
   $("stfCancelEditBtn")?.classList.remove("hidden");
   $("adminStaffFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function cancelStaffMemberEdit() {
+  stopAdminStaffRegCamera();
   STAFF_EDIT_ID = "";
+  STAFF_REG_CAM.capturedPhotoB64 = "";
+  STAFF_REG_CAM.capturedFaceVector = null;
   if ($("stfEditId")) $("stfEditId").value = "";
   $("adminStaffFormEl")?.reset();
-  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = "✓ Add / Save Staff Member";
+  onStaffAccountModeChange();
+  if ($("stfRegPhotoPreview")) $("stfRegPhotoPreview").innerHTML = "";
+  if ($("stfAadharExistingHint")) $("stfAadharExistingHint").textContent = "Mandatory: Upload Aadhar Card copy (Image or PDF, max 8 MB).";
+  if ($("stfPvExistingHint")) $("stfPvExistingHint").textContent = "Optional: Upload Police Verification copy (Image or PDF, max 8 MB).";
+  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = "✓ Register / Save Staff Member";
   $("stfCancelEditBtn")?.classList.add("hidden");
 }
 
@@ -21207,13 +21452,14 @@ function viewStaffHub() {
   const u = STATE.user || {};
   const sm = STATE.dashData?.staffModule || { staffList: [], attendanceLogs: [], salaryRecords: [] };
   const isAdmin = u.role === "Admin";
-  const canAttAndRole = isAdmin || u.subRole === "Head" || u.subRole === "Sub-Head";
+  const canViewRecordsAndRole = isAdmin || u.subRole === "Head" || u.subRole === "Sub-Head";
   const canSalary = isAdmin || u.subRole === "Head" || u.subRole === "Account";
   const staffList = sm.staffList || [];
   const attLogs = sm.attendanceLogs || [];
   const salLogs = sm.salaryRecords || [];
   const curYM = getLocalTodayIso().slice(0, 7);
   const cashHolders = (STATE.dashData?.accounts?.cashHoldings || []).filter(h => Number(h.amount || 0) > 0);
+
   const flatMobileMap = {};
   (STATE.dashData?.flats || []).forEach(f => {
     const fn = String(f.flatNo || "").trim().toLowerCase();
@@ -21225,35 +21471,108 @@ function viewStaffHub() {
   const secStaffCnt = staffList.filter(s => String(s.linkedRole || "").toLowerCase() === "securities").length;
   const extStaffCnt = Math.max(0, staffList.length - membersInStaffCnt - secStaffCnt);
 
+  const mySelfCardHtml = sm.myStaffProfile
+    ? renderStaffSelfAttendanceCardHtml(sm.myStaffProfile, sm.myAttendance || attLogs)
+    : "";
+
   const adminAddStaffHtml = isAdmin ? `
     <div id="adminStaffFormCard" class="card" style="border-top:4px solid #1e1b4b;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
         <div>
-          <h3 style="margin:0;">➕ Manage Staff &amp; Their Positions (Admin Only)</h3>
-          <p class="muted-text" style="margin:2px 0 0;font-size:0.8rem;">Add external staff OR pick an existing <b>Society Member (Flat Owner)</b>, <b>Committee Member</b>, <b>Tenant</b>, or <b>Security Guard</b> who is part of the staff.</p>
+          <h3 style="margin:0;">➕ Staff Registration, Camera Photo + Face ID, Mandatory Aadhar, Police Verification &amp; Geo-Tag (Admin)</h3>
+          <p class="muted-text" style="margin:2px 0 0;font-size:0.8rem;">Register each staff member once with live camera photo/Face ID, mandatory Aadhar, Police Verification, User ID &amp; Registered Geo-Location Tag. Staff then mark daily IN/OUT attendance from their own User ID.</p>
         </div>
       </div>
-      <form id="adminStaffFormEl" onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.7rem;">
+
+      <form id="adminStaffFormEl" onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.8rem;">
         <input type="hidden" id="stfEditId" value="" />
-        <div style="grid-column:1 / -1;">
-          <label for="stfLinkUser">🔗 Add Existing Society Member / Guard to Staff (Optional — Auto-fills Name &amp; Shows Member Badge in Staff)</label>
+
+        <div>
+          <label for="stfAcctMode">Staff Login Account Mode *</label>
+          <select id="stfAcctMode" onchange="onStaffAccountModeChange()">
+            <option value="DEDICATED">👷 Create Dedicated Staff User ID &amp; Password</option>
+            <option value="LINKED">🔗 Link Existing Portal User (Security / Member / Committee)</option>
+          </select>
+        </div>
+
+        <div id="stfDedicatedWrap" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+          <div><label for="stfUserId">Staff User ID (For IN/OUT Login) *</label><input id="stfUserId" placeholder="e.g., guard_ramesh or stf01" /></div>
+          <div><label for="stfUserPass">Staff Login Password (Min 4 Chars) *</label><input id="stfUserPass" type="text" placeholder="Leave blank on edit to keep existing" /></div>
+        </div>
+
+        <div id="stfLinkPortalWrap" class="hidden" style="grid-column:span 2;">
+          <label for="stfLinkUser">Select Existing Portal User (Security Guard / Member / Committee) *</label>
           <select id="stfLinkUser" onchange="onStaffQuickPickPortalUser()">
-            <option value="">-- External Staff (Not a Portal Member) --</option>
+            <option value="">-- Select Portal User --</option>
             ${allPortalUsers.map(pu => {
               const mob = pu.role === "Member" ? (flatMobileMap[String(pu.flatNo || "").toLowerCase()] || "") : "";
               return `<option value="${esc(pu.role + "::" + pu.loginId)}" data-name="${esc(pu.name)}" data-role="${esc(pu.role)}" data-flat="${esc(pu.flatNo || "")}" data-mob="${esc(mob)}">${esc(pu.label)}</option>`;
             }).join("")}
           </select>
         </div>
+
         <div><label>Staff Full Name *</label><input id="stfName" required placeholder="e.g., Ramesh Kumar" /></div>
-        <div><label>Position *</label><input id="stfPos" required placeholder="e.g., Electrician / Security Guard / Gardener" /></div>
+        <div><label>Position *</label><input id="stfPos" required placeholder="e.g., Security Guard / Electrician / Cleaner" /></div>
         <div><label>Base Monthly Salary (₹)</label><input id="stfSalary" type="number" min="0" value="12000" required /></div>
         <div><label>Mobile Number (10 Digits)</label><input id="stfMob" type="tel" maxlength="10" inputmode="numeric" placeholder="Optional" /></div>
         <div><label>Shift</label><select id="stfShift"><option>Day Shift</option><option>Night Shift</option><option>General (9 AM – 6 PM)</option><option>Rotational</option></select></div>
-        <div><label>Reference Face Photo (Optional)</label><input id="stfFacePhoto" type="file" accept="image/*" /></div>
-        <div style="grid-column:1 / -1;"><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Lift & generator maintenance, daily water pump check" /></div>
+        <div><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Main Gate Security / Pump & Lift check" /></div>
+
+        <!-- LIVE CAMERA PHOTO & FACE ID REGISTRATION -->
+        <div style="grid-column:1 / -1;" class="stf-reg-cam-box">
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+            <div>
+              <strong style="font-size:0.86rem;color:#312e81;">📷 Staff Photo &amp; Registered Face ID (Live Camera Mandatory) *</strong>
+              <div id="stfRegCamStatus" class="muted-text" style="font-size:0.76rem;">Capture live photo from camera to save Staff Photo &amp; Face ID template for daily attendance verification.</div>
+            </div>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+              <button type="button" class="btn" style="background:#4338ca;color:#fff;padding:0.4rem 0.85rem;font-size:0.8rem;" onclick="openAdminStaffRegCamera()">📷 Open Camera</button>
+            </div>
+          </div>
+          <div id="stfRegCamStage" class="stf-reg-cam-stage hidden">
+            <video id="stfRegCamVideo" autoplay playsinline muted></video>
+            <div style="display:flex;gap:0.45rem;justify-content:center;padding:0.55rem;background:#0f172a;">
+              <button type="button" class="btn btn-outline" style="color:#fff;border-color:#94a3b8;padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="flipAdminStaffRegCamera()">🔄 Flip</button>
+              <button type="button" class="btn btn-success" style="padding:0.32rem 0.85rem;font-size:0.8rem;" onclick="captureAdminStaffCameraPhotoAndFace()">📸 Capture Photo &amp; Register Face ID</button>
+              <button type="button" class="btn btn-danger" style="padding:0.32rem 0.65rem;font-size:0.78rem;" onclick="stopAdminStaffRegCamera()">Cancel</button>
+            </div>
+          </div>
+          <div id="stfRegPhotoPreview"></div>
+        </div>
+
+        <!-- MANDATORY AADHAR CARD + POLICE VERIFICATION ATTACHMENTS -->
+        <div style="grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;">
+          <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:0.7rem 0.85rem;">
+            <label for="stfAadharFile" style="color:#991b1b;">🪪 Aadhar Card Attachment (MANDATORY — Image / PDF) *</label>
+            <input id="stfAadharFile" type="file" accept="image/*,.pdf" style="margin:0.3rem 0 0.25rem;" />
+            <small id="stfAadharExistingHint" class="muted-text" style="font-size:0.74rem;display:block;">Mandatory: Upload Aadhar Card copy (Image or PDF, max 8 MB).</small>
+          </div>
+          <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:0.7rem 0.85rem;">
+            <label for="stfPvFile" style="color:#0f172a;">🛡️ Police Verification Attachment (Image / PDF)</label>
+            <input id="stfPvFile" type="file" accept="image/*,.pdf" style="margin:0.3rem 0 0.25rem;" />
+            <small id="stfPvExistingHint" class="muted-text" style="font-size:0.74rem;display:block;">Optional: Upload Police Verification copy (Image or PDF, max 8 MB).</small>
+          </div>
+        </div>
+
+        <!-- REGISTERED GEO-LOCATION TAG (ONE-TIME REGISTRATION, EDITABLE BY ADMIN) -->
+        <div style="grid-column:1 / -1;" class="stf-geo-reg-box">
+          <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
+            <div>
+              <strong style="font-size:0.86rem;color:#0369a1;">📍 Registered Work-Site Geo-Location Tag (Mandatory — Highlighted if &gt;150–200m) *</strong>
+              <div id="stfRegGeoStatus" class="muted-text" style="font-size:0.76rem;">Tap "Capture Current Society GPS" or enter exact latitude &amp; longitude.</div>
+            </div>
+            <button type="button" class="btn btn-outline" style="border-color:#0284c7;color:#0369a1;padding:0.38rem 0.8rem;font-size:0.8rem;font-weight:800;" onclick="captureAdminStaffRegisteredGeo()">📍 Capture Current Society GPS</button>
+          </div>
+          <div class="grid grid-4" style="gap:0.55rem;">
+            <div><label for="stfRegLat">Registered Latitude *</label><input id="stfRegLat" required placeholder="e.g., 26.863421" style="margin:0;" /></div>
+            <div><label for="stfRegLng">Registered Longitude *</label><input id="stfRegLng" required placeholder="e.g., 75.764120" style="margin:0;" /></div>
+            <div><label for="stfRegGeoAddr">Location / Gate Label</label><input id="stfRegGeoAddr" placeholder="e.g., Society Main Gate" style="margin:0;" /></div>
+            <div><label for="stfGeoRadius">Highlight Threshold (m)</label><input id="stfGeoRadius" type="number" min="50" max="500" value="150" style="margin:0;" /></div>
+          </div>
+        </div>
+
         <div style="grid-column:1 / -1;display:flex;gap:0.55rem;flex-wrap:wrap;">
-          <button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Add / Save Staff Member</button>
+          <button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Register / Save Staff Member</button>
           <button id="stfCancelEditBtn" type="button" class="btn btn-outline hidden" onclick="cancelStaffMemberEdit()">Cancel Edit</button>
         </div>
       </form>
@@ -21262,30 +21581,42 @@ function viewStaffHub() {
   const staffRowsHtml = staffList.map(s => {
     const mAtt = attLogs.filter(a => a.staffId === s.staffId && String(a.date || "").startsWith(curYM));
     const pDays = new Set(mAtt.filter(a => a.status === "Present").map(a => a.date)).size;
-    const hDays = new Set(mAtt.filter(a => a.status === "Half-Day").map(a => a.date)).size;
     const isSec = String(s.linkedRole || "").toLowerCase() === "securities";
     const stfCat = s.isSocietyMember ? "member" : (isSec ? "security" : "external");
     const tagStyle = s.isSocietyMember
       ? "background:#eef2ff;color:#312e81;border:1px solid #a5b4fc;"
       : (isSec ? "background:#ecfeff;color:#0f766e;border:1px solid #99f6e4;" : "background:#f1f5f9;color:#475569;");
-    const tagIcon = s.isSocietyMember ? "🏠 " : (isSec ? "🛡️ " : "👤 ");
+    const tagIcon = s.isSocietyMember ? "🏠 " : (isSec ? "🛡️ " : "👷 ");
     const tagTxt = s.memberTypeTag || (s.isSocietyMember ? `Society Member${s.linkedFlatNo ? " (Flat " + s.linkedFlatNo + ")" : ""}` : (isSec ? "Security Staff" : "External Staff"));
-    const searchHay = `${s.name} ${s.position} ${s.jobRole} ${s.linkedFlatNo || ""} ${tagTxt}`.toLowerCase();
+    const searchHay = `${s.name} ${s.position} ${s.jobRole} ${s.linkedLoginId || ""} ${s.linkedFlatNo || ""} ${tagTxt}`.toLowerCase();
 
     return `
       <tr data-stf-cat="${stfCat}" data-stf-search="${esc(searchHay)}">
-        <td>${s.faceRefUrl ? `<img src="${esc(s.faceRefUrl)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid #0f766e;" />` : (s.isSocietyMember ? "🏠" : (isSec ? "🛡️" : "👷"))}</td>
+        <td>${s.faceRefUrl ? `<img src="${esc(s.faceRefUrl)}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1.5px solid #0f766e;" />` : (s.isSocietyMember ? "🏠" : (isSec ? "🛡️" : "👷"))}</td>
         <td>
           <b>${esc(s.name)}</b><br>
           <span class="badge">${esc(s.position)}</span>
           <span class="badge" style="margin-left:4px;${tagStyle}">${tagIcon}${esc(tagTxt)}</span>
           ${s.mobile ? `<br><small class="muted-text">📞 ${esc(s.mobile)}</small>` : ""}
         </td>
-        <td>${esc(s.jobRole || "—")}<br><small class="muted-text">Shift: ${esc(s.shift)}</small></td>
-        <td><b>₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")}/mo</b><br><small class="muted-text">${curYM}: ${pDays}P • ${hDays}H</small></td>
+        <td>
+          ${esc(s.jobRole || "—")}<br>
+          <small class="muted-text">Shift: ${esc(s.shift)}</small><br>
+          <small style="color:${s.hasFaceId ? "#15803d" : "#dc2626"};font-weight:700;">${s.hasFaceId ? "😊 Face ID Reg." : "⚠️ No Face ID"}</small> •
+          <small style="color:${s.hasGeoTag ? "#0369a1" : "#dc2626"};font-weight:700;">${s.hasGeoTag ? `📍 ${esc(s.regLat)}, ${esc(s.regLng)}` : "⚠️ No Geo-Tag"}</small>
+        </td>
+        <td>
+          <b>₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")}/mo</b><br>
+          <small class="muted-text">${curYM}: ${pDays} Day(s)</small><br>
+          <small>${s.aadharDocUrl ? "✅ Aadhar" : "❌ Aadhar"} • ${s.pvDocUrl ? "✅ PV" : "— PV"}</small>
+        </td>
         <td style="white-space:nowrap;">
-          ${canAttAndRole ? `<button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="openStaffAttModal('${esc(s.staffId)}')">📸 Attendance</button> <button type="button" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.75rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Job Role</button>` : ""}
-          ${isAdmin ? ` <button type="button" class="btn btn-outline" style="padding:0.28rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? ` <button type="button" class="btn btn-danger" style="padding:0.28rem 0.52rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
+          <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline" style="padding:0.26rem 0.56rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Form PDF</button>
+            ${canViewRecordsAndRole ? `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;padding:0.26rem 0.58rem;font-size:0.74rem;" onclick="openStaffAttRecordModal('${esc(s.staffId)}')">📊 Attendance Record</button>` : ""}
+            ${canViewRecordsAndRole ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Role</button>` : ""}
+            ${isAdmin ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? `<button type="button" class="btn btn-danger" style="padding:0.26rem 0.5rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
+          </div>
         </td>
       </tr>`;
   }).join("");
@@ -21328,49 +21659,59 @@ function viewStaffHub() {
     </div>` : "";
 
   return `
-    <div class="grid grid-4" style="margin-bottom:1rem;">
-      <div class="stat-box"><h4>Total Active Staff</h4><p>${staffList.length}</p></div>
-      <div class="stat-box" style="border-left-color:#4338ca;"><h4>🏠 Society Members in Staff</h4><p style="color:#312e81;">${membersInStaffCnt}</p></div>
-      <div class="stat-box" style="border-left-color:#0f766e;"><h4>🛡️ Security Staff</h4><p style="color:#0f766e;">${secStaffCnt}</p></div>
-      <div class="stat-box" style="border-left-color:#d97706;"><h4>👤 External Staff</h4><p style="color:#b45309;">${extStaffCnt}</p></div>
-    </div>
+    ${mySelfCardHtml}
+    ${canViewRecordsAndRole || canSalary ? `
+      <div class="grid grid-4" style="margin-bottom:1rem;">
+        <div class="stat-box"><h4>Total Active Staff</h4><p>${staffList.length}</p></div>
+        <div class="stat-box" style="border-left-color:#4338ca;"><h4>🏠 Society Members in Staff</h4><p style="color:#312e81;">${membersInStaffCnt}</p></div>
+        <div class="stat-box" style="border-left-color:#0f766e;"><h4>🛡️ Security Staff</h4><p style="color:#0f766e;">${secStaffCnt}</p></div>
+        <div class="stat-box" style="border-left-color:#d97706;"><h4>👷 Dedicated / External Staff</h4><p style="color:#b45309;">${extStaffCnt}</p></div>
+      </div>` : ""}
     ${adminAddStaffHtml}
-    <div class="card">
-      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
-        <h3>👷 Society Staff Roster, Members in Staff &amp; Face+Geo Attendance (${staffList.length})</h3>
-        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-          <select id="staffRosterFilter" onchange="filterStaffRosterRows()" style="width:auto;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;">
-            <option value="all">All Staff (${staffList.length})</option>
-            <option value="member">🏠 Society Members in Staff (${membersInStaffCnt})</option>
-            <option value="security">🛡️ Security Staff (${secStaffCnt})</option>
-            <option value="external">👤 External Staff (${extStaffCnt})</option>
-          </select>
-          <input id="staffRosterSearch" placeholder="Search name, flat, role..." oninput="filterStaffRosterRows()" style="width:180px;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;" />
+    ${canViewRecordsAndRole || canSalary ? `
+      <div class="card">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+          <h3>👷 Registered Society Staff Directory, Forms &amp; Attendance Records (${staffList.length})</h3>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <select id="staffRosterFilter" onchange="filterStaffRosterRows()" style="width:auto;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;">
+              <option value="all">All Staff (${staffList.length})</option>
+              <option value="member">🏠 Society Members in Staff (${membersInStaffCnt})</option>
+              <option value="security">🛡️ Security Staff (${secStaffCnt})</option>
+              <option value="external">👷 Dedicated / External (${extStaffCnt})</option>
+            </select>
+            <input id="staffRosterSearch" placeholder="Search name, ID, flat..." oninput="filterStaffRosterRows()" style="width:180px;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;" />
+          </div>
         </div>
-      </div>
-      <div style="overflow-x:auto;margin-top:0.5rem;">
-        <table>
-          <thead><tr><th>Photo</th><th>Staff, Position &amp; Member Status</th><th>Job Role &amp; Shift</th><th>Salary &amp; ${esc(curYM)}</th><th>Actions</th></tr></thead>
-          <tbody id="staffRosterTbody">${staffRowsHtml || "<tr><td colspan='5'>No staff records added yet.</td></tr>"}</tbody>
-        </table>
-      </div>
-    </div>
+        <div style="overflow-x:auto;margin-top:0.5rem;">
+          <table>
+            <thead><tr><th>Photo</th><th>Staff, Position &amp; User ID</th><th>Job Role, Face ID &amp; Reg. Geo-Tag</th><th>Salary &amp; Docs</th><th>Actions</th></tr></thead>
+            <tbody id="staffRosterTbody">${staffRowsHtml || "<tr><td colspan='5'>No staff records registered yet.</td></tr>"}</tbody>
+          </table>
+        </div>
+      </div>` : ""}
     ${salaryPanelHtml}
     <div class="grid grid-2">
       <div class="card">
-        <h3>📸 Recent Face + Geo-Tagged Attendance Logs (${attLogs.length})</h3>
+        <h3>📸 Recent Daily Attendance Logs (Geo-Fence Highlighted) (${attLogs.length})</h3>
         <div class="dash-scroll-table">
           <table>
-            <thead><tr><th>Snap</th><th>Staff</th><th>Date / Time</th><th>Status</th><th>Face &amp; Geo-Tag</th></tr></thead>
+            <thead><tr><th>Snap</th><th>Staff</th><th>Date / IN-OUT</th><th>Face Match</th><th>Punched Coords vs. Registered</th></tr></thead>
             <tbody>
-              ${attLogs.slice(0, 30).map(a => `
-                <tr>
+              ${attLogs.slice(0, 35).map(a => {
+                const gm = getGeoBadgeMeta(a.distanceMeters, a.geoAlertFlag);
+                return `
+                <tr class="${gm.rowCls}">
                   <td>${a.snapshotUrl ? `<a href="${esc(a.snapshotUrl)}" target="_blank" rel="noopener"><img src="${esc(a.snapshotUrl)}" style="width:42px;height:42px;border-radius:8px;object-fit:cover;" /></a>` : "📷"}</td>
                   <td><b>${esc(a.staffName)}</b><br><small class="muted-text">${esc(a.position)}</small></td>
-                  <td>${esc(a.date)}<br><small>${esc(a.time)} (${esc(a.punchType)})</small></td>
-                  <td><span class="badge" style="background:${a.status === "Present" ? "#dcfce7;color:#166534" : "#fef3c7;color:#92400e"};">${esc(a.status)}</span></td>
-                  <td><small>✅ ${esc(a.faceVerified)}${a.faceConfidence ? ` (${esc(a.faceConfidence)})` : ""}<br>📍 ${esc(a.geoLocation || (a.lat ? `${a.lat}, ${a.lng}` : "GPS captured"))}</small></td>
-                </tr>`).join("") || "<tr><td colspan='5'>No attendance marked yet.</td></tr>"}
+                  <td><b>${esc(a.date)}</b><br><span class="badge" style="background:${String(a.punchType).toUpperCase() === "OUT" ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};">${esc(a.punchType)}</span> <small>${esc(a.time)}</small></td>
+                  <td><small>✅ ${esc(a.faceVerified)}${a.faceConfidence ? `<br><b>${esc(a.faceConfidence)}</b>` : ""}</small></td>
+                  <td>
+                    <span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br>
+                    <small>Punched: ${esc(a.lat || "—")}, ${esc(a.lng || "—")}</small>
+                    ${a.regLat ? `<br><small class="muted-text">Reg: ${esc(a.regLat)}, ${esc(a.regLng)}</small>` : ""}
+                  </td>
+                </tr>`;
+              }).join("") || "<tr><td colspan='5'>No attendance punches recorded yet.</td></tr>"}
             </tbody>
           </table>
         </div>
@@ -21398,15 +21739,67 @@ function viewStaffHub() {
 
 async function submitStaffMemberForm(e) {
   e.preventDefault();
+  const editId = ($("stfEditId")?.value || STAFF_EDIT_ID || "").trim();
+  const existing = editId ? (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === editId) : null;
+
+  const mode = $("stfAcctMode")?.value || "DEDICATED";
+  let linkedRole = "", linkedLoginId = "", staffPassword = "";
+  if (mode === "DEDICATED") {
+    linkedRole = "Staff";
+    linkedLoginId = ($("stfUserId")?.value || "").trim();
+    staffPassword = ($("stfUserPass")?.value || "").trim();
+    if (!linkedLoginId) return alert("Please enter a Staff User ID so this staff member can log in and punch IN/OUT.");
+    if (!existing && staffPassword.length < 4) return alert("Please set a Staff Password (minimum 4 characters).");
+  } else {
+    const linkRaw = $("stfLinkUser")?.value || "";
+    if (!linkRaw) return alert("Please select an existing Portal User to link.");
+    [linkedRole, linkedLoginId] = linkRaw.split("::");
+  }
+
+  const aadharFile = $("stfAadharFile")?.files?.[0];
+  if (!aadharFile && !(existing && existing.aadharDocUrl)) {
+    return alert("Mandatory Aadhar Card attachment (Image or PDF) is required!");
+  }
+  if (!STAFF_REG_CAM.capturedPhotoB64 && !(existing && existing.faceRefUrl)) {
+    return alert("Please click 'Open Camera' and capture the Staff Member's live camera photo & Face ID!");
+  }
+  const regLat = ($("stfRegLat")?.value || "").trim();
+  const regLng = ($("stfRegLng")?.value || "").trim();
+  if (!regLat || !regLng) {
+    return alert("Please capture or enter the Registered Work-Site Geo-Location Coordinates (Latitude & Longitude)!");
+  }
+
   const btn = $("stfSaveBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Staff..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Uploading Docs & Registering Staff..."; }
   try {
     let facePhoto = null;
-    const f = $("stfFacePhoto")?.files?.[0];
-    if (f) facePhoto = { fileName: f.name, mimeType: "image/jpeg", base64: await fileToBase64(f, 700, 0.8) };
-    const linkRaw = $("stfLinkUser")?.value || "";
-    const [linkedRole, linkedLoginId] = linkRaw ? linkRaw.split("::") : ["", ""];
-    const editId = ($("stfEditId")?.value || STAFF_EDIT_ID || "").trim();
+    if (STAFF_REG_CAM.capturedPhotoB64) {
+      facePhoto = { fileName: "Staff_Camera_Photo.jpg", mimeType: "image/jpeg", base64: STAFF_REG_CAM.capturedPhotoB64 };
+    }
+
+    let aadharDoc = null;
+    if (aadharFile) {
+      if (aadharFile.size > 8 * 1024 * 1024) return alert("Aadhar attachment must be under 8 MB.");
+      const isImg = /^image\//i.test(aadharFile.type || "");
+      aadharDoc = {
+        fileName: aadharFile.name,
+        mimeType: isImg ? "image/jpeg" : (aadharFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(aadharFile, 1200, 0.82) : await readRawFileAsBase64(aadharFile)
+      };
+    }
+
+    let pvDoc = null;
+    const pvFile = $("stfPvFile")?.files?.[0];
+    if (pvFile) {
+      if (pvFile.size > 8 * 1024 * 1024) return alert("Police Verification attachment must be under 8 MB.");
+      const isImg = /^image\//i.test(pvFile.type || "");
+      pvDoc = {
+        fileName: pvFile.name,
+        mimeType: isImg ? "image/jpeg" : (pvFile.type || "application/pdf"),
+        base64: isImg ? await fileToBase64(pvFile, 1200, 0.82) : await readRawFileAsBase64(pvFile)
+      };
+    }
+
     const res = await apiCall({
       action: "saveStaffMember",
       staffId: editId,
@@ -21416,22 +21809,30 @@ async function submitStaffMemberForm(e) {
       mobile: ($("stfMob")?.value || "").trim(),
       monthlySalary: Number($("stfSalary")?.value || 0),
       shift: $("stfShift")?.value || "Day Shift",
-      linkedRole: linkedRole || "",
-      linkedLoginId: linkedLoginId || "",
-      facePhoto
+      linkedRole,
+      linkedLoginId,
+      staffPassword,
+      regLat,
+      regLng,
+      regGeoAddress: ($("stfRegGeoAddr")?.value || "").trim(),
+      geoRadiusM: Number($("stfGeoRadius")?.value || 150),
+      facePhoto,
+      faceVector: STAFF_REG_CAM.capturedFaceVector || null,
+      aadharDoc,
+      pvDoc
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
-      STAFF_EDIT_ID = "";
+      cancelStaffMemberEdit();
       await refreshDashboard(true);
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Add / Save Staff Member"; }
+    if (btn) { btn.disabled = false; btn.textContent = editId ? "✓ Update Staff Registration" : "✓ Register / Save Staff Member"; }
   }
 }
 
 async function deleteStaffMemberAction(staffId, name) {
-  if (!confirm(`Remove staff member "${name}" from active roster?`)) return;
+  if (!confirm(`Delete staff member "${name}" from active roster?`)) return;
   const res = await apiCall({ action: "deleteStaffMember", staffId });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
@@ -21444,42 +21845,154 @@ async function promptEditStaffJobRole(staffId) {
   if (newRole === null) return;
   const newShift = prompt(`Update Shift for ${s.name}:`, s.shift || "Day Shift");
   if (newShift === null) return;
-  const res = await apiCall({
-    action: "updateStaffJobRole",
-    staffId,
-    staffName: s.name,
-    position: s.position,
-    mobile: s.mobile || "",
-    monthlySalary: Number(s.monthlySalary || 0),
-    linkedRole: s.linkedRole || "",
-    linkedLoginId: s.linkedLoginId || "",
-    jobRole: newRole.trim(),
-    shift: newShift.trim()
-  });
+  const res = await apiCall({ action: "updateStaffJobRole", staffId, jobRole: newRole.trim(), shift: newShift.trim() });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
 }
 
-function openStaffAttModal(staffId) {
-  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
-  if (!s) return;
-  STAFF_ATT_CTX.staffId = s.staffId;
-  STAFF_ATT_CTX.staffName = s.name;
-  STAFF_ATT_CTX.position = s.position;
-  STAFF_ATT_CTX.faceDetected = false;
-  STAFF_ATT_CTX.faceConfidence = "";
-  STAFF_ATT_CTX.lat = "";
-  STAFF_ATT_CTX.lng = "";
-  STAFF_ATT_CTX.geoAcc = "";
-  STAFF_ATT_CTX.geoLocation = "";
+/* ---------- VIEW & DOWNLOAD STAFF REGISTRATION FORM PDF (PHOTO + ATTACHMENTS) ---------- */
+function openStaffFormPdf(staffId) {
+  const sm = STATE.dashData?.staffModule || {};
+  const s = (sm.staffList || []).find(x => x.staffId === staffId) || (sm.myStaffProfile?.staffId === staffId ? sm.myStaffProfile : null);
+  if (!s) return alert("Staff profile not found.");
 
-  if ($("saAttTitle")) $("saAttTitle").textContent = `Attendance — ${s.name} (${s.position})`;
+  const brand = getSocietyBrand();
+  const buildDocCard = (title, url, name) => {
+    if (!url) {
+      return `<div class="att-box"><div class="att-title">${esc(title)}</div><div class="att-empty">Not Attached</div></div>`;
+    }
+    const isPdf = /\.pdf(\?|$)/i.test(String(name || "")) || (/drive\.google\.com\/file\/d\//i.test(url) && !/thumbnail/i.test(url));
+    const imgSrc = !isPdf ? getDrivePreviewImgUrl(url) : "";
+    return `
+      <div class="att-box">
+        <div class="att-title">📎 ${esc(title)} — ${esc(name || "Attached File")}</div>
+        ${imgSrc ? `<img class="att-img" src="${esc(imgSrc)}" alt="${esc(title)}" onerror="this.style.display='none'" />` : `<div class="att-pdf-badge">📄 PDF Document Attached: ${esc(name || title)}</div>`}
+        <div class="att-link"><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></div>
+      </div>`;
+  };
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Staff Registration Form — ${esc(s.name)}</title>
+  <style>
+    @page{size:A4 portrait;margin:10mm}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:12px;padding:8px}
+    .sheet{max-width:210mm;margin:0 auto;background:#fff;padding:14px 18px;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+    .form-title{text-align:center;font-size:15px;font-weight:900;letter-spacing:0.04em;text-decoration:underline;margin:8px 0 12px;color:#1e1b4b}
+    .top-flex{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-bottom:10px}
+    .photo-box{width:118px;height:142px;border:2px solid #0f172a;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#f8fafc;flex-shrink:0}
+    .photo-box img{width:100%;height:100%;object-fit:cover}
+    table{width:100%;border-collapse:collapse;font-size:11.8px;margin-bottom:10px}
+    th,td{border:1px solid #475569;padding:6px 8px;text-align:left;vertical-align:middle}
+    th{background:#f1f5f9;width:30%;font-weight:800;color:#1e293b}
+    .sec-h{background:#eef2ff;border-left:4px solid #4338ca;padding:5px 9px;font-weight:800;font-size:12px;margin:10px 0 7px;color:#1e1b4b}
+    .att-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .att-box{border:1.5px solid #94a3b8;border-radius:8px;padding:8px;text-align:center;break-inside:avoid}
+    .att-title{font-weight:800;font-size:11px;background:#f8fafc;padding:4px;margin-bottom:6px;border-radius:4px}
+    .att-img{max-width:100%;max-height:230px;object-fit:contain;border:1px solid #cbd5e1;border-radius:4px}
+    .att-pdf-badge{background:#fef3c7;border:1px solid #f59e0b;padding:12px 8px;border-radius:6px;font-weight:700;font-size:11px}
+    .att-empty{padding:16px 8px;color:#64748b;font-style:italic}
+    .att-link{font-size:9.5px;margin-top:5px;word-break:break-all}
+    .sig-row{display:flex;justify-content:space-between;margin-top:22px;padding-top:10px;border-top:1px dashed #94a3b8;font-size:11px}
+    @media(max-width:600px){.top-flex{flex-direction:column-reverse}.att-grid{grid-template-columns:1fr}}
+    @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:0}}
+  </style></head><body>
+  <div class="sheet">
+    ${buildPdfBrandHeaderHtml(brand, `<div style="text-align:right;font-size:10.5px;margin-top:3px;">Staff ID: <b>${esc(s.staffId)}</b> • Generated: ${esc(getLocalTodayIso())}</div>`)}
+    <div class="form-title">SOCIETY STAFF REGISTRATION &amp; VERIFICATION FORM</div>
+
+    <div class="top-flex">
+      <div style="flex:1;min-width:0;">
+        <table>
+          <tr><th>Staff Full Name</th><td><b>${esc(s.name)}</b></td></tr>
+          <tr><th>Position / Designation</th><td><b>${esc(s.position)}</b> (${esc(s.memberTypeTag || "Staff")})</td></tr>
+          <tr><th>Assigned Job Role</th><td>${esc(s.jobRole || "—")}</td></tr>
+          <tr><th>Mobile Number</th><td>${esc(s.mobile || "—")}</td></tr>
+          <tr><th>Shift &amp; Base Salary</th><td>${esc(s.shift || "—")} &nbsp;|&nbsp; <b>₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")}/month</b></td></tr>
+          <tr><th>Portal User ID</th><td>${esc(s.linkedRole || "—")} : <b>${esc(s.linkedLoginId || "—")}</b></td></tr>
+        </table>
+      </div>
+      <div class="photo-box">
+        ${s.faceRefUrl ? `<img src="${esc(getDrivePreviewImgUrl(s.faceRefUrl))}" alt="Staff Photo" />` : `<span style="color:#64748b;font-weight:700;">PHOTO</span>`}
+      </div>
+    </div>
+
+    <div class="sec-h">ATTENDANCE BIOMETRIC &amp; GEO-LOCATION REGISTRATION</div>
+    <table>
+      <tr><th>Registered Face ID Status</th><td><b>${s.hasFaceId ? "✅ Registered via Live Camera (Active for Daily IN/OUT)" : "⚠️ Not Registered"}</b></td></tr>
+      <tr><th>Registered Geo-Location Tag</th><td><b>${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}` : "Not Set"}</b>${s.regGeoAddress ? ` — ${esc(s.regGeoAddress)}` : ""}</td></tr>
+      <tr><th>Geo-Fence Alert Threshold</th><td>Highlighted if punched &gt; 150–200 meters from Registered Coordinates</td></tr>
+      <tr><th>Registered / Updated By</th><td>${esc(s.updatedBy || "Admin")} ${s.updatedAt ? `(${esc(String(s.updatedAt).slice(0, 10))})` : ""}</td></tr>
+    </table>
+
+    <div class="sec-h">ATTACHED VERIFICATION DOCUMENTS (AADHAR CARD &amp; POLICE VERIFICATION)</div>
+    <div class="att-grid">
+      ${buildDocCard("Aadhar Card (Mandatory)", s.aadharDocUrl, s.aadharDocName)}
+      ${buildDocCard("Police Verification", s.pvDocUrl, s.pvDocName)}
+    </div>
+
+    <div class="sig-row">
+      <div><b>Staff Signature:</b> _______________________<br><small>Name: ${esc(s.name)}</small></div>
+      <div style="text-align:right;"><b>Verified By (Admin / Society):</b> _______________________<br><small>${esc(brand.fullName)}</small></div>
+    </div>
+    ${buildPdfBrandFooterHtml(brand, "")}
+  </div></body></html>`;
+
+  openDocPreviewModal(html, `${brand.shortCode}_Staff_Form_${s.name.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
+}
+
+/* ---------- STAFF SELF-ATTENDANCE (IN / OUT) WITH STRICT REGISTERED FACE ID MATCH + LIVE GPS ---------- */
+function openStaffAttModal(staffId, punchType = "IN") {
+  const sm = STATE.dashData?.staffModule || {};
+  const s = sm.myStaffProfile && sm.myStaffProfile.staffId === staffId
+    ? sm.myStaffProfile
+    : (sm.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return alert("Your Staff Profile was not found.");
+  if (!sm.myStaffProfile || sm.myStaffProfile.staffId !== s.staffId) {
+    return alert("Attendance can only be marked by the staff member logged into their own User ID.");
+  }
+  if (!s.hasFaceId || !Array.isArray(s.faceVector) || s.faceVector.length < 20) {
+    return alert("Your Registered Face ID is not configured yet. Please ask Admin to edit your Staff Profile and capture your live camera Face ID.");
+  }
+  if (!s.hasGeoTag) {
+    return alert("Your Registered Geo-Location Tag is not set yet. Please ask Admin to set your work site GPS coordinates.");
+  }
+
+  STAFF_ATT_CTX = {
+    staffId: s.staffId,
+    staffName: s.name,
+    position: s.position,
+    punchType: punchType === "OUT" ? "OUT" : "IN",
+    regLat: s.regLat,
+    regLng: s.regLng,
+    regGeoAddress: s.regGeoAddress || "",
+    regFaceVector: s.faceVector,
+    stream: null,
+    facingMode: "user",
+    detectTimer: null,
+    faceMatched: false,
+    faceMatchPct: 0,
+    liveFaceVector: null,
+    lat: "",
+    lng: "",
+    geoAcc: "",
+    geoLocation: "",
+    distanceMeters: null,
+    geoAlertFlag: ""
+  };
+
+  if ($("saAttTitle")) $("saAttTitle").textContent = `Punch ${STAFF_ATT_CTX.punchType} — ${s.name} (${s.position})`;
+  if ($("saPunchType")) $("saPunchType").value = STAFF_ATT_CTX.punchType;
   if ($("saAttRemark")) $("saAttRemark").value = "";
+  if ($("saRegGeoInfoStrip")) {
+    $("saRegGeoInfoStrip").innerHTML = `<b>📍 Registered Site Geo-Tag:</b> ${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? ` (${esc(s.regGeoAddress)})` : ""}<br><small>Face detection must match your Registered Face ID. Punches above 150–200m are automatically flagged.</small>`;
+  }
+  $("saDistAlertBox")?.classList.add("hidden");
   $("saSnapPreviewWrap")?.classList.add("hidden");
+  updateStaffAttSubmitLock();
   $("staffAttModal")?.classList.remove("hidden");
 
   startStaffFaceCamera();
-  captureStaffGeoTag(false);
+  captureStaffGeoTag(true);
 }
 
 function closeStaffAttModal() {
@@ -21496,6 +22009,21 @@ function flipStaffAttCamera() {
   startStaffFaceCamera();
 }
 
+function updateStaffAttSubmitLock() {
+  const btn = $("saMarkAttBtn");
+  if (!btn) return;
+  const faceOk = Boolean(STAFF_ATT_CTX.faceMatched && STAFF_ATT_CTX.liveFaceVector);
+  const geoOk = Boolean(STAFF_ATT_CTX.lat && STAFF_ATT_CTX.lng);
+  btn.disabled = !(faceOk && geoOk);
+  if (faceOk && geoOk) {
+    btn.textContent = `✅ Confirm Punch ${STAFF_ATT_CTX.punchType} (Face ${STAFF_ATT_CTX.faceMatchPct}% • ${STAFF_ATT_CTX.distanceMeters ?? "?"}m)`;
+  } else if (!faceOk) {
+    btn.textContent = "🔒 Waiting for Registered Face ID Match...";
+  } else {
+    btn.textContent = "📍 Waiting for Live GPS Lock...";
+  }
+}
+
 async function startStaffFaceCamera() {
   if (STAFF_ATT_CTX.stream) {
     try { STAFF_ATT_CTX.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
@@ -21506,7 +22034,7 @@ async function startStaffFaceCamera() {
   const facePill = $("saFacePill");
   const guide = $("saFaceGuide");
   if (!vid || !navigator.mediaDevices?.getUserMedia) {
-    if (facePill) facePill.textContent = "⚠️ Camera unavailable — fallback ready";
+    if (facePill) facePill.textContent = "❌ Camera unavailable — Face ID required";
     return;
   }
   try {
@@ -21515,55 +22043,45 @@ async function startStaffFaceCamera() {
     vid.srcObject = stream;
     await vid.play().catch(() => {});
 
-    const nativeFD = typeof window.FaceDetector === "function" ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null;
-    const probeCanvas = document.createElement("canvas");
-    probeCanvas.width = 160;
-    probeCanvas.height = 120;
-    const pCtx = probeCanvas.getContext("2d", { willReadFrequently: true });
-
-    STAFF_ATT_CTX.detectTimer = setInterval(async () => {
+    STAFF_ATT_CTX.detectTimer = setInterval(() => {
       if (!vid || vid.readyState < 2) return;
-      let found = false;
-      let confTxt = "";
-      if (nativeFD) {
-        try {
-          const faces = await nativeFD.detect(vid);
-          if (faces && faces.length > 0) { found = true; confTxt = "FaceDetector AI (98%)"; }
-        } catch (e) {}
+      const desc = extractNormalizedFaceDescriptor(vid);
+      if (!desc || !desc.ok || !desc.vec) {
+        STAFF_ATT_CTX.faceMatched = false;
+        STAFF_ATT_CTX.faceMatchPct = 0;
+        STAFF_ATT_CTX.liveFaceVector = null;
+        guide?.classList.remove("is-detected");
+        if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
+        if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
+        updateStaffAttSubmitLock();
+        return;
       }
-      if (!found && pCtx) {
-        try {
-          pCtx.drawImage(vid, 0, 0, 160, 120);
-          const data = pCtx.getImageData(45, 22, 70, 76).data;
-          let skinPx = 0, totalPx = data.length / 4;
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i], g = data[i + 1], b = data[i + 2];
-            if (r > 75 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 12) skinPx++;
-          }
-          const ratio = skinPx / Math.max(1, totalPx);
-          if (ratio >= 0.14) { found = true; confTxt = `Face Aligned (${Math.min(97, Math.round(70 + ratio * 55))}%)`; }
-        } catch (e) {}
-      }
-      STAFF_ATT_CTX.faceDetected = found;
-      STAFF_ATT_CTX.faceConfidence = confTxt;
-      if (guide) {
-        guide.classList.toggle("is-detected", found);
-        guide.innerHTML = `<span>${found ? "✅ Face Detected" : "Align Face in Frame"}</span>`;
-      }
+
+      const sim = compareFaceVectors(desc.vec, STAFF_ATT_CTX.regFaceVector);
+      const pct = Math.min(99, Math.max(0, Math.round(sim * 100)));
+      const isMatch = sim >= 0.74;
+      STAFF_ATT_CTX.faceMatched = isMatch;
+      STAFF_ATT_CTX.faceMatchPct = pct;
+      STAFF_ATT_CTX.liveFaceVector = desc.vec;
+
+      guide?.classList.toggle("is-detected", isMatch);
+      if (guide) guide.innerHTML = `<span>${isMatch ? `✅ Face ID Matched (${pct}%)` : `❌ Not Matched (${pct}%)`}</span>`;
       if (facePill) {
-        facePill.classList.toggle("is-ok", found);
-        facePill.textContent = found ? `✅ ${confTxt}` : "🔍 Align staff face inside oval...";
+        facePill.classList.toggle("is-ok", isMatch);
+        facePill.textContent = isMatch ? `✅ Registered Face ID Matched (${pct}%)` : `❌ Face Mismatch (${pct}%) — Look straight at camera`;
       }
-    }, 650);
+      updateStaffAttSubmitLock();
+    }, 550);
   } catch (err) {
-    if (facePill) facePill.textContent = "⚠️ Camera permission denied";
+    if (facePill) facePill.textContent = "❌ Camera permission denied";
   }
 }
 
 function captureStaffGeoTag(force = false) {
   const geoPill = $("saGeoPill");
+  const distBox = $("saDistAlertBox");
   if (!navigator.geolocation) {
-    if (geoPill) geoPill.textContent = "⚠️ GPS unavailable on browser";
+    if (geoPill) geoPill.textContent = "❌ GPS unavailable on browser";
     return;
   }
   if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
@@ -21572,6 +22090,10 @@ function captureStaffGeoTag(force = false) {
       STAFF_ATT_CTX.lat = pos.coords.latitude.toFixed(6);
       STAFF_ATT_CTX.lng = pos.coords.longitude.toFixed(6);
       STAFF_ATT_CTX.geoAcc = String(Math.round(pos.coords.accuracy || 0));
+      const distM = haversineMetersClient(STAFF_ATT_CTX.regLat, STAFF_ATT_CTX.regLng, STAFF_ATT_CTX.lat, STAFF_ATT_CTX.lng);
+      STAFF_ATT_CTX.distanceMeters = distM;
+      STAFF_ATT_CTX.geoAlertFlag = distM === null ? "UNREGISTERED_GEO" : (distM > 200 ? "EXCEEDED_200M" : (distM >= 150 ? "WARN_150_200M" : "WITHIN_RANGE"));
+
       let locStr = `${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng}`;
       try {
         const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${STAFF_ATT_CTX.lat}&longitude=${STAFF_ATT_CTX.lng}&localityLanguage=en`);
@@ -21580,25 +22102,43 @@ function captureStaffGeoTag(force = false) {
         if (place) locStr = `${place} (${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng})`;
       } catch (e) {}
       STAFF_ATT_CTX.geoLocation = locStr;
+
       if (geoPill) {
         geoPill.classList.add("is-ok");
-        geoPill.textContent = `✅ GPS Locked: ${locStr} (±${STAFF_ATT_CTX.geoAcc}m)`;
+        geoPill.textContent = `📍 ${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng} (±${STAFF_ATT_CTX.geoAcc}m)`;
       }
+      if (distBox && distM !== null) {
+        distBox.classList.remove("hidden");
+        if (distM > 200) {
+          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fee2e2;color:#991b1b;border:1.5px solid #dc2626;";
+          distBox.textContent = `🚨 Distance from Registered Site: ${distM} meters (>200m — Coordinates will be HIGHLIGHTED RED for Admin/Head/Sub-Head!)`;
+        } else if (distM >= 150) {
+          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fef9c3;color:#854d0e;border:1.5px solid #eab308;";
+          distBox.textContent = `⚠️ Distance from Registered Site: ${distM} meters (150–200m — Coordinates will be HIGHLIGHTED!)`;
+        } else {
+          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#dcfce7;color:#166534;border:1.5px solid #16a34a;";
+          distBox.textContent = `✅ Distance from Registered Site: ${distM} meters (Within Registered Geo-Location)`;
+        }
+      }
+      updateStaffAttSubmitLock();
     },
     err => {
       if (geoPill) geoPill.textContent = `⚠️ GPS Error: ${err.message || "Enable location"}`;
+      updateStaffAttSubmitLock();
     },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: force ? 0 : 15000 }
+    { enableHighAccuracy: true, timeout: 14000, maximumAge: force ? 0 : 10000 }
   );
 }
 
 async function captureAndSaveStaffAttendance() {
-  const status = $("saAttStatus")?.value || "Present";
-  if ((status === "Present" || status === "Half-Day") && !STAFF_ATT_CTX.faceDetected) {
-    if (!confirm("Face alignment was not fully confirmed yet. Do you want to capture and record anyway?")) return;
+  if (!STAFF_ATT_CTX.faceMatched || !STAFF_ATT_CTX.liveFaceVector) {
+    return alert("Face detection must match your Registered Face ID before punching attendance.");
+  }
+  if (!STAFF_ATT_CTX.lat || !STAFF_ATT_CTX.lng) {
+    return alert("Live GPS coordinates are required to tag daily attendance.");
   }
   const btn = $("saMarkAttBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Geo-Tagged Face Attendance..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Recording Verified Attendance..."; }
   try {
     let snapshot = null;
     const vid = $("saVideoEl");
@@ -21608,32 +22148,25 @@ async function captureAndSaveStaffAttendance() {
       c.height = Math.round((vid.videoHeight / vid.videoWidth) * 640) || 480;
       const ctx = c.getContext("2d");
       ctx.drawImage(vid, 0, 0, c.width, c.height);
-      // Burn tamper-evident Face + Geo + Timestamp watermark strip at bottom!
-      ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-      ctx.fillRect(0, c.height - 64, c.width, 64);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(0, c.height - 68, c.width, 68);
       ctx.fillStyle = "#86efac";
       ctx.font = "bold 14px Arial, sans-serif";
-      ctx.fillText(`SOCITIES by Dixit • ${STAFF_ATT_CTX.staffName} (${STAFF_ATT_CTX.position}) • ${$("saPunchType")?.value || "Check-In"}`, 12, c.height - 42);
-      ctx.fillStyle = "#fef08a";
+      ctx.fillText(`SOCITIES by Dixit • ${STAFF_ATT_CTX.staffName} • Punch ${STAFF_ATT_CTX.punchType} • Face Match ${STAFF_ATT_CTX.faceMatchPct}%`, 12, c.height - 44);
+      ctx.fillStyle = STAFF_ATT_CTX.distanceMeters >= 150 ? "#fca5a5" : "#fef08a";
       ctx.font = "12px Arial, sans-serif";
-      ctx.fillText(`📍 ${STAFF_ATT_CTX.geoLocation || "GPS Pending"} | 🕒 ${new Date().toLocaleString("en-IN")} | ${STAFF_ATT_CTX.faceConfidence || "Captured"}`, 12, c.height - 18);
+      ctx.fillText(`📍 ${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng} (Dist: ${STAFF_ATT_CTX.distanceMeters ?? "?"}m) | 🕒 ${new Date().toLocaleString("en-IN")}`, 12, c.height - 18);
       const dataUrl = c.toDataURL("image/jpeg", 0.8);
       if ($("saSnapPreviewImg")) $("saSnapPreviewImg").src = dataUrl;
       $("saSnapPreviewWrap")?.classList.remove("hidden");
-      snapshot = { fileName: `Att_${STAFF_ATT_CTX.staffId}.jpg`, mimeType: "image/jpeg", base64: dataUrl };
+      snapshot = { fileName: `Att_${STAFF_ATT_CTX.staffId}_${STAFF_ATT_CTX.punchType}.jpg`, mimeType: "image/jpeg", base64: dataUrl };
     }
 
     const res = await apiCall({
       action: "recordStaffAttendance",
       staffId: STAFF_ATT_CTX.staffId,
-      staffName: STAFF_ATT_CTX.staffName,
-      position: STAFF_ATT_CTX.position,
-      date: getLocalTodayIso(),
-      punchType: $("saPunchType")?.value || "Check-In",
-      status,
-      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
-      faceVerified: STAFF_ATT_CTX.faceDetected ? "Face Verified" : "Manual Snapshot",
-      faceConfidence: STAFF_ATT_CTX.faceConfidence || "—",
+      punchType: STAFF_ATT_CTX.punchType,
+      liveFaceVector: STAFF_ATT_CTX.liveFaceVector,
       lat: STAFF_ATT_CTX.lat,
       lng: STAFF_ATT_CTX.lng,
       geoAcc: STAFF_ATT_CTX.geoAcc,
@@ -21647,8 +22180,263 @@ async function captureAndSaveStaffAttendance() {
       await refreshDashboard(true);
     }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✅ Verify Face & Mark Attendance"; }
+    updateStaffAttSubmitLock();
   }
+}
+
+/* ---------- INDIVIDUAL STAFF ATTENDANCE RECORD POPUP (HEAD, SUB-HEAD & ADMIN — DAILY/MONTHLY + GEO-FENCE HIGHLIGHT + EXPORT) ---------- */
+function openStaffAttRecordModal(staffId) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return alert("Staff member not found.");
+  SAR_MODAL_STAFF_ID = staffId;
+  if ($("sarModalTitle")) $("sarModalTitle").textContent = `Attendance Record — ${s.name} (${s.position})`;
+  if ($("sarModalSub")) $("sarModalSub").textContent = `User ID: ${s.linkedRole || "Staff"}:${s.linkedLoginId || "—"} • Registered Geo-Tag: ${s.hasGeoTag ? `${s.regLat}, ${s.regLng}` : "Not Set"}`;
+  renderStaffAttRecordModalBody("monthly", getLocalTodayIso(), getLocalTodayIso().slice(0, 7));
+  $("staffAttRecordModal")?.classList.remove("hidden");
+}
+
+function closeStaffAttRecordModal() {
+  $("staffAttRecordModal")?.classList.add("hidden");
+}
+
+function getFilteredIndividualStaffAtt() {
+  const sm = STATE.dashData?.staffModule || {};
+  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID);
+  const mode = $("sarFilterMode")?.value || "monthly";
+  const dayVal = $("sarFilterDate")?.value || getLocalTodayIso();
+  const monVal = $("sarFilterMonth")?.value || getLocalTodayIso().slice(0, 7);
+
+  const raw = (sm.attendanceLogs || []).filter(a => a.staffId === SAR_MODAL_STAFF_ID);
+  const filtered = raw.filter(a => {
+    const d = String(a.date || "").slice(0, 10);
+    if (mode === "daily") return d === dayVal;
+    if (mode === "monthly") return d.startsWith(monVal);
+    return true;
+  });
+  const periodLabel = mode === "daily" ? `Daily (${dayVal})` : (mode === "monthly" ? `Monthly (${monVal})` : "All Dates");
+  return { staff: s, mode, dayVal, monVal, periodLabel, rows: filtered };
+}
+
+function onSarFilterChange() {
+  const mode = $("sarFilterMode")?.value || "monthly";
+  $("sarDateWrap")?.classList.toggle("hidden", mode !== "daily");
+  $("sarMonthWrap")?.classList.toggle("hidden", mode !== "monthly");
+  renderStaffAttRecordTableOnly();
+}
+
+function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", initMonth = "") {
+  const sm = STATE.dashData?.staffModule || {};
+  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID);
+  const body = $("sarModalBody");
+  if (!s || !body) return;
+  const dVal = initDate || getLocalTodayIso();
+  const mVal = initMonth || dVal.slice(0, 7);
+
+  body.innerHTML = `
+    <div class="sar-profile-header">
+      ${s.faceRefUrl ? `<img class="sar-profile-photo" src="${esc(s.faceRefUrl)}" alt="${esc(s.name)}" />` : `<div class="sar-profile-photo" style="display:flex;align-items:center;justify-content:center;font-size:2rem;">👷</div>`}
+      <div style="flex:1;min-width:220px;">
+        <div style="font-size:1.05rem;font-weight:900;color:#0f172a;">${esc(s.name)} <span class="badge">${esc(s.position)}</span></div>
+        <div style="font-size:0.82rem;color:#334155;margin-top:3px;">
+          <b>User ID:</b> ${esc(s.linkedRole || "—")}:${esc(s.linkedLoginId || "—")} &nbsp;|&nbsp;
+          <b>Mobile:</b> ${esc(s.mobile || "—")} &nbsp;|&nbsp;
+          <b>Shift:</b> ${esc(s.shift || "—")} &nbsp;|&nbsp;
+          <b>Job Role:</b> ${esc(s.jobRole || "—")}
+        </div>
+        <div style="font-size:0.82rem;color:#0369a1;margin-top:4px;font-weight:700;">
+          📍 <b>Registered Geo-Location Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"}
+          &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200 meters</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 View Staff Form PDF</button>
+    </div>
+
+    <div class="report-filter-bar" style="margin-bottom:0.85rem;">
+      <div>
+        <label for="sarFilterMode">Filter Period</label>
+        <select id="sarFilterMode" onchange="onSarFilterChange()" style="margin:0;">
+          <option value="daily" ${initMode === "daily" ? "selected" : ""}>📅 Daily Filter</option>
+          <option value="monthly" ${initMode === "monthly" ? "selected" : ""}>🗓️ Monthly Filter</option>
+          <option value="all" ${initMode === "all" ? "selected" : ""}>📚 All Attendance Records</option>
+        </select>
+      </div>
+      <div id="sarDateWrap" class="${initMode === "daily" ? "" : "hidden"}">
+        <label for="sarFilterDate">Select Date</label>
+        <input id="sarFilterDate" type="date" value="${esc(dVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
+      </div>
+      <div id="sarMonthWrap" class="${initMode === "monthly" ? "" : "hidden"}">
+        <label for="sarFilterMonth">Select Month</label>
+        <input id="sarFilterMonth" type="month" value="${esc(mVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
+      </div>
+    </div>
+
+    <div id="sarKpiStrip" class="report-kpi-row" style="margin-bottom:0.8rem;"></div>
+
+    <div style="overflow-x:auto;max-height:390px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>IN / OUT</th>
+            <th>Time</th>
+            <th>Face Match</th>
+            <th>Punched Coordinates &amp; Location</th>
+            <th>Registered Geo-Tag</th>
+            <th>Distance &amp; Alert (&gt;150–200m)</th>
+            <th>Snap</th>
+          </tr>
+        </thead>
+        <tbody id="sarTableBody"></tbody>
+      </table>
+    </div>`;
+
+  renderStaffAttRecordTableOnly();
+}
+
+function renderStaffAttRecordTableOnly() {
+  const { rows } = getFilteredIndividualStaffAtt();
+  const daysSet = new Set(rows.map(r => String(r.date || "").slice(0, 10)));
+  const warnCnt = rows.filter(r => r.distanceMeters !== null && Number(r.distanceMeters) >= 150 && Number(r.distanceMeters) <= 200).length;
+  const redCnt = rows.filter(r => r.distanceMeters !== null && Number(r.distanceMeters) > 200).length;
+
+  if ($("sarKpiStrip")) {
+    $("sarKpiStrip").innerHTML = `
+      <div class="stat-box"><h4>Total Punches</h4><p>${rows.length}</p></div>
+      <div class="stat-box"><h4>Days Marked</h4><p style="color:#16a34a;">${daysSet.size}</p></div>
+      <div class="stat-box" style="border-left-color:#eab308;"><h4>⚠️ 150–200m Warnings</h4><p style="color:#a16207;">${warnCnt}</p></div>
+      <div class="stat-box" style="border-left-color:#dc2626;"><h4>🚨 &gt;200m Out of Range</h4><p style="color:#dc2626;">${redCnt}</p></div>`;
+  }
+
+  const tbody = $("sarTableBody");
+  if (!tbody) return;
+  tbody.innerHTML = rows.length ? rows.map(r => {
+    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+    const isOut = String(r.punchType || "").toUpperCase() === "OUT" || String(r.punchType || "").toUpperCase() === "CHECK-OUT";
+    return `
+      <tr class="${gm.rowCls}">
+        <td><b>${esc(r.date)}</b></td>
+        <td><span class="badge" style="background:${isOut ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};">${isOut ? "🔴 OUT" : "🟢 IN"}</span></td>
+        <td><b>${esc(r.time)}</b></td>
+        <td>✅ ${esc(r.faceVerified)}${r.faceConfidence ? `<br><b>${esc(r.faceConfidence)}</b>` : ""}</td>
+        <td>
+          <b style="color:${gm.cls === "is-exceeded" ? "#b91c1c" : (gm.cls === "is-warn" ? "#92400e" : "#0f172a")};">${esc(r.lat || "—")}, ${esc(r.lng || "—")}</b>
+          ${r.geoLocation ? `<br><small class="muted-text">${esc(r.geoLocation)}</small>` : ""}
+        </td>
+        <td><small>${esc(r.regLat || "—")}, ${esc(r.regLng || "—")}</small></td>
+        <td><span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span></td>
+        <td>${r.snapshotUrl ? `<a class="btn btn-outline" style="padding:0.16rem 0.45rem;font-size:0.72rem;text-decoration:none;" href="${esc(r.snapshotUrl)}" target="_blank" rel="noopener">📷 View</a>` : "—"}</td>
+      </tr>`;
+  }).join("") : "<tr><td colspan='8' style='text-align:center;padding:1.25rem;'>No attendance punches found for this filter period.</td></tr>";
+}
+
+function exportIndividualStaffAttExcel() {
+  const { staff, periodLabel, rows } = getFilteredIndividualStaffAtt();
+  if (!staff) return;
+  const brand = getSocietyBrand();
+  const safeName = staff.name.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fn = `${brand.shortCode}_Staff_Attendance_${safeName}_${getLocalTodayIso()}.xlsx`;
+
+  const aoa = [
+    [`${brand.fullName.toUpperCase()} — INDIVIDUAL STAFF ATTENDANCE & GEO-TAG REPORT`],
+    [`Staff: ${staff.name} (${staff.position}) | User ID: ${staff.linkedRole}:${staff.linkedLoginId} | Period: ${periodLabel}`],
+    [`Registered Geo-Location Tag: ${staff.regLat || "—"}, ${staff.regLng || "—"} (${staff.regGeoAddress || "Work Site"}) | Highlight Rule: >150–200m`],
+    [],
+    [
+      "Date", "Punch (IN/OUT)", "Time", "Face Match", "Punched Latitude", "Punched Longitude",
+      "Punched Location", "Registered Latitude", "Registered Longitude",
+      "Distance From Registered (m)", "Geo-Fence Highlight Status (>150-200m)", "Remarks", "Snapshot URL"
+    ]
+  ];
+
+  rows.forEach(r => {
+    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+    aoa.push([
+      sanitizeExcelCell(r.date),
+      sanitizeExcelCell(r.punchType),
+      sanitizeExcelCell(r.time),
+      sanitizeExcelCell(`${r.faceVerified} (${r.faceConfidence || "—"})`),
+      sanitizeExcelCell(r.lat || ""),
+      sanitizeExcelCell(r.lng || ""),
+      sanitizeExcelCell(r.geoLocation || ""),
+      sanitizeExcelCell(r.regLat || staff.regLat || ""),
+      sanitizeExcelCell(r.regLng || staff.regLng || ""),
+      r.distanceMeters !== null ? Number(r.distanceMeters) : "",
+      sanitizeExcelCell(gm.label),
+      sanitizeExcelCell(r.remarks || ""),
+      sanitizeExcelCell(r.snapshotUrl || "")
+    ]);
+  });
+
+  if (!rows.length) aoa.push(["No attendance records in selected period", "", "", "", "", "", "", "", "", "", "", "", ""]);
+
+  if (typeof XLSX === "undefined") {
+    return downloadCsvFallback(rows.map(r => ({
+      Date: r.date, Punch: r.punchType, Time: r.time, Face: `${r.faceVerified} ${r.faceConfidence}`,
+      Punched_Coords: `${r.lat}, ${r.lng}`, Registered_Coords: `${r.regLat}, ${r.regLng}`,
+      Distance_Meters: r.distanceMeters, Geo_Alert: getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag).label
+    })), fn);
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [
+    { wch: 12 }, { wch: 13 }, { wch: 11 }, { wch: 20 }, { wch: 15 }, { wch: 15 },
+    { wch: 26 }, { wch: 15 }, { wch: 15 }, { wch: 22 }, { wch: 26 }, { wch: 22 }, { wch: 36 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws, "Staff Attendance");
+  saveExcelWorkbook(wb, fn);
+}
+
+function exportIndividualStaffAttPdf() {
+  const { staff, periodLabel, rows } = getFilteredIndividualStaffAtt();
+  if (!staff) return;
+  const brand = getSocietyBrand();
+  const trs = rows.map(r => {
+    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+    const bg = gm.cls === "is-exceeded" ? "#fee2e2" : (gm.cls === "is-warn" ? "#fef9c3" : "#ffffff");
+    const col = gm.cls === "is-exceeded" ? "#991b1b" : (gm.cls === "is-warn" ? "#854d0e" : "#166534");
+    return `
+      <tr style="background:${bg};">
+        <td><b>${esc(r.date)}</b></td>
+        <td><b>${esc(r.punchType)}</b></td>
+        <td>${esc(r.time)}</td>
+        <td>${esc(r.faceConfidence || r.faceVerified)}</td>
+        <td style="color:${col};font-weight:700;">${esc(r.lat || "—")}, ${esc(r.lng || "—")}${r.geoLocation ? `<br><small>${esc(r.geoLocation)}</small>` : ""}</td>
+        <td>${esc(r.regLat || staff.regLat || "—")}, ${esc(r.regLng || staff.regLng || "—")}</td>
+        <td style="color:${col};font-weight:900;">${esc(gm.label)}</td>
+      </tr>`;
+  }).join("") || `<tr><td colspan="7" style="text-align:center;">No punches in selected period.</td></tr>`;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Attendance Report — ${esc(staff.name)}</title>
+  <style>
+    @page{size:A4 landscape;margin:9mm}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:11.5px;padding:8px}
+    .sheet{max-width:290mm;margin:0 auto;background:#fff;padding:12px 16px;border-radius:8px}
+    .hdr-flex{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 12px;margin:8px 0}
+    .hdr-flex img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid #4338ca}
+    table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+    th,td{border:1px solid #475569;padding:5px 7px;text-align:left;vertical-align:middle}
+    th{background:#1e293b;color:#fff}
+    @media print{body{background:#fff;padding:0}.sheet{padding:0}}
+  </style></head><body>
+  <div class="sheet">
+    ${buildPdfBrandHeaderHtml(brand, `<div style="text-align:right;font-size:10.5px;">Period: <b>${esc(periodLabel)}</b> • Generated: ${esc(getLocalTodayIso())}</div>`)}
+    <div class="hdr-flex">
+      ${staff.faceRefUrl ? `<img src="${esc(getDrivePreviewImgUrl(staff.faceRefUrl))}" alt="${esc(staff.name)}" />` : ""}
+      <div>
+        <div style="font-size:14px;font-weight:900;">${esc(staff.name)} — ${esc(staff.position)} (${esc(staff.staffId)})</div>
+        <div style="margin-top:3px;">User ID: <b>${esc(staff.linkedRole)}:${esc(staff.linkedLoginId)}</b> | Shift: ${esc(staff.shift)} | Mobile: ${esc(staff.mobile || "—")}</div>
+        <div style="margin-top:3px;color:#0369a1;"><b>Registered Geo-Location Tag:</b> ${esc(staff.regLat || "—")}, ${esc(staff.regLng || "—")} (${esc(staff.regGeoAddress || "Registered Site")}) — <b style="color:#dc2626;">Highlighted Amber (150–200m) / Red (&gt;200m)</b></div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Date</th><th>Punch</th><th>Time</th><th>Face Match</th><th>Punched Coordinates &amp; Location</th><th>Registered Coordinates</th><th>Distance &amp; Geo-Fence Alert</th></tr></thead>
+      <tbody>${trs}</tbody>
+    </table>
+    ${buildPdfBrandFooterHtml(brand, "")}
+  </div></body></html>`;
+
+  openDocPreviewModal(html, `${brand.shortCode}_Attendance_${staff.name.replace(/[^a-zA-Z0-9_-]/g, "_")}`);
 }
 
 function onSalStaffChange() {
