@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwxVkBpJ9dFDO455Jdv0RWCRTn3xenX_Dk2q7lPUEC3y7Px3ARX2Fg0YMvS55QQM1XS/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
+const FIREBASE_VAPID_KEY = "";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
@@ -6900,11 +6900,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v57")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v57", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v59")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v59", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v57", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v59", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6992,7 +6992,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v57", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v59", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -10307,12 +10307,45 @@ function openRecordViewer(type = "receipt", focusRecordId = "") {
   resetRecordViewerFilters(false);
   populateRecordViewerCategories();
   applyRecordViewerFilters(focusRecordId);
+  setRecordViewerFiltersCollapsed(window.innerWidth <= 760);
 
   $("recordViewerModal")?.classList.remove("hidden");
+  if ($("rvScrollShell")) $("rvScrollShell").scrollTop = 0;
 }
 
 function closeRecordViewer() {
   $("recordViewerModal")?.classList.add("hidden");
+}
+
+function setRecordViewerFiltersCollapsed(collapsed) {
+  const grid = $("rvFilterGrid");
+  if (grid) grid.classList.toggle("rv-filters-collapsed", Boolean(collapsed));
+  updateRecordViewerFilterBadge();
+}
+
+function toggleRecordViewerFilters() {
+  const grid = $("rvFilterGrid");
+  if (!grid) return;
+  const nowCollapsed = grid.classList.toggle("rv-filters-collapsed");
+  updateRecordViewerFilterBadge();
+  if (!nowCollapsed && $("rvScrollShell")) $("rvScrollShell").scrollTop = 0;
+}
+
+function updateRecordViewerFilterBadge() {
+  const btn = $("rvFilterToggleBtn");
+  const grid = $("rvFilterGrid");
+  if (!btn || !grid) return;
+  const isCollapsed = grid.classList.contains("rv-filters-collapsed");
+  const activeCnt = [
+    ($("rvSearch")?.value || "").trim(),
+    $("rvCat")?.value || "",
+    $("rvMode")?.value || "",
+    $("rvHasAtt")?.value || "",
+    $("rvFrom")?.value || "",
+    $("rvTo")?.value || ""
+  ].filter(Boolean).length;
+  btn.classList.toggle("has-active", activeCnt > 0);
+  btn.textContent = `🔍 Filters${activeCnt ? ` (${activeCnt})` : ""} ${isCollapsed ? "▾" : "▴"}`;
 }
 
 function switchRecordViewerType(nextType) {
@@ -10398,6 +10431,7 @@ function applyRecordViewerFilters(focusRecordId = "") {
     RV_STATE.index = Math.max(0, Math.min(RV_STATE.index, Math.max(0, RV_STATE.filtered.length - 1)));
   }
 
+  updateRecordViewerFilterBadge();
   renderRecordViewerCurrent();
 }
 
@@ -10463,6 +10497,7 @@ function renderRecordViewerCurrent() {
   if (pdfBtn) {
     pdfBtn.disabled = !canPdfThis;
     pdfBtn.title = canPdfThis ? "Generate PDF with embedded attachment" : "Receipt PDF download is available only for your own flat";
+    pdfBtn.textContent = window.innerWidth <= 520 ? "📄 Save PDF" : "📄 Generate PDF (Record + Attachment)";
   }
 
   const attMeta = getRecordAttachmentMeta(r);
@@ -11794,7 +11829,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.8.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.2</b> yet.
+        Your web portal is on <b>v1.8.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18789,20 +18824,166 @@ async function payPocketClaimFromAccount(claimId) {
 
 /* ==================== V13.0: RESIDENT SELF-SUBMITTED RECEIPTS & SAME-MONTH DASHBOARD PROMPTS ==================== */
 
+function getDismissedReceiptPromptKey() {
+  const u = STATE.user || {};
+  return `socities_dismissed_rec_prompts_v1_${u.role || "u"}_${u.flatNo || "0"}_${u.loginId || ""}`;
+}
+
+function getDismissedReceiptPromptSet() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(getDismissedReceiptPromptKey()) || "[]");
+    return new Set(Array.isArray(arr) ? arr.map(x => String(x || "").trim()) : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function saveDismissedReceiptPromptId(subId) {
+  const cleanId = String(subId || "").trim();
+  if (!cleanId) return;
+  const set = getDismissedReceiptPromptSet();
+  set.add(cleanId);
+  try {
+    localStorage.setItem(getDismissedReceiptPromptKey(), JSON.stringify([...set].slice(-120)));
+  } catch (e) {}
+}
+
+function dismissReceiptPromptBanner(subId, el, dir = 1) {
+  saveDismissedReceiptPromptId(subId);
+  const card = el || document.querySelector(`.receipt-status-banner[data-sub-id="${CSS.escape ? CSS.escape(subId) : subId}"]`);
+  if (!card) return;
+  card.classList.remove("is-dragging");
+  card.style.maxHeight = card.offsetHeight + "px";
+  card.style.transform = `translateX(${dir < 0 ? "-115%" : "115%"})`;
+  card.style.opacity = "0";
+  setTimeout(() => {
+    card.classList.add("is-dismissed");
+    setTimeout(() => { try { card.remove(); } catch (e) {} }, 300);
+  }, 190);
+}
+
+let REC_BANNER_SWIPE = null;
+
+function onReceiptBannerTouchStart(ev, el, subId) {
+  if (!ev.touches || ev.touches.length !== 1) return;
+  if (ev.target && ev.target.closest && ev.target.closest(".receipt-banner-close-btn")) return;
+  const t = ev.touches[0];
+  REC_BANNER_SWIPE = {
+    el,
+    subId,
+    startX: t.clientX,
+    startY: t.clientY,
+    dx: 0,
+    lockedAxis: "",
+    isMouse: false
+  };
+}
+
+function onReceiptBannerTouchMove(ev) {
+  const s = REC_BANNER_SWIPE;
+  if (!s || s.isMouse || !ev.touches || ev.touches.length !== 1) return;
+  const t = ev.touches[0];
+  const dx = t.clientX - s.startX;
+  const dy = t.clientY - s.startY;
+  if (!s.lockedAxis) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    s.lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.1 ? "x" : "y";
+    if (s.lockedAxis === "x") s.el.classList.add("is-dragging");
+  }
+  if (s.lockedAxis !== "x") return;
+  ev.preventDefault();
+  s.dx = dx;
+  s.el.style.transform = `translateX(${dx}px)`;
+  s.el.style.opacity = String(Math.max(0.22, 1 - Math.abs(dx) / 260));
+}
+
+function onReceiptBannerTouchEnd() {
+  const s = REC_BANNER_SWIPE;
+  if (!s || s.isMouse) return;
+  REC_BANNER_SWIPE = null;
+  if (s.lockedAxis !== "x") return;
+  const threshold = Math.min(95, Math.max(65, (s.el.offsetWidth || 300) * 0.25));
+  if (Math.abs(s.dx) >= threshold) {
+    dismissReceiptPromptBanner(s.subId, s.el, s.dx < 0 ? -1 : 1);
+  } else {
+    s.el.classList.remove("is-dragging");
+    s.el.style.transform = "translateX(0)";
+    s.el.style.opacity = "1";
+  }
+}
+
+function onReceiptBannerMouseDown(ev, el, subId) {
+  if (ev.button !== 0) return;
+  if (ev.target && ev.target.closest && ev.target.closest(".receipt-banner-close-btn")) return;
+  REC_BANNER_SWIPE = {
+    el,
+    subId,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    dx: 0,
+    lockedAxis: "",
+    isMouse: true
+  };
+}
+
+document.addEventListener("mousemove", ev => {
+  const s = REC_BANNER_SWIPE;
+  if (!s || !s.isMouse) return;
+  const dx = ev.clientX - s.startX;
+  const dy = ev.clientY - s.startY;
+  if (!s.lockedAxis) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    s.lockedAxis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    if (s.lockedAxis === "x") s.el.classList.add("is-dragging");
+  }
+  if (s.lockedAxis !== "x") return;
+  s.dx = dx;
+  s.el.style.transform = `translateX(${dx}px)`;
+  s.el.style.opacity = String(Math.max(0.22, 1 - Math.abs(dx) / 280));
+});
+
+document.addEventListener("mouseup", () => {
+  const s = REC_BANNER_SWIPE;
+  if (!s || !s.isMouse) return;
+  REC_BANNER_SWIPE = null;
+  if (s.lockedAxis !== "x") return;
+  const threshold = Math.min(110, Math.max(75, (s.el.offsetWidth || 320) * 0.22));
+  if (Math.abs(s.dx) >= threshold) {
+    dismissReceiptPromptBanner(s.subId, s.el, s.dx < 0 ? -1 : 1);
+  } else {
+    s.el.classList.remove("is-dragging");
+    s.el.style.transform = "translateX(0)";
+    s.el.style.opacity = "1";
+  }
+});
+
 function renderMyReceiptMonthPromptsHtml() {
-  const prompts = STATE.dashData?.myReceiptMonthPrompts || [];
+  const dismissed = getDismissedReceiptPromptSet();
+  const prompts = (STATE.dashData?.myReceiptMonthPrompts || []).filter(p => {
+    const key = String(p.subId || `${p.status}_${p.date}_${p.amount}_${p.coveredMonths}`);
+    return !dismissed.has(key);
+  });
   if (!prompts.length) return "";
   return prompts.map(p => {
     const isRej = p.status === "Rejected";
+    const key = String(p.subId || `${p.status}_${p.date}_${p.amount}_${p.coveredMonths}`);
     return `
-      <div class="receipt-status-banner ${isRej ? "is-rejected" : ""}">
-        <strong style="font-size:0.92rem;">
+      <div class="receipt-status-banner ${isRej ? "is-rejected" : ""}"
+           data-sub-id="${esc(key)}"
+           ontouchstart="onReceiptBannerTouchStart(event, this, '${esc(key)}')"
+           ontouchmove="onReceiptBannerTouchMove(event)"
+           ontouchend="onReceiptBannerTouchEnd()"
+           ontouchcancel="onReceiptBannerTouchEnd()"
+           onmousedown="onReceiptBannerMouseDown(event, this, '${esc(key)}')">
+        <button type="button" class="receipt-banner-close-btn" title="Remove from Dashboard" aria-label="Dismiss" onclick="dismissReceiptPromptBanner('${esc(key)}', this.closest('.receipt-status-banner'), 1)">&times;</button>
+        <strong style="font-size:0.92rem;display:block;">
           ${isRej ? `❌ Maintenance Payment Receipt Rejected by Account (Flat ${esc(p.flatNo)})` : `✅ Maintenance Payment Receipt Approved by Account (Flat ${esc(p.flatNo)})`}
         </strong>
         <div style="font-size:0.84rem;margin-top:3px;">
           Amount: <b>₹${Number(p.amount || 0).toLocaleString("en-IN")}</b> (${esc(p.coveredMonths || p.date)})
           ${p.accountRemark ? ` — <b>Account Remark:</b> ${esc(p.accountRemark)}` : ""}
         </div>
+        <span class="receipt-banner-swipe-hint">↔️ Swipe left or right to remove from dashboard</span>
       </div>`;
   }).join("");
 }
@@ -18840,6 +19021,10 @@ function buildResidentSelfReceiptSectionHtml() {
             Monthly Rate: <b>₹${Number(ri.applicableRate).toLocaleString("en-IN")}</b> |
             Old Dues: <b style="color:${op > 0 ? "#dc2626" : "#16a34a"};">₹${op.toLocaleString("en-IN")}</b>${at ? ` | Tenant: <b>${esc(at)}</b>` : ""}
             <br><strong>Paid Months:</strong> ${pm.length ? pm.map(m => `<span class="badge" style="margin-right:4px;">${esc(m)}</span>`).join("") : "None"}
+            ${(() => {
+              const pendM = getResidentPendingApprovalMonths();
+              return pendM.length ? `<br><strong>Pending Approval Months:</strong> ${pendM.map(m => `<span class="badge" style="margin-right:4px;background:#fef3c7;color:#92400e;">⏳ ${esc(m)}</span>`).join("")}` : "";
+            })()}
           </div>
 
           <div class="acct-field-grid">
@@ -18878,7 +19063,7 @@ function buildResidentSelfReceiptSectionHtml() {
             </div>
             <div id="rrCurMonthWrap" class="acct-field-full">
               <label for="rrCurMonth">MAINTENANCE MONTH *</label>
-              <input type="month" id="rrCurMonth" value="${curYM}" max="${curYM}" />
+              <input type="month" id="rrCurMonth" value="${curYM}" max="${curYM}" onchange="validateResReceiptDuplicateGuard()" oninput="validateResReceiptDuplicateGuard()" />
             </div>
             <div id="rrFromMonthWrap" class="hidden">
               <label for="rrFromMonth">FROM MONTH</label>
@@ -18922,7 +19107,7 @@ function buildResidentSelfReceiptSectionHtml() {
             </div>
             <div>
               <label for="rrAmount">TOTAL AMOUNT (₹) *</label>
-              <input id="rrAmount" type="number" min="1" step="0.01" required value="${Number(ri.applicableRate || 0)}" placeholder="0.00" />
+              <input id="rrAmount" type="number" min="1" step="0.01" required value="${Number(ri.applicableRate || 0)}" placeholder="0.00" oninput="validateResReceiptDuplicateGuard()" />
             </div>
             <div>
               <label for="rrRemarks">REMARKS</label>
@@ -18934,6 +19119,7 @@ function buildResidentSelfReceiptSectionHtml() {
             </div>
           </div>
 
+          <div id="rrDupWarnBox" class="rr-dup-warn-box hidden"></div>
           <button id="rrSubmitBtn" type="submit" class="btn acct-submit-btn acct-btn-receipt">✓ Submit Receipt for Account Approval</button>
         </form>
 
@@ -18963,6 +19149,7 @@ function initResidentReceiptForm() {
   if (!$("rrCat")) return;
   onResReceiptScenarioChange();
   onResReceiptModeChange();
+  validateResReceiptDuplicateGuard();
 }
 
 function onResReceiptModeChange() {
@@ -19003,11 +19190,13 @@ function recalcResMaintRangeAmount() {
   } else if ($("rrAmount") && calcAmt > 0) {
     $("rrAmount").value = calcAmt;
   }
+  validateResReceiptDuplicateGuard();
 }
 
 function recalcResReceiptTotal() {
   const v = Number($("rrOldDuesAmt")?.value || 0) + Number($("rrMaintAmt")?.value || 0);
   if ($("rrAmount") && v > 0) $("rrAmount").value = v;
+  validateResReceiptDuplicateGuard();
 }
 
 function onResReceiptScenarioChange() {
@@ -19042,10 +19231,137 @@ function onResReceiptScenarioChange() {
     recalcResMaintRangeAmount();
   }
   if (sO || sMt) recalcResReceiptTotal();
+  validateResReceiptDuplicateGuard();
+}
+
+function getResidentPendingApprovalMonths() {
+  const flatLow = String(STATE.user?.flatNo || "").trim().toLowerCase();
+  const reqs = STATE.dashData?.residentReceiptRequests || [];
+  const set = new Set();
+  reqs.forEach(r => {
+    if (String(r.flatNo || "").trim().toLowerCase() !== flatLow) return;
+    if (String(r.status || "").trim() !== "Pending Account Approval") return;
+    String(r.coveredMonths || "").split(/[,\s]+/).forEach(tok => {
+      const m = tok.trim();
+      if (/^\d{4}-\d{2}$/.test(m)) set.add(m);
+    });
+  });
+  return [...set].sort();
+}
+
+function getResidentReceiptValidationState() {
+  const flatNo = String(STATE.user?.flatNo || "").trim();
+  const a = STATE.dashData?.accounts || {};
+  const paidSet = new Set((a.paidMonthsByFlat?.[flatNo] || []).map(x => String(x || "").trim()));
+  const pendSet = new Set(getResidentPendingApprovalMonths());
+  const oldPending = Number(a.oldPendingByFlat?.[flatNo] || a.myPendingOld || 0);
+  const curYM = getLocalTodayIso().slice(0, 7);
+
+  const cat = ($("rrCat")?.value || "Monthly Maintenance").toLowerCase();
+  const isM = cat.includes("maintenance") || cat === "dues";
+  if (!isM) return { ok: true, error: "", btnLabel: "✓ Submit Receipt for Account Approval" };
+
+  const maintType = $("rrMaintType")?.value || "Current Maintenance Only";
+  let reqMonths = [];
+
+  if (maintType === "Current Maintenance Only" || maintType === "Old Dues + Current Maintenance") {
+    const cm = ($("rrCurMonth")?.value || "").trim();
+    if (!cm) return { ok: false, error: "Please select the Maintenance Month.", btnLabel: "⛔ Select Maintenance Month" };
+    if (cm > curYM) {
+      return {
+        ok: false,
+        error: `Future month (${formatYMShort(cm)}) is not allowed for "${maintType}". Choose "Advance Maintenance" to pay ahead.`,
+        btnLabel: "⛔ Future Month Not Allowed"
+      };
+    }
+    reqMonths = [cm];
+  } else if (
+    maintType === "Current + Advance Maintenance" ||
+    maintType === "Advance Maintenance" ||
+    maintType === "Old Dues + Current + Advance Maintenance"
+  ) {
+    const fr = ($("rrFromMonth")?.value || "").trim();
+    const to = ($("rrToMonth")?.value || "").trim();
+    if (!fr || !to || to < fr) {
+      return {
+        ok: false,
+        error: "Invalid From / To Month range. 'To Month' must be on or after 'From Month'.",
+        btnLabel: "⛔ Invalid Month Range"
+      };
+    }
+    reqMonths = expandMonthsClient(fr, to);
+  }
+
+  const paidDupes = reqMonths.filter(m => paidSet.has(m));
+  if (paidDupes.length > 0) {
+    const pretty = paidDupes.map(m => `${formatYMShort(m)} (${m})`).join(", ");
+    return {
+      ok: false,
+      error: `⛔ Duplicate Maintenance Restricted: Maintenance for Flat ${flatNo} is already PAID for ${pretty}. Please select only unpaid month(s).`,
+      btnLabel: "⛔ Already Paid Month — Restricted"
+    };
+  }
+
+  const pendDupes = reqMonths.filter(m => pendSet.has(m));
+  if (pendDupes.length > 0) {
+    const pretty = pendDupes.map(m => `${formatYMShort(m)} (${m})`).join(", ");
+    return {
+      ok: false,
+      error: `⏳ Duplicate Submission Restricted: You already have a receipt awaiting Account approval for ${pretty}.`,
+      btnLabel: "⛔ Already Pending Approval — Restricted"
+    };
+  }
+
+  if (maintType.includes("Old Dues") || cat === "dues") {
+    const oldAmt = maintType === "Old Dues Only"
+      ? Number($("rrAmount")?.value || 0)
+      : Number($("rrOldDuesAmt")?.value || 0);
+    if (oldPending <= 0) {
+      return {
+        ok: false,
+        error: `⛔ Duplicate Old Dues Restricted: Flat ${flatNo} has ₹0 pending Old Dues.`,
+        btnLabel: "⛔ No Pending Old Dues"
+      };
+    }
+    if (oldAmt > oldPending + 0.009) {
+      return {
+        ok: false,
+        error: `⚠️ Old Dues amount (₹${oldAmt.toLocaleString("en-IN")}) exceeds your pending Old Dues (₹${oldPending.toLocaleString("en-IN")}).`,
+        btnLabel: "⛔ Exceeds Pending Old Dues"
+      };
+    }
+  }
+
+  return { ok: true, error: "", btnLabel: "✓ Submit Receipt for Account Approval" };
+}
+
+function validateResReceiptDuplicateGuard() {
+  const warnEl = $("rrDupWarnBox");
+  const btn = $("rrSubmitBtn");
+  const state = getResidentReceiptValidationState();
+  if (warnEl) {
+    if (!state.ok) {
+      warnEl.textContent = state.error;
+      warnEl.classList.remove("hidden");
+    } else {
+      warnEl.textContent = "";
+      warnEl.classList.add("hidden");
+    }
+  }
+  if (btn) {
+    btn.disabled = !state.ok;
+    btn.textContent = state.btnLabel;
+  }
+  return state;
 }
 
 async function submitResidentSelfReceiptForm(e) {
   e.preventDefault();
+  const check = validateResReceiptDuplicateGuard();
+  if (!check.ok) {
+    alert(check.error);
+    return;
+  }
   const btn = $("rrSubmitBtn");
   let attachment = null;
   const f = $("rrAtt")?.files?.[0];
@@ -19090,7 +19406,7 @@ async function submitResidentSelfReceiptForm(e) {
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Submit Receipt for Account Approval"; }
+    validateResReceiptDuplicateGuard();
   }
 }
 
@@ -19678,6 +19994,7 @@ async function goToPayMaintenanceNow() {
       if (hasOld && $("rrOldDuesAmt")) $("rrOldDuesAmt").value = Number(mp.oldPending || 0);
       if (unpaid.length > 0 && $("rrMaintAmt")) $("rrMaintAmt").value = Number(mp.monthsPendingAmount || 0);
       if ($("rrAmount")) $("rrAmount").value = Number(mp.flatPendingTotal || 0);
+      validateResReceiptDuplicateGuard();
       if ($("rrDesc") && !$("rrDesc").value) {
         const ranges = formatMonthRanges(mp.allPendingMonths?.length ? mp.allPendingMonths : unpaid);
         $("rrDesc").value = ranges.length ? `Maintenance payment (${ranges.join(", ")})` : "Pending maintenance payment";
