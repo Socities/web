@@ -54,9 +54,9 @@ jobs:
       - name: Publish GVH-Society.apk to Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.9.3-android
-          name: "SOCITIES by Dixit v1.9.3 (by Dixit Softwares - Kapil Dixit)"
-          body: "SOCITIES by Dixit v1.9.3 — Privacy-Safe Exact Vehicle Lookup, Individual KYSM Vehicle Parking Sticker QR Codes (Distinct Member vs Tenant Color Formats & Car/Bike/Scooter Passes), Camera QR Deep-Link Opening, and 1-Tap Copy + Dialer."
+          tag_name: v1.9.6-android
+          name: "SOCITIES by Dixit v1.9.6 (by Dixit Softwares - Kapil Dixit)"
+          body: "SOCITIES by Dixit v1.9.6 — Privacy-Safe Exact Vehicle Lookup, Individual KYSM Vehicle Parking Sticker QR Codes (Distinct Member vs Tenant Color Formats & Car/Bike/Scooter Passes), Camera QR Deep-Link Opening, and 1-Tap Copy + Dialer."
           files: |
             SOCITIES-by-Dixit.apk
             GVH-Society.apk
