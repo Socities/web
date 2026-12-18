@@ -350,7 +350,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.1&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.3&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -736,7 +736,8 @@ public class MainActivity extends AppCompatActivity {
                 );
                 BiometricPrompt.PromptInfo.Builder pb = new BiometricPrompt.PromptInfo.Builder()
                     .setTitle(title != null && !title.trim().isEmpty() ? title.trim() : "SOCITIES by Dixit")
-                    .setSubtitle(subtitle != null && !subtitle.trim().isEmpty() ? subtitle.trim() : "Verify your fingerprint or face");
+                    .setSubtitle(subtitle != null && !subtitle.trim().isEmpty() ? subtitle.trim() : "Verify your fingerprint or face")
+                    .setConfirmationRequired(false);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     pb.setAllowedAuthenticators(
                         BiometricManager.Authenticators.BIOMETRIC_STRONG
