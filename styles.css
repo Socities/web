@@ -7464,3 +7464,21 @@ tr.geo-alert-row {
 .att-day-pill.st-leave { background: #dbeafe; color: #1e40af; }
 .att-day-pill.st-holiday { background: #ede9fe; color: #5b21b6; }
 .att-day-pill.st-absent { background: #fee2e2; color: #991b1b; }
+
+/* ==================== V15.8: LATE CHECK-IN / EARLY CHECK-OUT APPROVAL BUTTONS ==================== */
+.stf-punch-req-btn {
+  flex: 1;
+  min-width: 195px;
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  padding: 0.72rem 1rem !important;
+  border-radius: 11px !important;
+  border: 2px solid #fde68a !important;
+  box-shadow: 0 6px 18px rgba(180, 83, 9, 0.35);
+}
+
+.sa-reason-mandatory {
+  border: 2px solid #f59e0b !important;
+  background: #fffbeb !important;
+}

@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261218v68" />
+  <link rel="stylesheet" href="styles.css?v=20261218v70" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261218v68" defer></script>
+  <script src="app.js?v=20261218v70" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v1.9.7</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v1.9.9</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -149,7 +149,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.7
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.9
     </div>
   </div>
 </footer>
@@ -507,30 +507,23 @@
         </details>
       </div>
       <div style="background:#eef2ff;border:1.5px solid #a5b4fc;border-radius:14px;padding:0.95rem 1rem;margin-bottom:0.95rem;">
-        <div style="font-weight:900;color:#1e1b4b;font-size:0.98rem;margin-bottom:0.35rem;">🍎 iPhone / iPad (iOS App)</div>
-        <p style="margin:0 0 0.65rem;color:#334155;font-size:0.82rem;">
-          Download the official <b>iOS App Profile</b> directly in Safari to install the full-screen <b>SOCITIES by Dixit</b> icon on your iPhone with Camera, Mic, HD Calls/Video &amp; Push Alerts — no App Store required!
-        </p>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.6rem;">
-          <button id="iosProfileDlLink" type="button" class="btn" style="background:#1e1b4b;color:#fff;flex:1;text-align:center;" onclick="downloadIosAppProfile(event)">🍎 Install iPhone App Profile (Safari)</button>
+        <div style="font-weight:900;color:#1e1b4b;font-size:0.98rem;margin-bottom:0.35rem;">🍎 iPhone / iPad (iOS Full-Screen App)</div>
+        <div style="background:#ffffff;border:1.5px solid #818cf8;border-radius:10px;padding:0.7rem 0.8rem;margin-bottom:0.65rem;">
+          <div style="font-weight:900;color:#312e81;font-size:0.84rem;margin-bottom:0.3rem;">✅ Recommended: Install Directly via Safari (Works on Every iPhone — No Unsigned Error!)</div>
+          <ol style="padding-left:1.2rem;margin:0;color:#1e293b;font-size:0.8rem;line-height:1.55;">
+            <li>Open <b>https://socities.github.io/web/</b> in Apple <b>Safari</b> (not Chrome/WhatsApp in-app browser).</li>
+            <li>Tap the <b>Share icon (⬆️)</b> at the bottom of Safari.</li>
+            <li>Scroll down and tap <b>Add to Home Screen → Add</b>.</li>
+            <li>Open the <b>SOCITIES by Dixit</b> icon on your Home Screen — full-screen with Face ID, Camera, GPS &amp; Push Alerts!</li>
+          </ol>
+        </div>
+        <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:0.48rem 0.65rem;margin-bottom:0.6rem;font-size:0.76rem;color:#92400e;">
+          ⚠️ <b>Note on `.ipa` files:</b> Apple iOS blocks opening `.ipa` files directly from the Files app (unlike Android `.apk`). Always use Safari <b>Add to Home Screen</b> above, or sign the `.ipa` via TestFlight/App Store.
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button id="iosProfileDlLink" type="button" class="btn btn-outline" style="border-color:#4338ca;color:#312e81;flex:1;text-align:center;font-size:0.8rem;" onclick="downloadIosAppProfile(event)">⚙️ Alternate: Download iOS Profile (.mobileconfig)</button>
           <a id="iosNativeIpaLink" class="btn btn-outline hidden" style="text-decoration:none;" href="#" target="_blank" rel="noopener">🍎 Get Native iOS App</a>
         </div>
-        <details style="font-size:0.8rem;color:#475569;">
-          <summary style="cursor:pointer;font-weight:800;color:#3730a3;">How to finish iPhone installation (2 Quick Steps)</summary>
-          <ol style="padding-left:1.2rem;margin:0.45rem 0 0;">
-            <li>After tapping <b>Download iPhone App</b> in Safari, tap <b>Allow</b>.</li>
-            <li>Open iPhone <b>Settings → General → VPN &amp; Device Management → SOCITIES by Dixit → Install</b>.</li>
-            <li><em>Alternative (Zero Settings):</em> In Safari tap <b>Share (⬆️) → Add to Home Screen → Add</b>.</li>
-          </ol>
-        </details>
-      </div>
-
-      <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:0.95rem 1rem;margin-bottom:0.9rem;">
-        <div style="font-weight:900;color:#166534;font-size:0.98rem;margin-bottom:0.35rem;">🤖 Android Phone (Native APK)</div>
-        <p style="margin:0 0 0.65rem;color:#15803d;font-size:0.82rem;">
-          Lightweight native Android app with lock-screen Gate Visitor ringing, hardware Speaker/Earpiece toggle, and HD Video Calls.
-        </p>
-        <a id="androidModalDlLink" class="btn btn-success" style="display:block;text-align:center;text-decoration:none;" href="https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk" target="_blank" rel="noopener">⬇️ Download Android App (SOCITIES-by-Dixit.apk)</a>
       </div>
 
       <button type="button" class="btn btn-outline full-width" onclick="closeIosInstallModal()">Close</button>
@@ -1200,8 +1193,8 @@
           </select>
         </div>
         <div>
-          <label for="saAttRemark">Remarks (Optional)</label>
-          <input id="saAttRemark" placeholder="e.g., Shift started on time" style="margin:0;" />
+          <label id="saAttRemarkLabel" for="saAttRemark">Remarks (Optional)</label>
+          <input id="saAttRemark" placeholder="e.g., Shift started on time" oninput="updateStaffAttSubmitLock()" style="margin:0;" />
         </div>
       </div>
 

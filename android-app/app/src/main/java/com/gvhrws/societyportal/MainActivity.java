@@ -375,7 +375,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.6&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.9&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -842,6 +842,25 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 fetchFirebaseToken();
             }
+        }
+
+        @JavascriptInterface
+        public void saveSessionFull(String apiUrl, String token, String userJson, String expiresAtMsStr) {
+            long expMs = 0L;
+            try { expMs = Long.parseLong(expiresAtMsStr != null ? expiresAtMsStr.trim() : "0"); } catch (Exception ignored) {}
+            SessionStore.saveSessionFull(MainActivity.this, apiUrl, token, userJson, expMs);
+            try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+            String tok = SessionStore.getFcmToken(MainActivity.this);
+            if (!tok.isEmpty()) {
+                ApiHelper.registerPushDeviceAsync(MainActivity.this, tok);
+            } else {
+                fetchFirebaseToken();
+            }
+        }
+
+        @JavascriptInterface
+        public String getSavedSessionJson() {
+            return SessionStore.getSavedSessionJson(MainActivity.this);
         }
 
         @JavascriptInterface

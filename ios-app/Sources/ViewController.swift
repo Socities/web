@@ -28,10 +28,40 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let ucc = WKUserContentController()
         ucc.add(self, name: "GvhIosBridge")
 
+        // Restore persisted 90-day session from iOS UserDefaults before page scripts boot (survives ITP/WebKit eviction)
+        let udBoot = UserDefaults.standard
+        let savedTok = udBoot.string(forKey: "gvh_token") ?? ""
+        let savedUsr = udBoot.string(forKey: "gvh_user_json") ?? ""
+        let savedExp = udBoot.double(forKey: "gvh_expires_at")
+        let nowMs = Date().timeIntervalSince1970 * 1000.0
+        if !savedTok.isEmpty && !savedUsr.isEmpty && (savedExp == 0 || nowMs < savedExp) {
+            let escTok = savedTok.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+            let escUsr = savedUsr.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+            let expInt = Int64(savedExp)
+            let restoreJs = """
+            try {
+              window.__GVH_IOS_SESSION__ = { token: '\(escTok)', userJson: '\(escUsr)', expiresAt: \(expInt) };
+              if (!localStorage.getItem('gvh_token')) {
+                localStorage.setItem('gvh_token', '\(escTok)');
+                localStorage.setItem('gvh_user', '\(escUsr)');
+                if (\(expInt) > 0) localStorage.setItem('gvh_expires_at', String(\(expInt)));
+              }
+            } catch (e) {}
+            """
+            ucc.addUserScript(WKUserScript(source: restoreJs, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        } else if savedExp > 0 && nowMs >= savedExp {
+            udBoot.removeObject(forKey: "gvh_token")
+            udBoot.removeObject(forKey: "gvh_user_json")
+            udBoot.removeObject(forKey: "gvh_expires_at")
+        }
+
         let bridgeScript = """
         window.GvhIos = {
           saveSession: function(apiUrl, token, role, flatNo, name) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveSession', apiUrl: apiUrl, token: token, role: role, flatNo: flatNo, name: name });
+          },
+          saveSessionFull: function(apiUrl, token, userJson, expiresAtMs) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveSessionFull', apiUrl: apiUrl, token: token, userJson: userJson, expiresAtMs: Number(expiresAtMs || 0) });
           },
           clearSession: function() {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'clearSession' });
@@ -98,7 +128,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=1.7.0&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=1.9.9&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -155,6 +185,22 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            if url.absoluteString.hasPrefix("https://socities.github.io") {
+                webView.load(navigationAction.request)
+            } else {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let html = "<html><body style='font-family:-apple-system,sans-serif;text-align:center;padding:48px 20px;background:#0f172a;color:#f8fafc;'><h2>SOCITIES by Dixit</h2><p style='color:#cbd5e1;'>Unable to reach portal right now. Check your internet connection.</p><button onclick='location.href=\"https://socities.github.io/web/\"' style='padding:12px 24px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-size:16px;font-weight:700;'>Retry Connection</button></body></html>"
+        webView.loadHTMLString(html, baseURL: nil)
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if let url = navigationAction.request.url {
             let s = url.absoluteString
@@ -182,9 +228,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 ud.set(body["role"] as? String ?? "", forKey: "gvh_role")
                 ud.set(body["flatNo"] as? String ?? "", forKey: "gvh_flatNo")
                 ud.set(body["name"] as? String ?? "", forKey: "gvh_name")
+            case "saveSessionFull":
+                let ud = UserDefaults.standard
+                ud.set(body["token"] as? String ?? "", forKey: "gvh_token")
+                ud.set(body["userJson"] as? String ?? "", forKey: "gvh_user_json")
+                let expMs = body["expiresAtMs"] as? Double ?? (Date().timeIntervalSince1970 * 1000.0 + 90.0 * 86400000.0)
+                ud.set(expMs, forKey: "gvh_expires_at")
             case "clearSession":
                 let ud = UserDefaults.standard
                 ud.removeObject(forKey: "gvh_token")
+                ud.removeObject(forKey: "gvh_user_json")
+                ud.removeObject(forKey: "gvh_expires_at")
             case "authenticateBiometric":
                 let reason = body["reason"] as? String ?? "Verify with Face ID / Touch ID to sign in"
                 let reqId = body["reqId"] as? String ?? ""

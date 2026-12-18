@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxVNu8Oht1dT-NbBeX5YCnsjpWiKvqibZMW_Hr9YRF90CY19aFEQWsbdLIZY6-Lpe78/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxIKnTA2WzJj3iT2w0YiDuvCWVntL_ki0dd3DfSmjKwpPBtotw8U2rQAcRlwYt18D67/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -56,22 +56,164 @@ function initGoogleCharts() {
 }
 initGoogleCharts();
 
+const AUTH_COOKIE_NAME = "gvh_sess_v1";
+
+function writePersistentAuthCookie(token, userObj, expiresAtMs) {
+  try {
+    const payload = JSON.stringify({ t: token, u: userObj, e: Number(expiresAtMs || 0) });
+    const enc = encodeURIComponent(payload);
+    if (enc.length > 3800) return;
+    const maxAgeSec = Math.max(60, Math.floor((Number(expiresAtMs || (Date.now() + SESSION_DURATION_MS)) - Date.now()) / 1000));
+    const secFlag = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${AUTH_COOKIE_NAME}=${enc}; Max-Age=${maxAgeSec}; Path=/; SameSite=Lax${secFlag}`;
+  } catch (e) {}
+}
+
+function readPersistentAuthCookie() {
+  try {
+    const m = document.cookie.match(new RegExp("(?:^|; )" + AUTH_COOKIE_NAME + "=([^;]*)"));
+    if (!m || !m[1]) return null;
+    const obj = JSON.parse(decodeURIComponent(m[1]));
+    if (obj && obj.t && obj.u) return { token: obj.t, user: obj.u, expiresAt: Number(obj.e || 0) };
+  } catch (e) {}
+  return null;
+}
+
+function clearPersistentAuthCookie() {
+  try {
+    const secFlag = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${AUTH_COOKIE_NAME}=; Max-Age=0; Path=/; SameSite=Lax${secFlag}`;
+  } catch (e) {}
+}
+
+function saveSessionToIdbBackup(token, userObj, expiresAtMs) {
+  try {
+    if (!window.indexedDB) return;
+    const req = indexedDB.open("gvh_auth_backup_db", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("session")) db.createObjectStore("session");
+    };
+    req.onsuccess = () => {
+      try {
+        const db = req.result;
+        const tx = db.transaction("session", "readwrite");
+        const st = tx.objectStore("session");
+        if (!token) st.delete("active");
+        else st.put({ token, user: userObj, expiresAt: Number(expiresAtMs || 0) }, "active");
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+
+function readSessionFromIdbBackupAsync() {
+  return new Promise(resolve => {
+    try {
+      if (!window.indexedDB) return resolve(null);
+      const req = indexedDB.open("gvh_auth_backup_db", 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("session")) db.createObjectStore("session");
+      };
+      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction("session", "readonly");
+          const getReq = tx.objectStore("session").get("active");
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      };
+    } catch (e) { resolve(null); }
+  });
+}
+
+function persistAuthAcrossAllStorages(token, userObj, expiresAtMs) {
+  const expMs = Number(expiresAtMs || (Date.now() + SESSION_DURATION_MS));
+  try {
+    localStorage.setItem("gvh_token", token);
+    localStorage.setItem("gvh_user", JSON.stringify(userObj));
+    localStorage.setItem("gvh_expires_at", String(expMs));
+    sessionStorage.setItem("soc_token", token);
+    sessionStorage.setItem("soc_user", JSON.stringify(userObj));
+  } catch (e) {}
+  writePersistentAuthCookie(token, userObj, expMs);
+  saveSessionToIdbBackup(token, userObj, expMs);
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === "function") {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function clearAuthAcrossAllStorages() {
+  try {
+    sessionStorage.clear();
+    localStorage.removeItem("gvh_token");
+    localStorage.removeItem("gvh_user");
+    localStorage.removeItem("gvh_expires_at");
+  } catch (e) {}
+  clearPersistentAuthCookie();
+  saveSessionToIdbBackup("", null, 0);
+}
+
 function loadPersistentAuth() {
   try {
-    const tok = localStorage.getItem("gvh_token") || sessionStorage.getItem("soc_token") || "";
-    const usrRaw = localStorage.getItem("gvh_user") || sessionStorage.getItem("soc_user") || "null";
-    const expRaw = localStorage.getItem("gvh_expires_at") || "";
-    if (!tok || !usrRaw || usrRaw === "null") return { token: "", user: null, expiresAt: 0 };
-    const expMs = Number(expRaw) || (Date.parse(expRaw) || 0);
-    if (expMs && Date.now() >= expMs) {
-      localStorage.removeItem("gvh_token");
-      localStorage.removeItem("gvh_user");
-      localStorage.removeItem("gvh_expires_at");
-      sessionStorage.removeItem("soc_token");
-      sessionStorage.removeItem("soc_user");
-      return { token: "", user: null, expiresAt: 0, expiredOnBoot: true };
+    let tok = localStorage.getItem("gvh_token") || sessionStorage.getItem("soc_token") || "";
+    let usrRaw = localStorage.getItem("gvh_user") || sessionStorage.getItem("soc_user") || "";
+    let expMs = Number(localStorage.getItem("gvh_expires_at") || "") || (Date.parse(localStorage.getItem("gvh_expires_at") || "") || 0);
+    let userObj = null;
+
+    if (tok && usrRaw && usrRaw !== "null") {
+      try { userObj = JSON.parse(usrRaw); } catch (e) {}
     }
-    return { token: tok, user: JSON.parse(usrRaw), expiresAt: expMs };
+
+    // Fallback 1: Native Android SharedPreferences (90-day vault)
+    if ((!tok || !userObj) && typeof window.GvhAndroid?.getSavedSessionJson === "function") {
+      try {
+        const rawNat = window.GvhAndroid.getSavedSessionJson();
+        if (rawNat) {
+          const parsed = JSON.parse(rawNat);
+          if (parsed && parsed.token && parsed.user) {
+            tok = parsed.token;
+            userObj = parsed.user;
+            expMs = Number(parsed.expiresAt || 0);
+          }
+        }
+      } catch (e) {}
+    }
+
+    // Fallback 2: Native iOS UserDefaults bridge (injected at document start)
+    if ((!tok || !userObj) && window.__GVH_IOS_SESSION__?.token && window.__GVH_IOS_SESSION__?.userJson) {
+      try {
+        tok = window.__GVH_IOS_SESSION__.token;
+        userObj = JSON.parse(window.__GVH_IOS_SESSION__.userJson);
+        expMs = Number(window.__GVH_IOS_SESSION__.expiresAt || 0);
+      } catch (e) {}
+    }
+
+    // Fallback 3: 90-Day Persistent Browser Cookie (survives iOS Safari/PWA localStorage eviction)
+    if (!tok || !userObj) {
+      const ck = readPersistentAuthCookie();
+      if (ck && ck.token && ck.user) {
+        tok = ck.token;
+        userObj = ck.user;
+        expMs = Number(ck.expiresAt || 0);
+      }
+    }
+
+    if (!tok || !userObj) return { token: "", user: null, expiresAt: 0 };
+
+    if (expMs && Date.now() >= expMs) {
+      const wasNonAdmin = userObj.role && userObj.role !== "Admin";
+      clearAuthAcrossAllStorages();
+      return { token: "", user: null, expiresAt: 0, expiredOnBoot: true, expiredNonAdmin: wasNonAdmin };
+    }
+
+    // Self-heal all storage layers so the 90-day session stays rock-solid across restarts!
+    persistAuthAcrossAllStorages(tok, userObj, expMs || (Date.now() + SESSION_DURATION_MS));
+    return { token: tok, user: userObj, expiresAt: expMs };
   } catch (e) {
     return { token: "", user: null, expiresAt: 0 };
   }
@@ -197,7 +339,8 @@ async function apiCall(payload) {
       showApiBanner("");
       if (json && json.ok === false && STATE.token && payload.action !== "login" && payload.action !== "logout" && payload.action !== "getPublicData") {
         const errStr = String(json.error || "").toLowerCase();
-        if (errStr.includes("session") && (errStr.includes("expired") || errStr.includes("invalid") || errStr.includes("unauthorized") || errStr.includes("log in"))) {
+        const isTrueSessionDrop = Boolean(json.sessionExpired) || (errStr.includes("session") && (errStr.includes("expired") || errStr.includes("unauthorized") || errStr.includes("logged out")));
+        if (isTrueSessionDrop) {
           if (!window._GVH_FORCE_LOGOUT_RUNNING) {
             window._GVH_FORCE_LOGOUT_RUNNING = true;
             setTimeout(() => {
@@ -454,9 +597,30 @@ async function init() {
   syncSecuritiesLoginOption();
   initMobileAppDownloadPrompt();
 
+  if (!STATE.token && !STATE.sessionExpiredOnBoot) {
+    try {
+      const idbSess = await readSessionFromIdbBackupAsync();
+      if (idbSess && idbSess.token && idbSess.user) {
+        if (idbSess.expiresAt && Date.now() >= Number(idbSess.expiresAt)) {
+          clearAuthAcrossAllStorages();
+          STATE.sessionExpiredOnBoot = true;
+          STATE.expiredNonAdminOnBoot = idbSess.user.role !== "Admin";
+        } else {
+          STATE.token = idbSess.token;
+          STATE.user = idbSess.user;
+          STATE.sessionExpiresAt = Number(idbSess.expiresAt || (Date.now() + SESSION_DURATION_MS));
+          persistAuthAcrossAllStorages(STATE.token, STATE.user, STATE.sessionExpiresAt);
+        }
+      }
+    } catch (e) {}
+  }
+
   if (STATE.sessionExpiredOnBoot) {
     STATE.sessionExpiredOnBoot = false;
-    setTimeout(() => alert("Your 90-day login session has expired. Please log in again."), 300);
+    const isNonAdmin = Boolean(BOOT_AUTH?.expiredNonAdmin || STATE.expiredNonAdminOnBoot);
+    setTimeout(() => alert(isNonAdmin
+      ? "Your 90-day login session has completed. To log in again, please enter your credentials — you will be asked to set a new password (you cannot reuse the same password)."
+      : "Your 90-day login session has expired. Please log in again."), 300);
   }
 
   try {
@@ -945,11 +1109,7 @@ async function submitLogin(e) {
   STATE.sessionExpiresAt = expiresAtMs;
   STATE.justLoggedIn = true;
   STATE.loginPendency = res.myPendency || null;
-  localStorage.setItem("gvh_token", res.token);
-  localStorage.setItem("gvh_user", JSON.stringify(res.user));
-  localStorage.setItem("gvh_expires_at", String(expiresAtMs));
-  sessionStorage.setItem("soc_token", res.token);
-  sessionStorage.setItem("soc_user", JSON.stringify(res.user));
+  persistAuthAcrossAllStorages(res.token, res.user, expiresAtMs);
   resetAuthForms();
   closeAuthModal();
   await enterPortal();
@@ -975,10 +1135,7 @@ async function submitSignup(e) {
 
 async function logout(reasonMessage = "") {
   const tok = STATE.token;
-  sessionStorage.clear();
-  localStorage.removeItem("gvh_token");
-  localStorage.removeItem("gvh_user");
-  localStorage.removeItem("gvh_expires_at");
+  clearAuthAcrossAllStorages();
   STATE.token = "";
   STATE.user = null;
   STATE.sessionExpiresAt = 0;
@@ -1051,7 +1208,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v157_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v159_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1132,7 +1289,7 @@ async function enterPortal() {
     }
     if (!res || !res.ok) {
       const errLow = String(res?.error || "").toLowerCase();
-      const isAuthErr = errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired");
+      const isAuthErr = Boolean(res?.sessionExpired) || (errLow.includes("session") && (errLow.includes("expired") || errLow.includes("unauthorized")));
       if (isAuthErr) {
         alert(res?.error || "Session expired. Please log in again.");
         return logout();
@@ -1187,8 +1344,8 @@ async function enterPortal() {
     const res = await STATE.dashPromise;
     if (!res || !res.ok) {
       const errLow = String(res?.error || "").toLowerCase();
-      if (errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired")) {
-        alert(res?.error || "Session expired. Please log in again.");
+      if (Boolean(res?.sessionExpired) || (errLow.includes("session") && (errLow.includes("expired") || errLow.includes("unauthorized")))) {
+        alert(res?.error || "Your 90-day login session has expired. Please log in again.");
         return logout();
       }
       STATE.justLoggedIn = false;
@@ -1296,8 +1453,8 @@ async function acknowledgePendencyModal() {
   }
   if (!res || !res.ok) {
     const errLow = String(res?.error || "").toLowerCase();
-    if (errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired")) {
-      alert(res?.error || "Session expired. Please log in again.");
+    if (Boolean(res?.sessionExpired) || (errLow.includes("session") && (errLow.includes("expired") || errLow.includes("unauthorized")))) {
+      alert(res?.error || "Your 90-day login session has expired. Please log in again.");
       return logout();
     }
     $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2rem;border-left:5px solid #d97706;"><h3>⏳ Server Busy — Ready to Retry</h3><p class="muted-text">${esc(res?.error || "Unable to load dashboard right now.")}</p><button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Retry Loading Home Page</button></div>`;
@@ -1316,7 +1473,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1334,7 +1491,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     const res = await apiCall({ action: "getDashboardData", forceRefresh });
     if (!res.ok) {
       alert(res.error || "Failed to refresh data.");
-      if (String(res.error || "").toLowerCase().includes("session")) return logout();
+      if (Boolean(res?.sessionExpired) || (String(res.error || "").toLowerCase().includes("session") && String(res.error || "").toLowerCase().includes("expired"))) return logout();
       return;
     }
 
@@ -7005,11 +7162,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v68")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v68", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v70")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v70", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v68", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v70", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7097,7 +7254,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v68", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v70", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7347,7 +7504,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v157_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v159_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7366,7 +7523,8 @@ function startSessionExpiryWatch() {
   SESSION_WATCH_TIMER = setInterval(() => {
     if (!STATE.token || !STATE.sessionExpiresAt) return;
     if (Date.now() >= Number(STATE.sessionExpiresAt)) {
-      logout("Your 90-day login session has expired. Please log in again.");
+      const msg90 = STATE.user?.role === "Admin" ? "Your 90-day Admin login session has expired. Please log in again." : "Your 90-day login session has completed. Please log in and set a brand-new password (reusing the same password is not permitted).";
+      logout(msg90);
     }
   }, 60000);
 }
@@ -8861,7 +9019,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9033,27 +9191,36 @@ function isStandalonePwa() {
 }
 
 function syncSessionToNativeAndroidApp() {
-  if (!isInsideNativeAndroidApp() || !STATE.token || !STATE.user) return;
-  try {
-    if (typeof window.GvhAndroid.saveSession === "function") {
-      window.GvhAndroid.saveSession(
-        API_URL,
-        String(STATE.token || ""),
-        String(STATE.user.role || ""),
-        String(STATE.user.flatNo || ""),
-        String(STATE.user.name || "")
-      );
-    }
-  } catch (e) {}
+  if (!STATE.token || !STATE.user) return;
+  const userJson = JSON.stringify(STATE.user);
+  const expMs = Number(STATE.sessionExpiresAt || (Date.now() + SESSION_DURATION_MS));
+  if (isInsideNativeAndroidApp()) {
+    try {
+      if (typeof window.GvhAndroid.saveSessionFull === "function") {
+        window.GvhAndroid.saveSessionFull(API_URL, String(STATE.token), userJson, String(expMs));
+      } else if (typeof window.GvhAndroid.saveSession === "function") {
+        window.GvhAndroid.saveSession(API_URL, String(STATE.token), String(STATE.user.role || ""), String(STATE.user.flatNo || ""), String(STATE.user.name || ""));
+      }
+    } catch (e) {}
+  }
+  if (isInsideNativeIosApp()) {
+    try {
+      if (typeof window.GvhIos.saveSessionFull === "function") {
+        window.GvhIos.saveSessionFull(API_URL, String(STATE.token), userJson, expMs);
+      } else if (typeof window.GvhIos.saveSession === "function") {
+        window.GvhIos.saveSession(API_URL, String(STATE.token), String(STATE.user.role || ""), String(STATE.user.flatNo || ""), String(STATE.user.name || ""));
+      }
+    } catch (e) {}
+  }
 }
 
 function clearNativeAndroidSession() {
-  if (!isInsideNativeAndroidApp()) return;
-  try {
-    if (typeof window.GvhAndroid.clearSession === "function") {
-      window.GvhAndroid.clearSession();
-    }
-  } catch (e) {}
+  if (isInsideNativeAndroidApp()) {
+    try { if (typeof window.GvhAndroid.clearSession === "function") window.GvhAndroid.clearSession(); } catch (e) {}
+  }
+  if (isInsideNativeIosApp()) {
+    try { if (typeof window.GvhIos.clearSession === "function") window.GvhIos.clearSession(); } catch (e) {}
+  }
 }
 
 window.onGvhNativeFcmToken = async function(fcmToken) {
@@ -10048,7 +10215,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11943,7 +12110,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.7</b> yet.
+        Your web portal is on <b>v1.9.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.9</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -17220,12 +17387,13 @@ function downloadIosAppProfile(ev) {
     alert("Apple iOS only installs app profiles from Safari.\n\nPlease open this portal link in Safari, then tap 'Install iPhone App Profile' (or tap Share ⬆️ → Add to Home Screen).");
   }
 
-  const dataUri = "data:application/x-apple-aspen-config;base64," + IOS_MOBILECONFIG_B64;
   if (isIos) {
-    window.location.href = dataUri;
+    // Modern iOS 15–18 Safari blocks data: URIs for .mobileconfig (showing raw XML or invalid address).
+    // Navigate directly to the hosted HTTPS .mobileconfig file, or guide to Safari Share -> Add to Home Screen.
+    window.location.href = IOS_PROFILE_DOWNLOAD_URL + "?v=198";
   } else {
     const a = document.createElement("a");
-    a.href = dataUri;
+    a.href = "data:application/x-apple-aspen-config;base64," + IOS_MOBILECONFIG_B64;
     a.download = "Dixit-Society-iOS.mobileconfig";
     document.body.appendChild(a);
     a.click();
@@ -18608,7 +18776,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -20586,7 +20754,8 @@ function computeTabRequestCounts() {
   if (u.role === "Admin" || u.subRole === "Head") {
     const pendLeaves = (d.staffModule?.staffLeaves || []).filter(l => l.status === "Pending").length;
     const pendPdfReqs = (d.staffModule?.staffFormRequests || []).filter(r => r.status === "Pending").length;
-    staffBadgeTot += pendLeaves + pendPdfReqs;
+    const pendAttReqs = (d.staffModule?.staffAttRequests || []).filter(r => r.status === "Pending").length;
+    staffBadgeTot += pendLeaves + pendPdfReqs + pendAttReqs;
   }
   if (staffBadgeTot > 0) counts.staffHub = staffBadgeTot;
 
@@ -21164,10 +21333,73 @@ function getMyTodayPunchState(prof, myAttList) {
   return { today, inRec, outRec };
 }
 
+function getLocalNowMinutesClient() {
+  const n = new Date();
+  return n.getHours() * 60 + n.getMinutes();
+}
+
+function evaluateClientPunchWindow(prof, punchType) {
+  const nowMin = getLocalNowMinutesClient();
+  const startMin = parseTimeToMinsClient(prof?.jobStartTime || "09:00") ?? 540;
+  const endMin = parseTimeToMinsClient(prof?.jobEndTime || "18:00") ?? 1080;
+  const isNight = endMin <= startMin;
+
+  if (punchType === "IN") {
+    let diffLate = nowMin - startMin;
+    if (isNight && nowMin < endMin) diffLate = (nowMin + 1440) - startMin;
+    return {
+      requiresApproval: diffLate >= 60, // 1 hour or more late from Job Start Time
+      minutesDiff: Math.max(0, Math.round(diffLate)),
+      requestType: "LATE_IN"
+    };
+  }
+  let minsBeforeEnd = endMin - nowMin;
+  if (isNight) {
+    minsBeforeEnd = nowMin >= startMin ? ((endMin + 1440) - nowMin) : (endMin - nowMin);
+  }
+  return {
+    requiresApproval: minsBeforeEnd > 5, // More than 5 minutes before Job End Time
+    minutesDiff: Math.max(0, Math.round(minsBeforeEnd)),
+    requestType: "EARLY_OUT"
+  };
+}
+
 function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
   if (!prof) return "";
   const { today, inRec, outRec } = getMyTodayPunchState(prof, myAttList);
   const ready = Boolean(prof.hasFaceId && prof.hasGeoTag);
+
+  const myAttReqs = (STATE.dashData?.staffModule?.myAttRequests || STATE.dashData?.staffModule?.staffAttRequests || [])
+    .filter(r => r.staffId === prof.staffId && String(r.date || "").slice(0, 10) === today);
+  const pendLateIn = myAttReqs.find(r => r.punchType === "IN" && r.status === "Pending") || null;
+  const pendEarlyOut = myAttReqs.find(r => r.punchType === "OUT" && r.status === "Pending") || null;
+
+  const inWin = evaluateClientPunchWindow(prof, "IN");
+  const outWin = evaluateClientPunchWindow(prof, "OUT");
+
+  let inBtnHtml = "";
+  if (inRec) {
+    inBtnHtml = `<button type="button" class="btn stf-punch-in-btn" disabled>✅ Checked IN at ${esc(inRec.time)}</button>`;
+  } else if (pendLateIn) {
+    inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Late Check-In Approval Pending (${esc(pendLateIn.punchTime)})</button>`;
+  } else if (inWin.requiresApproval) {
+    inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','LATE_IN')">⏰ Request Late Check-In Approval (${inWin.minutesDiff}m Late • Face ID + GPS)</button>`;
+  } else {
+    inBtnHtml = `<button type="button" class="btn stf-punch-in-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','NORMAL')">🟢 Punch IN (Face ID + GPS)</button>`;
+  }
+
+  let outBtnHtml = "";
+  if (outRec) {
+    outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>✅ Checked OUT at ${esc(outRec.time)}</button>`;
+  } else if (!inRec) {
+    outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>${pendLateIn ? "⏳ Awaiting Check-In Approval" : "🔒 Check IN First to Check OUT"}</button>`;
+  } else if (pendEarlyOut) {
+    outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Early Check-Out Approval Pending (${esc(pendEarlyOut.punchTime)})</button>`;
+  } else if (outWin.requiresApproval) {
+    outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','EARLY_OUT')">🏃 Request Early Check-Out Approval (${outWin.minutesDiff}m Early • Face ID + GPS)</button>`;
+  } else {
+    outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','NORMAL')">🔴 Punch OUT (Face ID + GPS)</button>`;
+  }
 
   return `
     <div class="stf-self-punch-card">
@@ -21177,7 +21409,7 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
           <div style="min-width:0;">
             <strong style="font-size:1rem;color:#fef08a;">👷 Daily Self Attendance — ${esc(prof.name)} (${esc(prof.position)})</strong>
             <div style="font-size:0.8rem;opacity:0.92;margin-top:2px;">
-              User ID: <b>${esc(prof.linkedRole)}:${esc(prof.linkedLoginId)}</b> • Date: <b>${esc(today)}</b> • Shift: <b>${esc(prof.shift)}</b>
+              User ID: <b>${esc(prof.linkedRole)}:${esc(prof.linkedLoginId)}</b> • Date: <b>${esc(today)}</b> • Job Time: <b>${esc(prof.jobStartTime || "09:00")} – ${esc(prof.jobEndTime || "18:00")}</b>
             </div>
             <div style="font-size:0.78rem;opacity:0.9;margin-top:3px;">
               ${prof.hasFaceId ? "✅ Registered Face ID Active" : "⚠️ Face ID not registered by Admin"} &nbsp;|&nbsp;
@@ -21185,23 +21417,24 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
             </div>
           </div>
         </div>
-        ${renderMyStaffFormPdfActionHtml(prof)}
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffAttRecordModal('${esc(prof.staffId)}')">📊 My Attendance &amp; Excel</button>
+          ${renderMyStaffFormPdfActionHtml(prof)}
+        </div>
       </div>
 
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.65rem;font-size:0.82rem;">
-        <span class="badge" style="background:${inRec ? "#dcfce7;color:#166534" : "rgba(255,255,255,0.18);color:#fff"};">🟢 IN Today: ${inRec ? esc(inRec.time) : "Not Punched"}</span>
-        <span class="badge" style="background:${outRec ? "#fee2e2;color:#991b1b" : "rgba(255,255,255,0.18);color:#fff"};">🔴 OUT Today: ${outRec ? esc(outRec.time) : "Not Punched"}</span>
+        <span class="badge" style="background:${inRec ? "#dcfce7;color:#166534" : "rgba(255,255,255,0.18);color:#fff"};">🟢 IN Today: ${inRec ? esc(inRec.time) : (pendLateIn ? "Approval Pending" : "Not Punched")}</span>
+        <span class="badge" style="background:${outRec ? "#fee2e2;color:#991b1b" : "rgba(255,255,255,0.18);color:#fff"};">🔴 OUT Today: ${outRec ? esc(outRec.time) : (pendEarlyOut ? "Approval Pending" : "Not Punched")}</span>
       </div>
 
       ${ready ? `
         <div class="stf-punch-btn-row">
-          <button type="button" class="btn stf-punch-in-btn" ${inRec ? "disabled" : ""} onclick="openStaffAttModal('${esc(prof.staffId)}','IN')">
-            ${inRec ? `✅ Punched IN at ${esc(inRec.time)}` : "🟢 Punch IN (Face ID + GPS)"}
-          </button>
-          <button type="button" class="btn stf-punch-out-btn" ${(!inRec || outRec) ? "disabled" : ""} onclick="openStaffAttModal('${esc(prof.staffId)}','OUT')">
-            ${outRec ? `✅ Punched OUT at ${esc(outRec.time)}` : (!inRec ? "🔒 Punch IN First to Punch OUT" : "🔴 Punch OUT (Face ID + GPS)")}
-          </button>
-        </div>` : `
+          ${inBtnHtml}
+          ${outBtnHtml}
+        </div>
+        ${(!inRec && inWin.requiresApproval && !pendLateIn) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ More than 1 hour late from Job Start Time (${esc(prof.jobStartTime || "09:00")}) — direct Check-In is disabled. Submit a Late Check-In Approval request with reason, Face ID &amp; GPS.</div>` : ""}
+        ${(inRec && !outRec && outWin.requiresApproval && !pendEarlyOut) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ More than 5 minutes before Job End Time (${esc(prof.jobEndTime || "18:00")}) — direct Check-Out appears within 5 minutes of end time. Submit an Early Check-Out Approval request with reason, Face ID &amp; GPS.</div>` : ""}` : `
         <div style="margin-top:0.65rem;background:rgba(254,243,199,0.2);border:1px solid #fde047;border-radius:10px;padding:0.55rem 0.75rem;font-size:0.8rem;color:#fef08a;">
           ⚠️ Admin must complete your one-time <b>Camera Face ID</b> &amp; <b>Registered Geo-Location Tag</b> setup in <b>Staff → Edit</b> before you can punch IN/OUT.
         </div>`}
@@ -21947,7 +22180,7 @@ function viewStaffHub() {
         <td style="white-space:nowrap;">
           <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline" style="padding:0.26rem 0.56rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Form PDF</button>
-            ${canViewRecordsAndRole ? `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;padding:0.26rem 0.58rem;font-size:0.74rem;" onclick="openStaffAttRecordModal('${esc(s.staffId)}')">📊 Attendance Record</button>` : ""}
+            ${canViewRecordsAndRole ? `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;padding:0.26rem 0.58rem;font-size:0.74rem;" onclick="openStaffAttRecordModal('${esc(s.staffId)}')">📊 Attendance</button><button type="button" class="btn btn-success" style="padding:0.26rem 0.52rem;font-size:0.74rem;" onclick="quickExportStaffAttExcel('${esc(s.staffId)}')">📥 Excel</button>` : ""}
             ${canViewRecordsAndRole ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Role</button>` : ""}
             ${isAdmin ? `<button type="button" class="btn" style="background:#b45309;color:#fff;padding:0.26rem 0.56rem;font-size:0.74rem;" onclick="openAdminManualAttModal('${esc(s.staffId)}')">✍️ Manual Att.</button><button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? `<button type="button" class="btn btn-danger" style="padding:0.26rem 0.5rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
           </div>
@@ -22312,7 +22545,7 @@ function openStaffFormPdf(staffId, approvedSingleUse = false) {
 }
 
 /* ---------- STAFF SELF-ATTENDANCE (IN / OUT) WITH STRICT REGISTERED FACE ID MATCH + LIVE GPS ---------- */
-function openStaffAttModal(staffId, punchType = "IN") {
+function openStaffAttModal(staffId, punchType = "IN", requestMode = "NORMAL") {
   const sm = STATE.dashData?.staffModule || {};
   const s = sm.myStaffProfile && sm.myStaffProfile.staffId === staffId
     ? sm.myStaffProfile
@@ -22328,11 +22561,14 @@ function openStaffAttModal(staffId, punchType = "IN") {
     return alert("Your Registered Geo-Location Tag is not set yet. Please ask Admin to set your work site GPS coordinates.");
   }
 
+  const cleanReqMode = (requestMode === "LATE_IN" || requestMode === "EARLY_OUT") ? requestMode : "NORMAL";
   STAFF_ATT_CTX = {
     staffId: s.staffId,
     staffName: s.name,
     position: s.position,
     punchType: punchType === "OUT" ? "OUT" : "IN",
+    requestMode: cleanReqMode,
+    verifiedUntilMs: 0,
     regLat: s.regLat,
     regLng: s.regLng,
     regGeoAddress: s.regGeoAddress || "",
@@ -22351,9 +22587,27 @@ function openStaffAttModal(staffId, punchType = "IN") {
     geoAlertFlag: ""
   };
 
-  if ($("saAttTitle")) $("saAttTitle").textContent = `Punch ${STAFF_ATT_CTX.punchType} — ${s.name} (${s.position})`;
+  const isReqApproval = cleanReqMode !== "NORMAL";
+  if ($("saAttTitle")) {
+    $("saAttTitle").textContent = cleanReqMode === "LATE_IN"
+      ? `⏰ Late Check-In Approval — ${s.name}`
+      : (cleanReqMode === "EARLY_OUT" ? `🏃 Early Check-Out Approval — ${s.name}` : `Punch ${STAFF_ATT_CTX.punchType} — ${s.name} (${s.position})`);
+  }
   if ($("saPunchType")) $("saPunchType").value = STAFF_ATT_CTX.punchType;
-  if ($("saAttRemark")) $("saAttRemark").value = "";
+  const remInp = $("saAttRemark");
+  const remLbl = $("saAttRemarkLabel");
+  if (remInp) {
+    remInp.value = "";
+    remInp.classList.toggle("sa-reason-mandatory", isReqApproval);
+    remInp.placeholder = cleanReqMode === "LATE_IN"
+      ? "Mandatory: Enter why you are late today..."
+      : (cleanReqMode === "EARLY_OUT" ? "Mandatory: Enter why you are leaving early..." : "e.g., Shift started on time");
+  }
+  if (remLbl) {
+    remLbl.textContent = cleanReqMode === "LATE_IN"
+      ? "Why are you late? (Mandatory for Head / Admin Approval) *"
+      : (cleanReqMode === "EARLY_OUT" ? "Why are you leaving early? (Mandatory for Head / Admin Approval) *" : "Remarks (Optional)");
+  }
   if ($("saRegGeoInfoStrip")) {
     $("saRegGeoInfoStrip").innerHTML = `<b>📍 Registered Site Geo-Tag:</b> ${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? ` (${esc(s.regGeoAddress)})` : ""}<br><small>Face detection must match your Registered Face ID. Punches above 150–200m are automatically flagged.</small>`;
   }
@@ -22387,7 +22641,10 @@ function updateStaffAttSubmitLock() {
   const lockActive = Boolean(STAFF_ATT_CTX.verifiedUntilMs && nowMs <= STAFF_ATT_CTX.verifiedUntilMs && STAFF_ATT_CTX.liveFaceVector);
   const faceOk = Boolean((STAFF_ATT_CTX.faceMatched && STAFF_ATT_CTX.liveFaceVector) || lockActive);
   const geoOk = Boolean(STAFF_ATT_CTX.lat && STAFF_ATT_CTX.lng);
-  const ready = faceOk && geoOk;
+  const isReqMode = STAFF_ATT_CTX.requestMode === "LATE_IN" || STAFF_ATT_CTX.requestMode === "EARLY_OUT";
+  const reasonTxt = ($("saAttRemark")?.value || "").trim();
+  const reasonOk = !isReqMode || reasonTxt.length >= 3;
+  const ready = faceOk && geoOk && reasonOk;
   btn.disabled = !ready;
   btn.classList.toggle("is-ready", ready);
 
@@ -22396,7 +22653,17 @@ function updateStaffAttSubmitLock() {
     : (geoOk ? "GPS OK" : "GPS...");
 
   if (ready) {
-    btn.textContent = `✅ CONFIRM PUNCH ${STAFF_ATT_CTX.punchType} (Face: ${STAFF_ATT_CTX.faceMatchPct}% • ${distTxt})`;
+    if (STAFF_ATT_CTX.requestMode === "LATE_IN") {
+      btn.textContent = `📩 SUBMIT LATE CHECK-IN APPROVAL (Face: ${STAFF_ATT_CTX.faceMatchPct}% • ${distTxt})`;
+    } else if (STAFF_ATT_CTX.requestMode === "EARLY_OUT") {
+      btn.textContent = `📩 SUBMIT EARLY CHECK-OUT APPROVAL (Face: ${STAFF_ATT_CTX.faceMatchPct}% • ${distTxt})`;
+    } else {
+      btn.textContent = `✅ CONFIRM PUNCH ${STAFF_ATT_CTX.punchType} (Face: ${STAFF_ATT_CTX.faceMatchPct}% • ${distTxt})`;
+    }
+  } else if (faceOk && geoOk && !reasonOk) {
+    btn.textContent = STAFF_ATT_CTX.requestMode === "LATE_IN"
+      ? `✍️ Enter Reason ("Why are you late?") Below to Submit`
+      : `✍️ Enter Reason ("Why leaving early?") Below to Submit`;
   } else if (!faceOk) {
     const pctTxt = STAFF_ATT_CTX.faceMatchPct > 0 ? ` (${STAFF_ATT_CTX.faceMatchPct}%)` : "";
     btn.textContent = `⏳ Waiting for Registered Face Match${pctTxt} • ${distTxt}`;
@@ -22524,14 +22791,23 @@ async function captureStaffGeoTag(force = false) {
 }
 
 async function captureAndSaveStaffAttendance() {
-  if (!STAFF_ATT_CTX.faceMatched || !STAFF_ATT_CTX.liveFaceVector) {
-    return alert("Face detection must match your Registered Face ID before punching attendance.");
+  const isLockStillValid = Boolean(STAFF_ATT_CTX.verifiedUntilMs && Date.now() <= STAFF_ATT_CTX.verifiedUntilMs && STAFF_ATT_CTX.liveFaceVector);
+  if ((!STAFF_ATT_CTX.faceMatched && !isLockStillValid) || !STAFF_ATT_CTX.liveFaceVector) {
+    return alert("Face detection must match your Registered Face ID before submitting.");
   }
   if (!STAFF_ATT_CTX.lat || !STAFF_ATT_CTX.lng) {
     return alert("Live GPS coordinates are required to tag daily attendance.");
   }
+  const isReqMode = STAFF_ATT_CTX.requestMode === "LATE_IN" || STAFF_ATT_CTX.requestMode === "EARLY_OUT";
+  const reasonVal = ($("saAttRemark")?.value || "").trim();
+  if (isReqMode && reasonVal.length < 3) {
+    $("saAttRemark")?.focus();
+    return alert(STAFF_ATT_CTX.requestMode === "LATE_IN"
+      ? "Please enter the reason why you are late before submitting for approval."
+      : "Please enter the reason why you are leaving early before submitting for approval.");
+  }
   const btn = $("saMarkAttBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Recording Verified Attendance..."; }
+  if (btn) { btn.disabled = true; btn.textContent = isReqMode ? "⏳ Submitting Approval Request..." : "⏳ Recording Verified Attendance..."; }
   try {
     let snapshot = null;
     const vid = $("saVideoEl");
@@ -22555,8 +22831,9 @@ async function captureAndSaveStaffAttendance() {
       snapshot = { fileName: `Att_${STAFF_ATT_CTX.staffId}_${STAFF_ATT_CTX.punchType}.jpg`, mimeType: "image/jpeg", base64: dataUrl };
     }
 
+    const apiAction = isReqMode ? "submitStaffAttApprovalRequest" : "recordStaffAttendance";
     const res = await apiCall({
-      action: "recordStaffAttendance",
+      action: apiAction,
       staffId: STAFF_ATT_CTX.staffId,
       punchType: STAFF_ATT_CTX.punchType,
       liveFaceVector: STAFF_ATT_CTX.liveFaceVector,
@@ -22564,13 +22841,29 @@ async function captureAndSaveStaffAttendance() {
       lng: STAFF_ATT_CTX.lng,
       geoAcc: STAFF_ATT_CTX.geoAcc,
       geoLocation: STAFF_ATT_CTX.geoLocation,
-      remarks: ($("saAttRemark")?.value || "").trim(),
+      reason: reasonVal,
+      remarks: reasonVal,
       snapshot
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
       closeStaffAttModal();
       await refreshDashboard(true);
+    } else if (res?.requiresApproval && res.requestType) {
+      // Auto-switch modal to Approval Request mode if server detected the 1-hour late / 5-min early threshold!
+      STAFF_ATT_CTX.requestMode = res.requestType;
+      const remInp = $("saAttRemark");
+      const remLbl = $("saAttRemarkLabel");
+      if (remInp) {
+        remInp.classList.add("sa-reason-mandatory");
+        remInp.placeholder = res.requestType === "LATE_IN" ? "Mandatory: Enter why you are late..." : "Mandatory: Enter why you are leaving early...";
+        remInp.focus();
+      }
+      if (remLbl) {
+        remLbl.textContent = res.requestType === "LATE_IN"
+          ? "Why are you late? (Mandatory for Head / Admin Approval) *"
+          : "Why are you leaving early? (Mandatory for Head / Admin Approval) *";
+      }
     }
   } finally {
     updateStaffAttSubmitLock();
@@ -22579,7 +22872,8 @@ async function captureAndSaveStaffAttendance() {
 
 /* ---------- INDIVIDUAL STAFF ATTENDANCE RECORD POPUP (HEAD, SUB-HEAD & ADMIN — DAILY/MONTHLY + GEO-FENCE HIGHLIGHT + EXPORT) ---------- */
 function openStaffAttRecordModal(staffId) {
-  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  const sm = STATE.dashData?.staffModule || {};
+  const s = (sm.staffList || []).find(x => x.staffId === staffId) || (sm.myStaffProfile?.staffId === staffId ? sm.myStaffProfile : null);
   if (!s) return alert("Staff member not found.");
   SAR_MODAL_STAFF_ID = staffId;
   if ($("sarModalTitle")) $("sarModalTitle").textContent = `Attendance Record — ${s.name} (${s.position})`;
@@ -22683,9 +22977,24 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     dates = [...allDtSet].sort().reverse();
   }
 
+  let totalDaysInMonth = dates.length;
+  if (mode === "monthly") {
+    const [yrM, moM] = mVal.split("-").map(Number);
+    if (yrM && moM) totalDaysInMonth = new Date(yrM, moM, 0).getDate();
+  } else if (mode === "daily") {
+    const [yrD, moD] = dVal.split("-").map(Number);
+    if (yrD && moD) totalDaysInMonth = new Date(yrD, moD, 0).getDate();
+  }
+  const officialHolidaysInMonth = mode === "monthly"
+    ? Object.keys(holByDate).filter(iso => iso.startsWith(mVal)).length
+    : (mode === "daily" ? (holByDate[dVal] ? 1 : 0) : Object.keys(holByDate).length);
+
   const dailyRows = [];
   const summary = {
     totalDays: dates.length,
+    totalDaysInMonth,
+    officialHolidays: officialHolidaysInMonth,
+    totalWorkingDays: Math.max(0, totalDaysInMonth - officialHolidaysInMonth),
     presentDays: 0,
     halfDays: 0,
     lateComeDays: 0,
@@ -22817,7 +23126,7 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
 
 function getFilteredIndividualStaffAtt() {
   const sm = STATE.dashData?.staffModule || {};
-  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID);
+  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID) || (sm.myStaffProfile?.staffId === SAR_MODAL_STAFF_ID ? sm.myStaffProfile : null);
   const mode = $("sarFilterMode")?.value || "monthly";
   const dayVal = $("sarFilterDate")?.value || getLocalTodayIso();
   const monVal = $("sarFilterMonth")?.value || getLocalTodayIso().slice(0, 7);
@@ -22833,7 +23142,7 @@ function onSarFilterChange() {
 
 function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", initMonth = "") {
   const sm = STATE.dashData?.staffModule || {};
-  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID);
+  const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID) || (sm.myStaffProfile?.staffId === SAR_MODAL_STAFF_ID ? sm.myStaffProfile : null);
   const body = $("sarModalBody");
   if (!s || !body) return;
   const dVal = initDate || getLocalTodayIso();
@@ -22861,7 +23170,7 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
           &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200m</span>
         </div>
       </div>
-      <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Staff Form PDF</button>
+      ${(STATE.user?.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(STATE.user?.subRole)) ? `<button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Staff Form PDF</button>` : ""}
     </div>
 
     <div class="report-filter-bar" style="margin-bottom:0.85rem;">
@@ -22913,11 +23222,12 @@ function renderStaffAttRecordTableOnly() {
 
   if ($("sarKpiStrip")) {
     $("sarKpiStrip").innerHTML = `
-      <div class="stat-box"><h4>Present</h4><p style="color:#16a34a;">${summary.presentDays}</p></div>
-      <div class="stat-box" style="border-left-color:#d97706;"><h4>Half Day</h4><p style="color:#b45309;">${summary.halfDays}</p></div>
+      <div class="stat-box" style="border-left-color:#0f172a;"><h4>Days in Month</h4><p>${summary.totalDaysInMonth}</p></div>
+      <div class="stat-box" style="border-left-color:#0284c7;"><h4>Working Days</h4><p style="color:#0369a1;">${summary.totalWorkingDays}</p></div>
+      <div class="stat-box" style="border-left-color:#7c3aed;"><h4>Official Holidays</h4><p style="color:#6d28d9;">${summary.officialHolidays}</p></div>
+      <div class="stat-box"><h4>Present / Half</h4><p style="color:#16a34a;">${summary.presentDays}P / ${summary.halfDays}H</p></div>
       <div class="stat-box" style="border-left-color:#f97316;"><h4>Late / Early</h4><p style="color:#c2410c;">${summary.lateComeDays}L / ${summary.earlyGoDays}E</p></div>
-      <div class="stat-box" style="border-left-color:#2563eb;"><h4>Leaves / Hol.</h4><p style="color:#1d4ed8;">${summary.leaveDays}L / ${summary.holidayDays}H</p></div>
-      <div class="stat-box" style="border-left-color:#dc2626;"><h4>Absent</h4><p style="color:#dc2626;">${summary.absentDays}</p></div>
+      <div class="stat-box" style="border-left-color:#2563eb;"><h4>Leave / Absent</h4><p style="color:#dc2626;">${summary.leaveDays}L / ${summary.absentDays}A</p></div>
       <div class="stat-box" style="border-left-color:#b91c1c;"><h4>Geo &gt;150m</h4><p style="color:#b91c1c;">${summary.geoWarnCount + summary.geoExceededCount}</p></div>`;
   }
 
@@ -22968,7 +23278,7 @@ function exportIndividualStaffAttExcel() {
     [`${brand.fullName.toUpperCase()} — INDIVIDUAL STAFF AUTO-CALCULATED ATTENDANCE & GEO-TAG REPORT`],
     [`Staff: ${staff.name} (${staff.position}) | User ID: ${staff.linkedRole}:${staff.linkedLoginId} | DOB: ${staff.dob || "—"} | Period: ${periodLabel}`],
     [`Shift: ${staff.jobStartTime || "09:00"} – ${staff.jobEndTime || "18:00"} | Late >${staff.lateGraceMins ?? 15}m | Early <${staff.earlyGraceMins ?? 15}m | Half Day >=${staff.halfDayMins ?? 120}m | Reg Geo: ${staff.regLat || "—"}, ${staff.regLng || "—"}`],
-    [`Summary: Present=${summary.presentDays} | Half Day=${summary.halfDays} | Late Come=${summary.lateComeDays} | Early Go=${summary.earlyGoDays} | Leaves=${summary.leaveDays} | Holidays=${summary.holidayDays} | Absent=${summary.absentDays} | Geo Alerts(>150m)=${summary.geoWarnCount + summary.geoExceededCount}`],
+    [`Total Days in Month=${summary.totalDaysInMonth} | Official Holidays=${summary.officialHolidays} | Total Working Days=${summary.totalWorkingDays} | Present=${summary.presentDays} | Half Day=${summary.halfDays} | Late Come=${summary.lateComeDays} | Early Go=${summary.earlyGoDays} | Leave=${summary.leaveDays} | Absent=${summary.absentDays} | Geo Alerts(>150m)=${summary.geoWarnCount + summary.geoExceededCount}`],
     [],
     [
       "Date", "Auto Status", "IN Time", "OUT Time", "Late Come", "Late Mins",
@@ -23053,6 +23363,30 @@ function exportIndividualStaffAttExcel() {
     { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
     { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 25 }, { wch: 48 }, { wch: 24 }
   ];
+  const sumAoa = [
+    ["Metric", "Value"],
+    ["Staff Name", staff.name],
+    ["Position / Role", staff.position],
+    ["User ID", `${staff.linkedRole || "Staff"}:${staff.linkedLoginId || ""}`],
+    ["Period", periodLabel],
+    ["Job Start Time (IN)", staff.jobStartTime || "09:00"],
+    ["Job End Time (OUT)", staff.jobEndTime || "18:00"],
+    ["Total Days in Month", summary.totalDaysInMonth],
+    ["Official Holidays", summary.officialHolidays],
+    ["Total Working Days", summary.totalWorkingDays],
+    ["Present Days", summary.presentDays],
+    ["Half Days", summary.halfDays],
+    ["Late Come Days", summary.lateComeDays],
+    ["Early Go Days", summary.earlyGoDays],
+    ["Approved Leave Days", summary.leaveDays],
+    ["Absent Days", summary.absentDays],
+    ["Geo-Fence Warnings (150-200m)", summary.geoWarnCount],
+    ["Geo-Fence Exceeded (>200m)", summary.geoExceededCount],
+    ["Registered Geo Coordinates", `${staff.regLat || ""}, ${staff.regLng || ""}`]
+  ];
+  const ws0 = XLSX.utils.aoa_to_sheet(sumAoa);
+  ws0["!cols"] = [{ wch: 32 }, { wch: 30 }];
+  XLSX.utils.book_append_sheet(wb, ws0, "Attendance Summary");
   XLSX.utils.book_append_sheet(wb, ws1, "Daily Auto Attendance");
   XLSX.utils.book_append_sheet(wb, ws2, "Raw Punches & Drive Links");
   saveExcelWorkbook(wb, fn);
@@ -23107,6 +23441,9 @@ function exportIndividualStaffAttPdf() {
       </div>
     </div>
     <div class="sum-bar">
+      <span>📅 Days in Month: ${summary.totalDaysInMonth}</span>
+      <span>💼 Working Days: ${summary.totalWorkingDays}</span>
+      <span>🎉 Official Holidays: ${summary.officialHolidays}</span>
       <span>✅ Present: ${summary.presentDays}</span>
       <span>🌓 Half Day: ${summary.halfDays}</span>
       <span>⏰ Late Come: ${summary.lateComeDays}</span>
@@ -24686,11 +25023,7 @@ async function loginWithMobileBiometric(method = "DEVICE") {
     STATE.sessionExpiresAt = expiresAtMs;
     STATE.justLoggedIn = true;
     STATE.loginPendency = res.myPendency || null;
-    localStorage.setItem("gvh_token", res.token);
-    localStorage.setItem("gvh_user", JSON.stringify(res.user));
-    localStorage.setItem("gvh_expires_at", String(expiresAtMs));
-    sessionStorage.setItem("soc_token", res.token);
-    sessionStorage.setItem("soc_user", JSON.stringify(res.user));
+    persistAuthAcrossAllStorages(res.token, res.user, expiresAtMs);
     resetAuthForms();
     closeAuthModal();
     await enterPortal();
@@ -25133,9 +25466,48 @@ function buildHeadAdminStaffApprovalsPanelHtml() {
   const sm = STATE.dashData?.staffModule || {};
   const pendLeaves = (sm.staffLeaves || []).filter(l => l.status === "Pending");
   const pendPdfs = (sm.staffFormRequests || []).filter(r => r.status === "Pending");
-  if (!pendLeaves.length && !pendPdfs.length) return "";
+  const pendAttReqs = (sm.staffAttRequests || []).filter(r => r.status === "Pending");
+  if (!pendLeaves.length && !pendPdfs.length && !pendAttReqs.length) return "";
 
   let html = "";
+  if (pendAttReqs.length) {
+    html += `
+      <div class="card" style="border-left:5px solid #d97706;background:#fffbeb;margin-bottom:1rem;">
+        <h3 style="margin:0 0 0.55rem;color:#92400e;">⏰ Pending Late Check-In &amp; Early Check-Out Requests — Head &amp; Admin Approval (${pendAttReqs.length})</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Staff</th><th>Request &amp; Time</th><th>Staff Reason</th><th>Face ID &amp; Geo-Tag (&gt;150–200m)</th><th>Action</th></tr></thead>
+            <tbody>
+              ${pendAttReqs.map(r => {
+                const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+                const isLate = r.requestType === "LATE_IN";
+                const drv = toFullDriveViewLink(r.snapshotUrl);
+                return `
+                <tr class="${gm.rowCls}">
+                  <td><b>${esc(r.staffName)}</b><br><small class="muted-text">${esc(r.position)}</small></td>
+                  <td>
+                    <span class="badge" style="background:${isLate ? "#ffedd5;color:#9a3412" : "#fee2e2;color:#991b1b"};">${isLate ? "⏰ Late Check-In" : "🏃 Early Check-Out"}</span><br>
+                    <b>${esc(r.date)} • ${esc(r.punchTime)}</b><br>
+                    <small class="muted-text">${r.minutesDiff} mins ${isLate ? "late" : "early"}</small>
+                  </td>
+                  <td>${esc(r.reason)}</td>
+                  <td>
+                    <small>✅ ${esc(r.faceMatch)} <b>(${esc(r.faceConfidence)})</b></small><br>
+                    <span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br>
+                    <small>${esc(r.lat || "—")}, ${esc(r.lng || "—")}</small>
+                    ${drv ? `<br><a href="${esc(drv)}" target="_blank" rel="noopener" style="font-size:0.72rem;font-weight:800;">📷 View Snapshot</a>` : ""}
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-success" style="padding:0.25rem 0.6rem;font-size:0.74rem;" onclick="decideStaffAttReqAction('${esc(r.reqId)}','Approved')">✓ Approve &amp; Mark</button>
+                    <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="decideStaffAttReqAction('${esc(r.reqId)}','Rejected')">✕ Reject</button>
+                  </td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
   if (pendLeaves.length) {
     html += `
       <div class="card" style="border-left:5px solid #2563eb;background:#eff6ff;margin-bottom:1rem;">
@@ -25275,4 +25647,18 @@ async function deleteStaffHolidayAction(holidayId) {
   const res = await apiCall({ action: "deleteStaffHoliday", holidayId });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
+}
+/* ==================== V15.8: LATE CHECK-IN / EARLY CHECK-OUT APPROVAL ACTIONS & QUICK EXCEL EXPORT ==================== */
+
+async function decideStaffAttReqAction(reqId, decision) {
+  const remark = prompt(`${decision} this Late Check-In / Early Check-Out request? Add optional remark:`, decision === "Approved" ? "Approved by Management" : "Request rejected");
+  if (remark === null) return;
+  const res = await apiCall({ action: "decideStaffAttApprovalRequest", reqId, decision, remark: remark.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+function quickExportStaffAttExcel(staffId) {
+  SAR_MODAL_STAFF_ID = staffId;
+  exportIndividualStaffAttExcel();
 }
