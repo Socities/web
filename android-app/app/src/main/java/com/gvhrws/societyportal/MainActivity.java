@@ -348,7 +348,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.7.0&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.8.6&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -416,7 +416,7 @@ public class MainActivity extends AppCompatActivity {
             if (nm != null && !nm.canUseFullScreenIntent()) {
                 new AlertDialog.Builder(this)
                     .setTitle("Enable Lock-Screen Gate Ringing")
-                    .setMessage("Allow Golden Valley Heights to show full-screen Gate Visitor approval alerts when your phone is locked.")
+                    .setMessage("Allow SOCITIES by Dixit to show full-screen Gate Visitor approval alerts when your phone is locked.")
                     .setPositiveButton("Allow Now", (d, w) -> {
                         try {
                             Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
@@ -467,7 +467,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 String safeName = (rawFileName != null && !rawFileName.trim().isEmpty())
                     ? rawFileName.trim().replaceAll("[^a-zA-Z0-9._-]", "_")
-                    : ("GVH_Export_" + System.currentTimeMillis() + ".xlsx");
+                    : ("SOCITIES_Export_" + System.currentTimeMillis() + ".xlsx");
                 String safeMime = (mimeType != null && !mimeType.trim().isEmpty())
                     ? mimeType.trim()
                     : "application/octet-stream";
@@ -538,7 +538,7 @@ public class MainActivity extends AppCompatActivity {
     private void launchNativePdfPrint(String htmlContent, String jobName) {
         runOnUiThread(() -> {
             try {
-                final String safeJob = (jobName != null && !jobName.trim().isEmpty()) ? jobName.trim() : "GVH_Receipt";
+                final String safeJob = (jobName != null && !jobName.trim().isEmpty()) ? jobName.trim() : "SOCITIES_Document";
                 WebView printWv = new WebView(MainActivity.this);
                 printWv.getSettings().setJavaScriptEnabled(true);
                 printWv.getSettings().setAllowFileAccess(true);
@@ -810,7 +810,7 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null && text != null) {
-                        cm.setPrimaryClip(ClipData.newPlainText("Dixit Society", text));
+                        cm.setPrimaryClip(ClipData.newPlainText("SOCITIES by Dixit", text));
                     }
                 } catch (Exception ignored) {}
             });
