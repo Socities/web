@@ -7076,3 +7076,84 @@ body.dc-mobile-lock {
   color: #166534;
   border-color: #86efac;
 }
+
+/* ==================== V15.3: LIVE FACE ID SCANNER & AD VIDEO UNMUTE BUTTON ==================== */
+.bio-face-btn {
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  padding: 0.78rem 1rem !important;
+  border-radius: 11px !important;
+  border: none !important;
+  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.32);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.bio-face-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed !important;
+  box-shadow: none;
+}
+
+.bio-face-scanner {
+  margin: 0.75rem 0;
+  padding: 0.85rem;
+  background: #0f172a;
+  border-radius: 16px;
+  border: 2px solid #6366f1;
+  text-align: center;
+  color: #ffffff;
+}
+
+.bio-face-ring-wrap {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  margin: 0 auto 0.65rem;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3.5px solid #fde047;
+  box-shadow: 0 0 24px rgba(99, 102, 241, 0.45);
+  background: #020617;
+}
+
+.bio-face-ring-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.bio-face-oval {
+  position: absolute;
+  inset: 14px 24px;
+  border: 2.5px dashed rgba(253, 224, 71, 0.85);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bio-face-oval.is-matched {
+  border: 3px solid #22c55e;
+  box-shadow: 0 0 22px rgba(34, 197, 94, 0.7);
+}
+
+.bio-face-status {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.soc-ad-mute-btn {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.16rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}

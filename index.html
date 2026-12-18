@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261218v62" />
+  <link rel="stylesheet" href="styles.css?v=20261218v64" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261218v62" defer></script>
+  <script src="app.js?v=20261218v64" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v1.9.1</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v1.9.3</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -149,7 +149,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.1
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.3
     </div>
   </div>
 </footer>
@@ -216,13 +216,26 @@
           <span class="btn-arrow">→</span>
         </button>
 
-        <!-- MOBILE BIOMETRIC ONE-TAP LOGIN BOX (VISIBLE WHEN CONFIGURED ON THIS DEVICE) -->
+        <!-- MOBILE BIOMETRIC ONE-TAP LOGIN BOX (FINGERPRINT & LIVE FACE ID) -->
         <div id="bioLoginBox" class="bio-login-box hidden">
           <div class="bio-login-divider"><span>OR QUICK BIOMETRIC SIGN IN</span></div>
           <div id="bioSavedAccountLabel" class="bio-saved-acct"></div>
-          <button id="bioLoginActionBtn" type="button" class="btn bio-login-btn full-width" onclick="loginWithMobileBiometric()">
-            👆 Login with Biometric (Fingerprint / Face ID)
-          </button>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <button id="bioLoginActionBtn" type="button" class="btn bio-login-btn hidden" style="flex:1;min-width:155px;" onclick="loginWithMobileBiometric('DEVICE')">
+              👆 Fingerprint / Biometric
+            </button>
+            <button id="bioFaceLoginActionBtn" type="button" class="btn bio-face-btn hidden" style="flex:1;min-width:155px;" onclick="loginWithMobileBiometric('FACE_ID')">
+              😊 Login with Face ID
+            </button>
+          </div>
+          <div id="bioLoginFaceScanner" class="bio-face-scanner hidden">
+            <div class="bio-face-ring-wrap">
+              <video id="bioLoginFaceVideo" autoplay playsinline muted></video>
+              <div id="bioLoginFaceOval" class="bio-face-oval"></div>
+            </div>
+            <div id="bioLoginFaceStatus" class="bio-face-status">🔍 Positioning Face ID camera...</div>
+            <button type="button" class="btn btn-outline" style="margin-top:0.45rem;padding:0.28rem 0.7rem;font-size:0.76rem;" onclick="stopBiometricFaceScanner()">Cancel Face Scan</button>
+          </div>
           <div style="text-align:center;margin-top:0.4rem;">
             <button type="button" class="bio-unlink-link" onclick="clearLocalBiometricFromLogin()">Remove saved biometric on this phone</button>
           </div>
@@ -1217,7 +1230,7 @@
   <div class="soc-ad-card">
     <div class="soc-ad-topbar">
       <span class="soc-ad-badge">📢 Sponsored • Society Welfare Earning</span>
-      <span id="socAdTimerPill" class="soc-ad-timer-pill">Ad • 5s</span>
+      <div style="display:flex;align-items:center;gap:0.4rem;"><button id="socAdMuteBtn" type="button" class="soc-ad-mute-btn hidden" onclick="toggleSocietyAdVideoMute()">🔇 Tap for Sound</button><span id="socAdTimerPill" class="soc-ad-timer-pill">Ad • 5s</span></div>
     </div>
     <div id="socAdMediaWrap" class="soc-ad-media-wrap"></div>
     <div class="soc-ad-footer">
@@ -1255,11 +1268,25 @@
         </label>
       </div>
 
+      <div id="bioSetupFaceScanner" class="bio-face-scanner hidden">
+        <div class="bio-face-ring-wrap">
+          <video id="bioSetupFaceVideo" autoplay playsinline muted></video>
+          <div id="bioSetupFaceOval" class="bio-face-oval"></div>
+        </div>
+        <div id="bioSetupFaceStatus" class="bio-face-status">📸 Look straight at the camera — enrolling Face ID...</div>
+        <button type="button" class="btn btn-outline" style="margin-top:0.45rem;padding:0.26rem 0.68rem;font-size:0.76rem;" onclick="stopBiometricFaceScanner()">Cancel Scan</button>
+      </div>
+
       <div id="bioSetupStatusMsg" class="bio-setup-status hidden"></div>
 
-      <button id="bioConfigureNowBtn" type="button" class="btn bio-login-btn full-width" disabled onclick="runInitialBiometricConfiguration()">
-        👆 Verify Biometric &amp; Enable Now
-      </button>
+      <div style="display:flex;flex-direction:column;gap:0.5rem;">
+        <button id="bioConfigureNowBtn" type="button" class="btn bio-login-btn full-width" disabled onclick="runInitialBiometricConfiguration('DEVICE')">
+          👆 Verify Fingerprint / Phone Biometric &amp; Enable
+        </button>
+        <button id="bioConfigureFaceBtn" type="button" class="btn bio-face-btn full-width" disabled onclick="runInitialBiometricConfiguration('FACE_ID')">
+          😊 Verify Live Face ID (Camera Scan) &amp; Enable
+        </button>
+      </div>
 
       <div style="display:flex;gap:0.55rem;margin-top:0.65rem;">
         <button id="bioDisableNowBtn" type="button" class="btn btn-danger hidden" style="flex:1;" onclick="disableMobileBiometricLogin()">⛔ Disable Biometric</button>

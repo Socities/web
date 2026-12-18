@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbym1fb955bt-LebhE5A1xEx2lfNIYqsy2kcGH0A-aCOD9siqS9v3ZehklCcbBMm-Uvj/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzKhfVLFgttMf6BpKFYjzJeHZYWb6vV5uig3rsh_eNO1atTvq8k5g_8M9g4mvK9TKPK/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1043,7 +1043,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v150_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v153_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1208,6 +1208,8 @@ async function enterPortal() {
     checkPendingVisitorsFromState();
     handleLaunchPushParams();
     syncBiometricHeaderButton();
+    initFunCharacterEngine();
+    initSocietyAdsEngine();
     setTimeout(() => maybePromptInitialBiometricSetup(), 1400);
     return;
   }
@@ -1271,6 +1273,8 @@ async function acknowledgePendencyModal() {
     renderActiveTab();
     checkPendingVisitorsFromState();
     syncBiometricHeaderButton();
+    initFunCharacterEngine();
+    initSocietyAdsEngine();
     setTimeout(() => maybePromptInitialBiometricSetup(), 1200);
     return;
   }
@@ -1304,7 +1308,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1341,6 +1345,8 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     startNotificationPolling();
     buildTabs();
     renderActiveTab();
+    if (typeof initSocietyAdsEngine === "function") initSocietyAdsEngine();
+    if (typeof initFunCharacterEngine === "function") initFunCharacterEngine();
 
     if (forceRefresh && btn) {
       btn.textContent = "✓ Refreshed!";
@@ -1440,7 +1446,7 @@ function buildTabs() {
       ...(secVis.showMaint ? [{ id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" }] : []),
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
-      ...(STATE.dashData?.staffModule?.myStaffProfile ? [{ id: "staffHub", label: "👷 My Attendance & Salary" }] : []),
+      { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
     if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
@@ -1464,8 +1470,7 @@ function buildTabs() {
   }
 
   if ((u.role === "Member" || u.role === "Tenant") && (STATE.dashData?.securitiesEnabled ?? true)) {
-    const pCnt = (STATE.dashData?.myPendingVisitors || []).length;
-    tabs.push({ id: "guestPreapprove", label: `🚪 Pre-Approve Guest${pCnt ? ` (🔔 ${pCnt})` : ""}` });
+    tabs.push({ id: "guestPreapprove", label: "🚪 Pre-Approve Guest" });
   }
   if (u.role === "Member" || u.role === "Tenant") {
     tabs.push({ id: "receiptsReport", label: `📊 My Receipts (Flat ${u.flatNo})` });
@@ -1494,13 +1499,12 @@ function buildTabs() {
   if (u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole) || STATE.dashData?.staffModule?.myStaffProfile) {
     tabs.push({ id: "staffHub", label: "👷 Staff, Attendance & Salary" });
   }
-  if (u.role === "Society" || u.role === "Admin") { const pendCl = (STATE.dashData?.pocketClaims || []).filter(c => c.status === "Pending Approval" || c.status === "Re-Check Requested").length; tabs.push({ id: "pocketClaims", label: `💳 Pocket Claims${pendCl ? ` (${pendCl})` : ""}` }); }
+  if (u.role === "Society" || u.role === "Admin") { tabs.push({ id: "pocketClaims", label: "💳 Pocket Claims" }); }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: (u.role === "Member" || u.role === "Tenant") ? "🚗 Vehicle Lookup & QR" : "🚗 Vehicle Search" });
   if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
-    const oc = (STATE.dashData?.ownerPendingTenants || []).length;
-    tabs.push({ id: "tenants", label: `Tenant & Police Verification${oc ? ` (${oc})` : ""}` });
+    tabs.push({ id: "tenants", label: "Tenant & Police Verification" });
   }
   if (u.role === "Admin") {
     tabs.push({ id: "residentManager", label: "👥 Members & Tenants" });
@@ -1508,7 +1512,7 @@ function buildTabs() {
     tabs.push({ id: "commAccessAdmin", label: "🔐 Call & Chat Access" });
     tabs.push({ id: "committeePositions", label: "🏛️ Committee Positions" });
     tabs.push({ id: "adminCms", label: "Admin CMS & Styling" });
-    tabs.push({ id: "adminApprovals", label: `Approvals (${(STATE.dashData?.pendingSignups || []).length})` });
+    tabs.push({ id: "adminApprovals", label: "Approvals" });
   }
   if (u.isElevated) {
     tabs.push({ id: "allSheetsViewer", label: "🗂️ All Google Sheets" });
@@ -6982,11 +6986,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v62")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v62", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v64")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v64", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v62", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v64", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7074,7 +7078,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v62", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v64", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7324,7 +7328,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v150_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v153_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7938,6 +7942,7 @@ async function checkInGateGuest(passId) {
   const res = await apiCall({ action: "checkInPreapprovedGuest", passId });
   alert(res.ok ? res.message : res.error);
   await pollSecurityUpdatesNow();
+  buildTabs();
 }
 
 /* ==================== MEMBER & TENANT: PRE-APPROVE GUEST TAB ==================== */
@@ -8837,7 +8842,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10022,7 +10027,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11917,7 +11922,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.1</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.1</b> yet.
+        Your web portal is on <b>v1.9.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18582,7 +18587,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v150_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v153_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -18945,6 +18950,7 @@ function saveDismissedReceiptPromptId(subId) {
 
 function dismissReceiptPromptBanner(subId, el, dir = 1) {
   saveDismissedReceiptPromptId(subId);
+  try { buildTabs(); } catch (e) {}
   const card = el || document.querySelector(`.receipt-status-banner[data-sub-id="${CSS.escape ? CSS.escape(subId) : subId}"]`);
   if (!card) return;
   card.classList.remove("is-dragging");
@@ -19234,7 +19240,7 @@ function buildResidentSelfReceiptSectionHtml() {
                     <td style="font-weight:800;color:#15803d;">₹${Number(r.amount || 0).toLocaleString("en-IN")}</td>
                     <td>${esc(r.paymentMode)}${r.refNo ? `<br><small class="muted-text">${esc(r.refNo)}</small>` : ""}</td>
                     <td>${r.attachmentUrl ? `<a class="btn btn-outline" style="padding:0.18rem 0.5rem;font-size:0.74rem;text-decoration:none;display:inline-flex;white-space:nowrap;" href="${esc(r.attachmentUrl)}" target="_blank" rel="noopener">📎 View</a>` : "—"}</td>
-                    <td><span class="badge" style="background:${r.status === "Approved" ? "#dcfce7;color:#166534" : (r.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e")};">${esc(r.status)}</span>${r.accountRemark ? `<br><small class="muted-text">${esc(r.accountRemark)}</small>` : ""}</td>
+                    <td><span class="badge" style="background:${r.status === "Approved" ? "#dcfce7;color:#166534" : (r.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e")};">${esc(r.status)}</span>${r.accountRemark ? `<br><small class="muted-text">${esc(r.accountRemark)}</small>` : ""}${r.status === "Rejected" && !getDismissedReceiptPromptSet().has(String(r.subId || "")) ? `<br><button type="button" class="btn btn-outline" style="margin-top:4px;padding:0.12rem 0.45rem;font-size:0.68rem;" onclick="acknowledgeRejectedReceiptBadge('${esc(r.subId || "")}')">✓ Mark Seen</button>` : ""}</td>
                   </tr>`).join("")}
               </tbody>
             </table>
@@ -20427,26 +20433,56 @@ function computeTabRequestCounts() {
   const u = STATE.user || {};
   const counts = {};
 
+  // 1. Account Entries (Admin / Account): only pending receipts, unpaid approved claims & unverified completed jobs
   if (u.role === "Admin" || u.subRole === "Account") {
     const pendRes = (d.residentReceiptRequests || []).filter(r => r.status === "Pending Account Approval").length;
     const readyClaims = (d.pocketClaims || []).filter(c => c.status === "Approved - Ready for Payment").length;
-    const pendJobs = (d.maintenanceJobs || []).filter(j => j.stage === "Completed" && !j.accountStatus).length;
-    counts.accountEntry = pendRes + readyClaims + pendJobs;
+    const pendJobs = (d.maintenanceJobs || []).filter(j => j.stage === "Completed" && (!j.accountStatus || j.accountStatus === "Submitted to Account")).length;
+    const totAcc = pendRes + readyClaims + pendJobs;
+    if (totAcc > 0) counts.accountEntry = totAcc;
   }
 
-  if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Account" || u.subRole === "Ment") {
+  // 2. Maintenance Hub: count ONLY what requires THIS logged-in user's action (clears as soon as they act!)
+  if (u.role === "Admin") {
     const mReqs = (d.maintChangeRequests || []).filter(r => r.finalStatus === "Pending").length;
     if (mReqs > 0) counts.maintenanceHub = mReqs;
+  } else if (u.subRole === "Account") {
+    const mReqs = (d.maintChangeRequests || []).filter(r => r.finalStatus === "Pending" && (!r.accountApproval || r.accountApproval === "Pending")).length;
+    if (mReqs > 0) counts.maintenanceHub = mReqs;
+  } else if (u.subRole === "Head") {
+    const mReqs = (d.maintChangeRequests || []).filter(r => r.finalStatus === "Pending" && (!r.headApproval || r.headApproval === "Pending")).length;
+    if (mReqs > 0) counts.maintenanceHub = mReqs;
+  } else if (u.subRole === "Ment") {
+    const retJobs = (d.maintenanceJobs || []).filter(j => j.stage === "Completed" && j.accountStatus === "Returned by Account").length;
+    if (retJobs > 0) counts.maintenanceHub = retJobs;
   }
 
+  // 3. Pocket Claims: count ONLY claims waiting on THIS user's approval or THIS claimant's re-check!
   if (u.role === "Admin" || u.role === "Society") {
-    const pendCl = (d.pocketClaims || []).filter(c => c.status === "Pending Approval" || c.status === "Re-Check Requested").length;
+    const myNameLow = String(u.name || "").trim().toLowerCase();
+    const myPosLow = String(u.position || "").trim().toLowerCase();
+    const pendCl = (d.pocketClaims || []).filter(c => {
+      if (c.status === "Pending Approval") {
+        if (u.role === "Admin") return true;
+        if (u.subRole === "Account") return !c.accountApproval || c.accountApproval === "Pending";
+        if (u.subRole === "Head") return !c.headApproval || c.headApproval === "Pending";
+        return false;
+      }
+      if (c.status === "Re-Check Requested") {
+        const cn = String(c.claimantName || "").trim().toLowerCase();
+        const cp = String(c.claimantPosition || "").trim().toLowerCase();
+        return (myNameLow && cn === myNameLow) || (myPosLow && cp === myPosLow);
+      }
+      return false;
+    }).length;
     if (pendCl > 0) counts.pocketClaims = pendCl;
 
+    // 4. Complaints & Suggestions: unresolved complaints clear immediately when marked Resolved
     const openCmp = (d.complaintsList || []).filter(c => c.type === "Complaint" && c.status !== "Resolved").length;
     if (openCmp > 0) counts.complaintsHub = openCmp;
   }
 
+  // 5. Admin Approvals & Passwords: clear immediately once resolved
   if (u.role === "Admin") {
     const sigCnt = (d.pendingSignups || []).length;
     if (sigCnt > 0) counts.adminApprovals = sigCnt;
@@ -20454,6 +20490,7 @@ function computeTabRequestCounts() {
     if (pwCnt > 0) counts.passwords = pwCnt;
   }
 
+  // 6. Member: pending tenant signups & tenant KYSM Page 8 approvals
   if (u.role === "Member") {
     const ownTen = (d.ownerPendingTenants || []).length;
     if (ownTen > 0) counts.tenants = ownTen;
@@ -20461,23 +20498,67 @@ function computeTabRequestCounts() {
     if (ownKysm > 0) counts.overview = (counts.overview || 0) + ownKysm;
   }
 
+  // 7. Member & Tenant: Guest approvals + ONLY UNRESOLVED rejected receipts on Accounts & Excel Export!
   if (u.role === "Member" || u.role === "Tenant") {
     const visCnt = (d.myPendingVisitors || []).length;
     if (visCnt > 0) counts.guestPreapprove = visCnt;
-    const myRej = (d.residentReceiptRequests || []).filter(r => r.status === "Rejected").length;
-    if (myRej > 0) counts.accounts = myRej;
+
+    const flatNo = String(u.flatNo || "").trim();
+    const flatLow = flatNo.toLowerCase();
+    const paidSet = new Set((d.accounts?.paidMonthsByFlat?.[flatNo] || []).map(x => String(x || "").trim()));
+    const dismissedSet = typeof getDismissedReceiptPromptSet === "function" ? getDismissedReceiptPromptSet() : new Set();
+    const myReqs = (d.residentReceiptRequests || []).filter(r => String(r.flatNo || "").trim().toLowerCase() === flatLow);
+    const activeSubmittedMonths = new Set();
+    const latestActiveCreatedByCat = {};
+
+    myReqs.forEach(r => {
+      if (r.status === "Pending Account Approval" || r.status === "Approved") {
+        String(r.coveredMonths || "").split(/[,\s]+/).forEach(tok => {
+          const m = tok.trim();
+          if (/^\d{4}-\d{2}$/.test(m)) activeSubmittedMonths.add(m);
+        });
+        const catK = String(r.category || "").trim().toLowerCase();
+        const ts = String(r.createdAt || r.date || "");
+        if (!latestActiveCreatedByCat[catK] || ts > latestActiveCreatedByCat[catK]) {
+          latestActiveCreatedByCat[catK] = ts;
+        }
+      }
+    });
+
+    const unresolvedRej = myReqs.filter(r => {
+      if (r.status !== "Rejected") return false;
+      const key = String(r.subId || `${r.status}_${r.date}_${r.amount}_${r.coveredMonths}`);
+      if (dismissedSet.has(key) || (r.subId && dismissedSet.has(r.subId))) return false;
+
+      const rMonths = String(r.coveredMonths || "").split(/[,\s]+/).map(x => x.trim()).filter(m => /^\d{4}-\d{2}$/.test(m));
+      if (rMonths.length > 0) {
+        // If ALL months of this rejected receipt are now paid OR re-submitted for approval, the job is DONE -> disappear!
+        const allHandled = rMonths.every(m => paidSet.has(m) || activeSubmittedMonths.has(m));
+        if (allHandled) return false;
+      } else {
+        // Non-month payment (Old Dues / Welfare / Other): if a newer submission exists after this rejection, job is DONE!
+        const catK = String(r.category || "").trim().toLowerCase();
+        const rejTs = String(r.reviewedAt || r.createdAt || r.date || "");
+        if (latestActiveCreatedByCat[catK] && latestActiveCreatedByCat[catK] > rejTs) return false;
+      }
+      return true;
+    }).length;
+
+    if (unresolvedRej > 0) counts.accounts = unresolvedRej;
   }
 
+  // 8. Securities Gate Log: clears once visitors approved/rejected or guests checked in
   if (u.role === "Securities") {
     const secPend = (d.visitorRequests || []).filter(v => v.status === "Pending").length +
                     (d.preapprovedGuests || []).filter(g => g.status === "Expected").length;
     if (secPend > 0) counts.secLog = secPend;
   }
 
+  // 9. Staff Hub (Admin / Head / Sub-Head): clears once today's attendance is marked for active staff
   if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Sub-Head") {
     const today = getLocalTodayIso();
     const staff = (d.staffModule?.staffList || []).filter(s => s.status === "Active");
-    const markedToday = new Set((d.staffModule?.attendanceLogs || []).filter(a => a.date === today).map(a => a.staffId));
+    const markedToday = new Set((d.staffModule?.attendanceLogs || []).filter(a => String(a.date || "").slice(0, 10) === today).map(a => a.staffId));
     const unmarked = staff.filter(s => !markedToday.has(s.staffId)).length;
     if (unmarked > 0) counts.staffHub = unmarked;
   }
@@ -21057,6 +21138,71 @@ function renderDashboardStaffReceiverCardHtml() {
   return cards.join("");
 }
 
+function acknowledgeRejectedReceiptBadge(subId) {
+  if (subId) saveDismissedReceiptPromptId(subId);
+  buildTabs();
+  renderActiveTab();
+}
+
+let STAFF_EDIT_ID = "";
+
+function onStaffQuickPickPortalUser() {
+  const sel = $("stfLinkUser");
+  const opt = sel?.options[sel.selectedIndex];
+  if (!opt || !opt.value) return;
+  const nm = opt.dataset.name || "";
+  const mob = opt.dataset.mob || "";
+  const role = opt.dataset.role || "";
+  const flatNo = opt.dataset.flat || "";
+  if ($("stfName") && nm) $("stfName").value = nm;
+  if ($("stfMob") && mob) $("stfMob").value = mob;
+  if ($("stfPos") && !$("stfPos").value) {
+    if (role === "Securities") $("stfPos").value = "Security Guard";
+    else if (role === "Member") $("stfPos").value = `Society Staff (Flat ${flatNo})`;
+    else if (role === "Society") $("stfPos").value = "Committee Staff";
+  }
+}
+
+function editStaffMemberInForm(staffId) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return;
+  STAFF_EDIT_ID = s.staffId;
+  if ($("stfEditId")) $("stfEditId").value = s.staffId;
+  if ($("stfName")) $("stfName").value = s.name || "";
+  if ($("stfPos")) $("stfPos").value = s.position || "";
+  if ($("stfSalary")) $("stfSalary").value = Number(s.monthlySalary || 0);
+  if ($("stfMob")) $("stfMob").value = s.mobile || "";
+  if ($("stfShift") && s.shift) $("stfShift").value = s.shift;
+  if ($("stfJobRole")) $("stfJobRole").value = s.jobRole || "";
+  if ($("stfLinkUser")) {
+    const val = (s.linkedRole && s.linkedLoginId) ? `${s.linkedRole}::${s.linkedLoginId}` : "";
+    $("stfLinkUser").value = val;
+  }
+  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = `✓ Update Staff: ${s.name}`;
+  $("stfCancelEditBtn")?.classList.remove("hidden");
+  $("adminStaffFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cancelStaffMemberEdit() {
+  STAFF_EDIT_ID = "";
+  if ($("stfEditId")) $("stfEditId").value = "";
+  $("adminStaffFormEl")?.reset();
+  if ($("stfSaveBtn")) $("stfSaveBtn").textContent = "✓ Add / Save Staff Member";
+  $("stfCancelEditBtn")?.classList.add("hidden");
+}
+
+function filterStaffRosterRows() {
+  const f = $("staffRosterFilter")?.value || "all";
+  const q = ($("staffRosterSearch")?.value || "").trim().toLowerCase();
+  document.querySelectorAll("#staffRosterTbody tr[data-stf-cat]").forEach(tr => {
+    const cat = tr.dataset.stfCat || "";
+    const hay = tr.dataset.stfSearch || "";
+    const catOk = f === "all" || cat === f;
+    const qOk = !q || hay.includes(q);
+    tr.style.display = (catOk && qOk) ? "" : "none";
+  });
+}
+
 function viewStaffHub() {
   const u = STATE.user || {};
   const sm = STATE.dashData?.staffModule || { staffList: [], attendanceLogs: [], salaryRecords: [] };
@@ -21068,27 +21214,48 @@ function viewStaffHub() {
   const salLogs = sm.salaryRecords || [];
   const curYM = getLocalTodayIso().slice(0, 7);
   const cashHolders = (STATE.dashData?.accounts?.cashHoldings || []).filter(h => Number(h.amount || 0) > 0);
+  const flatMobileMap = {};
+  (STATE.dashData?.flats || []).forEach(f => {
+    const fn = String(f.flatNo || "").trim().toLowerCase();
+    if (fn) flatMobileMap[fn] = String(f.mobile || f.ownerMobile || "").replace(/\D/g, "").slice(-10);
+  });
   const allPortalUsers = getAllPortalTargetUsersV15();
 
+  const membersInStaffCnt = staffList.filter(s => s.isSocietyMember).length;
+  const secStaffCnt = staffList.filter(s => String(s.linkedRole || "").toLowerCase() === "securities").length;
+  const extStaffCnt = Math.max(0, staffList.length - membersInStaffCnt - secStaffCnt);
+
   const adminAddStaffHtml = isAdmin ? `
-    <div class="card" style="border-top:4px solid #1e1b4b;">
-      <h3>➕ Manage Staff &amp; Their Positions (Admin Only)</h3>
-      <form onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.7rem;">
+    <div id="adminStaffFormCard" class="card" style="border-top:4px solid #1e1b4b;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+        <div>
+          <h3 style="margin:0;">➕ Manage Staff &amp; Their Positions (Admin Only)</h3>
+          <p class="muted-text" style="margin:2px 0 0;font-size:0.8rem;">Add external staff OR pick an existing <b>Society Member (Flat Owner)</b>, <b>Committee Member</b>, <b>Tenant</b>, or <b>Security Guard</b> who is part of the staff.</p>
+        </div>
+      </div>
+      <form id="adminStaffFormEl" onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.7rem;">
+        <input type="hidden" id="stfEditId" value="" />
+        <div style="grid-column:1 / -1;">
+          <label for="stfLinkUser">🔗 Add Existing Society Member / Guard to Staff (Optional — Auto-fills Name &amp; Shows Member Badge in Staff)</label>
+          <select id="stfLinkUser" onchange="onStaffQuickPickPortalUser()">
+            <option value="">-- External Staff (Not a Portal Member) --</option>
+            ${allPortalUsers.map(pu => {
+              const mob = pu.role === "Member" ? (flatMobileMap[String(pu.flatNo || "").toLowerCase()] || "") : "";
+              return `<option value="${esc(pu.role + "::" + pu.loginId)}" data-name="${esc(pu.name)}" data-role="${esc(pu.role)}" data-flat="${esc(pu.flatNo || "")}" data-mob="${esc(mob)}">${esc(pu.label)}</option>`;
+            }).join("")}
+          </select>
+        </div>
         <div><label>Staff Full Name *</label><input id="stfName" required placeholder="e.g., Ramesh Kumar" /></div>
         <div><label>Position *</label><input id="stfPos" required placeholder="e.g., Electrician / Security Guard / Gardener" /></div>
         <div><label>Base Monthly Salary (₹)</label><input id="stfSalary" type="number" min="0" value="12000" required /></div>
         <div><label>Mobile Number (10 Digits)</label><input id="stfMob" type="tel" maxlength="10" inputmode="numeric" placeholder="Optional" /></div>
         <div><label>Shift</label><select id="stfShift"><option>Day Shift</option><option>Night Shift</option><option>General (9 AM – 6 PM)</option><option>Rotational</option></select></div>
-        <div>
-          <label>Link to Portal User (Optional — shows Salary/Attendance on their Dashboard)</label>
-          <select id="stfLinkUser">
-            <option value="">-- Not linked to a portal login --</option>
-            ${allPortalUsers.map(pu => `<option value="${esc(pu.role + "::" + pu.loginId)}">${esc(pu.label)}</option>`).join("")}
-          </select>
-        </div>
-        <div style="grid-column:span 2;"><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Lift & generator maintenance, daily water pump check" /></div>
         <div><label>Reference Face Photo (Optional)</label><input id="stfFacePhoto" type="file" accept="image/*" /></div>
-        <div style="grid-column:1 / -1;"><button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Add / Save Staff Member</button></div>
+        <div style="grid-column:1 / -1;"><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Lift & generator maintenance, daily water pump check" /></div>
+        <div style="grid-column:1 / -1;display:flex;gap:0.55rem;flex-wrap:wrap;">
+          <button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Add / Save Staff Member</button>
+          <button id="stfCancelEditBtn" type="button" class="btn btn-outline hidden" onclick="cancelStaffMemberEdit()">Cancel Edit</button>
+        </div>
       </form>
     </div>` : "";
 
@@ -21096,15 +21263,29 @@ function viewStaffHub() {
     const mAtt = attLogs.filter(a => a.staffId === s.staffId && String(a.date || "").startsWith(curYM));
     const pDays = new Set(mAtt.filter(a => a.status === "Present").map(a => a.date)).size;
     const hDays = new Set(mAtt.filter(a => a.status === "Half-Day").map(a => a.date)).size;
+    const isSec = String(s.linkedRole || "").toLowerCase() === "securities";
+    const stfCat = s.isSocietyMember ? "member" : (isSec ? "security" : "external");
+    const tagStyle = s.isSocietyMember
+      ? "background:#eef2ff;color:#312e81;border:1px solid #a5b4fc;"
+      : (isSec ? "background:#ecfeff;color:#0f766e;border:1px solid #99f6e4;" : "background:#f1f5f9;color:#475569;");
+    const tagIcon = s.isSocietyMember ? "🏠 " : (isSec ? "🛡️ " : "👤 ");
+    const tagTxt = s.memberTypeTag || (s.isSocietyMember ? `Society Member${s.linkedFlatNo ? " (Flat " + s.linkedFlatNo + ")" : ""}` : (isSec ? "Security Staff" : "External Staff"));
+    const searchHay = `${s.name} ${s.position} ${s.jobRole} ${s.linkedFlatNo || ""} ${tagTxt}`.toLowerCase();
+
     return `
-      <tr>
-        <td>${s.faceRefUrl ? `<img src="${esc(s.faceRefUrl)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid #0f766e;" />` : "👷"}</td>
-        <td><b>${esc(s.name)}</b><br><span class="badge">${esc(s.position)}</span>${s.mobile ? `<br><small class="muted-text">📞 ${esc(s.mobile)}</small>` : ""}</td>
+      <tr data-stf-cat="${stfCat}" data-stf-search="${esc(searchHay)}">
+        <td>${s.faceRefUrl ? `<img src="${esc(s.faceRefUrl)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid #0f766e;" />` : (s.isSocietyMember ? "🏠" : (isSec ? "🛡️" : "👷"))}</td>
+        <td>
+          <b>${esc(s.name)}</b><br>
+          <span class="badge">${esc(s.position)}</span>
+          <span class="badge" style="margin-left:4px;${tagStyle}">${tagIcon}${esc(tagTxt)}</span>
+          ${s.mobile ? `<br><small class="muted-text">📞 ${esc(s.mobile)}</small>` : ""}
+        </td>
         <td>${esc(s.jobRole || "—")}<br><small class="muted-text">Shift: ${esc(s.shift)}</small></td>
         <td><b>₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")}/mo</b><br><small class="muted-text">${curYM}: ${pDays}P • ${hDays}H</small></td>
         <td style="white-space:nowrap;">
-          ${canAttAndRole ? `<button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="openStaffAttModal('${esc(s.staffId)}')">📸 Face &amp; Geo Attendance</button> <button type="button" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.75rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Job Role</button>` : ""}
-          ${isAdmin ? ` <button type="button" class="btn btn-danger" style="padding:0.28rem 0.52rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}
+          ${canAttAndRole ? `<button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="openStaffAttModal('${esc(s.staffId)}')">📸 Attendance</button> <button type="button" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.75rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Job Role</button>` : ""}
+          ${isAdmin ? ` <button type="button" class="btn btn-outline" style="padding:0.28rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? ` <button type="button" class="btn btn-danger" style="padding:0.28rem 0.52rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
         </td>
       </tr>`;
   }).join("");
@@ -21117,7 +21298,7 @@ function viewStaffHub() {
           <label for="salStaffSel">Select Staff Member *</label>
           <select id="salStaffSel" onchange="onSalStaffChange()" required>
             <option value="">-- Select Staff --</option>
-            ${staffList.map(s => `<option value="${esc(s.staffId)}" data-name="${esc(s.name)}" data-pos="${esc(s.position)}" data-base="${Number(s.monthlySalary || 0)}">${esc(s.name)} — ${esc(s.position)} (Base ₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")})</option>`).join("")}
+            ${staffList.map(s => `<option value="${esc(s.staffId)}" data-name="${esc(s.name)}" data-pos="${esc(s.position)}" data-base="${Number(s.monthlySalary || 0)}">${esc(s.name)} — ${esc(s.position)}${s.isSocietyMember ? " [Society Member]" : ""} (Base ₹${Number(s.monthlySalary || 0).toLocaleString("en-IN")})</option>`).join("")}
           </select>
         </div>
         <div><label for="salMonth">Salary Month *</label><input id="salMonth" type="month" value="${curYM}" onchange="onSalStaffChange()" required /></div>
@@ -21147,16 +21328,30 @@ function viewStaffHub() {
     </div>` : "";
 
   return `
+    <div class="grid grid-4" style="margin-bottom:1rem;">
+      <div class="stat-box"><h4>Total Active Staff</h4><p>${staffList.length}</p></div>
+      <div class="stat-box" style="border-left-color:#4338ca;"><h4>🏠 Society Members in Staff</h4><p style="color:#312e81;">${membersInStaffCnt}</p></div>
+      <div class="stat-box" style="border-left-color:#0f766e;"><h4>🛡️ Security Staff</h4><p style="color:#0f766e;">${secStaffCnt}</p></div>
+      <div class="stat-box" style="border-left-color:#d97706;"><h4>👤 External Staff</h4><p style="color:#b45309;">${extStaffCnt}</p></div>
+    </div>
     ${adminAddStaffHtml}
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
-        <h3>👷 Society Staff Roster, Job Roles &amp; Face+Geo Attendance (${staffList.length})</h3>
-        <span class="badge">Admin: Positions • Admin/Head/Sub-Head: Job Roles &amp; Attendance • Account/Head/Admin: Salary</span>
+        <h3>👷 Society Staff Roster, Members in Staff &amp; Face+Geo Attendance (${staffList.length})</h3>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <select id="staffRosterFilter" onchange="filterStaffRosterRows()" style="width:auto;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;">
+            <option value="all">All Staff (${staffList.length})</option>
+            <option value="member">🏠 Society Members in Staff (${membersInStaffCnt})</option>
+            <option value="security">🛡️ Security Staff (${secStaffCnt})</option>
+            <option value="external">👤 External Staff (${extStaffCnt})</option>
+          </select>
+          <input id="staffRosterSearch" placeholder="Search name, flat, role..." oninput="filterStaffRosterRows()" style="width:180px;margin:0;padding:0.36rem 0.65rem;font-size:0.8rem;" />
+        </div>
       </div>
       <div style="overflow-x:auto;margin-top:0.5rem;">
         <table>
-          <thead><tr><th>Photo</th><th>Staff &amp; Position</th><th>Job Role &amp; Shift</th><th>Salary &amp; ${esc(curYM)}</th><th>Actions</th></tr></thead>
-          <tbody>${staffRowsHtml || "<tr><td colspan='5'>No staff records added yet.</td></tr>"}</tbody>
+          <thead><tr><th>Photo</th><th>Staff, Position &amp; Member Status</th><th>Job Role &amp; Shift</th><th>Salary &amp; ${esc(curYM)}</th><th>Actions</th></tr></thead>
+          <tbody id="staffRosterTbody">${staffRowsHtml || "<tr><td colspan='5'>No staff records added yet.</td></tr>"}</tbody>
         </table>
       </div>
     </div>
@@ -21211,8 +21406,10 @@ async function submitStaffMemberForm(e) {
     if (f) facePhoto = { fileName: f.name, mimeType: "image/jpeg", base64: await fileToBase64(f, 700, 0.8) };
     const linkRaw = $("stfLinkUser")?.value || "";
     const [linkedRole, linkedLoginId] = linkRaw ? linkRaw.split("::") : ["", ""];
+    const editId = ($("stfEditId")?.value || STAFF_EDIT_ID || "").trim();
     const res = await apiCall({
       action: "saveStaffMember",
+      staffId: editId,
       name: ($("stfName")?.value || "").trim(),
       position: ($("stfPos")?.value || "").trim(),
       jobRole: ($("stfJobRole")?.value || "").trim(),
@@ -21224,7 +21421,10 @@ async function submitStaffMemberForm(e) {
       facePhoto
     });
     alert(res.ok ? res.message : res.error);
-    if (res.ok) await refreshDashboard(true);
+    if (res.ok) {
+      STAFF_EDIT_ID = "";
+      await refreshDashboard(true);
+    }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✓ Add / Save Staff Member"; }
   }
@@ -21244,7 +21444,18 @@ async function promptEditStaffJobRole(staffId) {
   if (newRole === null) return;
   const newShift = prompt(`Update Shift for ${s.name}:`, s.shift || "Day Shift");
   if (newShift === null) return;
-  const res = await apiCall({ action: "updateStaffJobRole", staffId, jobRole: newRole.trim(), shift: newShift.trim() });
+  const res = await apiCall({
+    action: "updateStaffJobRole",
+    staffId,
+    staffName: s.name,
+    position: s.position,
+    mobile: s.mobile || "",
+    monthlySalary: Number(s.monthlySalary || 0),
+    linkedRole: s.linkedRole || "",
+    linkedLoginId: s.linkedLoginId || "",
+    jobRole: newRole.trim(),
+    shift: newShift.trim()
+  });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
 }
@@ -21897,7 +22108,7 @@ function dismissFunCharacter(dx = 160, dy = 0) {
   }, 260);
 }
 
-/* ---------- 7. SOCIETY EARNING ADVERTISEMENT ENGINE (10-30s VIDEOS & 2-5s IMAGES) ---------- */
+/* ---------- 7. SOCIETY EARNING ADVERTISEMENT ENGINE (RELIABLE PROMPTING & AUTO-RUN VIDEO) ---------- */
 let SOC_AD_SCHED_TIMER = null;
 let SOC_AD_COUNTDOWN = null;
 
@@ -21910,37 +22121,92 @@ function isNowWithinAdWindow(startHHMM, endHHMM) {
   const cur = now.getHours() * 60 + now.getMinutes();
   const st = toMin(startHHMM || "08:00");
   const en = toMin(endHHMM || "21:00");
-  return en >= st ? (cur >= st && cur <= en) : (cur >= st || cur <= en);
+  if (st === en) return true;
+  return en > st ? (cur >= st && cur <= en) : (cur >= st || cur <= en);
 }
 
-function initSocietyAdsEngine() {
+function initSocietyAdsEngine(isFollowUpCycle = false) {
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
   const cfg = STATE.dashData?.societyAdsConfig;
   if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
   if (!isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
 
   const today = getLocalTodayIso();
+  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.dailyCount}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
   const sKey = `socities_ads_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
-  let st = { date: today, shown: 0, cursor: 0, lastAt: 0 };
+  let st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
   try {
     const parsed = JSON.parse(localStorage.getItem(sKey) || "null");
-    if (parsed && parsed.date === today) st = parsed;
+    if (parsed && parsed.date === today) {
+      if (parsed.cfgStamp && parsed.cfgStamp !== cfgStamp) {
+        // Admin updated the ad settings — reset cooldown so new ad prompts promptly!
+        st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
+      } else {
+        st = Object.assign(st, parsed, { cfgStamp });
+      }
+    }
   } catch (e) {}
 
   if (st.shown >= Number(cfg.dailyCount || 4)) return;
-  const minsSince = (Date.now() - Number(st.lastAt || 0)) / 60000;
-  if (st.lastAt && minsSince < 12) return;
 
-  SOC_AD_SCHED_TIMER = setTimeout(() => {
-    if (!STATE.token || !STATE.user || document.hidden) return;
-    if (document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden)")) return;
-    const ad = cfg.ads[st.cursor % cfg.ads.length];
+  // Smart spacing: first ad prompts quickly (~3.5s after login), subsequent ads space smoothly across active day
+  let waitMs = 3500;
+  if (st.lastAt > 0) {
+    const gapMin = isFollowUpCycle ? Math.max(2, Math.min(10, Math.round(30 / Math.max(1, Number(cfg.dailyCount || 4))))) : 2;
+    const elapsedMs = Date.now() - Number(st.lastAt || 0);
+    const targetMs = gapMin * 60 * 1000;
+    waitMs = Math.max(3500, targetMs - elapsedMs);
+  }
+
+  const tryShowAd = () => {
+    SOC_AD_SCHED_TIMER = null;
+    if (!STATE.token || !STATE.user) return;
+    if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
+      // A modal or splash is currently open — retry automatically in 3.5 seconds instead of giving up!
+      SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, 3500);
+      return;
+    }
+    const freshCfg = STATE.dashData?.societyAdsConfig;
+    if (!freshCfg || !freshCfg.shouldRunForMe || !(freshCfg.ads || []).length) return;
+    if (!isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
+    if (st.shown >= Number(freshCfg.dailyCount || 4)) return;
+
+    const ad = freshCfg.ads[st.cursor % freshCfg.ads.length];
     st.shown += 1;
-    st.cursor = (st.cursor + 1) % cfg.ads.length;
+    st.cursor = (st.cursor + 1) % freshCfg.ads.length;
     st.lastAt = Date.now();
     try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
     showSocietyAdItem(ad);
-  }, 6000);
+  };
+
+  SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, waitMs);
+}
+
+function parseYouTubeVideoId(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  const patterns = [
+    /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{6,})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/
+  ];
+  for (const rx of patterns) {
+    const m = u.match(rx);
+    if (m && m[1]) return m[1];
+  }
+  return "";
+}
+
+function toggleSocietyAdVideoMute() {
+  const vid = $("socAdVideoEl");
+  const btn = $("socAdMuteBtn");
+  if (!vid) return;
+  vid.muted = !vid.muted;
+  if (!vid.muted) {
+    try { vid.volume = 1.0; vid.play().catch(() => {}); } catch (e) {}
+  }
+  if (btn) btn.textContent = vid.muted ? "🔇 Tap for Sound" : "🔊 Sound ON";
 }
 
 function showSocietyAdItem(ad) {
@@ -21950,6 +22216,7 @@ function showSocietyAdItem(ad) {
   const timerEl = $("socAdTimerPill");
   const titleEl = $("socAdTitle");
   const linkBtn = $("socAdLinkBtn");
+  const muteBtn = $("socAdMuteBtn");
   if (!overlay || !wrap) return;
 
   const isVideo = ad.type === "video";
@@ -21958,6 +22225,7 @@ function showSocietyAdItem(ad) {
     : Math.max(2, Math.min(5, Number(ad.durationSec || 4)));
 
   if (titleEl) titleEl.textContent = ad.title || "Sponsored Society Offer";
+  if (muteBtn) muteBtn.classList.add("hidden");
   if (linkBtn) {
     if (ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl)) {
       linkBtn.href = ad.linkUrl;
@@ -21968,11 +22236,39 @@ function showSocietyAdItem(ad) {
   }
 
   const mUrl = String(ad.mediaUrl || "").trim();
-  const ytMatch = mUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
-  if (isVideo && ytMatch) {
-    wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytMatch[1])}?autoplay=1&mute=1&controls=1" allow="autoplay; encrypted-media" style="height:290px;"></iframe>`;
+  const ytId = parseYouTubeVideoId(mUrl);
+  const driveId = extractDriveFileIdClient(mUrl);
+
+  if (isVideo && ytId) {
+    wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytId)}?autoplay=1&mute=1&playsinline=1&rel=0&controls=1&loop=1&playlist=${esc(ytId)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:100%;height:300px;border:none;"></iframe>`;
+  } else if (isVideo && driveId && /drive\.google\.com/i.test(mUrl)) {
+    const directStream = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`;
+    const previewIframe = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+    wrap.innerHTML = `<video id="socAdVideoEl" src="${esc(directStream)}" autoplay muted playsinline loop controls preload="auto" style="width:100%;max-height:340px;background:#000;"></video>`;
+    if (muteBtn) { muteBtn.textContent = "🔇 Tap for Sound"; muteBtn.classList.remove("hidden"); }
+    setTimeout(() => {
+      const v = $("socAdVideoEl");
+      if (!v) return;
+      v.muted = true;
+      v.playsInline = true;
+      v.onerror = () => {
+        if (muteBtn) muteBtn.classList.add("hidden");
+        wrap.innerHTML = `<iframe src="${esc(previewIframe)}" allow="autoplay" allowfullscreen style="width:100%;height:300px;border:none;"></iframe>`;
+      };
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }, 60);
   } else if (isVideo) {
-    wrap.innerHTML = `<video src="${esc(mUrl)}" autoplay muted playsinline controls style="max-height:340px;"></video>`;
+    wrap.innerHTML = `<video id="socAdVideoEl" src="${esc(mUrl)}" autoplay muted playsinline loop controls preload="auto" style="width:100%;max-height:340px;background:#000;"></video>`;
+    if (muteBtn) { muteBtn.textContent = "🔇 Tap for Sound"; muteBtn.classList.remove("hidden"); }
+    setTimeout(() => {
+      const v = $("socAdVideoEl");
+      if (!v) return;
+      v.muted = true;
+      v.playsInline = true;
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }, 60);
   } else {
     const imgSrc = getDrivePreviewImgUrl(mUrl);
     wrap.innerHTML = ad.linkUrl
@@ -21997,6 +22293,10 @@ function closeSocietyAdOverlay() {
   const wrap = $("socAdMediaWrap");
   if (wrap) wrap.innerHTML = "";
   if (overlay) overlay.classList.add("hidden");
+  // Schedule next ad in the daily cycle if dailyCount not yet reached
+  if (STATE.token && STATE.user && STATE.dashData?.societyAdsConfig?.shouldRunForMe) {
+    initSocietyAdsEngine(true);
+  }
 }
 
 function stopV15VisualEngines() {
@@ -22115,7 +22415,7 @@ function buildAdminAdSlotsHtml(count, existingAds = []) {
           <div><label>Duration (sec)</label><input class="ad-dur" type="number" min="${type === "video" ? 10 : 2}" max="${type === "video" ? 30 : 5}" value="${dur}" style="margin:0;" /></div>
           <div><label>Click-Through Link URL</label><input class="ad-link" value="${esc(ad.linkUrl || "")}" placeholder="https://..." style="margin:0;" /></div>
           <div style="grid-column:span 2;"><label>Image / Video / YouTube URL</label><input class="ad-media-url" value="${esc(ad.mediaUrl || "")}" placeholder="https://... (MP4, JPG, PNG, YouTube, Drive)" style="margin:0;" /></div>
-          <div style="grid-column:span 2;"><label>Or Upload Image Banner</label><input class="ad-media-file" type="file" accept="image/*" style="margin:0;" /></div>
+          <div style="grid-column:span 2;"><label>Or Upload Image / Video (MP4 up to 8 MB)</label><input class="ad-media-file" type="file" accept="image/*,video/mp4,video/webm" style="margin:0;" /></div>
         </div>
       </div>`;
   }
@@ -22189,7 +22489,15 @@ async function saveAdminSocietyAdsForm(e) {
       const r = rows[i];
       const f = r.querySelector(".ad-media-file")?.files?.[0];
       let mediaFile = null;
-      if (f) mediaFile = { fileName: f.name, mimeType: "image/jpeg", base64: await fileToBase64(f, 1000, 0.8) };
+      if (f) {
+        if (f.size > 8 * 1024 * 1024) { alert(`Ad #${i + 1} file must be under 8 MB (for larger videos, paste a YouTube or Google Drive video URL instead).`); return; }
+        const isImgF = /^image\//i.test(f.type || "");
+        mediaFile = {
+          fileName: f.name,
+          mimeType: isImgF ? "image/jpeg" : (f.type || "video/mp4"),
+          base64: isImgF ? await fileToBase64(f, 1000, 0.8) : await readRawFileAsBase64(f)
+        };
+      }
       ads.push({
         title: (r.querySelector(".ad-title")?.value || "").trim() || `Sponsored Ad #${i + 1}`,
         type: r.querySelector(".ad-type")?.value || "image",
@@ -22227,10 +22535,12 @@ function previewFirstConfiguredAd() {
     linkUrl: (row.querySelector(".ad-link")?.value || "").trim()
   });
 }
-/* ==================== V15.1: MOBILE BIOMETRIC LOGIN & INITIAL PERMISSION + CONFIGURATION ENGINE ==================== */
+/* ==================== V15.3: DUAL MOBILE BIOMETRIC ENGINE (FINGERPRINT / DEVICE BIOMETRIC + LIVE CAMERA FACE ID) ==================== */
 const SOC_BIO_STORAGE_KEY = "socities_biometric_device_v1";
 const SOC_BIO_DISMISS_KEY = "socities_biometric_prompt_dismissed_v1";
 const BIO_PENDING_RESOLVERS = {};
+let BIO_FACE_STREAM = null;
+let BIO_FACE_TIMER = null;
 
 function getStoredBiometricProfile() {
   try {
@@ -22238,6 +22548,11 @@ function getStoredBiometricProfile() {
     if (!raw) return null;
     const obj = JSON.parse(raw);
     if (!obj || !obj.deviceId || !obj.bioSecret || !obj.enabled) return null;
+    // Normalize older v15.1 single-mode records
+    if (obj.hasDeviceBio === undefined && obj.hasFaceId === undefined) {
+      obj.hasDeviceBio = true;
+      obj.hasFaceId = false;
+    }
     return obj;
   } catch (e) {
     return null;
@@ -22254,10 +22569,11 @@ function saveStoredBiometricProfile(obj) {
 function isMobileOrBiometricDevice() {
   if (isInsideNativeAndroidApp() || isInsideNativeIosApp()) return true;
   if (/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || "")) return true;
-  return Boolean(window.PublicKeyCredential);
+  return Boolean(window.PublicKeyCredential || navigator.mediaDevices?.getUserMedia);
 }
 
 async function detectBiometricCapability() {
+  const hasCameraFace = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
   if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.authenticateBiometric === "function") {
     let ok = true;
     try {
@@ -22265,21 +22581,24 @@ async function detectBiometricCapability() {
         ok = Boolean(window.GvhAndroid.isBiometricAvailable());
       }
     } catch (e) {}
-    return { supported: ok, mode: "ANDROID_NATIVE", label: "Android Fingerprint / Face Unlock" };
+    return { supported: ok || hasCameraFace, deviceBio: ok, cameraFace: hasCameraFace, mode: "ANDROID_NATIVE", label: "Android Fingerprint & Face ID" };
   }
   if (isInsideNativeIosApp() && typeof window.GvhIos.authenticateBiometric === "function") {
-    return { supported: true, mode: "IOS_NATIVE", label: "iPhone Face ID / Touch ID" };
+    return { supported: true, deviceBio: true, cameraFace: hasCameraFace, mode: "IOS_NATIVE", label: "iPhone Face ID / Touch ID" };
   }
   if (window.PublicKeyCredential && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
     try {
       const avail = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
       if (avail) {
         const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
-        return { supported: true, mode: "WEBAUTHN", label: isIos ? "Face ID / Touch ID" : "Device Fingerprint / Face Lock" };
+        return { supported: true, deviceBio: true, cameraFace: hasCameraFace, mode: "WEBAUTHN", label: isIos ? "Face ID / Touch ID" : "Fingerprint & Face ID" };
       }
     } catch (e) {}
   }
-  return { supported: false, mode: "NONE", label: "Not available on this browser" };
+  if (hasCameraFace) {
+    return { supported: true, deviceBio: false, cameraFace: true, mode: "CAMERA_FACE_ID", label: "Live Camera Face ID" };
+  }
+  return { supported: false, deviceBio: false, cameraFace: false, mode: "NONE", label: "Not available on this browser" };
 }
 
 window.onGvhBiometricResult = function(reqId, success, errorMsg) {
@@ -22306,10 +22625,200 @@ function base64UrlToBytes(b64u) {
   return out;
 }
 
-async function performDeviceBiometricVerification({ isEnrollment = false, user = null, savedProfile = null }) {
+/* ---------- LIVE CAMERA FACE ID DESCRIPTOR & MATCHER (WORKS ON ALL ANDROID & IOS PHONES) ---------- */
+function stopBiometricFaceScanner() {
+  if (BIO_FACE_TIMER) { clearInterval(BIO_FACE_TIMER); BIO_FACE_TIMER = null; }
+  if (BIO_FACE_STREAM) {
+    try { BIO_FACE_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
+    BIO_FACE_STREAM = null;
+  }
+  $("bioSetupFaceScanner")?.classList.add("hidden");
+  $("bioLoginFaceScanner")?.classList.add("hidden");
+  $("bioSetupFaceOval")?.classList.remove("is-matched");
+  $("bioLoginFaceOval")?.classList.remove("is-matched");
+}
+
+function extractNormalizedFaceDescriptor(videoEl) {
+  const vw = videoEl.videoWidth || 0;
+  const vh = videoEl.videoHeight || 0;
+  if (!vw || !vh) return null;
+
+  // Center-crop square face region inside the circular Face ID guide
+  const side = Math.round(Math.min(vw, vh) * 0.62);
+  const sx = Math.round((vw - side) / 2);
+  const sy = Math.round((vh - side) / 2);
+
+  const sz = 24;
+  const c = document.createElement("canvas");
+  c.width = sz;
+  c.height = sz;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(videoEl, sx, sy, side, side, 0, 0, sz, sz);
+  const px = ctx.getImageData(0, 0, sz, sz).data;
+
+  // Check skin-tone / presence ratio inside central oval so blank walls/dark rooms are rejected!
+  let skinPx = 0, centerPx = 0;
+  const lum = new Float32Array(sz * sz);
+  for (let y = 0; y < sz; y++) {
+    for (let x = 0; x < sz; x++) {
+      const idx = (y * sz + x) * 4;
+      const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+      lum[y * sz + x] = 0.299 * r + 0.587 * g + 0.114 * b;
+      const dx = (x - sz / 2) / (sz * 0.42);
+      const dy = (y - sz / 2) / (sz * 0.46);
+      if (dx * dx + dy * dy <= 1) {
+        centerPx++;
+        if (r > 65 && g > 35 && b > 18 && r > g && r > b && Math.abs(r - g) > 10) skinPx++;
+      }
+    }
+  }
+  const skinRatio = skinPx / Math.max(1, centerPx);
+
+  // Build illumination-invariant vector: zero-mean luminance + horizontal/vertical edge gradients
+  let mean = 0;
+  for (let i = 0; i < lum.length; i++) mean += lum[i];
+  mean /= lum.length;
+
+  const feats = [];
+  for (let y = 2; y < sz - 2; y += 2) {
+    for (let x = 2; x < sz - 2; x += 2) {
+      const i = y * sz + x;
+      feats.push(lum[i] - mean);
+      feats.push((lum[i + 1] - lum[i - 1]) * 0.85);
+      feats.push((lum[i + sz] - lum[i - sz]) * 0.85);
+    }
+  }
+  let norm = 0;
+  for (let i = 0; i < feats.length; i++) norm += feats[i] * feats[i];
+  norm = Math.sqrt(norm);
+  if (norm < 12) return { ok: false, skinRatio, reason: "Low contrast / dark frame" };
+  const vec = feats.map(v => Math.round((v / norm) * 1000) / 1000);
+  return { ok: skinRatio >= 0.14, skinRatio, vec };
+}
+
+function compareFaceVectors(v1, v2) {
+  if (!Array.isArray(v1) || !Array.isArray(v2) || v1.length !== v2.length || !v1.length) return 0;
+  let dot = 0, n1 = 0, n2 = 0;
+  for (let i = 0; i < v1.length; i++) {
+    dot += v1[i] * v2[i];
+    n1 += v1[i] * v1[i];
+    n2 += v2[i] * v2[i];
+  }
+  return dot / Math.max(1e-6, Math.sqrt(n1) * Math.sqrt(n2));
+}
+
+async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null }) {
+  stopBiometricFaceScanner();
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    return { ok: false, error: "Front camera is not accessible in this browser. Allow Camera permission and try again." };
+  }
+
+  const wrapEl = $(isEnrollment ? "bioSetupFaceScanner" : "bioLoginFaceScanner");
+  const vidEl = $(isEnrollment ? "bioSetupFaceVideo" : "bioLoginFaceVideo");
+  const ovalEl = $(isEnrollment ? "bioSetupFaceOval" : "bioLoginFaceOval");
+  const stEl = $(isEnrollment ? "bioSetupFaceStatus" : "bioLoginFaceStatus");
+  if (!wrapEl || !vidEl) return { ok: false, error: "Face ID scanner UI unavailable." };
+
+  wrapEl.classList.remove("hidden");
+  if (stEl) stEl.textContent = "📸 Opening front camera for Face ID...";
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 } }, audio: false });
+    BIO_FACE_STREAM = stream;
+    vidEl.srcObject = stream;
+    await vidEl.play().catch(() => {});
+  } catch (err) {
+    stopBiometricFaceScanner();
+    return { ok: false, error: "Camera permission denied. Please allow Camera access for Face ID." };
+  }
+
+  const nativeFD = typeof window.FaceDetector === "function" ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null;
+
+  return await new Promise(resolve => {
+    const samples = [];
+    let attempts = 0;
+    const maxAttempts = isEnrollment ? 22 : 24;
+
+    BIO_FACE_TIMER = setInterval(async () => {
+      attempts++;
+      if (!BIO_FACE_STREAM || !vidEl || vidEl.readyState < 2) {
+        if (attempts > maxAttempts) {
+          stopBiometricFaceScanner();
+          resolve({ ok: false, error: "Face ID scan timed out. Ensure good lighting and look straight at the camera." });
+        }
+        return;
+      }
+
+      let nativeFaceOk = false;
+      if (nativeFD) {
+        try {
+          const faces = await nativeFD.detect(vidEl);
+          nativeFaceOk = Boolean(faces && faces.length > 0);
+        } catch (e) {}
+      }
+
+      const desc = extractNormalizedFaceDescriptor(vidEl);
+      const facePresent = Boolean(desc && (nativeFaceOk || desc.ok));
+
+      if (!facePresent) {
+        if (stEl) stEl.textContent = "🔍 Align your face inside the oval in good lighting...";
+        if (attempts >= maxAttempts) {
+          stopBiometricFaceScanner();
+          resolve({ ok: false, error: "Face not clearly detected. Please try again in good lighting." });
+        }
+        return;
+      }
+
+      if (isEnrollment) {
+        samples.push(desc.vec);
+        if (stEl) stEl.textContent = `✅ Scanning Face ID (${samples.length}/3)... Hold still`;
+        if (samples.length >= 3) {
+          const len = samples[0].length;
+          const avg = new Array(len).fill(0);
+          samples.forEach(s => { for (let i = 0; i < len; i++) avg[i] += s[i] / samples.length; });
+          let norm = 0;
+          for (let i = 0; i < len; i++) norm += avg[i] * avg[i];
+          norm = Math.sqrt(norm) || 1;
+          const finalVec = avg.map(v => Math.round((v / norm) * 1000) / 1000);
+          ovalEl?.classList.add("is-matched");
+          if (stEl) stEl.textContent = "✅ Face ID Enrolled!";
+          setTimeout(() => {
+            stopBiometricFaceScanner();
+            resolve({ ok: true, faceTemplate: finalVec });
+          }, 420);
+        }
+      } else {
+        const score = compareFaceVectors(desc.vec, enrolledVec);
+        if (score >= 0.76) {
+          ovalEl?.classList.add("is-matched");
+          if (stEl) stEl.textContent = `✅ Face ID Verified (${Math.min(99, Math.round(score * 100))}%)!`;
+          setTimeout(() => {
+            stopBiometricFaceScanner();
+            resolve({ ok: true, score });
+          }, 360);
+        } else {
+          if (stEl) stEl.textContent = `🔍 Matching Face ID... Look straight at the camera`;
+          if (attempts >= maxAttempts) {
+            stopBiometricFaceScanner();
+            resolve({ ok: false, error: "Face ID did not match. Look directly at the camera in good lighting or use Fingerprint / Password." });
+          }
+        }
+      }
+    }, 520);
+  });
+}
+
+async function performDeviceBiometricVerification({ isEnrollment = false, user = null, savedProfile = null, method = "DEVICE" }) {
+  if (method === "FACE_ID") {
+    return await runCameraFaceIdFlow({
+      isEnrollment,
+      enrolledVec: savedProfile?.faceTemplate || null
+    });
+  }
+
   const cap = await detectBiometricCapability();
-  if (!cap.supported) {
-    return { ok: false, error: "Biometric hardware / screen lock is not enabled on this phone. Please set up Fingerprint or Face ID in your phone Settings first." };
+  if (!cap.deviceBio) {
+    return { ok: false, error: "Phone Fingerprint / Hardware Biometric is not active on this browser. Tap 'Live Face ID (Camera Scan)' instead!" };
   }
 
   // 1. Native Android BiometricPrompt
@@ -22359,7 +22868,7 @@ async function performDeviceBiometricVerification({ isEnrollment = false, user =
     });
   }
 
-  // 3. Mobile Web / PWA WebAuthn Platform Authenticator (Android Chrome, iOS Safari 16+, Edge)
+  // 3. Mobile Web / PWA WebAuthn Platform Authenticator
   if (cap.mode === "WEBAUTHN") {
     try {
       const challenge = new Uint8Array(32);
@@ -22431,7 +22940,7 @@ async function syncBiometricHeaderButton() {
   const isThisUser = saved && STATE.user &&
     String(saved.roleType || "").toLowerCase() === String(STATE.user.role || "").toLowerCase() &&
     String(saved.loginId || "").toLowerCase() === String(STATE.user.loginId || "").toLowerCase();
-  btn.textContent = isThisUser ? "👆 Biometric ON" : "👆 Enable Biometric";
+  btn.textContent = isThisUser ? (saved.hasFaceId && saved.hasDeviceBio ? "👆😊 Biometric ON" : (saved.hasFaceId ? "😊 Face ID ON" : "👆 Biometric ON")) : "👆 Enable Biometric";
   btn.classList.remove("hidden");
 }
 
@@ -22446,7 +22955,7 @@ async function maybePromptInitialBiometricSetup() {
   const u = STATE.user;
   const saved = getStoredBiometricProfile();
   if (saved && String(saved.roleType).toLowerCase() === String(u.role).toLowerCase() && String(saved.loginId).toLowerCase() === String(u.loginId).toLowerCase()) {
-    return; // Already configured for this user!
+    return;
   }
 
   const dKey = `${SOC_BIO_DISMISS_KEY}_${u.role}_${u.loginId}`;
@@ -22458,9 +22967,11 @@ async function maybePromptInitialBiometricSetup() {
   openBiometricSetupModal(false);
 }
 
-function openBiometricSetupModal(isManualOpen = false) {
+async function openBiometricSetupModal(isManualOpen = false) {
   if (!STATE.user) return;
+  stopBiometricFaceScanner();
   const u = STATE.user;
+  const cap = await detectBiometricCapability();
   const saved = getStoredBiometricProfile();
   const isThisUserConfigured = Boolean(
     saved &&
@@ -22468,19 +22979,32 @@ function openBiometricSetupModal(isManualOpen = false) {
     String(saved.loginId || "").toLowerCase() === String(u.loginId || "").toLowerCase()
   );
 
+  const activeModes = [];
+  if (isThisUserConfigured && saved.hasDeviceBio) activeModes.push("👆 Fingerprint / Phone Biometric");
+  if (isThisUserConfigured && saved.hasFaceId) activeModes.push("😊 Face ID (Camera)");
+
   const infoEl = $("bioSetupAccountInfo");
   if (infoEl) {
     infoEl.innerHTML = `
       <div><b>Account:</b> ${esc(u.name)} (${esc(u.role)}${u.flatNo && u.flatNo !== "ALL" && u.flatNo !== "GATE" ? " • Flat " + esc(u.flatNo) : ""})</div>
-      <div style="margin-top:3px;"><b>Current Status:</b> ${isThisUserConfigured ? `<span style="color:#15803d;font-weight:900;">✅ Biometric Login ENABLED on this device</span>` : `<span style="color:#b45309;font-weight:800;">Not configured yet</span>`}</div>`;
+      <div style="margin-top:3px;"><b>Current Status:</b> ${activeModes.length ? `<span style="color:#15803d;font-weight:900;">✅ Active: ${esc(activeModes.join(" + "))}</span>` : `<span style="color:#b45309;font-weight:800;">Not configured yet</span>`}</div>`;
   }
 
   const chk = $("bioPermConsentChk");
   if (chk) chk.checked = false;
-  if ($("bioConfigureNowBtn")) {
-    $("bioConfigureNowBtn").disabled = true;
-    $("bioConfigureNowBtn").textContent = isThisUserConfigured ? "🔄 Re-Verify & Update Biometric" : "👆 Verify Biometric & Enable Now";
+  const devBtn = $("bioConfigureNowBtn");
+  const faceBtn = $("bioConfigureFaceBtn");
+  if (devBtn) {
+    devBtn.disabled = true;
+    devBtn.classList.toggle("hidden", !cap.deviceBio);
+    devBtn.textContent = (isThisUserConfigured && saved.hasDeviceBio) ? "🔄 Re-Configure Fingerprint / Phone Biometric" : "👆 Verify Fingerprint / Phone Biometric & Enable";
   }
+  if (faceBtn) {
+    faceBtn.disabled = true;
+    faceBtn.classList.toggle("hidden", !cap.cameraFace);
+    faceBtn.textContent = (isThisUserConfigured && saved.hasFaceId) ? "🔄 Re-Scan Live Face ID (Camera)" : "😊 Verify Live Face ID (Camera Scan) & Enable";
+  }
+
   $("bioDisableNowBtn")?.classList.toggle("hidden", !isThisUserConfigured);
   $("bioNeverAskBtn")?.classList.toggle("hidden", isManualOpen || isThisUserConfigured);
 
@@ -22491,6 +23015,7 @@ function openBiometricSetupModal(isManualOpen = false) {
 }
 
 function closeBiometricSetupModal(neverAskAgain = false) {
+  stopBiometricFaceScanner();
   if (neverAskAgain && STATE.user) {
     try { localStorage.setItem(`${SOC_BIO_DISMISS_KEY}_${STATE.user.role}_${STATE.user.loginId}`, "never"); } catch (e) {}
   }
@@ -22499,8 +23024,8 @@ function closeBiometricSetupModal(neverAskAgain = false) {
 
 function onBioConsentToggle() {
   const checked = Boolean($("bioPermConsentChk")?.checked);
-  const btn = $("bioConfigureNowBtn");
-  if (btn) btn.disabled = !checked;
+  if ($("bioConfigureNowBtn")) $("bioConfigureNowBtn").disabled = !checked;
+  if ($("bioConfigureFaceBtn")) $("bioConfigureFaceBtn").disabled = !checked;
 }
 
 function setBioSetupStatus(msg, kind = "") {
@@ -22511,38 +23036,45 @@ function setBioSetupStatus(msg, kind = "") {
   el.className = `bio-setup-status ${kind === "err" ? "is-err" : (kind === "ok" ? "is-ok" : "")}`;
 }
 
-async function runInitialBiometricConfiguration() {
+async function runInitialBiometricConfiguration(method = "DEVICE") {
   if (!$("bioPermConsentChk")?.checked) {
     setBioSetupStatus("Please tick the permission checkbox above first.", "err");
     return;
   }
   if (!STATE.token || !STATE.user) return;
-  const btn = $("bioConfigureNowBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Waiting for Phone Biometric..."; }
-  setBioSetupStatus("👆 Please touch your Fingerprint sensor or look at Face ID now...", "");
+  const isFace = method === "FACE_ID";
+  const devBtn = $("bioConfigureNowBtn");
+  const faceBtn = $("bioConfigureFaceBtn");
+  if (devBtn) devBtn.disabled = true;
+  if (faceBtn) faceBtn.disabled = true;
+  setBioSetupStatus(isFace ? "😊 Look straight at the front camera to enroll Face ID..." : "👆 Touch your Fingerprint sensor or confirm Phone Biometric now...", "");
 
   try {
-    const bioRes = await performDeviceBiometricVerification({ isEnrollment: true, user: STATE.user });
+    const bioRes = await performDeviceBiometricVerification({ isEnrollment: true, user: STATE.user, method });
     if (!bioRes || !bioRes.ok) {
       setBioSetupStatus("❌ " + (bioRes?.error || "Biometric verification did not complete."), "err");
-      if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+      onBioConsentToggle();
       return;
     }
 
-    setBioSetupStatus("☁️ Biometric verified! Linking this mobile device securely...", "");
+    setBioSetupStatus("☁️ Verified! Linking this device securely...", "");
     const prevSaved = getStoredBiometricProfile();
+    const isSameUser = prevSaved &&
+      String(prevSaved.roleType || "").toLowerCase() === String(STATE.user.role || "").toLowerCase() &&
+      String(prevSaved.loginId || "").toLowerCase() === String(STATE.user.loginId || "").toLowerCase();
+
     const cap = await detectBiometricCapability();
     const reg = await apiCall({
       action: "registerBiometricDevice",
       previousDeviceId: prevSaved?.deviceId || "",
-      credentialId: bioRes.credentialId || "",
-      platform: cap.mode,
-      deviceLabel: `${cap.label} (${/android/i.test(navigator.userAgent) ? "Android" : (/iphone|ipad/i.test(navigator.userAgent) ? "iPhone" : "Mobile")})`
+      credentialId: bioRes.credentialId || (isSameUser ? (prevSaved.credentialId || "") : ""),
+      platform: isFace ? "CAMERA_FACE_ID" : cap.mode,
+      deviceLabel: `${isFace ? "Face ID" : cap.label} (${/android/i.test(navigator.userAgent) ? "Android" : (/iphone|ipad/i.test(navigator.userAgent) ? "iPhone" : "Mobile")})`
     });
 
     if (!reg || !reg.ok) {
       setBioSetupStatus("❌ " + (reg?.error || "Could not save biometric device on server."), "err");
-      if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+      onBioConsentToggle();
       return;
     }
 
@@ -22550,7 +23082,10 @@ async function runInitialBiometricConfiguration() {
       enabled: true,
       deviceId: reg.deviceId,
       bioSecret: reg.bioSecret,
-      credentialId: bioRes.credentialId || "",
+      credentialId: bioRes.credentialId || (isSameUser ? (prevSaved.credentialId || "") : ""),
+      faceTemplate: bioRes.faceTemplate || (isSameUser ? (prevSaved.faceTemplate || null) : null),
+      hasDeviceBio: !isFace ? true : Boolean(isSameUser && prevSaved.hasDeviceBio),
+      hasFaceId: isFace ? true : Boolean(isSameUser && prevSaved.hasFaceId),
       mode: cap.mode,
       roleType: STATE.user.role,
       loginId: STATE.user.loginId,
@@ -22559,22 +23094,22 @@ async function runInitialBiometricConfiguration() {
       configuredAt: new Date().toISOString()
     });
 
-    setBioSetupStatus("✅ Mobile Biometric Login is now ACTIVE on this device!", "ok");
+    setBioSetupStatus(isFace ? "✅ Live Face ID Login is now ACTIVE on this phone!" : "✅ Fingerprint / Phone Biometric Login is now ACTIVE!", "ok");
     syncBiometricHeaderButton();
     if (STATE.activeTab === "passwords") renderActiveTab();
     setTimeout(() => {
       closeBiometricSetupModal(false);
-      showLiveFlashToast("👆 Biometric Login Enabled", `You can now sign in as ${STATE.user.name} using Fingerprint / Face ID.`);
+      showLiveFlashToast(isFace ? "😊 Face ID Enabled" : "👆 Biometric Login Enabled", `You can now sign in as ${STATE.user.name} using ${isFace ? "Face ID" : "Fingerprint / Biometric"}.`);
     }, 900);
   } catch (err) {
     setBioSetupStatus("❌ " + (err?.message || "Biometric setup error."), "err");
-    if (btn) { btn.disabled = false; btn.textContent = "👆 Verify Biometric & Enable Now"; }
+    onBioConsentToggle();
   }
 }
 
 async function disableMobileBiometricLogin() {
   const saved = getStoredBiometricProfile();
-  if (!confirm("Disable Mobile Biometric Login (Fingerprint / Face ID) on this device?")) return;
+  if (!confirm("Disable Mobile Biometric Login (Fingerprint & Face ID) on this device?")) return;
   if (saved?.deviceId && STATE.token) {
     try { await apiCall({ action: "revokeBiometricDevice", deviceId: saved.deviceId }); } catch (e) {}
   }
@@ -22586,17 +23121,24 @@ async function disableMobileBiometricLogin() {
 }
 
 async function refreshBiometricLoginBoxUI() {
+  stopBiometricFaceScanner();
   const box = $("bioLoginBox");
   const hint = $("bioLoginSetupHint");
   const lbl = $("bioSavedAccountLabel");
+  const devBtn = $("bioLoginActionBtn");
+  const faceBtn = $("bioFaceLoginActionBtn");
   if (!box) return;
 
   const saved = getStoredBiometricProfile();
   const cap = await detectBiometricCapability();
+  const showDev = Boolean(saved && saved.hasDeviceBio && cap.deviceBio);
+  const showFace = Boolean(saved && saved.hasFaceId && Array.isArray(saved.faceTemplate) && saved.faceTemplate.length > 0 && cap.cameraFace);
 
-  if (saved && cap.supported) {
+  if (showDev || showFace) {
     const flatTxt = saved.flatNo && saved.flatNo !== "ALL" && saved.flatNo !== "GATE" ? ` • Flat ${saved.flatNo}` : "";
     if (lbl) lbl.innerHTML = `🔐 Linked Account: <b>${esc(saved.displayName || saved.loginId)}</b> (${esc(saved.roleType)}${esc(flatTxt)})`;
+    devBtn?.classList.toggle("hidden", !showDev);
+    faceBtn?.classList.toggle("hidden", !showFace);
     box.classList.remove("hidden");
     hint?.classList.add("hidden");
   } else {
@@ -22607,25 +23149,27 @@ async function refreshBiometricLoginBoxUI() {
 
 function clearLocalBiometricFromLogin() {
   if (!confirm("Remove the saved biometric shortcut from this phone? You can re-enable it anytime after logging in.")) return;
+  stopBiometricFaceScanner();
   saveStoredBiometricProfile(null);
   refreshBiometricLoginBoxUI();
 }
 
-async function loginWithMobileBiometric() {
+async function loginWithMobileBiometric(method = "DEVICE") {
   const saved = getStoredBiometricProfile();
   const msg = $("loginMsg");
-  const btn = $("bioLoginActionBtn");
+  const btn = $(method === "FACE_ID" ? "bioFaceLoginActionBtn" : "bioLoginActionBtn");
   if (!saved) {
     if (msg) msg.textContent = "Biometric login is not configured on this device yet. Please log in with password first.";
     refreshBiometricLoginBoxUI();
     return;
   }
 
-  if (msg) msg.textContent = "👆 Waiting for Fingerprint / Face ID verification...";
-  if (btn) { btn.disabled = true; btn.textContent = "👆 Verifying Biometric..."; }
+  const origTxt = btn ? btn.textContent : "";
+  if (msg) msg.textContent = method === "FACE_ID" ? "😊 Scanning Face ID — look straight at camera..." : "👆 Waiting for Fingerprint / Phone Biometric...";
+  if (btn) { btn.disabled = true; btn.textContent = method === "FACE_ID" ? "😊 Scanning Face ID..." : "👆 Verifying..."; }
 
   try {
-    const bioRes = await performDeviceBiometricVerification({ isEnrollment: false, savedProfile: saved });
+    const bioRes = await performDeviceBiometricVerification({ isEnrollment: false, savedProfile: saved, method });
     if (!bioRes || !bioRes.ok) {
       if (msg) msg.textContent = bioRes?.error || "Biometric verification cancelled.";
       return;
@@ -22668,7 +23212,7 @@ async function loginWithMobileBiometric() {
     closeAuthModal();
     await enterPortal();
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "👆 Login with Biometric (Fingerprint / Face ID)"; }
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
   }
 }
 
@@ -22680,22 +23224,25 @@ function buildBiometricSettingsCardHtml() {
     String(saved.roleType || "").toLowerCase() === String(u.role || "").toLowerCase() &&
     String(saved.loginId || "").toLowerCase() === String(u.loginId || "").toLowerCase()
   );
+  const modes = [];
+  if (isThisUser && saved.hasDeviceBio) modes.push("👆 Fingerprint / Phone Biometric");
+  if (isThisUser && saved.hasFaceId) modes.push("😊 Live Face ID");
   return `
     <div class="card" style="border-left:5px solid #0f766e;background:#f0fdfa;margin-bottom:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;align-items:center;">
         <div style="flex:1;min-width:230px;">
-          <h3 style="margin:0;color:#0f766e;">👆 Mobile Biometric Login (Fingerprint / Face ID)</h3>
+          <h3 style="margin:0;color:#0f766e;">👆😊 Mobile Biometric Login (Fingerprint &amp; Live Face ID)</h3>
           <p class="muted-text" style="margin:0.25rem 0 0;font-size:0.83rem;">
-            ${isThisUser
-              ? `<b>Active on this device</b> for <b>${esc(u.name)}</b> (Configured ${saved.configuredAt ? esc(new Date(saved.configuredAt).toLocaleDateString("en-IN")) : "recently"}). Sign in with one touch next time!`
-              : "Enable Fingerprint or Face ID on this mobile device so you can log in quickly without typing your password every time."}
+            ${modes.length
+              ? `<b>Active on this device</b> for <b>${esc(u.name)}</b>: ${esc(modes.join(" + "))}.`
+              : "Enable Fingerprint or Live Camera Face ID on this mobile device for 1-tap login without typing your password."}
           </p>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
           <button type="button" class="btn bio-login-btn" style="padding:0.52rem 1rem !important;font-size:0.84rem;" onclick="openBiometricSetupModal(true)">
-            ${isThisUser ? "🔄 Re-Configure Biometric" : "👆 Enable & Configure Biometric"}
+            ${modes.length ? "🔄 Manage Fingerprint / Face ID" : "👆😊 Enable Fingerprint / Face ID"}
           </button>
-          ${isThisUser ? `<button type="button" class="btn btn-danger" onclick="disableMobileBiometricLogin()">⛔ Disable</button>` : ""}
+          ${modes.length ? `<button type="button" class="btn btn-danger" onclick="disableMobileBiometricLogin()">⛔ Disable</button>` : ""}
         </div>
       </div>
     </div>`;
