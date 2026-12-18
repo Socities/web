@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycby90gNINSes2oGejxRN0aOKbq0i6dwb5tBiuzxlmm1ZXikGmqUaKn5XAYUxxllidnHS/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzArRmIoR4wrWNHv7OPtMyKnLA_rRa0XOoeEwrotGwn7yvERyTIzn6Nytz7DBHWNkfq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -42,7 +42,7 @@ const FIREBASE_WEB_CONFIG = {
   appId: "1:30756769888:web:d29b3a6b7226166678b305"
 };
 // PASTE your Web Push Certificate Key Pair here (Firebase Console -> Project Settings -> Cloud Messaging -> Web Push certificates)
-const FIREBASE_VAPID_KEY = "BKYUhTGpCdV2YdmF8e9DpKoqC76vBBxeYqO5k1WxiINx-0o341rnvU1nz7uJEppano-6SDfAdqAQGsJPGPMyzVI";
+const FIREBASE_VAPID_KEY = "";
 
 function initGoogleCharts() {
   if (CHARTS_READY || CHARTS_LOADING || typeof google === "undefined" || !google.charts) return;
@@ -362,16 +362,36 @@ async function onKysmPinInput(el) {
 /* ==================== BOOTSTRAP ==================== */
 let PUBLIC_DATA_FETCH_INFLIGHT = null;
 
+async function fetchPublicDataViaGetFallback(forceRefresh = false) {
+  try {
+    const qs = `?action=getPublicData&forceRefresh=${forceRefresh ? "1" : "0"}&t=${Date.now()}`;
+    const res = await fetch(API_URL + qs, { method: "GET", cache: "no-store" });
+    const txt = await res.text();
+    const json = JSON.parse(txt);
+    return (json && json.ok && !json.isStatusPing && Array.isArray(json.publicFlats)) ? json : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function fetchPublicDataLive(forceRefresh = false) {
   if (PUBLIC_DATA_FETCH_INFLIGHT && !forceRefresh) return PUBLIC_DATA_FETCH_INFLIGHT;
   PUBLIC_DATA_FETCH_INFLIGHT = (async () => {
     let pubRes = await apiCall({ action: "getPublicData", forceRefresh: Boolean(forceRefresh) });
-    if (!pubRes || !pubRes.ok) {
-      // Automatic 1-time retry in case of Google Apps Script cold start
-      await new Promise(r => setTimeout(r, 900));
-      pubRes = await apiCall({ action: "getPublicData", forceRefresh: Boolean(forceRefresh) });
+    const looksLikeStatusPing = pubRes && pubRes.ok && (pubRes.isStatusPing || !Array.isArray(pubRes.publicFlats));
+
+    if (!pubRes || !pubRes.ok || looksLikeStatusPing) {
+      // Automatic fallback: GET ?action=getPublicData (immune to proxy/extension POST->GET stripping)
+      const getFallback = await fetchPublicDataViaGetFallback(forceRefresh);
+      if (getFallback) {
+        pubRes = getFallback;
+      } else if (!pubRes || !pubRes.ok) {
+        await new Promise(r => setTimeout(r, 900));
+        pubRes = await apiCall({ action: "getPublicData", forceRefresh: Boolean(forceRefresh) });
+      }
     }
-    if (pubRes && pubRes.ok) {
+
+    if (pubRes && pubRes.ok && !pubRes.isStatusPing && Array.isArray(pubRes.publicFlats)) {
       const hasLiveData = Number(pubRes.flatCount || 0) > 0 || (Array.isArray(pubRes.committee) && pubRes.committee.length > 0);
       STATE.publicData = pubRes;
       if (hasLiveData) {
@@ -379,7 +399,14 @@ async function fetchPublicDataLive(forceRefresh = false) {
         showApiBanner("");
       } else {
         try { localStorage.removeItem("gvh_public_cache"); } catch (e) {}
-        showApiBanner('Connected to Apps Script, but 0 Flats / Committee rows were returned. Verify <code>Code.gs</code> is deployed from your populated Google Sheet. <button type="button" class="btn btn-outline" style="margin-left:8px;padding:0.22rem 0.65rem;font-size:0.78rem;" onclick="fetchPublicDataLive(true)">🔄 Retry</button>');
+        const diagBits = [];
+        if (pubRes.spreadsheetName) diagBits.push(`Sheet: <b>${esc(pubRes.spreadsheetName)}</b>`);
+        if (pubRes.backendVersion) diagBits.push(`API: <code>${esc(pubRes.backendVersion)}</code>`);
+        if (Array.isArray(pubRes.sheetNames) && pubRes.sheetNames.length) {
+          diagBits.push(`Tabs found: ${esc(pubRes.sheetNames.slice(0, 8).join(", "))}`);
+        }
+        const diagStr = diagBits.length ? `<br><small style="opacity:0.88;">${diagBits.join(" • ")}</small>` : "";
+        showApiBanner(`Connected to Apps Script, but 0 Flats / Committee rows were returned. Verify <code>Code.gs</code> is deployed from your populated Google Sheet. <button type="button" class="btn btn-outline" style="margin-left:8px;padding:0.22rem 0.65rem;font-size:0.78rem;" onclick="fetchPublicDataLive(true)">🔄 Retry</button>${diagStr}`);
       }
       applySiteSettings(pubRes.settings);
       renderCommittee(pubRes.committee, pubRes.flatCount);
@@ -391,6 +418,8 @@ async function fetchPublicDataLive(forceRefresh = false) {
       if ($("forgotPwdModal") && !$("forgotPwdModal").classList.contains("hidden")) {
         onForgotRoleChange();
       }
+    } else if (pubRes && pubRes.ok && (pubRes.isStatusPing || !Array.isArray(pubRes.publicFlats))) {
+      showApiBanner('Apps Script replied with a GET status ping instead of POST data. Redeploy <code>Code.gs v14.6</code> as New version (Access = Anyone) and disable any browser redirect blocker. <button type="button" class="btn btn-outline" style="margin-left:8px;padding:0.22rem 0.65rem;font-size:0.78rem;" onclick="fetchPublicDataLive(true)">🔄 Retry</button>');
     } else {
       const errDetail = esc(pubRes?.error || "Unable to read data from Google Apps Script.");
       showApiBanner(`${errDetail} <button type="button" class="btn btn-outline" style="margin-left:8px;padding:0.22rem 0.65rem;font-size:0.78rem;" onclick="fetchPublicDataLive(true)">🔄 Retry Now</button>`);
@@ -1142,7 +1171,18 @@ async function enterPortal() {
     }
 
     const res = await STATE.dashPromise;
-    if (!res || !res.ok) { alert(res?.error || "Unable to load account data."); return logout(); }
+    if (!res || !res.ok) {
+      const errLow = String(res?.error || "").toLowerCase();
+      if (errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired")) {
+        alert(res?.error || "Session expired. Please log in again.");
+        return logout();
+      }
+      STATE.justLoggedIn = false;
+      $("portalView").classList.remove("hidden");
+      $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2rem;border-left:5px solid #d97706;"><h3>⏳ Server Busy</h3><p class="muted-text">${esc(res?.error || "Could not load account data.")}</p><button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Retry Loading</button></div>`;
+      startDashboardLiveAutoRefresh();
+      return;
+    }
     if (applyExpiredTenantLockIfNeeded(res)) return;
     const mp = res.accounts?.myPendency;
     if (mp && mp.hasPendency && Number(mp.flatPendingTotal || 0) > 0) {
@@ -1154,6 +1194,7 @@ async function enterPortal() {
     updateNotifBellUI(false);
     startNotificationPolling();
     startSecurityLivePolling();
+    startDashboardLiveAutoRefresh();
     tryAutoSyncNativePush();
     initE2eeKeyAndCommWatch();
     buildTabs();
@@ -1215,6 +1256,7 @@ async function acknowledgePendencyModal() {
     updateNotifBellUI(false);
     startNotificationPolling();
     startSecurityLivePolling();
+    startDashboardLiveAutoRefresh();
     tryAutoSyncNativePush();
     initE2eeKeyAndCommWatch();
     buildTabs();
@@ -1224,11 +1266,26 @@ async function acknowledgePendencyModal() {
   }
 
   $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2.5rem;color:#64748b;"><strong>Opening Home Page...</strong></div>`;
-  const res = await STATE.dashPromise;
-  if (!res || !res.ok) { alert(res?.error || "Unable to load dashboard."); return logout(); }
+  let res = await STATE.dashPromise;
+  if ((!res || !res.ok) && (res?.isTimeout || res?.isNetworkError)) {
+    await new Promise(r => setTimeout(r, 900));
+    res = await apiCall({ action: "getDashboardData" });
+    if (res && res.ok) STATE.dashData = res;
+  }
+  if (!res || !res.ok) {
+    const errLow = String(res?.error || "").toLowerCase();
+    if (errLow.includes("session") || errLow.includes("unauthorized") || errLow.includes("expired")) {
+      alert(res?.error || "Session expired. Please log in again.");
+      return logout();
+    }
+    $("portalContent").innerHTML = `<div class="card" style="text-align:center;padding:2rem;border-left:5px solid #d97706;"><h3>⏳ Server Busy — Ready to Retry</h3><p class="muted-text">${esc(res?.error || "Unable to load dashboard right now.")}</p><button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Retry Loading Home Page</button></div>`;
+    startDashboardLiveAutoRefresh();
+    return;
+  }
   updateNotifBellUI(false);
   startNotificationPolling();
   startSecurityLivePolling();
+  startDashboardLiveAutoRefresh();
   tryAutoSyncNativePush();
   buildTabs();
   renderActiveTab();
@@ -6900,11 +6957,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v59")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v59", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v60")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v60", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v59", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v60", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -6992,7 +7049,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v59", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v60", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7235,7 +7292,7 @@ function startNotificationPolling() {
   if (NOTIF_POLL_TIMER) return;
   NOTIF_POLL_TIMER = setInterval(async () => {
     if (!STATE.token || !STATE.user || document.hidden) return;
-    const res = await apiCall({ action: "getDashboardData", forceRefresh: false });
+    const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
       const k = "gvh_dash_v140_" + STATE.user.role + "_" + STATE.user.loginId;
@@ -8109,8 +8166,8 @@ async function fireOsVisitorNotification(vis) {
   const body = `${detailBits}. Tap to Approve or Reject entry.`;
   const opts = {
     body,
-    icon: "./Header.jpg",
-    badge: "./Header.jpg",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
     silent: false,
     requireInteraction: true,
     renotify: true,
@@ -8137,7 +8194,7 @@ async function fireOsVisitorNotification(vis) {
   try {
     const n = new Notification(title, {
       body,
-      icon: "./Header.jpg",
+      icon: "./icon-192.png",
       requireInteraction: true,
       renotify: true,
       tag: "visitor-" + vis.requestId
@@ -9014,13 +9071,13 @@ function initMobileAppDownloadPrompt() {
   }
 
   if (isAndroid && ANDROID_APK_DOWNLOAD_URL) {
-    titleEl.textContent = "Install GVH Society Android App (Locked-Screen Ringing)";
+    titleEl.textContent = "Install SOCITIES by Dixit Android App (Locked-Screen Ringing)";
     descEl.textContent = "Download the lightweight Android app so Gate Visitor approvals ring & pop up even when your screen is locked.";
     btnEl.textContent = "⬇️ Download APK";
     btnEl.href = ANDROID_APK_DOWNLOAD_URL;
     banner.classList.remove("hidden");
   } else if (isIos && !isStandalonePwa()) {
-    titleEl.textContent = "Download Dixit Society iPhone (iOS) App";
+    titleEl.textContent = "Download SOCITIES by Dixit iPhone (iOS) App";
     descEl.textContent = "Install the full-screen iPhone App directly from this web portal (Camera, Mic, Calls, Video & Alerts).";
     btnEl.textContent = "🍎 Download iPhone App";
     btnEl.href = IOS_APP_DOWNLOAD_URL || IOS_PROFILE_DOWNLOAD_URL;
@@ -9778,10 +9835,8 @@ function printActiveParkingSticker() {
   const v = ACTIVE_STICKER_VEHICLE;
   if (!canvas || !v) return;
   const imgUrl = canvas.toDataURL("image/png");
-  const w = window.open("", "_blank");
-  if (!w) return alert("Popup blocked. Use 'Download Sticker (PNG)' to save and print.");
-  w.document.write(`<!DOCTYPE html><html><head><title>Parking Sticker - ${esc(v.regNo)}</title><style>body{margin:0;padding:24px;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f8fafc;}img{max-width:100%;max-height:90vh;border-radius:12px;}@media print{body{background:#fff;padding:0;}}</style></head><body><img src="${imgUrl}" onload="setTimeout(function(){window.print();},200)" /></body></html>`);
-  w.document.close();
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Parking Sticker - ${esc(v.regNo)}</title><style>body{margin:0;padding:18px;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f8fafc;}img{max-width:100%;max-height:90vh;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.16);}@media print{body{background:#fff;padding:0;}img{box-shadow:none;}}</style></head><body><img src="${imgUrl}" alt="Parking Sticker" /></body></html>`;
+  openDocPreviewModal(html, `SOCITIES_Parking_Sticker_${v.regNo || "Pass"}`);
 }
 
 /* ==================== QR CODE SCAN HANDLER (ANDROID, IOS & WEB) ==================== */
@@ -11829,7 +11884,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.8.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.4</b> yet.
+        Your web portal is on <b>v1.8.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v14.6</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18394,8 +18449,11 @@ function startPublicLandingLiveRefresh() {
 
     PUBLIC_LANDING_REFRESH_BUSY = true;
     try {
-      const pubRes = await apiCall({ action: "getPublicData", _bgSilent: true });
-      if (pubRes && pubRes.ok) {
+      let pubRes = await apiCall({ action: "getPublicData", _bgSilent: true });
+      if (pubRes && pubRes.ok && (pubRes.isStatusPing || !Array.isArray(pubRes.publicFlats))) {
+        pubRes = await fetchPublicDataViaGetFallback(false);
+      }
+      if (pubRes && pubRes.ok && !pubRes.isStatusPing && Array.isArray(pubRes.publicFlats)) {
         const sig = computePublicLiveSig(pubRes);
         if (sig !== LAST_PUBLIC_SIG) {
           LAST_PUBLIC_SIG = sig;
