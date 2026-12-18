@@ -45,8 +45,8 @@ jobs:
       - name: Publish iOS Release Assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.9.6-ios
-          name: "SOCITIES by Dixit v1.9.6 — iPhone / iOS Build"
+          tag_name: v1.9.9-ios
+          name: "SOCITIES by Dixit v1.9.9 — iPhone / iOS Build"
           body: "Includes Dixit-Society-iOS.mobileconfig (1-tap free iPhone Home Screen installer directly from web portal) and Dixit-Society-iOS-Unsigned.ipa (native Swift WKWebView bundle ready for Apple Developer signing / TestFlight / App Store)."
           files: |
             Dixit-Society-iOS-Unsigned.ipa
