@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxFgGlnAzmY2WotNDP6bC0e325eT3c02pyjSVnc9V2r1dmVsqjmN21e5GYXPyvWwWQW/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxVNu8Oht1dT-NbBeX5YCnsjpWiKvqibZMW_Hr9YRF90CY19aFEQWsbdLIZY6-Lpe78/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1051,7 +1051,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v156_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v157_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1316,7 +1316,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7005,11 +7005,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v67")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v67", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v68")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v68", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v67", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v68", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7097,7 +7097,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v67", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v68", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7347,7 +7347,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v156_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v157_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8861,7 +8861,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10048,7 +10048,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11943,7 +11943,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.6</b> yet.
+        Your web portal is on <b>v1.9.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.7</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18608,7 +18608,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v157_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -20575,11 +20575,20 @@ function computeTabRequestCounts() {
     if (secPend > 0) counts.secLog = secPend;
   }
 
-  // 9. Staff Hub: For a staff member, badge shows 1 until they punch IN today (clears automatically once punched!).
+  // 9. Staff Hub:
+  //    - For Staff member: shows 1 until they punch IN today (clears automatically once punched!).
+  //    - For Head & Admin: shows count of Pending Staff Leave Requests + Pending Staff Form PDF Requests (clears once approved/rejected!).
+  let staffBadgeTot = 0;
   if (d.staffModule?.myStaffProfile && d.staffModule.myStaffProfile.hasFaceId && d.staffModule.myStaffProfile.hasGeoTag) {
     const { inRec } = getMyTodayPunchState(d.staffModule.myStaffProfile, d.staffModule.myAttendance || d.staffModule.attendanceLogs || []);
-    if (!inRec) counts.staffHub = 1;
+    if (!inRec) staffBadgeTot += 1;
   }
+  if (u.role === "Admin" || u.subRole === "Head") {
+    const pendLeaves = (d.staffModule?.staffLeaves || []).filter(l => l.status === "Pending").length;
+    const pendPdfReqs = (d.staffModule?.staffFormRequests || []).filter(r => r.status === "Pending").length;
+    staffBadgeTot += pendLeaves + pendPdfReqs;
+  }
+  if (staffBadgeTot > 0) counts.staffHub = staffBadgeTot;
 
   return counts;
 }
@@ -21176,7 +21185,7 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
             </div>
           </div>
         </div>
-        <button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(prof.staffId)}')">📄 My Staff Form PDF</button>
+        ${renderMyStaffFormPdfActionHtml(prof)}
       </div>
 
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.65rem;font-size:0.82rem;">
@@ -21375,12 +21384,22 @@ async function captureAdminStaffCameraPhotoAndFace() {
     alert("Camera is still starting. Wait 1 second and tap Capture again.");
     return;
   }
-
-  const desc = await extractFaceDescriptorV2Async(vid);
-  if (!desc || !desc.vec || !desc.vec.length) {
+  if (st) st.textContent = "📸 Scanning 3 frames to build accurate Face ID... Hold still!";
+  const vecSamples = [];
+  for (let k = 0; k < 3; k++) {
+    const dTry = await extractFaceDescriptorV2Async(vid);
+    if (dTry && dTry.vec && dTry.vec.length) vecSamples.push(dTry.vec);
+    if (k < 2) await new Promise(r => setTimeout(r, 150));
+  }
+  if (!vecSamples.length) {
     alert("Could not detect a clear face in the camera frame. Please ensure good lighting and center the staff member's face inside the oval.");
     return;
   }
+  const vLen = vecSamples[0].length;
+  const avgVec = new Array(vLen).fill(0);
+  vecSamples.forEach(sv => { for (let i = 0; i < vLen; i++) avgVec[i] += sv[i] / vecSamples.length; });
+  const vNorm = Math.sqrt(avgVec.reduce((s, v) => s + v * v, 0)) || 1;
+  const desc = { vec: avgVec.map(v => Math.round((v / vNorm) * 10000) / 10000) };
 
   const c = document.createElement("canvas");
   c.width = 640;
@@ -21564,6 +21583,13 @@ function editStaffMemberInForm(staffId) {
   if ($("stfCaste")) $("stfCaste").value = s.caste || "";
   if ($("stfReligion")) $("stfReligion").value = s.religion || "";
   if ($("stfEducation")) $("stfEducation").value = s.education || "";
+  if ($("stfDob")) $("stfDob").value = s.dob || "";
+  if ($("stfJobStart")) $("stfJobStart").value = s.jobStartTime || "09:00";
+  if ($("stfJobEnd")) $("stfJobEnd").value = s.jobEndTime || "18:00";
+  if ($("stfLateGrace")) $("stfLateGrace").value = Number(s.lateGraceMins ?? 15);
+  if ($("stfEarlyGrace")) $("stfEarlyGrace").value = Number(s.earlyGraceMins ?? 15);
+  if ($("stfHalfDayMins")) $("stfHalfDayMins").value = Number(s.halfDayMins ?? 120);
+  if ($("stfHalfBothChk")) $("stfHalfBothChk").checked = s.halfDayOnBothLateEarly !== false;
 
   if (String(s.linkedRole || "").toLowerCase() === "staff") {
     if ($("stfAcctMode")) $("stfAcctMode").value = "DEDICATED";
@@ -21725,6 +21751,10 @@ function viewStaffHub() {
             </div>
 
             <div>
+              <label for="stfDob">Date of Birth (DOB)</label>
+              <input id="stfDob" type="date" style="margin:0;" />
+            </div>
+            <div>
               <label for="stfFatherName">Father's Name</label>
               <input id="stfFatherName" placeholder="Enter father's full name" style="margin:0;" />
             </div>
@@ -21778,6 +21808,42 @@ function viewStaffHub() {
                 <option value="Graduate (BA / BCom / BSc / BTech)"></option>
                 <option value="Post Graduate"></option>
               </datalist>
+            </div>
+          </div>
+        </div>
+
+        <!-- INDIVIDUAL JOB TIMINGS & AUTO-ATTENDANCE RULES (START, END, LATE, EARLY LEAVE, HALF DAY) -->
+        <div class="stf-span-full stf-rules-box">
+          <div class="stf-personal-title" style="color:#166534;">
+            <span>⏰ Individual Shift Timings &amp; Attendance Calculation Rules</span>
+            <small class="muted-text" style="font-weight:600;">Used to auto-calculate Late Come, Early Go, Half Day, Leave, Holiday &amp; Absent</small>
+          </div>
+          <div class="stf-form-3col">
+            <div>
+              <label for="stfJobStart">Job Start Time (IN) *</label>
+              <input id="stfJobStart" type="time" value="09:00" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfJobEnd">Job End Time (OUT) *</label>
+              <input id="stfJobEnd" type="time" value="18:00" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfLateGrace">Late Come Counts After (mins)</label>
+              <input id="stfLateGrace" type="number" min="0" max="240" value="15" placeholder="e.g., 15" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfEarlyGrace">Early Leave Counts Before (mins)</label>
+              <input id="stfEarlyGrace" type="number" min="0" max="240" value="15" placeholder="e.g., 15" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfHalfDayMins">Half Day Threshold (Late / Early mins)</label>
+              <input id="stfHalfDayMins" type="number" min="15" max="480" value="120" placeholder="e.g., 120" style="margin:0;" />
+            </div>
+            <div style="display:flex;align-items:center;padding-top:1.1rem;">
+              <label style="display:inline-flex;align-items:center;gap:0.45rem;margin:0;font-size:0.8rem;cursor:pointer;color:#14532d;font-weight:700;">
+                <input id="stfHalfBothChk" type="checkbox" checked style="width:16px;height:16px;margin:0;flex-shrink:0;" />
+                <span>Count as Half Day if BOTH Late Come &amp; Early Go occur</span>
+              </label>
             </div>
           </div>
         </div>
@@ -21928,6 +21994,9 @@ function viewStaffHub() {
 
   return `
     ${mySelfCardHtml}
+    ${buildStaffSelfLeavePanelHtml()}
+    ${buildHeadAdminStaffApprovalsPanelHtml()}
+    ${buildOfferStaffHolidayPanelHtml()}
     ${canViewRecordsAndRole || canSalary ? `
       <div class="grid grid-4" style="margin-bottom:1rem;">
         <div class="stat-box"><h4>Total Active Staff</h4><p>${staffList.length}</p></div>
@@ -22095,6 +22164,13 @@ async function submitStaffMemberForm(e) {
       caste: ($("stfCaste")?.value || "").trim(),
       religion: ($("stfReligion")?.value || "").trim(),
       education: ($("stfEducation")?.value || "").trim(),
+      dob: ($("stfDob")?.value || "").trim(),
+      jobStartTime: ($("stfJobStart")?.value || "09:00").trim(),
+      jobEndTime: ($("stfJobEnd")?.value || "18:00").trim(),
+      lateGraceMins: Number($("stfLateGrace")?.value ?? 15),
+      earlyGraceMins: Number($("stfEarlyGrace")?.value ?? 15),
+      halfDayMins: Number($("stfHalfDayMins")?.value ?? 120),
+      halfDayOnBothLateEarly: Boolean($("stfHalfBothChk")?.checked),
       facePhoto,
       faceVector: STAFF_REG_CAM.capturedFaceVector || null,
       aadharDoc,
@@ -22130,7 +22206,12 @@ async function promptEditStaffJobRole(staffId) {
 }
 
 /* ---------- VIEW & DOWNLOAD STAFF REGISTRATION FORM PDF (PHOTO + ATTACHMENTS) ---------- */
-function openStaffFormPdf(staffId) {
+function openStaffFormPdf(staffId, approvedSingleUse = false) {
+  const u = STATE.user || {};
+  const isDirectAllowed = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  if (!isDirectAllowed && !approvedSingleUse) {
+    return alert("Direct download is restricted for Staff accounts. Every single Staff Form PDF download requires approval from Head or Admin.");
+  }
   const sm = STATE.dashData?.staffModule || {};
   const s = (sm.staffList || []).find(x => x.staffId === staffId) || (sm.myStaffProfile?.staffId === staffId ? sm.myStaffProfile : null);
   if (!s) return alert("Staff profile not found.");
@@ -22197,6 +22278,7 @@ function openStaffFormPdf(staffId) {
 
     <div class="sec-h">PERSONAL, FAMILY &amp; RESIDENTIAL ADDRESS DETAILS</div>
     <table>
+      <tr><th>Date of Birth (DOB)</th><td>${esc(s.dob || "—")}</td><th>Shift Timings</th><td>${esc(s.jobStartTime || "09:00")} – ${esc(s.jobEndTime || "18:00")}</td></tr>
       <tr><th>Residential Address</th><td colspan="3">${esc(s.address || "—")}</td></tr>
       <tr><th>City &amp; State</th><td>${esc([s.city, s.state].filter(Boolean).join(", ") || "—")}</td><th style="width:18%;">PIN Code</th><td>${esc(s.pinCode || "—")}</td></tr>
       <tr><th>Father's Name</th><td>${esc(s.fatherName || "—")}</td><th>Mother's Name</th><td>${esc(s.motherName || "—")}</td></tr>
@@ -22301,15 +22383,25 @@ function flipStaffAttCamera() {
 function updateStaffAttSubmitLock() {
   const btn = $("saMarkAttBtn");
   if (!btn) return;
-  const faceOk = Boolean(STAFF_ATT_CTX.faceMatched && STAFF_ATT_CTX.liveFaceVector);
+  const nowMs = Date.now();
+  const lockActive = Boolean(STAFF_ATT_CTX.verifiedUntilMs && nowMs <= STAFF_ATT_CTX.verifiedUntilMs && STAFF_ATT_CTX.liveFaceVector);
+  const faceOk = Boolean((STAFF_ATT_CTX.faceMatched && STAFF_ATT_CTX.liveFaceVector) || lockActive);
   const geoOk = Boolean(STAFF_ATT_CTX.lat && STAFF_ATT_CTX.lng);
-  btn.disabled = !(faceOk && geoOk);
-  if (faceOk && geoOk) {
-    btn.textContent = `✅ Confirm Punch ${STAFF_ATT_CTX.punchType} (Face ${STAFF_ATT_CTX.faceMatchPct}% • ${STAFF_ATT_CTX.distanceMeters ?? "?"}m)`;
+  const ready = faceOk && geoOk;
+  btn.disabled = !ready;
+  btn.classList.toggle("is-ready", ready);
+
+  const distTxt = STAFF_ATT_CTX.distanceMeters !== null && STAFF_ATT_CTX.distanceMeters !== undefined
+    ? `${STAFF_ATT_CTX.distanceMeters}m`
+    : (geoOk ? "GPS OK" : "GPS...");
+
+  if (ready) {
+    btn.textContent = `✅ CONFIRM PUNCH ${STAFF_ATT_CTX.punchType} (Face: ${STAFF_ATT_CTX.faceMatchPct}% • ${distTxt})`;
   } else if (!faceOk) {
-    btn.textContent = "🔒 Waiting for Registered Face ID Match...";
+    const pctTxt = STAFF_ATT_CTX.faceMatchPct > 0 ? ` (${STAFF_ATT_CTX.faceMatchPct}%)` : "";
+    btn.textContent = `⏳ Waiting for Registered Face Match${pctTxt} • ${distTxt}`;
   } else {
-    btn.textContent = "📍 Waiting for Live GPS Lock...";
+    btn.textContent = `📍 Face Matched (${STAFF_ATT_CTX.faceMatchPct}%) — Waiting for GPS Lock...`;
   }
 }
 
@@ -22350,16 +22442,26 @@ async function startStaffFaceCamera() {
         }
 
         const pct = Math.min(99, Math.max(0, Math.round(mRes.bestScore * 100)));
-        const isMatch = mRes.bestScore >= 0.65;
-        STAFF_ATT_CTX.faceMatched = isMatch;
-        STAFF_ATT_CTX.faceMatchPct = pct;
-        STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
+        const isMatch = mRes.bestScore >= 0.58;
+        const nowMs = Date.now();
+        if (isMatch) {
+          STAFF_ATT_CTX.faceMatched = true;
+          STAFF_ATT_CTX.faceMatchPct = Math.max(pct, STAFF_ATT_CTX.verifiedUntilMs > nowMs ? STAFF_ATT_CTX.faceMatchPct : pct);
+          STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
+          STAFF_ATT_CTX.verifiedUntilMs = nowMs + 4500;
+        } else if (!STAFF_ATT_CTX.verifiedUntilMs || nowMs > STAFF_ATT_CTX.verifiedUntilMs) {
+          STAFF_ATT_CTX.faceMatched = false;
+          STAFF_ATT_CTX.faceMatchPct = pct;
+          STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
+        }
+        const effectiveMatch = Boolean(STAFF_ATT_CTX.faceMatched || (STAFF_ATT_CTX.verifiedUntilMs && nowMs <= STAFF_ATT_CTX.verifiedUntilMs));
+        const showPct = effectiveMatch ? STAFF_ATT_CTX.faceMatchPct : pct;
 
-        guide?.classList.toggle("is-detected", isMatch);
-        if (guide) guide.innerHTML = `<span>${isMatch ? `✅ Face ID Matched (${pct}%)` : `🔍 Adjusting (${pct}%)`}</span>`;
+        guide?.classList.toggle("is-detected", effectiveMatch);
+        if (guide) guide.innerHTML = `<span>${effectiveMatch ? `✅ Face ID Matched (${showPct}%)` : `🔍 Matching (${showPct}%)`}</span>`;
         if (facePill) {
-          facePill.classList.toggle("is-ok", isMatch);
-          facePill.textContent = isMatch ? `✅ Registered Face ID Matched (${pct}%)` : `🔍 Matching Face ID (${pct}%) — Hold still in good light`;
+          facePill.classList.toggle("is-ok", effectiveMatch);
+          facePill.textContent = effectiveMatch ? `✅ Registered Face ID Matched (${showPct}%)` : `🔍 Matching Face ID (${showPct}%) — Look straight at camera`;
         }
         updateStaffAttSubmitLock();
       } finally {
@@ -22490,22 +22592,236 @@ function closeStaffAttRecordModal() {
   $("staffAttRecordModal")?.classList.add("hidden");
 }
 
+function parseTimeToMinsClient(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  let m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(s);
+  if (m) {
+    let h = Number(m[1]), mn = Number(m[2]);
+    const ap = m[3].toUpperCase();
+    if (ap === "PM" && h < 12) h += 12;
+    if (ap === "AM" && h === 12) h = 0;
+    return h * 60 + mn;
+  }
+  m = /^(\d{1,2}):(\d{2})/.exec(s);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  return null;
+}
+
+function toFullDriveViewLink(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  const fid = extractDriveFileIdClient(u);
+  if (fid) return `https://drive.google.com/file/d/${fid}/view`;
+  return u;
+}
+
+function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolidays, mode = "monthly", dayVal = "", monVal = "") {
+  const todayIso = getLocalTodayIso();
+  const dVal = dayVal || todayIso;
+  const mVal = monVal || todayIso.slice(0, 7);
+  const stId = staff?.staffId || "";
+
+  const startMin = parseTimeToMinsClient(staff?.jobStartTime || "09:00") ?? 540;
+  const endMin = parseTimeToMinsClient(staff?.jobEndTime || "18:00") ?? 1080;
+  const lateGrace = Math.max(0, Number(staff?.lateGraceMins ?? 15));
+  const earlyGrace = Math.max(0, Number(staff?.earlyGraceMins ?? 15));
+  const halfThresh = Math.max(15, Number(staff?.halfDayMins ?? 120));
+  const halfOnBoth = staff?.halfDayOnBothLateEarly !== false;
+
+  const staffAtt = (allAttLogs || []).filter(a => a.staffId === stId);
+  const approvedLeaves = (allLeaves || []).filter(l => l.staffId === stId && l.status === "Approved");
+  const staffHolidays = (allHolidays || []).filter(h => (h.targetStaffId === "ALL" || h.targetStaffId === stId) && h.status !== "Deleted");
+
+  const attByDate = {};
+  staffAtt.forEach(a => {
+    const dt = String(a.date || "").slice(0, 10);
+    if (!dt) return;
+    if (!attByDate[dt]) attByDate[dt] = [];
+    attByDate[dt].push(a);
+  });
+
+  const leaveByDate = {};
+  approvedLeaves.forEach(lv => {
+    if (!lv.fromDate || !lv.toDate) return;
+    let cur = new Date(lv.fromDate + "T00:00:00");
+    const end = new Date(lv.toDate + "T00:00:00");
+    let guard = 0;
+    while (cur <= end && guard < 90) {
+      const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
+      leaveByDate[iso] = lv;
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+  });
+
+  const holByDate = {};
+  staffHolidays.forEach(h => {
+    const dt = String(h.date || "").slice(0, 10);
+    if (dt) holByDate[dt] = h;
+  });
+
+  let dates = [];
+  if (mode === "daily") {
+    dates = [dVal];
+  } else if (mode === "monthly") {
+    const [yr, mo] = mVal.split("-").map(Number);
+    if (yr && mo) {
+      const daysInMo = new Date(yr, mo, 0).getDate();
+      const curYM = todayIso.slice(0, 7);
+      const lastDay = mVal === curYM ? Number(todayIso.slice(8, 10)) : (mVal > curYM ? 0 : daysInMo);
+      for (let d = 1; d <= lastDay; d++) {
+        dates.push(`${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+      }
+      [...Object.keys(leaveByDate), ...Object.keys(holByDate)].forEach(iso => {
+        if (iso.startsWith(mVal) && !dates.includes(iso)) dates.push(iso);
+      });
+      dates.sort().reverse();
+    }
+  } else {
+    const allDtSet = new Set([...Object.keys(attByDate), ...Object.keys(leaveByDate), ...Object.keys(holByDate)]);
+    dates = [...allDtSet].sort().reverse();
+  }
+
+  const dailyRows = [];
+  const summary = {
+    totalDays: dates.length,
+    presentDays: 0,
+    halfDays: 0,
+    lateComeDays: 0,
+    earlyGoDays: 0,
+    leaveDays: 0,
+    holidayDays: 0,
+    absentDays: 0,
+    geoWarnCount: 0,
+    geoExceededCount: 0
+  };
+
+  dates.forEach(dt => {
+    const punches = (attByDate[dt] || []).slice().reverse();
+    const lv = leaveByDate[dt] || null;
+    const hol = holByDate[dt] || null;
+
+    const inPunch = punches.find(p => ["IN", "CHECK-IN"].includes(String(p.punchType || "").toUpperCase())) || null;
+    const outPunch = punches.slice().reverse().find(p => ["OUT", "CHECK-OUT"].includes(String(p.punchType || "").toUpperCase())) || null;
+    const manualPunch = punches.find(p => String(p.punchType || "").toUpperCase() === "MANUAL") || null;
+
+    const inTimeStr = inPunch ? inPunch.time : "";
+    const outTimeStr = outPunch ? outPunch.time : "";
+    const inMin = parseTimeToMinsClient(inTimeStr);
+    const outMin = parseTimeToMinsClient(outTimeStr);
+
+    let lateMins = 0, earlyMins = 0;
+    if (inMin !== null && inMin > startMin + lateGrace) lateMins = inMin - startMin;
+    if (outMin !== null && endMin > startMin && outMin < endMin - earlyGrace) earlyMins = endMin - outMin;
+
+    const isLateCome = lateMins > 0;
+    const isEarlyGo = earlyMins > 0;
+
+    let dayStatus = "Absent";
+    let statusNote = "";
+    let isHalfDay = false;
+    let isLeave = false;
+    let isHoliday = false;
+    let isAbsent = false;
+
+    if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave")) {
+      dayStatus = manualPunch.status;
+      isAbsent = dayStatus === "Absent";
+      isLeave = dayStatus === "Leave";
+      statusNote = manualPunch.remarks || "Admin Manual";
+    } else if (punches.length > 0) {
+      const explicitHalf = punches.some(p => p.status === "Half-Day");
+      const autoHalf = explicitHalf ||
+        lateMins >= halfThresh ||
+        earlyMins >= halfThresh ||
+        (lateMins + earlyMins) >= halfThresh ||
+        (halfOnBoth && isLateCome && isEarlyGo);
+      if (autoHalf) {
+        dayStatus = "Half Day";
+        isHalfDay = true;
+        statusNote = explicitHalf ? "Marked Half-Day" : (halfOnBoth && isLateCome && isEarlyGo ? "Late Come + Early Go" : `Late/Early ≥ ${halfThresh}m`);
+      } else {
+        dayStatus = "Present";
+      }
+    } else if (hol) {
+      dayStatus = "Holiday";
+      isHoliday = true;
+      statusNote = hol.title + (hol.reason ? ` (${hol.reason})` : "");
+    } else if (lv) {
+      dayStatus = lv.dayMode === "Half Day" ? "Half Day" : "Leave";
+      isLeave = true;
+      if (lv.dayMode === "Half Day") isHalfDay = true;
+      statusNote = `${lv.leaveType}: ${lv.reason}`;
+    } else if (dt > todayIso) {
+      dayStatus = "Upcoming";
+    } else {
+      dayStatus = "Absent";
+      isAbsent = true;
+      statusNote = "No IN/OUT punch";
+    }
+
+    const distVals = punches.map(p => p.distanceMeters).filter(d => d !== null && d !== undefined && isFinite(Number(d))).map(Number);
+    const maxDist = distVals.length ? Math.max(...distVals) : null;
+    let geoFlag = "";
+    if (punches.some(p => p.geoAlertFlag === "EXCEEDED_200M") || (maxDist !== null && maxDist > 200)) geoFlag = "EXCEEDED_200M";
+    else if (punches.some(p => p.geoAlertFlag === "WARN_150_200M") || (maxDist !== null && maxDist >= 150)) geoFlag = "WARN_150_200M";
+    else if (punches.some(p => p.geoAlertFlag === "ADMIN_MANUAL")) geoFlag = "ADMIN_MANUAL";
+    else if (maxDist !== null) geoFlag = "WITHIN_RANGE";
+
+    if (dayStatus === "Present") summary.presentDays++;
+    if (isHalfDay) summary.halfDays++;
+    if (isLateCome) summary.lateComeDays++;
+    if (isEarlyGo) summary.earlyGoDays++;
+    if (isLeave) summary.leaveDays++;
+    if (isHoliday) summary.holidayDays++;
+    if (isAbsent) summary.absentDays++;
+    if (geoFlag === "WARN_150_200M") summary.geoWarnCount++;
+    if (geoFlag === "EXCEEDED_200M") summary.geoExceededCount++;
+
+    dailyRows.push({
+      date: dt,
+      dayStatus,
+      statusNote,
+      inTime: inTimeStr || "—",
+      outTime: outTimeStr || "—",
+      isLateCome,
+      lateMins,
+      isEarlyGo,
+      earlyMins,
+      isHalfDay,
+      isLeave,
+      isHoliday,
+      isAbsent,
+      inCoords: inPunch && inPunch.lat ? `${inPunch.lat}, ${inPunch.lng}` : "",
+      outCoords: outPunch && outPunch.lat ? `${outPunch.lat}, ${outPunch.lng}` : "",
+      regCoords: staff?.regLat ? `${staff.regLat}, ${staff.regLng}` : "",
+      maxDist,
+      geoFlag,
+      inDriveLink: inPunch ? toFullDriveViewLink(inPunch.snapshotUrl) : "",
+      outDriveLink: outPunch ? toFullDriveViewLink(outPunch.snapshotUrl) : "",
+      punches
+    });
+  });
+
+  const periodLabel = mode === "daily" ? `Daily (${dVal})` : (mode === "monthly" ? `Monthly (${mVal})` : "All Dates");
+  const rawFiltered = staffAtt.filter(a => {
+    const d = String(a.date || "").slice(0, 10);
+    if (mode === "daily") return d === dVal;
+    if (mode === "monthly") return d.startsWith(mVal);
+    return true;
+  });
+
+  return { staff, mode, dayVal: dVal, monVal: mVal, periodLabel, dailyRows, rawRows: rawFiltered, summary };
+}
+
 function getFilteredIndividualStaffAtt() {
   const sm = STATE.dashData?.staffModule || {};
   const s = (sm.staffList || []).find(x => x.staffId === SAR_MODAL_STAFF_ID);
   const mode = $("sarFilterMode")?.value || "monthly";
   const dayVal = $("sarFilterDate")?.value || getLocalTodayIso();
   const monVal = $("sarFilterMonth")?.value || getLocalTodayIso().slice(0, 7);
-
-  const raw = (sm.attendanceLogs || []).filter(a => a.staffId === SAR_MODAL_STAFF_ID);
-  const filtered = raw.filter(a => {
-    const d = String(a.date || "").slice(0, 10);
-    if (mode === "daily") return d === dayVal;
-    if (mode === "monthly") return d.startsWith(monVal);
-    return true;
-  });
-  const periodLabel = mode === "daily" ? `Daily (${dayVal})` : (mode === "monthly" ? `Monthly (${monVal})` : "All Dates");
-  return { staff: s, mode, dayVal, monVal, periodLabel, rows: filtered };
+  return computeStaffAutoAttendanceReport(s, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], mode, dayVal, monVal);
 }
 
 function onSarFilterChange() {
@@ -22528,11 +22844,11 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
       ${s.faceRefUrl ? `<img class="sar-profile-photo" src="${esc(s.faceRefUrl)}" alt="${esc(s.name)}" />` : `<div class="sar-profile-photo" style="display:flex;align-items:center;justify-content:center;font-size:2rem;">👷</div>`}
       <div style="flex:1;min-width:220px;">
         <div style="font-size:1.05rem;font-weight:900;color:#0f172a;">${esc(s.name)} <span class="badge">${esc(s.position)}</span></div>
-        <div style="font-size:0.82rem;color:#334155;margin-top:3px;">
+        <div style="font-size:0.8rem;color:#334155;margin-top:3px;">
           <b>User ID:</b> ${esc(s.linkedRole || "—")}:${esc(s.linkedLoginId || "—")} &nbsp;|&nbsp;
           <b>Mobile:</b> ${esc(s.mobile || "—")} &nbsp;|&nbsp;
-          <b>Shift:</b> ${esc(s.shift || "—")} &nbsp;|&nbsp;
-          <b>Job Role:</b> ${esc(s.jobRole || "—")}
+          <b>DOB:</b> ${esc(s.dob || "—")} &nbsp;|&nbsp;
+          <b>Shift:</b> ${esc(s.jobStartTime || "09:00")}–${esc(s.jobEndTime || "18:00")} (Late &gt;${Number(s.lateGraceMins ?? 15)}m, Early &lt;${Number(s.earlyGraceMins ?? 15)}m, Half ≥${Number(s.halfDayMins ?? 120)}m)
         </div>
         ${(s.address || s.city || s.fatherName || s.education) ? `
         <div style="font-size:0.78rem;color:#475569;margin-top:3px;">
@@ -22540,12 +22856,12 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
           ${s.education ? `<b>Education:</b> ${esc(s.education)} &nbsp;|&nbsp; ` : ""}
           ${(s.address || s.city || s.state || s.pinCode) ? `<b>Address:</b> ${esc([s.address, s.city, s.state, s.pinCode].filter(Boolean).join(", "))}` : ""}
         </div>` : ""}
-        <div style="font-size:0.82rem;color:#0369a1;margin-top:4px;font-weight:700;">
-          📍 <b>Registered Geo-Location Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"}
-          &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200 meters</span>
+        <div style="font-size:0.8rem;color:#0369a1;margin-top:4px;font-weight:700;">
+          📍 <b>Registered Geo-Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"}
+          &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200m</span>
         </div>
       </div>
-      <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 View Staff Form PDF</button>
+      <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Staff Form PDF</button>
     </div>
 
     <div class="report-filter-bar" style="margin-bottom:0.85rem;">
@@ -22553,8 +22869,8 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
         <label for="sarFilterMode">Filter Period</label>
         <select id="sarFilterMode" onchange="onSarFilterChange()" style="margin:0;">
           <option value="daily" ${initMode === "daily" ? "selected" : ""}>📅 Daily Filter</option>
-          <option value="monthly" ${initMode === "monthly" ? "selected" : ""}>🗓️ Monthly Filter</option>
-          <option value="all" ${initMode === "all" ? "selected" : ""}>📚 All Attendance Records</option>
+          <option value="monthly" ${initMode === "monthly" ? "selected" : ""}>🗓️ Monthly Auto-Calculation</option>
+          <option value="all" ${initMode === "all" ? "selected" : ""}>📚 All Recorded Dates</option>
         </select>
       </div>
       <div id="sarDateWrap" class="${initMode === "daily" ? "" : "hidden"}">
@@ -22574,13 +22890,14 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
         <thead>
           <tr>
             <th>Date</th>
-            <th>IN / OUT</th>
-            <th>Time</th>
-            <th>Face Match</th>
-            <th>Punched Coordinates &amp; Location</th>
-            <th>Registered Geo-Tag</th>
-            <th>Distance &amp; Alert (&gt;150–200m)</th>
-            <th>Snap</th>
+            <th>Status</th>
+            <th>IN Time</th>
+            <th>OUT Time</th>
+            <th>Late Come</th>
+            <th>Early Go</th>
+            <th>Half / Leave / Holiday / Absent</th>
+            <th>Punched vs. Reg. Coords (&gt;150–200m)</th>
+            <th>Drive Link</th>
           </tr>
         </thead>
         <tbody id="sarTableBody"></tbody>
@@ -22591,63 +22908,111 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
 }
 
 function renderStaffAttRecordTableOnly() {
-  const { rows } = getFilteredIndividualStaffAtt();
-  const daysSet = new Set(rows.map(r => String(r.date || "").slice(0, 10)));
-  const warnCnt = rows.filter(r => r.distanceMeters !== null && Number(r.distanceMeters) >= 150 && Number(r.distanceMeters) <= 200).length;
-  const redCnt = rows.filter(r => r.distanceMeters !== null && Number(r.distanceMeters) > 200).length;
+  const rep = getFilteredIndividualStaffAtt();
+  const { dailyRows, summary } = rep;
 
   if ($("sarKpiStrip")) {
     $("sarKpiStrip").innerHTML = `
-      <div class="stat-box"><h4>Total Punches</h4><p>${rows.length}</p></div>
-      <div class="stat-box"><h4>Days Marked</h4><p style="color:#16a34a;">${daysSet.size}</p></div>
-      <div class="stat-box" style="border-left-color:#eab308;"><h4>⚠️ 150–200m Warnings</h4><p style="color:#a16207;">${warnCnt}</p></div>
-      <div class="stat-box" style="border-left-color:#dc2626;"><h4>🚨 &gt;200m Out of Range</h4><p style="color:#dc2626;">${redCnt}</p></div>`;
+      <div class="stat-box"><h4>Present</h4><p style="color:#16a34a;">${summary.presentDays}</p></div>
+      <div class="stat-box" style="border-left-color:#d97706;"><h4>Half Day</h4><p style="color:#b45309;">${summary.halfDays}</p></div>
+      <div class="stat-box" style="border-left-color:#f97316;"><h4>Late / Early</h4><p style="color:#c2410c;">${summary.lateComeDays}L / ${summary.earlyGoDays}E</p></div>
+      <div class="stat-box" style="border-left-color:#2563eb;"><h4>Leaves / Hol.</h4><p style="color:#1d4ed8;">${summary.leaveDays}L / ${summary.holidayDays}H</p></div>
+      <div class="stat-box" style="border-left-color:#dc2626;"><h4>Absent</h4><p style="color:#dc2626;">${summary.absentDays}</p></div>
+      <div class="stat-box" style="border-left-color:#b91c1c;"><h4>Geo &gt;150m</h4><p style="color:#b91c1c;">${summary.geoWarnCount + summary.geoExceededCount}</p></div>`;
   }
 
   const tbody = $("sarTableBody");
   if (!tbody) return;
-  tbody.innerHTML = rows.length ? rows.map(r => {
-    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
-    const isOut = String(r.punchType || "").toUpperCase() === "OUT" || String(r.punchType || "").toUpperCase() === "CHECK-OUT";
+  tbody.innerHTML = dailyRows.length ? dailyRows.map(r => {
+    const gm = getGeoBadgeMeta(r.maxDist, r.geoFlag);
+    const stCls = r.dayStatus === "Present" ? "st-present"
+      : (r.dayStatus === "Half Day" ? "st-halfday"
+      : (r.dayStatus === "Leave" ? "st-leave"
+      : (r.dayStatus === "Holiday" ? "st-holiday" : "st-absent")));
+    const tags = [];
+    if (r.isHalfDay) tags.push(`<span class="att-day-pill st-halfday">Half Day</span>`);
+    if (r.isLeave) tags.push(`<span class="att-day-pill st-leave">Leave</span>`);
+    if (r.isHoliday) tags.push(`<span class="att-day-pill st-holiday">Holiday</span>`);
+    if (r.isAbsent) tags.push(`<span class="att-day-pill st-absent">Absent</span>`);
+
+    const links = [];
+    if (r.inDriveLink) links.push(`<a href="${esc(r.inDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#1d4ed8;">📷 IN Drive</a>`);
+    if (r.outDriveLink) links.push(`<a href="${esc(r.outDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#dc2626;">📷 OUT Drive</a>`);
+
     return `
       <tr class="${gm.rowCls}">
         <td><b>${esc(r.date)}</b></td>
-        <td><span class="badge" style="background:${isOut ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};">${isOut ? "🔴 OUT" : "🟢 IN"}</span></td>
-        <td><b>${esc(r.time)}</b></td>
-        <td>✅ ${esc(r.faceVerified)}${r.faceConfidence ? `<br><b>${esc(r.faceConfidence)}</b>` : ""}</td>
+        <td><span class="att-day-pill ${stCls}">${esc(r.dayStatus)}</span></td>
+        <td><b>${esc(r.inTime)}</b></td>
+        <td><b>${esc(r.outTime)}</b></td>
+        <td>${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">Yes (+${r.lateMins}m)</span>` : "—"}</td>
+        <td>${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">Yes (-${r.earlyMins}m)</span>` : "—"}</td>
+        <td>${tags.join(" ") || "—"}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}</td>
         <td>
-          <b style="color:${gm.cls === "is-exceeded" ? "#b91c1c" : (gm.cls === "is-warn" ? "#92400e" : "#0f172a")};">${esc(r.lat || "—")}, ${esc(r.lng || "—")}</b>
-          ${r.geoLocation ? `<br><small class="muted-text">${esc(r.geoLocation)}</small>` : ""}
+          ${r.inCoords || r.outCoords ? `<span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br><small>${r.inCoords ? "IN: " + esc(r.inCoords) : ""}${r.inCoords && r.outCoords ? "<br>" : ""}${r.outCoords ? "OUT: " + esc(r.outCoords) : ""}</small>` : "<small class='muted-text'>—</small>"}
         </td>
-        <td><small>${esc(r.regLat || "—")}, ${esc(r.regLng || "—")}</small></td>
-        <td><span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span></td>
-        <td>${r.snapshotUrl ? `<a class="btn btn-outline" style="padding:0.16rem 0.45rem;font-size:0.72rem;text-decoration:none;" href="${esc(r.snapshotUrl)}" target="_blank" rel="noopener">📷 View</a>` : "—"}</td>
+        <td style="white-space:nowrap;">${links.join("<br>") || "—"}</td>
       </tr>`;
-  }).join("") : "<tr><td colspan='8' style='text-align:center;padding:1.25rem;'>No attendance punches found for this filter period.</td></tr>";
+  }).join("") : "<tr><td colspan='9' style='text-align:center;padding:1.25rem;'>No dates in selected filter.</td></tr>";
 }
 
 function exportIndividualStaffAttExcel() {
-  const { staff, periodLabel, rows } = getFilteredIndividualStaffAtt();
+  const rep = getFilteredIndividualStaffAtt();
+  const { staff, periodLabel, dailyRows, rawRows, summary } = rep;
   if (!staff) return;
   const brand = getSocietyBrand();
   const safeName = staff.name.replace(/[^a-zA-Z0-9_-]/g, "_");
   const fn = `${brand.shortCode}_Staff_Attendance_${safeName}_${getLocalTodayIso()}.xlsx`;
 
   const aoa = [
-    [`${brand.fullName.toUpperCase()} — INDIVIDUAL STAFF ATTENDANCE & GEO-TAG REPORT`],
-    [`Staff: ${staff.name} (${staff.position}) | User ID: ${staff.linkedRole}:${staff.linkedLoginId} | Period: ${periodLabel}`],
-    [`Registered Geo-Location Tag: ${staff.regLat || "—"}, ${staff.regLng || "—"} (${staff.regGeoAddress || "Work Site"}) | Highlight Rule: >150–200m`],
+    [`${brand.fullName.toUpperCase()} — INDIVIDUAL STAFF AUTO-CALCULATED ATTENDANCE & GEO-TAG REPORT`],
+    [`Staff: ${staff.name} (${staff.position}) | User ID: ${staff.linkedRole}:${staff.linkedLoginId} | DOB: ${staff.dob || "—"} | Period: ${periodLabel}`],
+    [`Shift: ${staff.jobStartTime || "09:00"} – ${staff.jobEndTime || "18:00"} | Late >${staff.lateGraceMins ?? 15}m | Early <${staff.earlyGraceMins ?? 15}m | Half Day >=${staff.halfDayMins ?? 120}m | Reg Geo: ${staff.regLat || "—"}, ${staff.regLng || "—"}`],
+    [`Summary: Present=${summary.presentDays} | Half Day=${summary.halfDays} | Late Come=${summary.lateComeDays} | Early Go=${summary.earlyGoDays} | Leaves=${summary.leaveDays} | Holidays=${summary.holidayDays} | Absent=${summary.absentDays} | Geo Alerts(>150m)=${summary.geoWarnCount + summary.geoExceededCount}`],
     [],
     [
-      "Date", "Punch (IN/OUT)", "Time", "Face Match", "Punched Latitude", "Punched Longitude",
-      "Punched Location", "Registered Latitude", "Registered Longitude",
-      "Distance From Registered (m)", "Geo-Fence Highlight Status (>150-200m)", "Remarks", "Snapshot URL"
+      "Date", "Auto Status", "IN Time", "OUT Time", "Late Come", "Late Mins",
+      "Early Go", "Early Mins", "Half Day", "Leave", "Holiday", "Absent",
+      "IN Coordinates", "OUT Coordinates", "Registered Coordinates",
+      "Max Distance (m)", "Geo-Fence Alert (>150-200m)",
+      "IN Snapshot Drive Link", "OUT Snapshot Drive Link", "Notes"
     ]
   ];
 
-  rows.forEach(r => {
-    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+  dailyRows.forEach(r => {
+    const gm = getGeoBadgeMeta(r.maxDist, r.geoFlag);
     aoa.push([
+      sanitizeExcelCell(r.date),
+      sanitizeExcelCell(r.dayStatus),
+      sanitizeExcelCell(r.inTime),
+      sanitizeExcelCell(r.outTime),
+      r.isLateCome ? "Yes" : "No",
+      r.lateMins || 0,
+      r.isEarlyGo ? "Yes" : "No",
+      r.earlyMins || 0,
+      r.isHalfDay ? "Yes" : "No",
+      r.isLeave ? "Yes" : "No",
+      r.isHoliday ? "Yes" : "No",
+      r.isAbsent ? "Yes" : "No",
+      sanitizeExcelCell(r.inCoords || ""),
+      sanitizeExcelCell(r.outCoords || ""),
+      sanitizeExcelCell(r.regCoords || ""),
+      r.maxDist !== null ? Number(r.maxDist) : "",
+      sanitizeExcelCell(r.inCoords || r.outCoords ? gm.label : "—"),
+      sanitizeExcelCell(r.inDriveLink || ""),
+      sanitizeExcelCell(r.outDriveLink || ""),
+      sanitizeExcelCell(r.statusNote || "")
+    ]);
+  });
+
+  const rawAoa = [[
+    "Date", "Punch (IN/OUT)", "Time", "Face Match", "Punched Latitude", "Punched Longitude",
+    "Punched Location", "Registered Latitude", "Registered Longitude",
+    "Distance (m)", "Geo-Fence Alert (>150-200m)", "Google Drive Snapshot Link", "Remarks"
+  ]];
+  rawRows.forEach(r => {
+    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+    rawAoa.push([
       sanitizeExcelCell(r.date),
       sanitizeExcelCell(r.punchType),
       sanitizeExcelCell(r.time),
@@ -22659,75 +23024,100 @@ function exportIndividualStaffAttExcel() {
       sanitizeExcelCell(r.regLng || staff.regLng || ""),
       r.distanceMeters !== null ? Number(r.distanceMeters) : "",
       sanitizeExcelCell(gm.label),
-      sanitizeExcelCell(r.remarks || ""),
-      sanitizeExcelCell(r.snapshotUrl || "")
+      sanitizeExcelCell(toFullDriveViewLink(r.snapshotUrl)),
+      sanitizeExcelCell(r.remarks || "")
     ]);
   });
 
-  if (!rows.length) aoa.push(["No attendance records in selected period", "", "", "", "", "", "", "", "", "", "", "", ""]);
-
   if (typeof XLSX === "undefined") {
-    return downloadCsvFallback(rows.map(r => ({
-      Date: r.date, Punch: r.punchType, Time: r.time, Face: `${r.faceVerified} ${r.faceConfidence}`,
-      Punched_Coords: `${r.lat}, ${r.lng}`, Registered_Coords: `${r.regLat}, ${r.regLng}`,
-      Distance_Meters: r.distanceMeters, Geo_Alert: getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag).label
+    return downloadCsvFallback(dailyRows.map(r => ({
+      Date: r.date, Status: r.dayStatus, IN: r.inTime, OUT: r.outTime,
+      LateCome: r.isLateCome ? `Yes (+${r.lateMins}m)` : "No",
+      EarlyGo: r.isEarlyGo ? `Yes (-${r.earlyMins}m)` : "No",
+      HalfDay: r.isHalfDay ? "Yes" : "No", Leave: r.isLeave ? "Yes" : "No",
+      Holiday: r.isHoliday ? "Yes" : "No", Absent: r.isAbsent ? "Yes" : "No",
+      IN_Drive_Link: r.inDriveLink, OUT_Drive_Link: r.outDriveLink
     })), fn);
   }
+
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [
-    { wch: 12 }, { wch: 13 }, { wch: 11 }, { wch: 20 }, { wch: 15 }, { wch: 15 },
-    { wch: 26 }, { wch: 15 }, { wch: 15 }, { wch: 22 }, { wch: 26 }, { wch: 22 }, { wch: 36 }
+  const ws1 = XLSX.utils.aoa_to_sheet(aoa);
+  ws1["!cols"] = [
+    { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 10 },
+    { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 },
+    { wch: 21 }, { wch: 21 }, { wch: 21 }, { wch: 15 }, { wch: 25 },
+    { wch: 46 }, { wch: 46 }, { wch: 26 }
   ];
-  XLSX.utils.book_append_sheet(wb, ws, "Staff Attendance");
+  const ws2 = XLSX.utils.aoa_to_sheet(rawAoa);
+  ws2["!cols"] = [
+    { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
+    { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 25 }, { wch: 48 }, { wch: 24 }
+  ];
+  XLSX.utils.book_append_sheet(wb, ws1, "Daily Auto Attendance");
+  XLSX.utils.book_append_sheet(wb, ws2, "Raw Punches & Drive Links");
   saveExcelWorkbook(wb, fn);
 }
 
 function exportIndividualStaffAttPdf() {
-  const { staff, periodLabel, rows } = getFilteredIndividualStaffAtt();
+  const rep = getFilteredIndividualStaffAtt();
+  const { staff, periodLabel, dailyRows, summary } = rep;
   if (!staff) return;
   const brand = getSocietyBrand();
-  const trs = rows.map(r => {
-    const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
-    const bg = gm.cls === "is-exceeded" ? "#fee2e2" : (gm.cls === "is-warn" ? "#fef9c3" : "#ffffff");
+  const trs = dailyRows.map(r => {
+    const gm = getGeoBadgeMeta(r.maxDist, r.geoFlag);
+    const bg = gm.cls === "is-exceeded" ? "#fee2e2" : (gm.cls === "is-warn" ? "#fef9c3" : (r.isAbsent ? "#fff1f2" : "#ffffff"));
     const col = gm.cls === "is-exceeded" ? "#991b1b" : (gm.cls === "is-warn" ? "#854d0e" : "#166534");
     return `
       <tr style="background:${bg};">
         <td><b>${esc(r.date)}</b></td>
-        <td><b>${esc(r.punchType)}</b></td>
-        <td>${esc(r.time)}</td>
-        <td>${esc(r.faceConfidence || r.faceVerified)}</td>
-        <td style="color:${col};font-weight:700;">${esc(r.lat || "—")}, ${esc(r.lng || "—")}${r.geoLocation ? `<br><small>${esc(r.geoLocation)}</small>` : ""}</td>
-        <td>${esc(r.regLat || staff.regLat || "—")}, ${esc(r.regLng || staff.regLng || "—")}</td>
-        <td style="color:${col};font-weight:900;">${esc(gm.label)}</td>
+        <td><b>${esc(r.dayStatus)}</b></td>
+        <td>${esc(r.inTime)}</td>
+        <td>${esc(r.outTime)}</td>
+        <td>${r.isLateCome ? `+${r.lateMins}m` : "—"}</td>
+        <td>${r.isEarlyGo ? `-${r.earlyMins}m` : "—"}</td>
+        <td>${r.isHalfDay ? "Half" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")))}</td>
+        <td style="color:${col};font-weight:700;">${r.inCoords || r.outCoords ? `${esc(gm.label)}<br><small>${esc(r.inCoords || r.outCoords)}</small>` : "—"}</td>
+        <td style="font-size:9px;word-break:break-all;">${r.inDriveLink ? `IN: <a href="${esc(r.inDriveLink)}">${esc(r.inDriveLink)}</a>` : ""}${r.outDriveLink ? `<br>OUT: <a href="${esc(r.outDriveLink)}">${esc(r.outDriveLink)}</a>` : (!r.inDriveLink ? "—" : "")}</td>
       </tr>`;
-  }).join("") || `<tr><td colspan="7" style="text-align:center;">No punches in selected period.</td></tr>`;
+  }).join("") || `<tr><td colspan="9" style="text-align:center;">No records in selected period.</td></tr>`;
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Attendance Report — ${esc(staff.name)}</title>
   <style>
-    @page{size:A4 landscape;margin:9mm}
+    @page{size:A4 landscape;margin:8mm}
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:11.5px;padding:8px}
-    .sheet{max-width:290mm;margin:0 auto;background:#fff;padding:12px 16px;border-radius:8px}
+    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:11px;padding:8px}
+    .sheet{max-width:292mm;margin:0 auto;background:#fff;padding:12px 15px;border-radius:8px}
     .hdr-flex{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 12px;margin:8px 0}
     .hdr-flex img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid #4338ca}
-    table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
-    th,td{border:1px solid #475569;padding:5px 7px;text-align:left;vertical-align:middle}
+    .sum-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px;font-size:11px;font-weight:800}
+    .sum-bar span{background:#eef2ff;border:1px solid #c7d2fe;padding:3px 9px;border-radius:999px}
+    table{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px}
+    th,td{border:1px solid #475569;padding:4px 6px;text-align:left;vertical-align:middle}
     th{background:#1e293b;color:#fff}
     @media print{body{background:#fff;padding:0}.sheet{padding:0}}
   </style></head><body>
   <div class="sheet">
-    ${buildPdfBrandHeaderHtml(brand, `<div style="text-align:right;font-size:10.5px;">Period: <b>${esc(periodLabel)}</b> • Generated: ${esc(getLocalTodayIso())}</div>`)}
+    ${buildPdfBrandHeaderHtml(brand, `<div style="text-align:right;font-size:10px;">Period: <b>${esc(periodLabel)}</b> • Generated: ${esc(getLocalTodayIso())}</div>`)}
     <div class="hdr-flex">
       ${staff.faceRefUrl ? `<img src="${esc(getDrivePreviewImgUrl(staff.faceRefUrl))}" alt="${esc(staff.name)}" />` : ""}
       <div>
-        <div style="font-size:14px;font-weight:900;">${esc(staff.name)} — ${esc(staff.position)} (${esc(staff.staffId)})</div>
-        <div style="margin-top:3px;">User ID: <b>${esc(staff.linkedRole)}:${esc(staff.linkedLoginId)}</b> | Shift: ${esc(staff.shift)} | Mobile: ${esc(staff.mobile || "—")}</div>
-        <div style="margin-top:3px;color:#0369a1;"><b>Registered Geo-Location Tag:</b> ${esc(staff.regLat || "—")}, ${esc(staff.regLng || "—")} (${esc(staff.regGeoAddress || "Registered Site")}) — <b style="color:#dc2626;">Highlighted Amber (150–200m) / Red (&gt;200m)</b></div>
+        <div style="font-size:13.5px;font-weight:900;">${esc(staff.name)} — ${esc(staff.position)} (${esc(staff.staffId)})</div>
+        <div style="margin-top:2px;">User ID: <b>${esc(staff.linkedRole)}:${esc(staff.linkedLoginId)}</b> | DOB: ${esc(staff.dob || "—")} | Shift: ${esc(staff.jobStartTime || "09:00")}–${esc(staff.jobEndTime || "18:00")} | Mobile: ${esc(staff.mobile || "—")}</div>
+        <div style="margin-top:2px;color:#0369a1;"><b>Registered Geo-Tag:</b> ${esc(staff.regLat || "—")}, ${esc(staff.regLng || "—")} (${esc(staff.regGeoAddress || "Registered Site")}) — <b style="color:#dc2626;">Highlighted Amber (150–200m) / Red (&gt;200m)</b></div>
       </div>
     </div>
+    <div class="sum-bar">
+      <span>✅ Present: ${summary.presentDays}</span>
+      <span>🌓 Half Day: ${summary.halfDays}</span>
+      <span>⏰ Late Come: ${summary.lateComeDays}</span>
+      <span>🏃 Early Go: ${summary.earlyGoDays}</span>
+      <span>🗓️ Leaves: ${summary.leaveDays}</span>
+      <span>🎉 Holidays: ${summary.holidayDays}</span>
+      <span>❌ Absent: ${summary.absentDays}</span>
+      <span>🚨 Geo &gt;150m: ${summary.geoWarnCount + summary.geoExceededCount}</span>
+    </div>
     <table>
-      <thead><tr><th>Date</th><th>Punch</th><th>Time</th><th>Face Match</th><th>Punched Coordinates &amp; Location</th><th>Registered Coordinates</th><th>Distance &amp; Geo-Fence Alert</th></tr></thead>
+      <thead><tr><th>Date</th><th>Status</th><th>IN</th><th>OUT</th><th>Late</th><th>Early</th><th>Flag</th><th>Geo-Fence (&gt;150–200m)</th><th>Drive Link</th></tr></thead>
       <tbody>${trs}</tbody>
     </table>
     ${buildPdfBrandFooterHtml(brand, "")}
@@ -22743,10 +23133,14 @@ function onSalStaffChange() {
   const staffId = opt.value;
   const base = Number(opt.dataset.base || 0);
   const ym = $("salMonth")?.value || getLocalTodayIso().slice(0, 7);
-  const logs = (STATE.dashData?.staffModule?.attendanceLogs || []).filter(a => a.staffId === staffId && String(a.date || "").startsWith(ym));
-  const pDays = new Set(logs.filter(a => a.status === "Present").map(a => a.date)).size;
-  const hDays = new Set(logs.filter(a => a.status === "Half-Day").map(a => a.date)).size;
-  const aDays = new Set(logs.filter(a => a.status === "Absent").map(a => a.date)).size;
+  const sm = STATE.dashData?.staffModule || {};
+  const stf = (sm.staffList || []).find(s => s.staffId === staffId);
+  const rep = stf
+    ? computeStaffAutoAttendanceReport(stf, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], "monthly", "", ym)
+    : null;
+  const pDays = rep ? (rep.summary.presentDays + rep.summary.holidayDays + rep.summary.leaveDays) : 30;
+  const hDays = rep ? rep.summary.halfDays : 0;
+  const aDays = rep ? rep.summary.absentDays : 0;
 
   if ($("salBase")) $("salBase").value = base;
   if ($("salPresent")) $("salPresent").value = pDays || 30;
@@ -24524,14 +24918,16 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
   let bestScore = 0;
   let bestVec = null;
 
-  const scales = isV2 ? [0.82, 0.96, 1.12, 1.28] : [0.78, 0.94, 1.12, 1.32];
-  const yShifts = [-0.08, 0.0, 0.08];
+  const scales = isV2 ? [0.76, 0.90, 1.06, 1.24] : [0.76, 0.92, 1.10, 1.30];
+  const yShifts = [-0.09, 0.0, 0.09];
+  const xShifts = [-0.07, 0.0, 0.07];
 
   for (const sc of scales) {
-    const ns = Math.min(minDim * 0.95, box.side * sc);
+    const ns = Math.min(minDim * 0.96, box.side * sc);
     for (const dyf of yShifts) {
-      const nx = Math.max(0, Math.min(vw - ns, cx - ns / 2));
-      const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
+      for (const dxf of xShifts) {
+        const nx = Math.max(0, Math.min(vw - ns, cx + dxf * ns - ns / 2));
+        const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
       for (const mir of [false, true]) {
         const v = isV2
           ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
@@ -24541,6 +24937,7 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
           bestScore = sim;
           bestVec = v;
         }
+      }
       }
     }
   }
@@ -24608,4 +25005,274 @@ async function submitAdminManualAttForm(e) {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✓ Save Manual Attendance"; }
   }
+}
+/* ==================== V15.7: STAFF LEAVES, MANUAL HOLIDAYS & SINGLE-USE FORM PDF APPROVAL WORKFLOW ==================== */
+
+function renderMyStaffFormPdfActionHtml(prof) {
+  const u = STATE.user || {};
+  const isDirectMgr = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  if (isDirectMgr) {
+    return `<button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(prof.staffId)}')">📄 My Staff Form PDF</button>`;
+  }
+  const reqs = STATE.dashData?.staffModule?.myFormRequests || STATE.dashData?.staffModule?.staffFormRequests || [];
+  const mine = reqs.filter(r => r.staffId === prof.staffId);
+  const approved = mine.find(r => r.status === "Approved");
+  const pending = mine.find(r => r.status === "Pending");
+
+  if (approved) {
+    return `<button type="button" class="btn" style="background:#fde047;color:#0f172a;font-weight:900;font-size:0.78rem;border:2px solid #fff;" onclick="downloadApprovedMyStaffFormPdf('${esc(approved.reqId)}')">📥 Download Approved Form PDF (1-Time)</button>`;
+  }
+  if (pending) {
+    return `<span class="badge" style="background:rgba(254,243,199,0.28);color:#fef08a;border:1px solid #fde047;padding:0.35rem 0.65rem;">⏳ Form PDF Approval Pending</span>`;
+  }
+  return `<button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.5);color:#fff;font-size:0.78rem;" onclick="requestMyStaffFormPdfAction()">📄 Request My Staff Form PDF</button>`;
+}
+
+async function requestMyStaffFormPdfAction() {
+  const reason = prompt("Every Staff Form PDF download requires Head or Admin approval.\n\nEnter reason for requesting your Staff Registration Form PDF:", "Personal record / bank verification");
+  if (reason === null) return;
+  const res = await apiCall({ action: "requestStaffFormDownload", reason: reason.trim() || "Personal copy" });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function downloadApprovedMyStaffFormPdf(reqId) {
+  if (!confirm("This approval is valid for ONE download only. Open & download your Staff Registration Form PDF now?")) return;
+  const res = await apiCall({ action: "consumeStaffFormDownload", reqId });
+  if (!res || !res.ok) {
+    alert(res?.error || "Could not verify download approval.");
+    await refreshDashboard(true);
+    return;
+  }
+  const staffId = res.staffId || STATE.dashData?.staffModule?.myStaffProfile?.staffId;
+  openStaffFormPdf(staffId, true);
+  refreshDashboard(false);
+}
+
+function buildStaffSelfLeavePanelHtml() {
+  const sm = STATE.dashData?.staffModule || {};
+  const prof = sm.myStaffProfile;
+  if (!prof) return "";
+  const today = getLocalTodayIso();
+  const myLeaves = sm.myLeaves || (sm.staffLeaves || []).filter(l => l.staffId === prof.staffId);
+  const myHolidays = sm.myHolidays || (sm.staffHolidays || []).filter(h => h.targetStaffId === "ALL" || h.targetStaffId === prof.staffId);
+
+  return `
+    <div class="card" style="border-top:4px solid #2563eb;">
+      <h3 style="margin:0 0 0.4rem;">🗓️ Apply for Leave (Prior Planned or Uncertain / Emergency)</h3>
+      <p class="muted-text" style="font-size:0.8rem;margin:0 0 0.7rem;">Submitted leave requests go to <b>Head &amp; Admin</b> for approval. Approved leaves are auto-counted in your attendance sheet (not marked Absent).</p>
+      <form onsubmit="submitStaffLeaveForm(event)" class="stf-form-4col">
+        <div>
+          <label for="slvType">Leave Type *</label>
+          <select id="slvType">
+            <option value="Prior Leave">📅 Prior Planned Leave</option>
+            <option value="Uncertain / Emergency Leave">🚨 Uncertain / Emergency Leave</option>
+          </select>
+        </div>
+        <div><label for="slvFrom">From Date *</label><input id="slvFrom" type="date" value="${today}" required /></div>
+        <div><label for="slvTo">To Date *</label><input id="slvTo" type="date" value="${today}" required /></div>
+        <div>
+          <label for="slvDayMode">Duration *</label>
+          <select id="slvDayMode">
+            <option value="Full Day">Full Day</option>
+            <option value="Half Day">Half Day</option>
+          </select>
+        </div>
+        <div class="stf-span-full"><label for="slvReason">Leave Reason *</label><input id="slvReason" required placeholder="e.g., Family function / Medical emergency / Personal work" /></div>
+        <div class="stf-span-full"><button id="slvSubmitBtn" type="submit" class="btn btn-success">📩 Submit Leave Request for Head / Admin Approval</button></div>
+      </form>
+
+      ${myLeaves.length ? `
+        <div style="margin-top:0.85rem;overflow-x:auto;">
+          <table>
+            <thead><tr><th>Type</th><th>Dates</th><th>Mode</th><th>Reason</th><th>Status &amp; Remark</th></tr></thead>
+            <tbody>
+              ${myLeaves.slice(0, 12).map(l => `
+                <tr>
+                  <td><span class="badge">${esc(l.leaveType)}</span></td>
+                  <td><b>${esc(l.fromDate)}</b>${l.toDate && l.toDate !== l.fromDate ? ` → <b>${esc(l.toDate)}</b>` : ""}</td>
+                  <td>${esc(l.dayMode)}</td>
+                  <td>${esc(l.reason)}</td>
+                  <td><span class="badge" style="background:${l.status === "Approved" ? "#dcfce7;color:#166534" : (l.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e")};">${esc(l.status)}</span>${l.reviewRemark ? `<br><small class="muted-text">${esc(l.reviewRemark)}</small>` : ""}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : ""}
+
+      ${myHolidays.length ? `
+        <div style="margin-top:0.75rem;padding:0.6rem 0.8rem;background:#faf5ff;border:1px solid #d8b4fe;border-radius:10px;font-size:0.8rem;">
+          <b style="color:#6b21a8;">🎉 Offered Holidays:</b>
+          ${myHolidays.slice(0, 8).map(h => `<span class="badge" style="margin:2px;background:#ede9fe;color:#5b21b6;">${esc(h.date)} — ${esc(h.title)}</span>`).join("")}
+        </div>` : ""}
+    </div>`;
+}
+
+async function submitStaffLeaveForm(e) {
+  e.preventDefault();
+  const btn = $("slvSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Submitting Leave..."; }
+  try {
+    const res = await apiCall({
+      action: "submitStaffLeaveRequest",
+      leaveType: $("slvType")?.value || "Prior Leave",
+      fromDate: $("slvFrom")?.value || getLocalTodayIso(),
+      toDate: $("slvTo")?.value || $("slvFrom")?.value || getLocalTodayIso(),
+      dayMode: $("slvDayMode")?.value || "Full Day",
+      reason: ($("slvReason")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📩 Submit Leave Request for Head / Admin Approval"; }
+  }
+}
+
+function buildHeadAdminStaffApprovalsPanelHtml() {
+  const u = STATE.user || {};
+  if (!(u.role === "Admin" || u.subRole === "Head")) return "";
+  const sm = STATE.dashData?.staffModule || {};
+  const pendLeaves = (sm.staffLeaves || []).filter(l => l.status === "Pending");
+  const pendPdfs = (sm.staffFormRequests || []).filter(r => r.status === "Pending");
+  if (!pendLeaves.length && !pendPdfs.length) return "";
+
+  let html = "";
+  if (pendLeaves.length) {
+    html += `
+      <div class="card" style="border-left:5px solid #2563eb;background:#eff6ff;margin-bottom:1rem;">
+        <h3 style="margin:0 0 0.55rem;color:#1e3a8a;">🗓️ Pending Staff Leave Requests — Head &amp; Admin Approval (${pendLeaves.length})</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Staff</th><th>Leave Type</th><th>Dates &amp; Mode</th><th>Reason</th><th>Action</th></tr></thead>
+            <tbody>
+              ${pendLeaves.map(l => `
+                <tr>
+                  <td><b>${esc(l.staffName)}</b><br><small class="muted-text">${esc(l.position)}</small></td>
+                  <td><span class="badge">${esc(l.leaveType)}</span></td>
+                  <td><b>${esc(l.fromDate)}</b>${l.toDate !== l.fromDate ? ` → <b>${esc(l.toDate)}</b>` : ""}<br><small>${esc(l.dayMode)}</small></td>
+                  <td>${esc(l.reason)}</td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-success" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="decideStaffLeaveAction('${esc(l.leaveId)}','Approved')">✓ Approve</button>
+                    <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.75rem;" onclick="decideStaffLeaveAction('${esc(l.leaveId)}','Rejected')">✕ Reject</button>
+                  </td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  if (pendPdfs.length) {
+    html += `
+      <div class="card" style="border-left:5px solid #7c3aed;background:#faf5ff;margin-bottom:1rem;">
+        <h3 style="margin:0 0 0.55rem;color:#5b21b6;">📄 Pending Staff Form PDF Download Requests (1-Time Approval) (${pendPdfs.length})</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Staff</th><th>Reason</th><th>Requested At</th><th>Action</th></tr></thead>
+            <tbody>
+              ${pendPdfs.map(r => `
+                <tr>
+                  <td><b>${esc(r.staffName)}</b><br><small class="muted-text">${esc(r.position)}</small></td>
+                  <td>${esc(r.reason || "—")}</td>
+                  <td><small>${r.createdAt ? esc(new Date(r.createdAt).toLocaleString("en-IN")) : "—"}</small></td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-success" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="decideStaffFormPdfAction('${esc(r.reqId)}','Approved')">✓ Approve 1 Download</button>
+                    <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.75rem;" onclick="decideStaffFormPdfAction('${esc(r.reqId)}','Rejected')">✕ Reject</button>
+                  </td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+  return html;
+}
+
+async function decideStaffLeaveAction(leaveId, decision) {
+  const remark = prompt(`${decision} this Staff Leave request? Add optional remark:`, decision === "Approved" ? "Leave approved" : "Unable to approve leave on requested date");
+  if (remark === null) return;
+  const res = await apiCall({ action: "decideStaffLeaveRequest", leaveId, decision, remark: remark.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function decideStaffFormPdfAction(reqId, decision) {
+  const remark = prompt(`${decision} 1-time Staff Form PDF download? Add optional remark:`, decision === "Approved" ? "Approved for 1-time download" : "Request declined");
+  if (remark === null) return;
+  const res = await apiCall({ action: "decideStaffFormDownload", reqId, decision, remark: remark.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+function buildOfferStaffHolidayPanelHtml() {
+  const u = STATE.user || {};
+  if (!(u.role === "Admin" || u.subRole === "Head" || u.subRole === "Sub-Head")) return "";
+  const sm = STATE.dashData?.staffModule || {};
+  const staffList = sm.staffList || [];
+  const holidays = sm.staffHolidays || [];
+  const today = getLocalTodayIso();
+
+  return `
+    <div class="card" style="border-top:4px solid #7c3aed;">
+      <h3 style="margin:0 0 0.4rem;color:#5b21b6;">🎉 Offer Staff Holiday Manually (Auto-Excluded From Absent)</h3>
+      <form onsubmit="submitStaffHolidayForm(event)" class="stf-form-4col" style="margin-top:0.55rem;">
+        <div>
+          <label for="sholTarget">Offer Holiday To *</label>
+          <select id="sholTarget">
+            <option value="ALL">👥 All Society Staff</option>
+            ${staffList.map(s => `<option value="${esc(s.staffId)}" data-name="${esc(s.name)}">👷 ${esc(s.name)} (${esc(s.position)})</option>`).join("")}
+          </select>
+        </div>
+        <div><label for="sholDate">Holiday Date *</label><input id="sholDate" type="date" value="${today}" required /></div>
+        <div><label for="sholTitle">Holiday Title *</label><input id="sholTitle" required placeholder="e.g., Weekly Off / Diwali / Republic Day" /></div>
+        <div><label for="sholReason">Note (Optional)</label><input id="sholReason" placeholder="e.g., Paid festival holiday" /></div>
+        <div class="stf-span-full"><button id="sholSaveBtn" type="submit" class="btn" style="background:#7c3aed;color:#fff;">🎉 Offer Holiday</button></div>
+      </form>
+      ${holidays.length ? `
+        <div style="margin-top:0.8rem;overflow-x:auto;">
+          <table>
+            <thead><tr><th>Date</th><th>Staff</th><th>Holiday Title</th><th>Offered By</th><th>Action</th></tr></thead>
+            <tbody>
+              ${holidays.slice(0, 15).map(h => `
+                <tr>
+                  <td><b>${esc(h.date)}</b></td>
+                  <td><span class="badge">${esc(h.targetStaffName)}</span></td>
+                  <td><b>${esc(h.title)}</b>${h.reason ? `<br><small class="muted-text">${esc(h.reason)}</small>` : ""}</td>
+                  <td><small>${esc(h.offeredBy)}</small></td>
+                  <td><button type="button" class="btn btn-danger" style="padding:0.2rem 0.5rem;font-size:0.72rem;" onclick="deleteStaffHolidayAction('${esc(h.holidayId)}')">Remove</button></td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : ""}
+    </div>`;
+}
+
+async function submitStaffHolidayForm(e) {
+  e.preventDefault();
+  const sel = $("sholTarget");
+  const opt = sel?.options[sel.selectedIndex];
+  const targetStaffId = sel?.value || "ALL";
+  const targetStaffName = targetStaffId === "ALL" ? "All Staff" : (opt?.dataset.name || "Staff");
+  const btn = $("sholSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Holiday..."; }
+  try {
+    const res = await apiCall({
+      action: "saveStaffHoliday",
+      targetStaffId,
+      targetStaffName,
+      date: $("sholDate")?.value || getLocalTodayIso(),
+      title: ($("sholTitle")?.value || "").trim(),
+      reason: ($("sholReason")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🎉 Offer Holiday"; }
+  }
+}
+
+async function deleteStaffHolidayAction(holidayId) {
+  if (!confirm("Remove this offered holiday?")) return;
+  const res = await apiCall({ action: "deleteStaffHoliday", holidayId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
 }
