@@ -1,9 +1,9 @@
 /* SOCITIES by Dixit — PWA & Persistent WhatsApp-Style Push Notification Service Worker */
-const CACHE_NAME = "socities-by-dixit-v65";
+const CACHE_NAME = "socities-by-dixit-v67";
 const APP_SHELL = [
   "./index.html",
-  "./styles.css?v=20261218v65",
-  "./app.js?v=20261218v65",
+  "./styles.css?v=20261218v67",
+  "./app.js?v=20261218v67",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",

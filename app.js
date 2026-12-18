@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyVpIJz1MXmcbrRVUMxoJRlJEcPJA3RL3g6zwdCwW5KEoJd1xZWqMGXFL4m7WJ4Glnv/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxFgGlnAzmY2WotNDP6bC0e325eT3c02pyjSVnc9V2r1dmVsqjmN21e5GYXPyvWwWQW/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -1051,7 +1051,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v154_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v156_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1316,7 +1316,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7005,11 +7005,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v65")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v65", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v67")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v67", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v65", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261218v67", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7097,7 +7097,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v65", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v67", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7347,7 +7347,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res;
-      const k = "gvh_dash_v154_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v156_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8861,7 +8861,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9203,6 +9203,7 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["adminManualAttModal", closeAdminManualAttModal],
     ["staffAttRecordModal", closeStaffAttRecordModal],
     ["staffAttModal", closeStaffAttModal],
     ["compForwardModal", closeCompForwardModal],
@@ -10047,7 +10048,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -11942,7 +11943,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.4</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.4</b> yet.
+        Your web portal is on <b>v1.9.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.6</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18607,7 +18608,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res;
-        const k = "gvh_dash_v154_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v156_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updateNotifBellUI(true);
 
@@ -21130,6 +21131,9 @@ function haversineMetersClient(lat1, lng1, lat2, lng2) {
 }
 
 function getGeoBadgeMeta(distM, flag) {
+  if (flag === "ADMIN_MANUAL") {
+    return { cls: "is-manual", rowCls: "", label: "✍️ Admin Manual Override" };
+  }
   if (distM === null || distM === undefined || !isFinite(Number(distM))) {
     return { cls: "", rowCls: "", label: "No Registered Geo-Tag" };
   }
@@ -21264,6 +21268,67 @@ function onStaffQuickPickPortalUser() {
   }
 }
 
+function populateStaffCityDropdown(selectedState, selectedCity = "") {
+  const citySel = $("stfCity");
+  if (!citySel) return;
+  const st = String(selectedState || "").trim();
+  if (!st) {
+    citySel.innerHTML = `<option value="">-- Select State First --</option>`;
+    citySel.disabled = true;
+    return;
+  }
+  const matchedKey = Object.keys(INDIA_STATES_CITIES).find(k => k.toLowerCase() === st.toLowerCase());
+  const cities = matchedKey ? [...INDIA_STATES_CITIES[matchedKey]] : [];
+  const cleanCity = String(selectedCity || "").trim();
+  if (cleanCity && !cities.some(c => c.toLowerCase() === cleanCity.toLowerCase())) {
+    cities.unshift(cleanCity);
+  }
+  cities.sort((a, b) => a.localeCompare(b));
+  citySel.disabled = false;
+  citySel.innerHTML = `<option value="">-- Select City (${esc(matchedKey || st)}) --</option>` +
+    cities.map(c => `<option value="${esc(c)}" ${cleanCity && c.toLowerCase() === cleanCity.toLowerCase() ? "selected" : ""}>${esc(c)}</option>`).join("");
+}
+
+function onStaffStateChange() {
+  const st = $("stfState")?.value || "";
+  populateStaffCityDropdown(st, "");
+}
+
+async function onStaffPinInput(el) {
+  el.value = String(el.value || "").replace(/\D/g, "").slice(0, 6);
+  const pin = el.value;
+  const hint = $("stfPinHint");
+  if (pin.length < 6) {
+    if (hint) hint.textContent = pin.length ? `Enter 6-digit PIN (${pin.length}/6)` : "Enter 6-digit PIN to auto-detect State & City";
+    return;
+  }
+  if (hint) hint.textContent = "⏳ Detecting State & City from PIN code...";
+  try {
+    const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+    const data = await res.json();
+    const po = data?.[0]?.PostOffice?.[0];
+    if (!po) {
+      if (hint) hint.textContent = "⚠️ PIN not found — please select State & City manually.";
+      return;
+    }
+    const rawState = String(po.State || "").trim();
+    const city = String(po.District || po.Block || po.Name || "").trim();
+    const matchedState = Object.keys(INDIA_STATES_CITIES).find(s => s.toLowerCase() === rawState.toLowerCase()) || rawState;
+
+    const stateSel = $("stfState");
+    if (stateSel && matchedState) {
+      if (![...stateSel.options].some(o => o.value.toLowerCase() === matchedState.toLowerCase())) {
+        stateSel.add(new Option(matchedState, matchedState));
+      }
+      stateSel.value = matchedState;
+    }
+    populateStaffCityDropdown(matchedState, city);
+    if (hint) hint.textContent = `✅ Auto-detected: ${city}, ${matchedState}`;
+  } catch (err) {
+    if (hint) hint.textContent = "⚠️ Could not reach PIN lookup — select State & City manually.";
+  }
+}
+
 /* ---------- ADMIN STAFF REGISTRATION: LIVE CAMERA PHOTO + FACE ID CAPTURE ---------- */
 function stopAdminStaffRegCamera() {
   if (STAFF_REG_CAM.stream) {
@@ -21303,7 +21368,7 @@ function flipAdminStaffRegCamera() {
   openAdminStaffRegCamera();
 }
 
-function captureAdminStaffCameraPhotoAndFace() {
+async function captureAdminStaffCameraPhotoAndFace() {
   const vid = $("stfRegCamVideo");
   const st = $("stfRegCamStatus");
   if (!vid || vid.videoWidth < 20) {
@@ -21311,9 +21376,9 @@ function captureAdminStaffCameraPhotoAndFace() {
     return;
   }
 
-  const desc = extractNormalizedFaceDescriptor(vid);
+  const desc = await extractFaceDescriptorV2Async(vid);
   if (!desc || !desc.vec || !desc.vec.length) {
-    alert("Could not detect a clear face in the camera frame. Please ensure good lighting and center the staff member's face.");
+    alert("Could not detect a clear face in the camera frame. Please ensure good lighting and center the staff member's face inside the oval.");
     return;
   }
 
@@ -21341,34 +21406,125 @@ function captureAdminStaffCameraPhotoAndFace() {
   if (st) st.textContent = "✅ Photo & Face ID captured successfully!";
 }
 
-function captureAdminStaffRegisteredGeo() {
+const NATIVE_LOC_RESOLVERS = {};
+window.onGvhNativeLocationResult = function(reqId, ok, lat, lng, acc, errMsg) {
+  const fn = NATIVE_LOC_RESOLVERS[reqId];
+  if (fn) {
+    delete NATIVE_LOC_RESOLVERS[reqId];
+    fn({ ok: Boolean(ok), lat: Number(lat || 0), lng: Number(lng || 0), acc: Number(acc || 0), error: String(errMsg || "") });
+  }
+};
+
+async function requestNativeAndroidLocationAsync() {
+  if (!(isInsideNativeAndroidApp() && typeof window.GvhAndroid.requestNativeLocation === "function")) {
+    return { ok: false, error: "Native Android location bridge not available on this APK build." };
+  }
+  return await new Promise(resolve => {
+    const reqId = "LOC_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    NATIVE_LOC_RESOLVERS[reqId] = resolve;
+    try {
+      window.GvhAndroid.requestNativeLocation(reqId);
+    } catch (e) {
+      delete NATIVE_LOC_RESOLVERS[reqId];
+      resolve({ ok: false, error: e.message || "Native location error." });
+    }
+    setTimeout(() => {
+      if (NATIVE_LOC_RESOLVERS[reqId]) {
+        delete NATIVE_LOC_RESOLVERS[reqId];
+        resolve({ ok: false, error: "Native GPS timed out." });
+      }
+    }, 10000);
+  });
+}
+
+async function fetchNetworkApproxLocation() {
+  try {
+    const r = await fetch("https://get.geojs.io/v1/ip/geo.json");
+    const j = await r.json();
+    const lat = Number(j.latitude), lng = Number(j.longitude);
+    if (isFinite(lat) && isFinite(lng) && (lat !== 0 || lng !== 0)) {
+      return {
+        ok: true,
+        lat: lat.toFixed(6),
+        lng: lng.toFixed(6),
+        acc: "Approx-Network",
+        source: "NETWORK",
+        place: [j.city, j.region].filter(Boolean).join(", ")
+      };
+    }
+  } catch (e) {}
+  return { ok: false, error: "Network location lookup failed." };
+}
+
+async function acquireBestGeoLocation(forceFresh = true, allowNetworkFallback = false) {
+  let browserErr = "";
+  if (navigator.geolocation) {
+    const webPos = await new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve({
+          ok: true,
+          lat: pos.coords.latitude.toFixed(6),
+          lng: pos.coords.longitude.toFixed(6),
+          acc: String(Math.round(pos.coords.accuracy || 0)),
+          source: "GPS"
+        }),
+        err => resolve({ ok: false, error: err?.message || "Location permission denied" }),
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: forceFresh ? 0 : 12000 }
+      );
+    });
+    if (webPos.ok) return webPos;
+    browserErr = webPos.error || "";
+  }
+
+  // Fallback 1: Native Android LocationManager bridge (works cleanly on Android APK v1.9.6+)
+  const natLoc = await requestNativeAndroidLocationAsync();
+  if (natLoc.ok && (natLoc.lat !== 0 || natLoc.lng !== 0)) {
+    return {
+      ok: true,
+      lat: natLoc.lat.toFixed(6),
+      lng: natLoc.lng.toFixed(6),
+      acc: String(Math.round(natLoc.acc || 0)),
+      source: "ANDROID_GPS"
+    };
+  }
+
+  // Fallback 2: Approximate Network Location (if permitted by caller)
+  if (allowNetworkFallback) {
+    const netLoc = await fetchNetworkApproxLocation();
+    if (netLoc.ok) return netLoc;
+  }
+
+  const isOldApk = isInsideNativeAndroidApp() && typeof window.GvhAndroid.requestNativeLocation !== "function";
+  const hint = isOldApk
+    ? "Your installed Android APK needs the v1.9.6 update for GPS permission (or open in Chrome browser & allow Location)."
+    : "Allow Location permission in Phone Settings / Browser Site Settings (🔒 icon → Permissions → Location → Allow) and tap Refresh GPS.";
+  return { ok: false, error: `${browserErr || natLoc.error || "Location denied"}. ${hint}` };
+}
+
+async function captureAdminStaffRegisteredGeo(useNetworkFallback = false) {
   const st = $("stfRegGeoStatus");
-  if (!navigator.geolocation) {
-    alert("GPS / Geolocation is not supported on this browser.");
+  if (st) st.textContent = useNetworkFallback ? "🌐 Detecting approximate network coordinates..." : "📍 Locking exact GPS coordinates for Registered Geo-Tag...";
+  const res = useNetworkFallback
+    ? await fetchNetworkApproxLocation()
+    : await acquireBestGeoLocation(true, false);
+
+  if (!res || !res.ok) {
+    if (st) st.textContent = `⚠️ ${res?.error || "GPS denied."} Tip: Tap "🌐 Network Fallback GPS" or enter Lat/Lng from Google Maps.`;
     return;
   }
-  if (st) st.textContent = "📍 Locking exact GPS coordinates for Registered Geo-Tag...";
-  navigator.geolocation.getCurrentPosition(
-    async pos => {
-      const lat = pos.coords.latitude.toFixed(6);
-      const lng = pos.coords.longitude.toFixed(6);
-      if ($("stfRegLat")) $("stfRegLat").value = lat;
-      if ($("stfRegLng")) $("stfRegLng").value = lng;
-      let addr = `${lat}, ${lng}`;
-      try {
-        const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`);
-        const j = await rev.json();
-        const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
-        if (place) addr = place;
-      } catch (e) {}
-      if ($("stfRegGeoAddr") && !$("stfRegGeoAddr").value) $("stfRegGeoAddr").value = addr;
-      if (st) st.textContent = `✅ Registered GPS Captured: ${lat}, ${lng} (±${Math.round(pos.coords.accuracy || 0)}m)`;
-    },
-    err => {
-      if (st) st.textContent = `⚠️ GPS Error: ${err.message || "Enable location permission"}`;
-    },
-    { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 }
-  );
+  if ($("stfRegLat")) $("stfRegLat").value = res.lat;
+  if ($("stfRegLng")) $("stfRegLng").value = res.lng;
+  let addr = res.place || `${res.lat}, ${res.lng}`;
+  if (!res.place) {
+    try {
+      const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${res.lat}&longitude=${res.lng}&localityLanguage=en`);
+      const j = await rev.json();
+      const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
+      if (place) addr = place;
+    } catch (e) {}
+  }
+  if ($("stfRegGeoAddr") && !$("stfRegGeoAddr").value) $("stfRegGeoAddr").value = addr;
+  if (st) st.textContent = `✅ Registered Coordinates Set (${res.source}): ${res.lat}, ${res.lng}${res.acc ? ` (±${res.acc}${res.source === "NETWORK" ? "" : "m"})` : ""}`;
 }
 
 function editStaffMemberInForm(staffId) {
@@ -21390,6 +21546,24 @@ function editStaffMemberInForm(staffId) {
   if ($("stfRegLng")) $("stfRegLng").value = s.regLng || "";
   if ($("stfRegGeoAddr")) $("stfRegGeoAddr").value = s.regGeoAddress || "";
   if ($("stfGeoRadius")) $("stfGeoRadius").value = Number(s.geoRadiusM || 150);
+  if ($("stfAddress")) $("stfAddress").value = s.address || "";
+  if ($("stfPin")) $("stfPin").value = s.pinCode || "";
+  if ($("stfPinHint")) $("stfPinHint").textContent = s.pinCode ? `Saved PIN: ${s.pinCode}` : "Enter 6-digit PIN to auto-detect State & City";
+  if ($("stfState")) {
+    const stVal = String(s.state || "").trim();
+    if (stVal && ![...$("stfState").options].some(o => o.value.toLowerCase() === stVal.toLowerCase())) {
+      $("stfState").add(new Option(stVal, stVal));
+    }
+    $("stfState").value = stVal;
+  }
+  populateStaffCityDropdown(s.state || "", s.city || "");
+  if ($("stfFatherName")) $("stfFatherName").value = s.fatherName || "";
+  if ($("stfMotherName")) $("stfMotherName").value = s.motherName || "";
+  if ($("stfSpouseName")) $("stfSpouseName").value = s.spouseName || "";
+  if ($("stfChildren")) $("stfChildren").value = s.children || "";
+  if ($("stfCaste")) $("stfCaste").value = s.caste || "";
+  if ($("stfReligion")) $("stfReligion").value = s.religion || "";
+  if ($("stfEducation")) $("stfEducation").value = s.education || "";
 
   if (String(s.linkedRole || "").toLowerCase() === "staff") {
     if ($("stfAcctMode")) $("stfAcctMode").value = "DEDICATED";
@@ -21429,6 +21603,8 @@ function cancelStaffMemberEdit() {
   if ($("stfEditId")) $("stfEditId").value = "";
   $("adminStaffFormEl")?.reset();
   onStaffAccountModeChange();
+  populateStaffCityDropdown("", "");
+  if ($("stfPinHint")) $("stfPinHint").textContent = "Enter 6-digit PIN to auto-detect State & City";
   if ($("stfRegPhotoPreview")) $("stfRegPhotoPreview").innerHTML = "";
   if ($("stfAadharExistingHint")) $("stfAadharExistingHint").textContent = "Mandatory: Upload Aadhar Card copy (Image or PDF, max 8 MB).";
   if ($("stfPvExistingHint")) $("stfPvExistingHint").textContent = "Optional: Upload Police Verification copy (Image or PDF, max 8 MB).";
@@ -21484,7 +21660,7 @@ function viewStaffHub() {
         </div>
       </div>
 
-      <form id="adminStaffFormEl" onsubmit="submitStaffMemberForm(event)" class="grid grid-3" style="margin-top:0.8rem;">
+      <form id="adminStaffFormEl" onsubmit="submitStaffMemberForm(event)" class="stf-reg-grid" style="margin-top:0.8rem;">
         <input type="hidden" id="stfEditId" value="" />
 
         <div>
@@ -21495,12 +21671,12 @@ function viewStaffHub() {
           </select>
         </div>
 
-        <div id="stfDedicatedWrap" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+        <div id="stfDedicatedWrap" class="stf-span-2 stf-form-2col">
           <div><label for="stfUserId">Staff User ID (For IN/OUT Login) *</label><input id="stfUserId" placeholder="e.g., guard_ramesh or stf01" /></div>
           <div><label for="stfUserPass">Staff Login Password (Min 4 Chars) *</label><input id="stfUserPass" type="text" placeholder="Leave blank on edit to keep existing" /></div>
         </div>
 
-        <div id="stfLinkPortalWrap" class="hidden" style="grid-column:span 2;">
+        <div id="stfLinkPortalWrap" class="hidden stf-span-2">
           <label for="stfLinkUser">Select Existing Portal User (Security Guard / Member / Committee) *</label>
           <select id="stfLinkUser" onchange="onStaffQuickPickPortalUser()">
             <option value="">-- Select Portal User --</option>
@@ -21518,8 +21694,96 @@ function viewStaffHub() {
         <div><label>Shift</label><select id="stfShift"><option>Day Shift</option><option>Night Shift</option><option>General (9 AM – 6 PM)</option><option>Rotational</option></select></div>
         <div><label>Assigned Job Role / Duties</label><input id="stfJobRole" placeholder="e.g., Main Gate Security / Pump & Lift check" /></div>
 
+        <!-- PERSONAL, FAMILY & ADDRESS DETAILS (PIN CODE AUTO-DETECT + STATE-FILTERED CITY LIST) -->
+        <div class="stf-span-full stf-personal-box">
+          <div class="stf-personal-title">
+            <span>👤 Personal, Family &amp; Residential Address Details</span>
+            <small class="muted-text" style="font-weight:600;">PIN Code auto-fills State &amp; City • Selecting a State filters City list to that State only</small>
+          </div>
+          <div class="stf-form-3col">
+            <div class="stf-span-full">
+              <label for="stfAddress">Full Residential / Permanent Address</label>
+              <input id="stfAddress" placeholder="House No., Street, Colony / Village, Landmark..." style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfPin">PIN Code (Auto-detects State &amp; City)</label>
+              <input id="stfPin" type="tel" maxlength="6" inputmode="numeric" placeholder="6-digit PIN" oninput="onStaffPinInput(this)" style="margin:0;" />
+              <small id="stfPinHint" class="muted-text" style="font-size:0.72rem;display:block;margin-top:2px;">Enter 6-digit PIN to auto-detect State &amp; City</small>
+            </div>
+            <div>
+              <label for="stfState">State</label>
+              <select id="stfState" onchange="onStaffStateChange()" style="margin:0;">
+                <option value="">-- Select State --</option>
+                ${Object.keys(INDIA_STATES_CITIES).sort().map(st => `<option value="${esc(st)}">${esc(st)}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label for="stfCity">City (Filtered by Selected State)</label>
+              <select id="stfCity" disabled style="margin:0;">
+                <option value="">-- Select State First --</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="stfFatherName">Father's Name</label>
+              <input id="stfFatherName" placeholder="Enter father's full name" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfMotherName">Mother's Name</label>
+              <input id="stfMotherName" placeholder="Enter mother's full name" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfSpouseName">Spouse Name</label>
+              <input id="stfSpouseName" placeholder="Wife / Husband name (or N/A)" style="margin:0;" />
+            </div>
+
+            <div>
+              <label for="stfChildren">Children (Count / Details)</label>
+              <input id="stfChildren" placeholder="e.g., 2 (Aarav, Priya) or None" style="margin:0;" />
+            </div>
+            <div>
+              <label for="stfCaste">Caste / Category</label>
+              <input id="stfCaste" list="stfCasteList" placeholder="e.g., General / OBC / SC / ST / Exact Caste" style="margin:0;" />
+              <datalist id="stfCasteList">
+                <option value="General"></option>
+                <option value="OBC"></option>
+                <option value="SC"></option>
+                <option value="ST"></option>
+                <option value="EWS"></option>
+              </datalist>
+            </div>
+            <div>
+              <label for="stfReligion">Religion</label>
+              <input id="stfReligion" list="stfReligionList" placeholder="e.g., Hindu / Muslim / Sikh / Christian..." style="margin:0;" />
+              <datalist id="stfReligionList">
+                <option value="Hindu"></option>
+                <option value="Muslim"></option>
+                <option value="Sikh"></option>
+                <option value="Christian"></option>
+                <option value="Jain"></option>
+                <option value="Buddhist"></option>
+                <option value="Other"></option>
+              </datalist>
+            </div>
+
+            <div class="stf-span-full">
+              <label for="stfEducation">Education / Qualification</label>
+              <input id="stfEducation" list="stfEduList" placeholder="e.g., 10th Pass, 12th Pass, ITI, Diploma, Graduate..." style="margin:0;" />
+              <datalist id="stfEduList">
+                <option value="Below 10th"></option>
+                <option value="10th Pass"></option>
+                <option value="12th Pass"></option>
+                <option value="ITI / Technical Trade"></option>
+                <option value="Diploma"></option>
+                <option value="Graduate (BA / BCom / BSc / BTech)"></option>
+                <option value="Post Graduate"></option>
+              </datalist>
+            </div>
+          </div>
+        </div>
+
         <!-- LIVE CAMERA PHOTO & FACE ID REGISTRATION -->
-        <div style="grid-column:1 / -1;" class="stf-reg-cam-box">
+        <div class="stf-span-full stf-reg-cam-box">
           <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">
             <div>
               <strong style="font-size:0.86rem;color:#312e81;">📷 Staff Photo &amp; Registered Face ID (Live Camera Mandatory) *</strong>
@@ -21531,6 +21795,7 @@ function viewStaffHub() {
           </div>
           <div id="stfRegCamStage" class="stf-reg-cam-stage hidden">
             <video id="stfRegCamVideo" autoplay playsinline muted></video>
+            <div class="stf-reg-face-oval" aria-hidden="true"></div>
             <div style="display:flex;gap:0.45rem;justify-content:center;padding:0.55rem;background:#0f172a;">
               <button type="button" class="btn btn-outline" style="color:#fff;border-color:#94a3b8;padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="flipAdminStaffRegCamera()">🔄 Flip</button>
               <button type="button" class="btn btn-success" style="padding:0.32rem 0.85rem;font-size:0.8rem;" onclick="captureAdminStaffCameraPhotoAndFace()">📸 Capture Photo &amp; Register Face ID</button>
@@ -21541,7 +21806,7 @@ function viewStaffHub() {
         </div>
 
         <!-- MANDATORY AADHAR CARD + POLICE VERIFICATION ATTACHMENTS -->
-        <div style="grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0.75rem;">
+        <div class="stf-span-full stf-form-2col">
           <div style="background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:0.7rem 0.85rem;">
             <label for="stfAadharFile" style="color:#991b1b;">🪪 Aadhar Card Attachment (MANDATORY — Image / PDF) *</label>
             <input id="stfAadharFile" type="file" accept="image/*,.pdf" style="margin:0.3rem 0 0.25rem;" />
@@ -21555,15 +21820,18 @@ function viewStaffHub() {
         </div>
 
         <!-- REGISTERED GEO-LOCATION TAG (ONE-TIME REGISTRATION, EDITABLE BY ADMIN) -->
-        <div style="grid-column:1 / -1;" class="stf-geo-reg-box">
+        <div class="stf-span-full stf-geo-reg-box">
           <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.55rem;">
             <div>
               <strong style="font-size:0.86rem;color:#0369a1;">📍 Registered Work-Site Geo-Location Tag (Mandatory — Highlighted if &gt;150–200m) *</strong>
               <div id="stfRegGeoStatus" class="muted-text" style="font-size:0.76rem;">Tap "Capture Current Society GPS" or enter exact latitude &amp; longitude.</div>
             </div>
-            <button type="button" class="btn btn-outline" style="border-color:#0284c7;color:#0369a1;padding:0.38rem 0.8rem;font-size:0.8rem;font-weight:800;" onclick="captureAdminStaffRegisteredGeo()">📍 Capture Current Society GPS</button>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" style="border-color:#0284c7;color:#0369a1;padding:0.38rem 0.75rem;font-size:0.78rem;font-weight:800;" onclick="captureAdminStaffRegisteredGeo(false)">📍 Capture Society GPS</button>
+              <button type="button" class="btn btn-outline" style="border-color:#0f766e;color:#0f766e;padding:0.38rem 0.75rem;font-size:0.78rem;font-weight:800;" onclick="captureAdminStaffRegisteredGeo(true)">🌐 Network Fallback GPS</button>
+            </div>
           </div>
-          <div class="grid grid-4" style="gap:0.55rem;">
+          <div class="stf-form-4col">
             <div><label for="stfRegLat">Registered Latitude *</label><input id="stfRegLat" required placeholder="e.g., 26.863421" style="margin:0;" /></div>
             <div><label for="stfRegLng">Registered Longitude *</label><input id="stfRegLng" required placeholder="e.g., 75.764120" style="margin:0;" /></div>
             <div><label for="stfRegGeoAddr">Location / Gate Label</label><input id="stfRegGeoAddr" placeholder="e.g., Society Main Gate" style="margin:0;" /></div>
@@ -21571,7 +21839,7 @@ function viewStaffHub() {
           </div>
         </div>
 
-        <div style="grid-column:1 / -1;display:flex;gap:0.55rem;flex-wrap:wrap;">
+        <div class="stf-span-full" style="display:flex;gap:0.55rem;flex-wrap:wrap;">
           <button id="stfSaveBtn" type="submit" class="btn btn-success">✓ Register / Save Staff Member</button>
           <button id="stfCancelEditBtn" type="button" class="btn btn-outline hidden" onclick="cancelStaffMemberEdit()">Cancel Edit</button>
         </div>
@@ -21615,7 +21883,7 @@ function viewStaffHub() {
             <button type="button" class="btn btn-outline" style="padding:0.26rem 0.56rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Form PDF</button>
             ${canViewRecordsAndRole ? `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;padding:0.26rem 0.58rem;font-size:0.74rem;" onclick="openStaffAttRecordModal('${esc(s.staffId)}')">📊 Attendance Record</button>` : ""}
             ${canViewRecordsAndRole ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;" onclick="promptEditStaffJobRole('${esc(s.staffId)}')">✏️ Role</button>` : ""}
-            ${isAdmin ? `<button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? `<button type="button" class="btn btn-danger" style="padding:0.26rem 0.5rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
+            ${isAdmin ? `<button type="button" class="btn" style="background:#b45309;color:#fff;padding:0.26rem 0.56rem;font-size:0.74rem;" onclick="openAdminManualAttModal('${esc(s.staffId)}')">✍️ Manual Att.</button><button type="button" class="btn btn-outline" style="padding:0.26rem 0.52rem;font-size:0.74rem;border-color:#4338ca;color:#3730a3;" onclick="editStaffMemberInForm('${esc(s.staffId)}')">⚙️ Edit</button>${!s.isAutoSynced ? `<button type="button" class="btn btn-danger" style="padding:0.26rem 0.5rem;font-size:0.74rem;" onclick="deleteStaffMemberAction('${esc(s.staffId)}','${esc(s.name)}')">🗑️</button>` : ""}` : ""}
           </div>
         </td>
       </tr>`;
@@ -21816,6 +22084,17 @@ async function submitStaffMemberForm(e) {
       regLng,
       regGeoAddress: ($("stfRegGeoAddr")?.value || "").trim(),
       geoRadiusM: Number($("stfGeoRadius")?.value || 150),
+      address: ($("stfAddress")?.value || "").trim(),
+      pinCode: ($("stfPin")?.value || "").replace(/\D/g, "").slice(0, 6),
+      state: ($("stfState")?.value || "").trim(),
+      city: ($("stfCity")?.value || "").trim(),
+      fatherName: ($("stfFatherName")?.value || "").trim(),
+      motherName: ($("stfMotherName")?.value || "").trim(),
+      spouseName: ($("stfSpouseName")?.value || "").trim(),
+      children: ($("stfChildren")?.value || "").trim(),
+      caste: ($("stfCaste")?.value || "").trim(),
+      religion: ($("stfReligion")?.value || "").trim(),
+      education: ($("stfEducation")?.value || "").trim(),
       facePhoto,
       faceVector: STAFF_REG_CAM.capturedFaceVector || null,
       aadharDoc,
@@ -21915,6 +22194,16 @@ function openStaffFormPdf(staffId) {
         ${s.faceRefUrl ? `<img src="${esc(getDrivePreviewImgUrl(s.faceRefUrl))}" alt="Staff Photo" />` : `<span style="color:#64748b;font-weight:700;">PHOTO</span>`}
       </div>
     </div>
+
+    <div class="sec-h">PERSONAL, FAMILY &amp; RESIDENTIAL ADDRESS DETAILS</div>
+    <table>
+      <tr><th>Residential Address</th><td colspan="3">${esc(s.address || "—")}</td></tr>
+      <tr><th>City &amp; State</th><td>${esc([s.city, s.state].filter(Boolean).join(", ") || "—")}</td><th style="width:18%;">PIN Code</th><td>${esc(s.pinCode || "—")}</td></tr>
+      <tr><th>Father's Name</th><td>${esc(s.fatherName || "—")}</td><th>Mother's Name</th><td>${esc(s.motherName || "—")}</td></tr>
+      <tr><th>Spouse Name</th><td>${esc(s.spouseName || "—")}</td><th>Children</th><td>${esc(s.children || "—")}</td></tr>
+      <tr><th>Caste / Category</th><td>${esc(s.caste || "—")}</td><th>Religion</th><td>${esc(s.religion || "—")}</td></tr>
+      <tr><th>Education / Qualification</th><td colspan="3">${esc(s.education || "—")}</td></tr>
+    </table>
 
     <div class="sec-h">ATTENDANCE BIOMETRIC &amp; GEO-LOCATION REGISTRATION</div>
     <table>
@@ -22043,91 +22332,93 @@ async function startStaffFaceCamera() {
     vid.srcObject = stream;
     await vid.play().catch(() => {});
 
-    STAFF_ATT_CTX.detectTimer = setInterval(() => {
-      if (!vid || vid.readyState < 2) return;
-      const desc = extractNormalizedFaceDescriptor(vid);
-      if (!desc || !desc.ok || !desc.vec) {
-        STAFF_ATT_CTX.faceMatched = false;
-        STAFF_ATT_CTX.faceMatchPct = 0;
-        STAFF_ATT_CTX.liveFaceVector = null;
-        guide?.classList.remove("is-detected");
-        if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
-        if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
+    let busyTick = false;
+    STAFF_ATT_CTX.detectTimer = setInterval(async () => {
+      if (busyTick || !vid || vid.readyState < 2) return;
+      busyTick = true;
+      try {
+        const mRes = await matchLiveFaceAgainstRegisteredAsync(vid, STAFF_ATT_CTX.regFaceVector);
+        if (!mRes || !mRes.faceFound || !mRes.bestVec) {
+          STAFF_ATT_CTX.faceMatched = false;
+          STAFF_ATT_CTX.faceMatchPct = 0;
+          STAFF_ATT_CTX.liveFaceVector = null;
+          guide?.classList.remove("is-detected");
+          if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
+          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
+          updateStaffAttSubmitLock();
+          return;
+        }
+
+        const pct = Math.min(99, Math.max(0, Math.round(mRes.bestScore * 100)));
+        const isMatch = mRes.bestScore >= 0.65;
+        STAFF_ATT_CTX.faceMatched = isMatch;
+        STAFF_ATT_CTX.faceMatchPct = pct;
+        STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
+
+        guide?.classList.toggle("is-detected", isMatch);
+        if (guide) guide.innerHTML = `<span>${isMatch ? `✅ Face ID Matched (${pct}%)` : `🔍 Adjusting (${pct}%)`}</span>`;
+        if (facePill) {
+          facePill.classList.toggle("is-ok", isMatch);
+          facePill.textContent = isMatch ? `✅ Registered Face ID Matched (${pct}%)` : `🔍 Matching Face ID (${pct}%) — Hold still in good light`;
+        }
         updateStaffAttSubmitLock();
-        return;
+      } finally {
+        busyTick = false;
       }
-
-      const sim = compareFaceVectors(desc.vec, STAFF_ATT_CTX.regFaceVector);
-      const pct = Math.min(99, Math.max(0, Math.round(sim * 100)));
-      const isMatch = sim >= 0.74;
-      STAFF_ATT_CTX.faceMatched = isMatch;
-      STAFF_ATT_CTX.faceMatchPct = pct;
-      STAFF_ATT_CTX.liveFaceVector = desc.vec;
-
-      guide?.classList.toggle("is-detected", isMatch);
-      if (guide) guide.innerHTML = `<span>${isMatch ? `✅ Face ID Matched (${pct}%)` : `❌ Not Matched (${pct}%)`}</span>`;
-      if (facePill) {
-        facePill.classList.toggle("is-ok", isMatch);
-        facePill.textContent = isMatch ? `✅ Registered Face ID Matched (${pct}%)` : `❌ Face Mismatch (${pct}%) — Look straight at camera`;
-      }
-      updateStaffAttSubmitLock();
-    }, 550);
+    }, 620);
   } catch (err) {
     if (facePill) facePill.textContent = "❌ Camera permission denied";
   }
 }
 
-function captureStaffGeoTag(force = false) {
+async function captureStaffGeoTag(force = false) {
   const geoPill = $("saGeoPill");
   const distBox = $("saDistAlertBox");
-  if (!navigator.geolocation) {
-    if (geoPill) geoPill.textContent = "❌ GPS unavailable on browser";
+  if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
+
+  const res = await acquireBestGeoLocation(force, true);
+  if (!res || !res.ok) {
+    if (geoPill) geoPill.textContent = `⚠️ ${res?.error || "Enable Location permission"}`;
+    updateStaffAttSubmitLock();
     return;
   }
-  if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
-  navigator.geolocation.getCurrentPosition(
-    async pos => {
-      STAFF_ATT_CTX.lat = pos.coords.latitude.toFixed(6);
-      STAFF_ATT_CTX.lng = pos.coords.longitude.toFixed(6);
-      STAFF_ATT_CTX.geoAcc = String(Math.round(pos.coords.accuracy || 0));
-      const distM = haversineMetersClient(STAFF_ATT_CTX.regLat, STAFF_ATT_CTX.regLng, STAFF_ATT_CTX.lat, STAFF_ATT_CTX.lng);
-      STAFF_ATT_CTX.distanceMeters = distM;
-      STAFF_ATT_CTX.geoAlertFlag = distM === null ? "UNREGISTERED_GEO" : (distM > 200 ? "EXCEEDED_200M" : (distM >= 150 ? "WARN_150_200M" : "WITHIN_RANGE"));
 
-      let locStr = `${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng}`;
-      try {
-        const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${STAFF_ATT_CTX.lat}&longitude=${STAFF_ATT_CTX.lng}&localityLanguage=en`);
-        const j = await rev.json();
-        const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
-        if (place) locStr = `${place} (${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng})`;
-      } catch (e) {}
-      STAFF_ATT_CTX.geoLocation = locStr;
+  STAFF_ATT_CTX.lat = res.lat;
+  STAFF_ATT_CTX.lng = res.lng;
+  STAFF_ATT_CTX.geoAcc = res.acc || "0";
+  const distM = haversineMetersClient(STAFF_ATT_CTX.regLat, STAFF_ATT_CTX.regLng, STAFF_ATT_CTX.lat, STAFF_ATT_CTX.lng);
+  STAFF_ATT_CTX.distanceMeters = distM;
+  STAFF_ATT_CTX.geoAlertFlag = distM === null ? "UNREGISTERED_GEO" : (distM > 200 ? "EXCEEDED_200M" : (distM >= 150 ? "WARN_150_200M" : "WITHIN_RANGE"));
 
-      if (geoPill) {
-        geoPill.classList.add("is-ok");
-        geoPill.textContent = `📍 ${STAFF_ATT_CTX.lat}, ${STAFF_ATT_CTX.lng} (±${STAFF_ATT_CTX.geoAcc}m)`;
-      }
-      if (distBox && distM !== null) {
-        distBox.classList.remove("hidden");
-        if (distM > 200) {
-          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fee2e2;color:#991b1b;border:1.5px solid #dc2626;";
-          distBox.textContent = `🚨 Distance from Registered Site: ${distM} meters (>200m — Coordinates will be HIGHLIGHTED RED for Admin/Head/Sub-Head!)`;
-        } else if (distM >= 150) {
-          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fef9c3;color:#854d0e;border:1.5px solid #eab308;";
-          distBox.textContent = `⚠️ Distance from Registered Site: ${distM} meters (150–200m — Coordinates will be HIGHLIGHTED!)`;
-        } else {
-          distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#dcfce7;color:#166534;border:1.5px solid #16a34a;";
-          distBox.textContent = `✅ Distance from Registered Site: ${distM} meters (Within Registered Geo-Location)`;
-        }
-      }
-      updateStaffAttSubmitLock();
-    },
-    err => {
-      if (geoPill) geoPill.textContent = `⚠️ GPS Error: ${err.message || "Enable location"}`;
-      updateStaffAttSubmitLock();
-    },
-    { enableHighAccuracy: true, timeout: 14000, maximumAge: force ? 0 : 10000 }
-  );
+  let locStr = res.place ? `${res.place} (${res.lat}, ${res.lng})` : `${res.lat}, ${res.lng}`;
+  if (!res.place) {
+    try {
+      const rev = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${res.lat}&longitude=${res.lng}&localityLanguage=en`);
+      const j = await rev.json();
+      const place = [j.locality || j.city, j.principalSubdivision].filter(Boolean).join(", ");
+      if (place) locStr = `${place} (${res.lat}, ${res.lng})`;
+    } catch (e) {}
+  }
+  STAFF_ATT_CTX.geoLocation = res.source === "NETWORK" ? `[Network] ${locStr}` : locStr;
+
+  if (geoPill) {
+    geoPill.classList.add("is-ok");
+    geoPill.textContent = `📍 ${res.lat}, ${res.lng}${res.source === "NETWORK" ? " (Network)" : ` (±${res.acc}m)`}`;
+  }
+  if (distBox && distM !== null) {
+    distBox.classList.remove("hidden");
+    if (distM > 200) {
+      distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fee2e2;color:#991b1b;border:1.5px solid #dc2626;";
+      distBox.textContent = `🚨 Distance from Registered Site: ${distM} meters (>200m — Coordinates will be HIGHLIGHTED RED for Admin/Head/Sub-Head!)`;
+    } else if (distM >= 150) {
+      distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#fef9c3;color:#854d0e;border:1.5px solid #eab308;";
+      distBox.textContent = `⚠️ Distance from Registered Site: ${distM} meters (150–200m — Coordinates will be HIGHLIGHTED!)`;
+    } else {
+      distBox.style.cssText = "margin-top:0.55rem;padding:0.52rem 0.75rem;border-radius:10px;font-size:0.8rem;font-weight:800;background:#dcfce7;color:#166534;border:1.5px solid #16a34a;";
+      distBox.textContent = `✅ Distance from Registered Site: ${distM} meters (Within Registered Geo-Location)`;
+    }
+  }
+  updateStaffAttSubmitLock();
 }
 
 async function captureAndSaveStaffAttendance() {
@@ -22243,6 +22534,12 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
           <b>Shift:</b> ${esc(s.shift || "—")} &nbsp;|&nbsp;
           <b>Job Role:</b> ${esc(s.jobRole || "—")}
         </div>
+        ${(s.address || s.city || s.fatherName || s.education) ? `
+        <div style="font-size:0.78rem;color:#475569;margin-top:3px;">
+          ${s.fatherName ? `<b>Father:</b> ${esc(s.fatherName)} &nbsp;|&nbsp; ` : ""}
+          ${s.education ? `<b>Education:</b> ${esc(s.education)} &nbsp;|&nbsp; ` : ""}
+          ${(s.address || s.city || s.state || s.pinCode) ? `<b>Address:</b> ${esc([s.address, s.city, s.state, s.pinCode].filter(Boolean).join(", "))}` : ""}
+        </div>` : ""}
         <div style="font-size:0.82rem;color:#0369a1;margin-top:4px;font-weight:700;">
           📍 <b>Registered Geo-Location Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"}
           &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200 meters</span>
@@ -23545,8 +23842,12 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
         } catch (e) {}
       }
 
-      const desc = extractNormalizedFaceDescriptor(vidEl);
-      const facePresent = Boolean(desc && (nativeFaceOk || desc.ok));
+      const desc = isEnrollment
+        ? await extractFaceDescriptorV2Async(vidEl)
+        : await matchLiveFaceAgainstRegisteredAsync(vidEl, enrolledVec);
+      const facePresent = isEnrollment
+        ? Boolean(desc && (nativeFaceOk || desc.ok) && desc.vec)
+        : Boolean(desc && (nativeFaceOk || desc.faceFound) && desc.bestVec);
 
       if (!facePresent) {
         if (stEl) stEl.textContent = "🔍 Align your face inside the oval in good lighting...";
@@ -23576,8 +23877,8 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
           }, 420);
         }
       } else {
-        const score = compareFaceVectors(desc.vec, enrolledVec);
-        if (score >= 0.76) {
+        const score = Number(desc.bestScore || 0);
+        if (score >= 0.65) {
           ovalEl?.classList.add("is-matched");
           if (stEl) stEl.textContent = `✅ Face ID Verified (${Math.min(99, Math.round(score * 100))}%)!`;
           setTimeout(() => {
@@ -24034,4 +24335,277 @@ function buildBiometricSettingsCardHtml() {
         </div>
       </div>
     </div>`;
+}
+/* ==================== V15.6: MIRROR-INVARIANT MULTI-SCALE FACE MATCHER V2 & ADMIN MANUAL STAFF ATTENDANCE ==================== */
+
+async function detectFaceBoundingBoxOnVideo(videoEl) {
+  const vw = videoEl.videoWidth || 0;
+  const vh = videoEl.videoHeight || 0;
+  if (!vw || !vh) return null;
+
+  // 1. Prefer hardware/Chromium ML FaceDetector API when available
+  if (typeof window.FaceDetector === "function") {
+    try {
+      const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+      const faces = await fd.detect(videoEl);
+      if (faces && faces.length > 0 && faces[0].boundingBox) {
+        const bb = faces[0].boundingBox;
+        const pad = Math.max(bb.width, bb.height) * 0.14;
+        const side = Math.min(Math.min(vw, vh), Math.max(bb.width, bb.height) + pad * 2);
+        const cx = bb.x + bb.width / 2;
+        const cy = bb.y + bb.height / 2;
+        return {
+          sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
+          sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
+          side,
+          skinRatio: 0.45,
+          usedMl: true
+        };
+      }
+    } catch (e) {}
+  }
+
+  // 2. Center-prior YCbCr skin-blob auto-centering (ignores dark brown cupboards/doors at edges!)
+  const gw = 48, gh = 48;
+  const c = document.createElement("canvas");
+  c.width = gw; c.height = gh;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(videoEl, 0, 0, vw, vh, 0, 0, gw, gh);
+  const px = ctx.getImageData(0, 0, gw, gh).data;
+
+  let sumW = 0, sumX = 0, sumY = 0;
+  const pts = [];
+  const yStart = Math.floor(gh * 0.16), yEnd = Math.floor(gh * 0.84);
+  const xStart = Math.floor(gw * 0.20), xEnd = Math.floor(gw * 0.80);
+  for (let y = yStart; y < yEnd; y++) {
+    for (let x = xStart; x < xEnd; x++) {
+      const idx = (y * gw + x) * 4;
+      const r = px[idx], g = px[idx + 1], b = px[idx + 2];
+      const yL = 0.299 * r + 0.587 * g + 0.114 * b;
+      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      const isYellow = r > 195 && g > 175 && b < 120;
+      if (!isYellow && yL > 60 && r > 70 && cb >= 78 && cb <= 129 && cr >= 132 && cr <= 176) {
+        const dx = (x - gw * 0.5) / (gw * 0.26);
+        const dy = (y - gh * 0.48) / (gh * 0.28);
+        const wt = Math.exp(-0.5 * (dx * dx + dy * dy));
+        sumW += wt; sumX += x * wt; sumY += y * wt;
+        pts.push([x, y, wt]);
+      }
+    }
+  }
+  const skinRatio = pts.length / Math.max(1, (xEnd - xStart) * (yEnd - yStart));
+  if (sumW < 6.5) {
+    const side = Math.min(vw, vh) * 0.52;
+    return { sx: (vw - side) / 2, sy: (vh - side) / 2, side, skinRatio, usedMl: false };
+  }
+  const cxG = sumX / sumW, cyG = sumY / sumW;
+  let vx = 0, vy = 0;
+  for (let i = 0; i < pts.length; i++) {
+    vx += pts[i][2] * (pts[i][0] - cxG) * (pts[i][0] - cxG);
+    vy += pts[i][2] * (pts[i][1] - cyG) * (pts[i][1] - cyG);
+  }
+  const radG = Math.max(Math.sqrt(vx / sumW), Math.sqrt(vy / sumW)) * 2.15;
+  const sideG = Math.max(gw * 0.34, Math.min(gw * 0.74, radG * 2.0));
+  const cx = (cxG / gw) * vw, cy = (cyG / gh) * vh;
+  const side = (sideG / gw) * Math.min(vw, vh);
+  return {
+    sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
+    sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
+    side,
+    skinRatio,
+    usedMl: false
+  };
+}
+
+function computeHogLumVecFromBox(videoEl, sx, sy, side, mirror = false) {
+  const sz = 32;
+  const c = document.createElement("canvas");
+  c.width = sz; c.height = sz;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (mirror) {
+    ctx.translate(sz, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(videoEl, Math.round(sx), Math.round(sy), Math.round(side), Math.round(side), 0, 0, sz, sz);
+  const px = ctx.getImageData(0, 0, sz, sz).data;
+  const lum = new Float32Array(sz * sz);
+  for (let i = 0; i < sz * sz; i++) {
+    lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  }
+
+  let meanC = 0, cntC = 0;
+  for (let y = 4; y < 28; y++) {
+    for (let x = 4; x < 28; x++) { meanC += lum[y * sz + x]; cntC++; }
+  }
+  meanC /= Math.max(1, cntC);
+  let varC = 0;
+  for (let y = 4; y < 28; y++) {
+    for (let x = 4; x < 28; x++) { const d = lum[y * sz + x] - meanC; varC += d * d; }
+  }
+  const stdC = Math.sqrt(varC / Math.max(1, cntC)) || 1.0;
+
+  // 4x4 cells (each 6x6 px inside core 24x24): 6-bin cell-normalized HOG + normalized luminance = 112 dims
+  const feats = [];
+  for (let by = 0; by < 4; by++) {
+    for (let bx = 0; bx < 4; bx++) {
+      const y0 = 4 + by * 6, x0 = 4 + bx * 6;
+      const bins = [0, 0, 0, 0, 0, 0];
+      let ls = 0;
+      for (let y = y0; y < y0 + 6; y++) {
+        for (let x = x0; x < x0 + 6; x++) {
+          ls += (lum[y * sz + x] - meanC) / stdC;
+          const gx = lum[y * sz + (x + 1)] - lum[y * sz + (x - 1)];
+          const gy = lum[(y + 1) * sz + x] - lum[(y - 1) * sz + x];
+          const mag = Math.hypot(gx, gy);
+          let ang = (Math.atan2(gy, gx) * 180) / Math.PI;
+          if (ang < 0) ang += 180;
+          if (ang >= 180) ang -= 180;
+          bins[Math.floor(ang / 30) % 6] += mag;
+        }
+      }
+      const bn = Math.sqrt(bins.reduce((s, v) => s + v * v, 0)) + 1e-3;
+      for (let k = 0; k < 6; k++) feats.push((bins[k] / bn) * 0.70);
+      feats.push((ls / 36.0) * 1.15);
+    }
+  }
+  const norm = Math.sqrt(feats.reduce((s, v) => s + v * v, 0)) || 1.0;
+  return feats.map(v => Math.round((v / norm) * 10000) / 10000);
+}
+
+function computeLegacyV1VecFromBox(videoEl, sx, sy, side, mirror = false) {
+  const sz = 24;
+  const c = document.createElement("canvas");
+  c.width = sz; c.height = sz;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (mirror) { ctx.translate(sz, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(videoEl, Math.round(sx), Math.round(sy), Math.round(side), Math.round(side), 0, 0, sz, sz);
+  const px = ctx.getImageData(0, 0, sz, sz).data;
+  const lum = new Float32Array(sz * sz);
+  for (let i = 0; i < sz * sz; i++) lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  let mean = 0;
+  for (let i = 0; i < lum.length; i++) mean += lum[i];
+  mean /= lum.length;
+  const feats = [];
+  for (let y = 2; y < sz - 2; y += 2) {
+    for (let x = 2; x < sz - 2; x += 2) {
+      const i = y * sz + x;
+      feats.push(lum[i] - mean);
+      feats.push((lum[i + 1] - lum[i - 1]) * 0.85);
+      feats.push((lum[i + sz] - lum[i - sz]) * 0.85);
+    }
+  }
+  const norm = Math.sqrt(feats.reduce((s, v) => s + v * v, 0)) || 1.0;
+  return feats.map(v => Math.round((v / norm) * 1000) / 1000);
+}
+
+async function extractFaceDescriptorV2Async(videoEl) {
+  const box = await detectFaceBoundingBoxOnVideo(videoEl);
+  if (!box) return null;
+  const vec = computeHogLumVecFromBox(videoEl, box.sx, box.sy, box.side, false);
+  return { ok: box.usedMl || box.skinRatio >= 0.08, skinRatio: box.skinRatio, vec, box };
+}
+
+async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
+  const vw = videoEl.videoWidth || 0;
+  const vh = videoEl.videoHeight || 0;
+  if (!vw || !vh || !Array.isArray(regVec) || !regVec.length) {
+    return { faceFound: false, bestScore: 0, bestVec: null };
+  }
+  const box = await detectFaceBoundingBoxOnVideo(videoEl);
+  if (!box || (!box.usedMl && box.skinRatio < 0.08)) {
+    return { faceFound: false, bestScore: 0, bestVec: null };
+  }
+
+  const isV2 = regVec.length === 112;
+  const cx = box.sx + box.side / 2;
+  const cy = box.sy + box.side / 2;
+  const minDim = Math.min(vw, vh);
+  let bestScore = 0;
+  let bestVec = null;
+
+  const scales = isV2 ? [0.82, 0.96, 1.12, 1.28] : [0.78, 0.94, 1.12, 1.32];
+  const yShifts = [-0.08, 0.0, 0.08];
+
+  for (const sc of scales) {
+    const ns = Math.min(minDim * 0.95, box.side * sc);
+    for (const dyf of yShifts) {
+      const nx = Math.max(0, Math.min(vw - ns, cx - ns / 2));
+      const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
+      for (const mir of [false, true]) {
+        const v = isV2
+          ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
+          : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
+        const sim = compareFaceVectors(v, regVec);
+        if (sim > bestScore) {
+          bestScore = sim;
+          bestVec = v;
+        }
+      }
+    }
+  }
+  return { faceFound: true, bestScore, bestVec };
+}
+
+/* ---------- ADMIN MANUAL STAFF ATTENDANCE OVERRIDE MODAL HANDLERS ---------- */
+function openAdminManualAttModal(staffId) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if (!s) return alert("Staff member not found.");
+  if ($("amaStaffId")) $("amaStaffId").value = s.staffId;
+  if ($("amaModalTitle")) $("amaModalTitle").textContent = `Manual Attendance — ${s.name}`;
+  if ($("amaModalSub")) $("amaModalSub").textContent = `${s.position} • User ID: ${s.linkedRole || "Staff"}:${s.linkedLoginId || "—"}`;
+  if ($("amaStaffBanner")) {
+    $("amaStaffBanner").innerHTML = `<b>${esc(s.name)}</b> (${esc(s.position)}) • Shift: <b>${esc(s.shift || "Day Shift")}</b><br><small>Admin Override: Saves directly to Staff_Attendance with registered site geo-tag and Audit Log entry.</small>`;
+  }
+  if ($("amaDate")) $("amaDate").value = getLocalTodayIso();
+  if ($("amaStatus")) $("amaStatus").value = "Present";
+  if ($("amaPunchMode")) $("amaPunchMode").value = "BOTH";
+  if ($("amaInTime")) $("amaInTime").value = "09:00";
+  if ($("amaOutTime")) $("amaOutTime").value = "18:00";
+  if ($("amaRemark")) $("amaRemark").value = "Marked manually by Admin (Camera/GPS fallback)";
+  onAmaStatusChange();
+  $("adminManualAttModal")?.classList.remove("hidden");
+}
+
+function closeAdminManualAttModal() {
+  $("adminManualAttModal")?.classList.add("hidden");
+}
+
+function onAmaStatusChange() {
+  const st = $("amaStatus")?.value || "Present";
+  const pm = $("amaPunchMode")?.value || "IN";
+  const isAbsLeave = st === "Absent" || st === "Leave";
+  $("amaPunchModeWrap")?.classList.toggle("hidden", isAbsLeave);
+  $("amaInTimeWrap")?.classList.toggle("hidden", isAbsLeave || pm === "OUT");
+  $("amaOutTimeWrap")?.classList.toggle("hidden", isAbsLeave || pm === "IN");
+}
+
+async function submitAdminManualAttForm(e) {
+  e.preventDefault();
+  const staffId = ($("amaStaffId")?.value || "").trim();
+  const date = ($("amaDate")?.value || getLocalTodayIso()).trim();
+  const status = $("amaStatus")?.value || "Present";
+  const punchMode = $("amaPunchMode")?.value || "IN";
+  const fmt12 = hhmm => formatExpectedTime12h(hhmm || "09:00") || "09:00 AM";
+  const btn = $("amaSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "adminMarkManualStaffAttendance",
+      staffId,
+      date,
+      status,
+      punchMode,
+      inTime: fmt12($("amaInTime")?.value || "09:00"),
+      outTime: fmt12($("amaOutTime")?.value || "18:00"),
+      remarks: ($("amaRemark")?.value || "").trim() || "Marked manually by Admin"
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeAdminManualAttModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Manual Attendance"; }
+  }
 }

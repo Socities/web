@@ -36,7 +36,10 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.speech.tts.TextToSpeech;
@@ -187,6 +190,8 @@ public class MainActivity extends AppCompatActivity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(true);
+        ws.setGeolocationEnabled(true);
+        try { ws.setGeolocationDatabasePath(getFilesDir().getPath()); } catch (Exception ignored) {}
         boolean onlineNow = isNetworkAvailable();
         if (onlineNow) {
             webView.clearCache(true);
@@ -257,6 +262,26 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(final String origin, final GeolocationPermissions.Callback callback) {
+                runOnUiThread(() -> {
+                    try {
+                        boolean hasLoc = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                        if (!hasLoc) {
+                            ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 205);
+                        }
+                        if (origin != null && origin.contains("socities.github.io")) {
+                            callback.invoke(origin, true, true);
+                        } else {
+                            callback.invoke(origin, hasLoc, false);
+                        }
+                    } catch (Exception e) {
+                        try { callback.invoke(origin, true, false); } catch (Exception ignored) {}
+                    }
+                });
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
@@ -350,7 +375,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.3&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.6&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -405,12 +430,14 @@ public class MainActivity extends AppCompatActivity {
     private void requestRequiredPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 201);
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 201);
             }
         } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 202);
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 202);
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -684,6 +711,52 @@ public class MainActivity extends AppCompatActivity {
         );
     }
 
+    private void deliverNativeLocationToWeb(String reqId, boolean ok, double lat, double lng, float acc, String errMsg) {
+        if (webView == null) return;
+        final String jsId = JSONObject.quote(reqId != null ? reqId : "");
+        final String jsErr = JSONObject.quote(errMsg != null ? errMsg : "");
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "window.onGvhNativeLocationResult && window.onGvhNativeLocationResult(" + jsId + "," + (ok ? "true" : "false") + "," + lat + "," + lng + "," + acc + "," + jsErr + ");",
+            null
+        ));
+    }
+
+    @SuppressLint("MissingPermission")
+    private void fetchNativeAndroidLocation(String reqId) {
+        runOnUiThread(() -> {
+            try {
+                boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                if (!hasFine && !hasCoarse) {
+                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 205);
+                    deliverNativeLocationToWeb(reqId, false, 0, 0, 0, "Please tap Allow on the Location permission popup and tap Refresh GPS again.");
+                    return;
+                }
+                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                if (lm == null) {
+                    deliverNativeLocationToWeb(reqId, false, 0, 0, 0, "Location service unavailable.");
+                    return;
+                }
+                Location best = null;
+                for (String prov : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+                    try {
+                        Location l = lm.getLastKnownLocation(prov);
+                        if (l != null && (best == null || l.getAccuracy() < best.getAccuracy() || l.getTime() > best.getTime())) {
+                            best = l;
+                        }
+                    } catch (Exception ignored) {}
+                }
+                if (best != null) {
+                    deliverNativeLocationToWeb(reqId, true, best.getLatitude(), best.getLongitude(), best.getAccuracy(), "");
+                } else {
+                    deliverNativeLocationToWeb(reqId, false, 0, 0, 0, "Turn ON phone GPS / Location in Quick Settings and tap Refresh GPS.");
+                }
+            } catch (Exception e) {
+                deliverNativeLocationToWeb(reqId, false, 0, 0, 0, e.getMessage() != null ? e.getMessage() : "Location error.");
+            }
+        });
+    }
+
     private boolean checkDeviceBiometricAvailable() {
         try {
             BiometricManager bm = BiometricManager.from(this);
@@ -917,6 +990,11 @@ public class MainActivity extends AppCompatActivity {
                     );
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public void requestNativeLocation(String reqId) {
+            fetchNativeAndroidLocation(reqId);
         }
 
         @JavascriptInterface

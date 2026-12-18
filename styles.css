@@ -7286,3 +7286,126 @@ tr.geo-alert-row {
   border: 1.5px solid #7f1d1d;
   box-shadow: 0 2px 8px rgba(220, 38, 38, 0.35);
 }
+
+/* ==================== V15.5: STAFF PERSONAL, FAMILY & ADDRESS DETAILS BOX ==================== */
+.stf-personal-box {
+  background: #fdfbf7;
+  border: 1.5px solid #cbd5e1;
+  border-left: 4px solid #4338ca;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.stf-personal-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #1e1b4b;
+  margin-bottom: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* ==================== V15.6: RESPONSIVE STAFF REGISTRATION FORM GRIDS (MOBILE-FIRST, ZERO CLIPPING) ==================== */
+.stf-reg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 0.9rem;
+  align-items: start;
+}
+
+.stf-reg-grid > *,
+.stf-form-2col > *,
+.stf-form-3col > *,
+.stf-form-4col > * {
+  min-width: 0;
+}
+
+.stf-reg-grid input,
+.stf-reg-grid select,
+.stf-reg-grid textarea,
+.stf-form-2col input,
+.stf-form-2col select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-bottom: 0;
+}
+
+.stf-span-2 { grid-column: span 2; }
+.stf-span-full { grid-column: 1 / -1; }
+
+.stf-form-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.85rem;
+  align-items: start;
+}
+
+.stf-form-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.85rem;
+  align-items: start;
+}
+
+.stf-form-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem 0.75rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .stf-reg-grid,
+  .stf-form-3col,
+  .stf-form-4col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stf-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .stf-reg-grid,
+  .stf-form-2col,
+  .stf-form-3col,
+  .stf-form-4col {
+    grid-template-columns: 1fr !important;
+    gap: 0.65rem !important;
+  }
+  .stf-span-2,
+  .stf-span-full {
+    grid-column: auto !important;
+  }
+  #adminStaffFormCard {
+    padding: 0.9rem 0.8rem !important;
+  }
+}
+
+.stf-reg-cam-stage {
+  position: relative;
+}
+
+.stf-reg-face-oval {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 145px;
+  height: 175px;
+  border: 2.5px dashed #fde047;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.28);
+}
+
+.geo-coord-badge.is-manual {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1.5px solid #a78bfa;
+}
