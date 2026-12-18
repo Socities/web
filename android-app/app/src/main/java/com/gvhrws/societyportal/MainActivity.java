@@ -55,6 +55,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -348,7 +350,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.8.6&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.1&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -682,6 +684,75 @@ public class MainActivity extends AppCompatActivity {
         );
     }
 
+    private boolean checkDeviceBiometricAvailable() {
+        try {
+            BiometricManager bm = BiometricManager.from(this);
+            int authenticators = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? (BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                : (BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+            int res = bm.canAuthenticate(authenticators);
+            return res == BiometricManager.BIOMETRIC_SUCCESS;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void deliverBiometricResultToWeb(String reqId, boolean ok, String errMsg) {
+        if (webView == null) return;
+        final String jsId = JSONObject.quote(reqId != null ? reqId : "");
+        final String jsMsg = JSONObject.quote(errMsg != null ? errMsg : "");
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "window.onGvhBiometricResult && window.onGvhBiometricResult(" + jsId + "," + (ok ? "true" : "false") + "," + jsMsg + ");",
+            null
+        ));
+    }
+
+    private void runNativeBiometricPrompt(String title, String subtitle, String reqId) {
+        runOnUiThread(() -> {
+            try {
+                if (!checkDeviceBiometricAvailable()) {
+                    deliverBiometricResultToWeb(reqId, false, "Biometric / Screen Lock is not set up on this phone. Please enable Fingerprint or Face Unlock in Android Settings.");
+                    return;
+                }
+                BiometricPrompt prompt = new BiometricPrompt(
+                    MainActivity.this,
+                    ContextCompat.getMainExecutor(MainActivity.this),
+                    new BiometricPrompt.AuthenticationCallback() {
+                        @Override
+                        public void onAuthenticationSucceeded(@androidx.annotation.NonNull BiometricPrompt.AuthenticationResult result) {
+                            super.onAuthenticationSucceeded(result);
+                            deliverBiometricResultToWeb(reqId, true, "");
+                        }
+                        @Override
+                        public void onAuthenticationError(int errorCode, @androidx.annotation.NonNull CharSequence errString) {
+                            super.onAuthenticationError(errorCode, errString);
+                            deliverBiometricResultToWeb(reqId, false, errString != null ? errString.toString() : "Biometric verification cancelled.");
+                        }
+                        @Override
+                        public void onAuthenticationFailed() {
+                            super.onAuthenticationFailed();
+                        }
+                    }
+                );
+                BiometricPrompt.PromptInfo.Builder pb = new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(title != null && !title.trim().isEmpty() ? title.trim() : "SOCITIES by Dixit")
+                    .setSubtitle(subtitle != null && !subtitle.trim().isEmpty() ? subtitle.trim() : "Verify your fingerprint or face");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    pb.setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG
+                        | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        | BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    );
+                } else {
+                    pb.setDeviceCredentialAllowed(true);
+                }
+                prompt.authenticate(pb.build());
+            } catch (Exception e) {
+                deliverBiometricResultToWeb(reqId, false, e.getMessage() != null ? e.getMessage() : "Biometric error.");
+            }
+        });
+    }
+
     public class NativeBridge {
         @JavascriptInterface
         public boolean isNativeApp() {
@@ -845,6 +916,16 @@ public class MainActivity extends AppCompatActivity {
                     );
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public boolean isBiometricAvailable() {
+            return checkDeviceBiometricAvailable();
+        }
+
+        @JavascriptInterface
+        public void authenticateBiometric(String title, String subtitle, String reqId) {
+            runNativeBiometricPrompt(title, subtitle, reqId);
         }
 
         @JavascriptInterface

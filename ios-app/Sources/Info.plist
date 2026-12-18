@@ -17,9 +17,9 @@
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.8.6</string>
+  <string>1.9.1</string>
   <key>CFBundleVersion</key>
-  <string>15</string>
+  <string>16</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
@@ -41,6 +41,8 @@
   </array>
   <key>NSCameraUsageDescription</key>
   <string>Camera access is required for Encrypted HD Video Calls, Gate Visitor photos, and Chat camera attachments.</string>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Face ID / Touch ID is used for quick and secure biometric login to SOCITIES by Dixit.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Microphone access is required for Encrypted Voice Calls, Video Calls, and Voice Notes.</string>
   <key>NSPhotoLibraryUsageDescription</key>

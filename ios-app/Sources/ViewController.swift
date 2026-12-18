@@ -2,6 +2,7 @@ import UIKit
 import WebKit
 import AVFoundation
 import UserNotifications
+import LocalAuthentication
 
 class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, AVSpeechSynthesizerDelegate {
     private var webView: WKWebView!
@@ -34,6 +35,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
           },
           clearSession: function() {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'clearSession' });
+          },
+          isBiometricAvailable: function() {
+            return true;
+          },
+          authenticateBiometric: function(reason, reqId) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'authenticateBiometric', reason: reason || 'Verify with Face ID / Touch ID', reqId: reqId || '' });
           },
           setKeepScreenOn: function(keepOn) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'setKeepScreenOn', keepOn: Boolean(keepOn) });
@@ -178,6 +185,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             case "clearSession":
                 let ud = UserDefaults.standard
                 ud.removeObject(forKey: "gvh_token")
+            case "authenticateBiometric":
+                let reason = body["reason"] as? String ?? "Verify with Face ID / Touch ID to sign in"
+                let reqId = body["reqId"] as? String ?? ""
+                self.authenticateNativeBiometric(reason: reason, reqId: reqId)
             case "setKeepScreenOn":
                 let keep = body["keepOn"] as? Bool ?? false
                 UIApplication.shared.isIdleTimerDisabled = keep
@@ -249,5 +260,24 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             act.popoverPresentationController?.sourceView = self.view
             self.present(act, animated: true, completion: nil)
         } catch {}
+    }
+
+    private func authenticateNativeBiometric(reason: String, reqId: String) {
+        let context = LAContext()
+        var err: NSError?
+        let canEval = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err)
+        guard canEval else {
+            let msg = (err?.localizedDescription ?? "Face ID / Touch ID is not enabled on this iPhone.").replacingOccurrences(of: "'", with: "")
+            DispatchQueue.main.async {
+                self.webView?.evaluateJavaScript("window.onGvhBiometricResult && window.onGvhBiometricResult('\(reqId)', false, '\(msg)');", completionHandler: nil)
+            }
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, authErr in
+            DispatchQueue.main.async {
+                let msg = (authErr?.localizedDescription ?? "").replacingOccurrences(of: "'", with: "").replacingOccurrences(of: "\n", with: " ")
+                self.webView?.evaluateJavaScript("window.onGvhBiometricResult && window.onGvhBiometricResult('\(reqId)', \(success ? "true" : "false"), '\(msg)');", completionHandler: nil)
+            }
+        }
     }
 }
