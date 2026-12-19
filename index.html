@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v81" />
+  <link rel="stylesheet" href="styles.css?v=20261219v82" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v81" defer></script>
+  <script src="app.js?v=20261219v82" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.0.7</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.0.8</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -154,7 +154,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.7
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.8
     </div>
   </div>
 </footer>
@@ -184,6 +184,7 @@
           <div style="font-size:0.78rem;color:#334155;margin-top:2px;">Please log in to view the registered vehicle owner's details, chat, or call.</div>
           <a id="qrOpenInAppLink" href="#" class="btn btn-outline" style="margin-top:0.45rem;padding:0.25rem 0.65rem;font-size:0.74rem;display:inline-block;text-decoration:none;">📱 Already have the App? Open in Mobile App</a>
         </div>
+        <div id="simMatchBanner" class="sim-match-banner hidden"></div>
         <div class="input-group">
           <label for="loginRole">Portal Role</label>
           <div class="input-icon-wrap">
@@ -1199,7 +1200,11 @@
         </div>
         <div>
           <label id="saAttRemarkLabel" for="saAttRemark">Remarks (Optional)</label>
-          <input id="saAttRemark" placeholder="e.g., Shift started on time" oninput="updateStaffAttSubmitLock()" style="margin:0;" />
+          <div class="sa-mic-input-row">
+            <input id="saAttRemark" placeholder="Type or tap 🎤 Mic to speak in any language..." oninput="updateStaffAttSubmitLock()" style="margin:0;flex:1;min-width:0;" />
+            <button id="saRemarkMicBtn" type="button" class="btn sa-mic-btn" title="Speak in any language — auto-converts to English text" onclick="toggleStaffAttRemarkMic()">🎤 Speak</button>
+          </div>
+          <div id="saMicStatus" class="sa-mic-status hidden"></div>
         </div>
       </div>
 

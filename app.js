@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwA1xB17OzPwEb4AMl1lcrq67YY6DWLxADECmzNt4TMT_Eo0TDYQI52S6n0_tGp5xy3/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzxwXPX-N2lIW0YvM5U2BQ7XKfrfaHh6zqAUewvWEBLSCDbAQexuAFSir0EFbaWtGiF/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,9 +23,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "16.9";
-const CLIENT_NATIVE_FALLBACK_VER = "2.0.7";
-const CLIENT_NATIVE_FALLBACK_CODE = 28;
+const CLIENT_WEB_VERSION = "17.0";
+const CLIENT_NATIVE_FALLBACK_VER = "2.0.8";
+const CLIENT_NATIVE_FALLBACK_CODE = 29;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -580,6 +580,7 @@ async function fetchPublicDataLive(forceRefresh = false) {
       if ($("authModal") && !$("authModal").classList.contains("hidden")) {
         onLoginRoleChange();
         populateSignupFlats();
+        if (typeof applyPendingSimMatchesToLogin === "function") applyPendingSimMatchesToLogin(false);
       }
       if ($("forgotPwdModal") && !$("forgotPwdModal").classList.contains("hidden")) {
         onForgotRoleChange();
@@ -1079,6 +1080,7 @@ function openAuthModal(tab = "login") {
   $("authModal").classList.remove("hidden");
   switchAuthTab(tab);
   if (typeof refreshBiometricLoginBoxUI === "function") refreshBiometricLoginBoxUI();
+  if (tab === "login") tryAutoDetectSimForLogin(true);
 }
 function closeAuthModal() { $("authModal").classList.add("hidden"); }
 
@@ -1220,7 +1222,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v169_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v170_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1486,7 +1488,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7225,11 +7227,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v81")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v81", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v82")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v82", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v81", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v82", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7317,7 +7319,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v81", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v82", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7567,7 +7569,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v169_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v170_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8103,7 +8105,20 @@ function renderSecGuestRows(queryStr = "") {
     !q || `${g.flatNo} ${g.guestName} ${g.passCode} ${g.vehicleNo} ${g.requestedBy}`.toLowerCase().includes(q)
   );
   return filteredGuests.map(g => {
-    const stCls = g.status === "Checked In" ? "sec-st-approved" : g.status === "Cancelled" ? "sec-st-rejected" : "sec-st-pending";
+    const stCls = g.status === "Checked In" ? "sec-st-approved"
+      : (g.status === "Exited" ? "sec-st-exited"
+      : (g.status === "Cancelled" ? "sec-st-rejected" : "sec-st-pending"));
+    const exitTimeStr = g.exitTime ? new Date(g.exitTime).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    let actionHtml = "—";
+    if (g.status === "Expected") {
+      actionHtml = `<button type="button" class="btn btn-success" style="padding:0.3rem 0.65rem;font-size:0.76rem;" onclick="checkInGateGuest('${esc(g.passId)}')">✅ Allow &amp; Check-In</button>`;
+    } else if (g.status === "Checked In") {
+      actionHtml = `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.76rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="markGateGuestExit('${esc(g.passId)}')">🚪 Mark Exit</button>${g.checkedInBy ? `<br><small class="muted-text">In: ${esc(g.checkedInBy)}</small>` : ""}`;
+    } else if (g.status === "Exited") {
+      actionHtml = `<small class="muted-text">🚪 Exited${exitTimeStr ? " " + esc(exitTimeStr) : ""}${g.exitedBy ? "<br>By " + esc(g.exitedBy) : ""}</small>`;
+    } else if (g.checkedInBy) {
+      actionHtml = `<small class="muted-text">By ${esc(g.checkedInBy)}</small>`;
+    }
     return `
       <tr>
         <td><span class="guest-code-chip">${esc(g.passCode)}</span></td>
@@ -8111,9 +8126,7 @@ function renderSecGuestRows(queryStr = "") {
         <td><b>${esc(g.guestName)}</b> (${Number(g.guestCount || 1)})<br><span class="badge">${esc(g.category)}</span></td>
         <td>${esc(g.expectedDate)} ${esc(g.expectedTime)}<br><small class="muted-text">${g.vehicleNo ? "🚗 " + esc(g.vehicleNo) + " • " : ""}${esc(g.notes || "")}</small></td>
         <td><span class="sec-status-pill ${stCls}">${esc(g.status)}</span></td>
-        <td>
-          ${g.status === "Expected" ? `<button type="button" class="btn btn-success" style="padding:0.3rem 0.65rem;font-size:0.76rem;" onclick="checkInGateGuest('${esc(g.passId)}')">✅ Allow &amp; Check-In</button>` : `<small class="muted-text">${g.checkedInBy ? "By " + esc(g.checkedInBy) : "—"}</small>`}
-        </td>
+        <td>${actionHtml}</td>
       </tr>`;
   }).join("") || "<tr><td colspan='6'>No pre-approved guests right now.</td></tr>";
 }
@@ -8189,6 +8202,17 @@ async function checkInGateGuest(passId) {
   buildTabs();
 }
 
+async function markGateGuestExit(passId) {
+  const res = await apiCall({ action: "markPreapprovedGuestExited", passId });
+  alert(res.ok ? res.message : res.error);
+  if (typeof pollSecurityUpdatesNow === "function" && STATE.user?.role === "Securities") {
+    await pollSecurityUpdatesNow();
+  } else {
+    await refreshDashboard(true);
+  }
+  buildTabs();
+}
+
 /* ==================== MEMBER & TENANT: PRE-APPROVE GUEST TAB ==================== */
 
 function getLocalTodayIso() {
@@ -8230,8 +8254,15 @@ function renderGpMyGuestsRowsHtml() {
   const myGuests = STATE.dashData?.myPreapprovedGuests || [];
   if (!myGuests.length) return "<tr><td colspan='6'>No prior guest requests submitted yet.</td></tr>";
   return myGuests.map(g => {
-    const stCls = g.status === "Checked In" ? "sec-st-approved" : g.status === "Cancelled" ? "sec-st-rejected" : "sec-st-pending";
+    const stCls = g.status === "Checked In" ? "sec-st-approved"
+      : (g.status === "Exited" ? "sec-st-exited"
+      : (g.status === "Cancelled" ? "sec-st-rejected" : "sec-st-pending"));
     const timeTxt = formatExpectedTime12h(g.expectedTime);
+    const inT = g.checkedInAt ? new Date(g.checkedInAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    const exT = g.exitTime ? new Date(g.exitTime).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    const timingInfo = g.status === "Exited"
+      ? `In: ${inT || "—"}<br>Out: ${exT || "—"}`
+      : (inT ? `In: ${inT}` : "—");
     return `
       <tr>
         <td><span class="guest-code-chip">${esc(g.passCode)}</span></td>
@@ -8239,7 +8270,7 @@ function renderGpMyGuestsRowsHtml() {
         <td>${esc(g.expectedDate)}${timeTxt ? " • " + esc(timeTxt) : ""}</td>
         <td><small>${g.vehicleNo ? "🚗 " + esc(g.vehicleNo) + "<br>" : ""}${esc(g.notes || "—")}</small></td>
         <td><span class="sec-status-pill ${stCls}">${esc(g.status)}</span></td>
-        <td>${g.status === "Expected" ? `<button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="cancelMyGuestPass('${esc(g.passId)}')">Cancel</button>` : `<small class="muted-text">${g.checkedInAt ? new Date(g.checkedInAt).toLocaleTimeString("en-IN") : "—"}</small>`}</td>
+        <td>${g.status === "Expected" ? `<button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="cancelMyGuestPass('${esc(g.passId)}')">Cancel</button>` : `<small class="muted-text">${timingInfo}</small>`}</td>
       </tr>`;
   }).join("");
 }
@@ -8777,7 +8808,7 @@ function getUnifiedGateEntries() {
       status: String(g.status || "Expected").trim(),
       actionBy: g.checkedInBy ? `Gate: ${g.checkedInBy}` : "",
       actionTime: toLocalDateTimeStr(g.checkedInAt),
-      exitTime: ""
+      exitTime: toLocalDateTimeStr(g.exitTime)
     });
   });
 
@@ -9086,7 +9117,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10290,7 +10321,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12185,7 +12216,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.9</b> yet.
+        Your web portal is on <b>v2.0.8</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.0</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18904,7 +18935,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -22792,6 +22823,8 @@ function openStaffAttModal(staffId, punchType = "IN", requestMode = "NORMAL") {
     geoAlertFlag: ""
   };
 
+  stopStaffAttRemarkMic();
+  if ($("saMicStatus")) { $("saMicStatus").textContent = ""; $("saMicStatus").classList.add("hidden"); }
   const isReqApproval = cleanReqMode !== "NORMAL";
   if ($("saAttTitle")) {
     $("saAttTitle").textContent = cleanReqMode === "LATE_IN"
@@ -23351,6 +23384,10 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     const expectedTotalHoursDisplay = formatSecsAsHMSDuration(schedSecs, false);
     const inDisplay = inSecs !== null ? formatAttDateTimeCell(dt, inSecs) : "—";
     const outDisplay = outSecs !== null ? formatAttDateTimeCell(dt, outSecs) : "—";
+    const inRemarkClean = extractCleanStaffPunchRemark(inPunch);
+    const outRemarkClean = extractCleanStaffPunchRemark(outPunch);
+    const inLateRemark = (isLateCome && inRemarkClean) ? inRemarkClean : "";
+    const outEarlyRemark = (isEarlyGo && outRemarkClean) ? outRemarkClean : "";
     const actualWorkingHoursDisplay = workedSecs !== null ? formatSecsAsHMSDuration(workedSecs, false) : "";
     const lateHMS = lateSecs > 0 ? `-${formatSecsAsHMSDuration(lateSecs, true)}` : "—";
     const earlyHMS = earlySecs > 0 ? `-${formatSecsAsHMSDuration(earlySecs, true)}` : "—";
@@ -23473,6 +23510,8 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
       statusNote,
       inTime: inDisplay,
       outTime: outDisplay,
+      inLateRemark,
+      outEarlyRemark,
       inSecs,
       outSecs,
       adminForcedStatus,
@@ -23665,8 +23704,8 @@ function renderStaffAttRecordTableOnly() {
         <td style="white-space:nowrap;text-align:center;">${esc(r.expectedOut || "")}</td>
         <td style="white-space:nowrap;text-align:center;">${esc(r.expectedTotalHours || "")}</td>
         <td><span class="att-day-pill ${stCls}">${esc(r.dayStatus)}</span></td>
-        <td style="white-space:nowrap;font-size:0.78rem;"><b>${esc(r.inTime)}</b></td>
-        <td style="white-space:nowrap;font-size:0.78rem;"><b>${esc(r.outTime)}</b></td>
+        <td style="font-size:0.78rem;"><span style="white-space:nowrap;"><b>${esc(r.inTime)}</b></span>${r.inLateRemark ? `<span class="att-punch-remark is-late">⏰ Late Reason: ${esc(r.inLateRemark)}</span>` : ""}</td>
+        <td style="font-size:0.78rem;"><span style="white-space:nowrap;"><b>${esc(r.outTime)}</b></span>${r.outEarlyRemark ? `<span class="att-punch-remark is-early">🏃 Early Reason: ${esc(r.outEarlyRemark)}</span>` : ""}</td>
         <td style="${actualCellStyle}">${esc(r.actualWorkingHours || "")}</td>
         <td style="white-space:nowrap;">${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">${esc(r.lateHMS)}</span>` : "—"}</td>
         <td style="white-space:nowrap;">${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">${esc(r.earlyHMS)}</span>` : "—"}</td>
@@ -23714,8 +23753,8 @@ function exportIndividualStaffAttExcel() {
       sanitizeExcelCell(r.expectedOut || ""),
       sanitizeExcelCell(r.expectedTotalHours || ""),
       sanitizeExcelCell(r.dayStatus),
-      sanitizeExcelCell(r.inTime),
-      sanitizeExcelCell(r.outTime),
+      sanitizeExcelCell(r.inLateRemark ? `${r.inTime} | Late Reason: ${r.inLateRemark}` : r.inTime),
+      sanitizeExcelCell(r.outEarlyRemark ? `${r.outTime} | Early Reason: ${r.outEarlyRemark}` : r.outTime),
       sanitizeExcelCell(r.actualWorkingHours || ""),
       sanitizeExcelCell(r.lateHMS || "—"),
       sanitizeExcelCell(r.earlyHMS || "—"),
@@ -23831,8 +23870,8 @@ function exportIndividualStaffAttPdf(approvedDirect = false) {
         <td style="white-space:nowrap;text-align:center;">${esc(r.expectedOut || "")}</td>
         <td style="white-space:nowrap;text-align:center;">${esc(r.expectedTotalHours || "")}</td>
         <td><b>${esc(r.dayStatus)}</b></td>
-        <td style="white-space:nowrap;">${esc(r.inTime)}</td>
-        <td style="white-space:nowrap;">${esc(r.outTime)}</td>
+        <td><span style="white-space:nowrap;">${esc(r.inTime)}</span>${r.inLateRemark ? `<br><small style="color:#9a3412;font-weight:700;">Late Reason: ${esc(r.inLateRemark)}</small>` : ""}</td>
+        <td><span style="white-space:nowrap;">${esc(r.outTime)}</span>${r.outEarlyRemark ? `<br><small style="color:#854d0e;font-weight:700;">Early Reason: ${esc(r.outEarlyRemark)}</small>` : ""}</td>
         <td style="${actualStyle}">${esc(r.actualWorkingHours || "")}</td>
         <td style="white-space:nowrap;">${r.isLateCome ? esc(r.lateHMS) : "—"}</td>
         <td style="white-space:nowrap;">${r.isEarlyGo ? esc(r.earlyHMS) : "—"}</td>
@@ -27222,7 +27261,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.9)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.0)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27558,11 +27597,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 16.7" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.0" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.7" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.8" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -27570,7 +27609,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.7" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.8" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -27611,9 +27650,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 28),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 29),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 28),
+      minIosBuild: Number($("avMinIosBuild")?.value || 29),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -28282,5 +28321,240 @@ async function deleteAdminEditAttDay() {
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "🗑️ Delete Day Entry"; }
+  }
+}
+/* ==================== V17.0: LATE/EARLY REMARK EXTRACTOR, VOICE MIC (AUTO-LANGUAGE -> ENGLISH) & SIM AUTO-LOGIN ==================== */
+
+function extractCleanStaffPunchRemark(punch) {
+  if (!punch) return "";
+  let raw = String(punch.remarks || "").trim();
+  if (!raw) return "";
+  // Strip internal [ADMIN_STATUS:...] tags
+  raw = raw.replace(/\[ADMIN_STATUS:[^\]]+\]\s*/gi, "").trim();
+  // Extract "Staff Reason: ..." from approved Late/Early request remarks
+  const mReason = /Staff Reason:\s*([^|]+)/i.exec(raw);
+  if (mReason && mReason[1]) {
+    raw = mReason[1].trim();
+  } else {
+    raw = raw.replace(/^\[(?:Late Come Approved|Early Go Approved)[^\]]*\]\s*/i, "").trim();
+  }
+  // Ignore generic system fallback remarks
+  if (!raw || /^(Edited by Admin|Marked manually by Admin|Admin Manual|Manual Attendance Override)/i.test(raw)) {
+    return "";
+  }
+  return raw;
+}
+
+/* ---------- VOICE MIC FOR LATE / EARLY ATTENDANCE REMARKS (AUTO-LANGUAGE -> ENGLISH) ---------- */
+let SA_WEB_SPEECH_REC = null;
+let SA_VOICE_LISTENING = false;
+
+function setSaMicUiState(listening, statusText = "") {
+  SA_VOICE_LISTENING = Boolean(listening);
+  const btn = $("saRemarkMicBtn");
+  const st = $("saMicStatus");
+  if (btn) {
+    btn.classList.toggle("is-listening", SA_VOICE_LISTENING);
+    btn.textContent = SA_VOICE_LISTENING ? "⏹️ Listening..." : "🎤 Speak";
+  }
+  if (st) {
+    if (statusText) {
+      st.textContent = statusText;
+      st.classList.remove("hidden");
+    } else {
+      st.classList.add("hidden");
+    }
+  }
+}
+
+function stopStaffAttRemarkMic() {
+  if (SA_WEB_SPEECH_REC) {
+    try { SA_WEB_SPEECH_REC.abort(); } catch (e) {}
+    SA_WEB_SPEECH_REC = null;
+  }
+  setSaMicUiState(false, "");
+}
+
+async function finalizeSpokenRemarkToEnglish(spokenText) {
+  const clean = String(spokenText || "").trim();
+  if (!clean) {
+    setSaMicUiState(false, "⚠️ No speech detected. Please tap 🎤 Speak and try again.");
+    return;
+  }
+  setSaMicUiState(false, `🌐 Translating "${clean.slice(0, 48)}${clean.length > 48 ? "..." : ""}" to English...`);
+  let finalEnglish = clean;
+  try {
+    const res = await apiCall({ action: "translateSpeechToEnglish", text: clean });
+    if (res && res.ok && res.englishText) {
+      finalEnglish = String(res.englishText).trim();
+    }
+  } catch (e) {}
+
+  const inp = $("saAttRemark");
+  if (inp) {
+    inp.value = finalEnglish;
+    updateStaffAttSubmitLock();
+  }
+  const sameTxt = finalEnglish.toLowerCase() === clean.toLowerCase();
+  setSaMicUiState(false, sameTxt
+    ? `✅ Captured in English: "${finalEnglish}"`
+    : `✅ Auto-converted to English: "${finalEnglish}" (Spoken: "${clean}")`);
+}
+
+window.onGvhNativeVoiceResult = function(reqId, spokenText, errorMsg) {
+  if (reqId !== "saAttRemark") return;
+  if (errorMsg && !spokenText) {
+    setSaMicUiState(false, `⚠️ ${errorMsg}`);
+    return;
+  }
+  finalizeSpokenRemarkToEnglish(spokenText);
+};
+
+function toggleStaffAttRemarkMic() {
+  if (SA_VOICE_LISTENING) {
+    stopStaffAttRemarkMic();
+    return;
+  }
+
+  // 1. Native Android App: Use Android's built-in RecognizerIntent (reliable inside WebView across all Indian languages!)
+  if (typeof isInsideNativeAndroidApp === "function" && isInsideNativeAndroidApp() && window.GvhAndroid && typeof window.GvhAndroid.startVoiceToEnglish === "function") {
+    setSaMicUiState(true, "🎙️ Speak your reason clearly in any language (Hindi, English, Regional)...");
+    window.GvhAndroid.startVoiceToEnglish("saAttRemark");
+    return;
+  }
+
+  // 2. Web / Mobile Browser: Use Web SpeechRecognition API
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert("Voice microphone is not supported in this browser. Please open in Google Chrome or the SOCITIES Android App, or type your reason.");
+    return;
+  }
+
+  try {
+    const rec = new SpeechRec();
+    SA_WEB_SPEECH_REC = rec;
+    // hi-IN accurately transcribes Hindi, Hinglish & Indian English; backend LanguageApp auto-detects & translates to English!
+    rec.lang = "hi-IN";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.continuous = false;
+
+    setSaMicUiState(true, "🎙️ Listening... Speak in any language (auto-converts to English).");
+
+    rec.onresult = ev => {
+      const transcript = ev?.results?.[0]?.[0]?.transcript || "";
+      SA_WEB_SPEECH_REC = null;
+      finalizeSpokenRemarkToEnglish(transcript);
+    };
+    rec.onerror = ev => {
+      SA_WEB_SPEECH_REC = null;
+      const errCode = ev?.error || "error";
+      setSaMicUiState(false, errCode === "not-allowed"
+        ? "⚠️ Microphone permission denied. Please allow microphone access."
+        : `⚠️ Voice capture failed (${errCode}). Tap 🎤 Speak to retry.`);
+    };
+    rec.onend = () => {
+      if (SA_VOICE_LISTENING) {
+        SA_WEB_SPEECH_REC = null;
+        setSaMicUiState(false, "");
+      }
+    };
+    rec.start();
+  } catch (err) {
+    SA_WEB_SPEECH_REC = null;
+    setSaMicUiState(false, "⚠️ Could not start microphone. Please type your reason.");
+  }
+}
+
+/* ---------- MOBILE SIM AUTO-DETECT ON LOGIN (AUTO-SELECT PORTAL ROLE & SECOND DROPDOWN — NON-RESTRICTIVE) ---------- */
+let SIM_LOGIN_MATCHES = [];
+let SIM_LOGIN_USER_MANUALLY_CHANGED = false;
+
+function tryAutoDetectSimForLogin(requestPermIfNeeded = false) {
+  SIM_LOGIN_USER_MANUALLY_CHANGED = false;
+  const banner = $("simMatchBanner");
+  if (banner) { banner.classList.add("hidden"); banner.innerHTML = ""; }
+
+  if (typeof isInsideNativeAndroidApp === "function" && isInsideNativeAndroidApp() && window.GvhAndroid) {
+    try {
+      const rawJson = typeof window.GvhAndroid.getDeviceSimNumbersJson === "function"
+        ? String(window.GvhAndroid.getDeviceSimNumbersJson() || "[]")
+        : "[]";
+      let nums = [];
+      try { nums = JSON.parse(rawJson); } catch (e) {}
+      if (Array.isArray(nums) && nums.length) {
+        queryBackendSimLoginMatches(nums);
+      } else if (requestPermIfNeeded && typeof window.GvhAndroid.requestSimPhoneDetection === "function") {
+        window.GvhAndroid.requestSimPhoneDetection();
+      }
+    } catch (e) {}
+  }
+}
+
+window.onGvhSimNumbersDetected = function(jsonArrStr) {
+  try {
+    const nums = JSON.parse(String(jsonArrStr || "[]"));
+    if (Array.isArray(nums) && nums.length) {
+      queryBackendSimLoginMatches(nums);
+    }
+  } catch (e) {}
+};
+
+async function queryBackendSimLoginMatches(phoneNumbers) {
+  if (!Array.isArray(phoneNumbers) || !phoneNumbers.length) return;
+  try {
+    const res = await apiCall({ action: "matchSimMobileForLogin", phoneNumbers, _bgSilent: true });
+    if (res && res.ok && Array.isArray(res.matches) && res.matches.length) {
+      SIM_LOGIN_MATCHES = res.matches;
+      applyPendingSimMatchesToLogin(true);
+    }
+  } catch (e) {}
+}
+
+function selectSimMatchedLoginOption(idx) {
+  const m = SIM_LOGIN_MATCHES[idx];
+  if (!m) return;
+  const roleEl = $("loginRole");
+  if (!roleEl) return;
+
+  // Select Portal Role dropdown
+  const hasRoleOpt = [...roleEl.options].some(o => o.value === m.role);
+  if (!hasRoleOpt) return;
+  roleEl.value = m.role;
+  onLoginRoleChange();
+
+  // Select second dropdown (loginIdSelect) cleanly (with short retry if Securities is fetching async)
+  const pickSecond = (tries = 0) => {
+    const sel = $("loginIdSelect");
+    if (!sel) return;
+    const targetLow = String(m.loginId || "").trim().toLowerCase();
+    const matchOpt = [...sel.options].find(o => String(o.value || "").trim().toLowerCase() === targetLow);
+    if (matchOpt) {
+      sel.value = matchOpt.value;
+    } else if (tries < 6) {
+      setTimeout(() => pickSecond(tries + 1), 350);
+    }
+  };
+  pickSecond(0);
+
+  // Highlight active chip in banner (never restricts changing dropdowns!)
+  document.querySelectorAll(".sim-switch-chip").forEach((el, i) => {
+    el.classList.toggle("active", i === idx);
+  });
+}
+
+function applyPendingSimMatchesToLogin(autoSelectFirst = true) {
+  if (!SIM_LOGIN_MATCHES.length) return;
+  if (!$("authModal") || $("authModal").classList.contains("hidden")) return;
+  const banner = $("simMatchBanner");
+  if (banner) {
+    const chipsHtml = SIM_LOGIN_MATCHES.length > 1
+      ? `<div style="margin-top:0.25rem;">${SIM_LOGIN_MATCHES.map((m, i) => `<button type="button" class="sim-switch-chip ${i === 0 ? "active" : ""}" onclick="selectSimMatchedLoginOption(${i})">${esc(m.role)}: ${esc(m.label)}</button>`).join("")}</div>`
+      : "";
+    banner.innerHTML = `<b>📱 SIM Auto-Detected:</b> Matched <b>${esc(SIM_LOGIN_MATCHES[0].role)} • ${esc(SIM_LOGIN_MATCHES[0].label)}</b>. <span style="opacity:0.85;">You can change either dropdown freely anytime.</span>${chipsHtml}`;
+    banner.classList.remove("hidden");
+  }
+  if (autoSelectFirst && !SIM_LOGIN_USER_MANUALLY_CHANGED) {
+    selectSimMatchedLoginOption(0);
   }
 }

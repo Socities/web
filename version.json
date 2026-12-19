@@ -1,11 +1,11 @@
 {
-  "webVersion": "16.9",
-  "androidVersion": "2.0.7",
-  "androidVersionCode": 28,
-  "iosVersion": "2.0.7",
-  "iosBuild": 28,
+  "webVersion": "17.0",
+  "androidVersion": "2.0.8",
+  "androidVersionCode": 29,
+  "iosVersion": "2.0.8",
+  "iosBuild": 29,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v16.9: Fixed Attendance sheet time parsing & formulas (Actual=OUT-IN, Late=Job Start-IN, Early=OUT-Job End, Flag Absent <50% / Half Day <80%) and added direct Admin Attendance Edit/Delete controls."
+  "releaseNotes": "v17.0 / v2.0.8: Readable light-tinted translucent popups, Mark Exit on Prior Guest Requests, Late/Early remarks inside IN/OUT columns, Voice Mic (auto-language to English) for staff remarks, and non-restrictive SIM auto-detection during mobile login."
 }

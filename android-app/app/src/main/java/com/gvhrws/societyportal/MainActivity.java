@@ -39,6 +39,12 @@ import android.view.View;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import android.speech.RecognizerIntent;
+import android.telephony.SubscriptionInfo;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
+import org.json.JSONArray;
 import android.location.Location;
 import android.location.LocationManager;
 import android.webkit.CookieManager;
@@ -113,6 +119,20 @@ public class MainActivity extends AppCompatActivity {
         });
 
     private boolean smsReceiverRegistered = false;
+    private String pendingVoiceReqId = "";
+
+    private final ActivityResultLauncher<Intent> voiceSpeechLauncher =
+        registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            String reqId = pendingVoiceReqId != null ? pendingVoiceReqId : "";
+            pendingVoiceReqId = "";
+            if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                String spoken = (matches != null && !matches.isEmpty() && matches.get(0) != null) ? matches.get(0).trim() : "";
+                deliverVoiceResultToWeb(reqId, spoken, spoken.isEmpty() ? "No speech detected. Please speak again." : "");
+            } else {
+                deliverVoiceResultToWeb(reqId, "", "Voice input cancelled.");
+            }
+        });
 
     private final ActivityResultLauncher<Intent> smsConsentLauncher =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -407,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.7&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.8&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -717,6 +737,102 @@ public class MainActivity extends AppCompatActivity {
             activeInstance = new WeakReference<>(null);
         }
         super.onDestroy();
+    }
+
+    private void deliverVoiceResultToWeb(String reqId, String spokenText, String errorMsg) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String sReq = (reqId != null ? reqId : "").replace("\\", "\\\\").replace("'", "\\'");
+            String sTxt = (spokenText != null ? spokenText : "").replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+            String sErr = (errorMsg != null ? errorMsg : "").replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+            String js = "if (typeof window.onGvhNativeVoiceResult === 'function') { window.onGvhNativeVoiceResult('" + sReq + "', '" + sTxt + "', '" + sErr + "'); }";
+            try { webView.evaluateJavascript(js, null); } catch (Exception ignored) {}
+        });
+    }
+
+    private void launchNativeVoiceRecognizer(String reqId) {
+        runOnUiThread(() -> {
+            try {
+                pendingVoiceReqId = reqId != null ? reqId : "";
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                // Use device/Indian multi-language speech recognition (handles Hindi, regional & English smoothly)
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your reason in any language (auto-converts to English)...");
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                voiceSpeechLauncher.launch(intent);
+            } catch (Exception ex) {
+                deliverVoiceResultToWeb(reqId, "", "Speech recognizer not available on this device.");
+            }
+        });
+    }
+
+    @SuppressLint("MissingPermission")
+    private String readDeviceSimNumbersJsonInternal() {
+        JSONArray arr = new JSONArray();
+        try {
+            boolean hasNumPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
+            boolean hasStatePerm = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+            if (!hasNumPerm && !hasStatePerm) return "[]";
+
+            java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
+            try {
+                SubscriptionManager sm = (SubscriptionManager) getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+                if (sm != null) {
+                    List<SubscriptionInfo> subs = sm.getActiveSubscriptionInfoList();
+                    if (subs != null) {
+                        for (SubscriptionInfo info : subs) {
+                            if (info == null) continue;
+                            String num = "";
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                try { num = sm.getPhoneNumber(info.getSubscriptionId()); } catch (Exception ignored) {}
+                            }
+                            if (num == null || num.trim().isEmpty()) {
+                                try { num = info.getNumber(); } catch (Exception ignored) {}
+                            }
+                            if (num != null) {
+                                String digits = num.replaceAll("[^0-9]", "");
+                                if (digits.length() >= 10) found.add(digits.substring(digits.length() - 10));
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+                if (tm != null) {
+                    String line1 = tm.getLine1Number();
+                    if (line1 != null) {
+                        String digits = line1.replaceAll("[^0-9]", "");
+                        if (digits.length() >= 10) found.add(digits.substring(digits.length() - 10));
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            for (String d : found) arr.put(d);
+        } catch (Exception ignored) {}
+        return arr.toString();
+    }
+
+    private void deliverSimNumbersToWeb(String jsonArr) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String safe = (jsonArr != null ? jsonArr : "[]").replace("\\", "\\\\").replace("'", "\\'");
+            String js = "if (typeof window.onGvhSimNumbersDetected === 'function') { window.onGvhSimNumbersDetected('" + safe + "'); }";
+            try { webView.evaluateJavascript(js, null); } catch (Exception ignored) {}
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 209 || requestCode == 201) {
+            String nums = readDeviceSimNumbersJsonInternal();
+            if (!"[]".equals(nums)) {
+                deliverSimNumbersToWeb(nums);
+            }
+        }
     }
 
     @Override
@@ -1029,7 +1145,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.0.7";
+                return "2.0.8";
             }
         }
 
@@ -1042,7 +1158,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 28;
+                return 29;
             }
         }
 
@@ -1056,6 +1172,33 @@ public class MainActivity extends AppCompatActivity {
             if (pendingUpdateApkFile != null && pendingUpdateApkFile.exists()) {
                 runOnUiThread(() -> launchApkInstaller(pendingUpdateApkFile));
             }
+        }
+
+        @JavascriptInterface
+        public void startVoiceToEnglish(String reqId) {
+            launchNativeVoiceRecognizer(reqId);
+        }
+
+        @JavascriptInterface
+        public String getDeviceSimNumbersJson() {
+            return readDeviceSimNumbersJsonInternal();
+        }
+
+        @JavascriptInterface
+        public void requestSimPhoneDetection() {
+            runOnUiThread(() -> {
+                try {
+                    boolean hasNum = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
+                    boolean hasState = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
+                    if (hasNum || hasState) {
+                        deliverSimNumbersToWeb(readDeviceSimNumbersJsonInternal());
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.READ_PHONE_STATE}, 209);
+                    } else {
+                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.READ_PHONE_STATE}, 209);
+                    }
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
