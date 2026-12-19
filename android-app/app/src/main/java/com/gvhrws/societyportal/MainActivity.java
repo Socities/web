@@ -427,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.9&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.0&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -877,6 +877,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activeInstance = new WeakReference<>(this);
+        applyScreenshotProtection(SessionStore.isLoggedIn(this) && SessionStore.isScreenshotAllowed(this));
         long now = System.currentTimeMillis();
         if (now - lastTokenSyncMs > 30000L) {
             lastTokenSyncMs = now;
@@ -1169,6 +1170,14 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             }
+            // Force SurfaceFlinger / WindowManager to apply FLAG_SECURE changes immediately at runtime on Android 10-15!
+            View decor = getWindow().getDecorView();
+            if (decor != null && decor.isAttachedToWindow()) {
+                try {
+                    getWindowManager().updateViewLayout(decor, getWindow().getAttributes());
+                } catch (Exception ignored) {}
+                decor.invalidate();
+            }
         } catch (Exception ignored) {}
     }
 
@@ -1183,7 +1192,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.0.9";
+                return "2.1.0";
             }
         }
 
@@ -1196,7 +1205,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 30;
+                return 31;
             }
         }
 

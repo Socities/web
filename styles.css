@@ -8402,3 +8402,86 @@ textarea:not([readonly]):not([disabled]),
 .sar-sheet-table tbody tr.is-absent-row td {
   background: #fff1f2 !important;
 }
+
+/* ==================== V17.3: DIXIT CONNECT & CALL PROFILE PHOTO AVATARS ==================== */
+.dc-my-avatar,
+.dc-avatar,
+.ci-avatar,
+.ca-big-avatar,
+.cg-tile-avatar {
+  overflow: hidden;
+  padding: 0;
+}
+
+.dc-my-avatar.is-clickable,
+.dc-avatar.is-clickable {
+  cursor: pointer;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dc-my-avatar.is-clickable:hover,
+.dc-avatar.is-clickable:hover {
+  transform: scale(1.07);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.dc-my-avatar img,
+.dc-avatar img,
+.ci-avatar img,
+.ca-big-avatar img,
+.cg-tile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+  display: block;
+}
+
+.dc-avatar-wrap-rel {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cpp-hero-avatar {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin: 0 auto 0.7rem;
+  border: 3px solid #0f766e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+}
+
+.cpp-hero-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cpp-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  margin-top: 0.8rem;
+  text-align: left;
+}
+
+.cpp-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+}

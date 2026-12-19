@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycby_5TLES6KehavHVfhOa2HIUcmqh43rWRik5RX0w-3DnzGu7pXjX6ucpWgN_iGKfIBR/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbw0_PqxGYj7JumtcAMxxcwc_qjevoh3iw7p4wqvsX2bJoQeiT0W9tA4vhjuvg6NtLho/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,9 +23,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.2";
-const CLIENT_NATIVE_FALLBACK_VER = "2.0.9";
-const CLIENT_NATIVE_FALLBACK_CODE = 30;
+const CLIENT_WEB_VERSION = "17.3";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.0";
+const CLIENT_NATIVE_FALLBACK_CODE = 31;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1222,11 +1222,16 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v172_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v173_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
     try { cachedObj = JSON.parse(cachedStr); } catch (e) {}
+  }
+  if (cachedObj && cachedObj.canTakeScreenshot !== undefined) {
+    applyScreenshotProtectionPolicy(Boolean(cachedObj.canTakeScreenshot));
+  } else {
+    applyScreenshotProtectionPolicy(false);
   }
 
   STATE.dashPromise = apiCall({ action: "getDashboardData", forceRefresh: false }).then(res => {
@@ -1488,7 +1493,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v172_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7227,11 +7232,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v85")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v85", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v86")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v86", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v85", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v86", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7319,7 +7324,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v85", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v86", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7569,7 +7574,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v172_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v173_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8733,6 +8738,10 @@ async function pollSecurityUpdatesNow() {
 
   STATE.dashData = STATE.dashData || {};
   STATE.dashData.securitiesEnabled = res.securitiesEnabled;
+  if (res.canTakeScreenshot !== undefined) {
+    STATE.dashData.canTakeScreenshot = Boolean(res.canTakeScreenshot);
+    applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
+  }
 
   if (res.commBadges) applyIncomingCommBadges(res.commBadges);
   if (res.incomingVoiceCall && res.incomingVoiceCall.callId) {
@@ -9204,7 +9213,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v172_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9558,6 +9567,7 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["commPeerProfileModal", closeCommPeerProfileModal],
     ["adminEditAttModal", closeAdminEditAttModal],
     ["adminSheetEditorModal", closeAdminSheetEditorPopup],
     ["myProfileModal", closeMyProfileModal],
@@ -10408,7 +10418,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v172_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12310,7 +12320,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.2</b> yet.
+        Your web portal is on <b>v2.1.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12333,7 +12343,7 @@ function viewSecureComm() {
       <div class="dc-sidebar">
         <div class="dc-side-topbar">
           <div class="dc-side-brand">
-            <div class="dc-my-avatar">${esc(myAv.initials)}</div>
+            <button type="button" class="dc-my-avatar is-clickable" title="Tap to view or edit My Profile" onclick="openMyProfileModal()">${renderMyOwnProfileAvatarInnerHtml(myAv.initials)}</button>
             <div style="min-width:0;">
               <div class="dc-side-title">Dixit Connect</div>
               <div id="commMyFpBadge" class="dc-side-sub">🔒 ${esc(modeTag)} • ${esc(COMM_STATE.myFingerprint || "E2EE Active")}</div>
@@ -12547,7 +12557,7 @@ function renderCommPeerList() {
       const cbAction = isVidLog ? `startOutgoingVideoCall('${esc(c.peerKey)}')` : `startOutgoingVoiceCall('${esc(c.peerKey)}')`;
       return `
         <div class="dc-row" onclick="${canCallBack ? cbAction : ""}">
-          <div class="dc-avatar" style="background:${av.bg};">${esc(av.initials)}</div>
+          <div class="dc-avatar is-clickable" style="background:${av.bg};" title="View Profile" onclick="event.stopPropagation();openCommUserProfileModal('${esc(c.peerKey)}')">${renderCommPeerAvatarInnerHtml(peerObj || { userKey: c.peerKey, displayName: c.peerName, roleLabel: c.peerRole }, av.initials)}</div>
           <div class="dc-row-main">
             <div class="dc-row-top">
               <div class="dc-row-name">${esc(c.peerName || "Portal User")}</div>
@@ -12610,8 +12620,10 @@ function renderCommPeerList() {
 
     return `
       <div class="dc-row ${active ? "active" : ""}" onclick="selectCommPeer('${esc(u.userKey)}')">
-        <div class="dc-avatar" style="background:${av.bg};">
-          ${esc(av.initials)}
+        <div class="dc-avatar-wrap-rel">
+          <div class="dc-avatar is-clickable" style="background:${av.bg};" title="Tap to view ${esc(u.displayName)}'s Profile" onclick="event.stopPropagation();openCommUserProfileModal('${esc(u.userKey)}')">
+            ${renderCommPeerAvatarInnerHtml(u, av.initials)}
+          </div>
           <span class="dc-avatar-dot ${u.e2eeReady ? "ready" : ""}" title="${u.e2eeReady ? "E2EE Key Ready" : "Awaiting Login Key"}"></span>
         </div>
         <div class="dc-row-main">
@@ -12661,7 +12673,7 @@ function renderSelectedPeerChatPanel() {
     <div class="dc-chat-header">
       <div class="dc-chat-header-left">
         <button type="button" class="dc-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
-        <div class="dc-avatar" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};">${esc(av.initials)}</div>
+        <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};" title="Tap to view Profile" onclick="openCommUserProfileModal('${esc(peer.userKey)}')">${renderCommPeerAvatarInnerHtml(peer, av.initials)}</button>
         <div style="min-width:0;">
           <div style="font-weight:800;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer.displayName)}</div>
           <div style="font-size:0.73rem;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -14013,13 +14025,21 @@ function setActiveCallScreen(mode) {
   setNativeKeepScreenOn(true);
 }
 
-function showVoiceCallModal({ peerName, peerRole, statusText, isIncoming, isVideo = false, isGroup = false, participantCount = 0 }) {
+function showVoiceCallModal({ peerKey = "", peerName, peerRole, statusText, isIncoming, isVideo = false, isGroup = false, participantCount = 0 }) {
   const av = getAvatarMeta(peerName || "User");
+  const resolvedPeerKey = String(peerKey || VC_STATE.peerKey || "").trim();
+  const peerDirObj = (STATE.dashData?.commDirectory || []).find(u => String(u.userKey || "").toLowerCase() === resolvedPeerKey.toLowerCase())
+    || (STATE.dashData?.commDirectory || []).find(u => String(u.displayName || "").toLowerCase() === String(peerName || "").toLowerCase())
+    || { userKey: resolvedPeerKey, displayName: peerName || "User", roleLabel: peerRole || "" };
 
   if (isIncoming) {
     if ($("ciAvatar")) {
-      $("ciAvatar").textContent = isGroup ? "👥" : av.initials;
       $("ciAvatar").style.background = isGroup ? "linear-gradient(135deg,#4f46e5,#1e1b4b)" : av.bg;
+      if (isGroup) {
+        $("ciAvatar").textContent = "👥";
+      } else {
+        $("ciAvatar").innerHTML = renderCommPeerAvatarInnerHtml(peerDirObj, av.initials);
+      }
     }
     if ($("ciCallerName")) $("ciCallerName").textContent = peerName || "Society Caller";
     if ($("ciCallSubtitle")) {
@@ -14049,8 +14069,8 @@ function showVoiceCallModal({ peerName, peerRole, statusText, isIncoming, isVide
 
   if (isVideo) {
     if ($("vcVideoWaitAvatar")) {
-      $("vcVideoWaitAvatar").textContent = av.initials;
       $("vcVideoWaitAvatar").style.background = av.bg;
+      $("vcVideoWaitAvatar").innerHTML = renderCommPeerAvatarInnerHtml(peerDirObj, av.initials);
     }
     if ($("vcVideoWaitName")) $("vcVideoWaitName").textContent = peerName || "Calling...";
     if ($("vcVideoWaitStatus")) $("vcVideoWaitStatus").textContent = statusText || "Connecting video...";
@@ -14072,8 +14092,8 @@ function showVoiceCallModal({ peerName, peerRole, statusText, isIncoming, isVide
   if ($("vcPeerRole")) $("vcPeerRole").textContent = peerRole || "Society Member";
   if ($("vcStatusText")) $("vcStatusText").textContent = statusText || "Calling...";
   if ($("vcAvatar")) {
-    $("vcAvatar").textContent = av.initials;
     $("vcAvatar").style.background = av.bg;
+    $("vcAvatar").innerHTML = renderCommPeerAvatarInnerHtml(peerDirObj, av.initials);
   }
   $("vcTimer")?.classList.add("hidden");
   if ($("vcMuteBtn")) {
@@ -14312,6 +14332,7 @@ async function startOutgoingCallInternal(peerUserKey, callType = "voice") {
   VC_STATE.cameraOff = false;
 
   showVoiceCallModal({
+    peerKey: peer.userKey,
     peerName: peer.displayName,
     peerRole: `${peer.roleLabel}${peer.flatNo ? " • Flat " + peer.flatNo : ""}`,
     statusText: isVideo ? "Starting camera & microphone..." : "Calling...",
@@ -14435,6 +14456,10 @@ async function pollIncomingVoiceCallNow(allowPermSync = false) {
   try {
     const res = await apiCall({ action: "pollVoiceCallSignal" });
     if (!res || !res.ok) return;
+    if (res.canTakeScreenshot !== undefined) {
+      if (STATE.dashData) STATE.dashData.canTakeScreenshot = Boolean(res.canTakeScreenshot);
+      applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
+    }
     if (res.myCommAccess) syncLiveCommAccess(res.myCommAccess);
     if (res.commBadges) applyIncomingCommBadges(res.commBadges);
     if (res.incomingCall && res.incomingCall.callId) {
@@ -14460,6 +14485,7 @@ function handleIncomingVoiceCallOffer(callObj) {
   VC_STATE.peerRole = `${callObj.callerRole || "Resident"}${callObj.callerFlat ? " • Flat " + callObj.callerFlat : ""}`;
 
   showVoiceCallModal({
+    peerKey: VC_STATE.peerKey,
     peerName: VC_STATE.peerName,
     peerRole: VC_STATE.peerRole,
     isIncoming: true,
@@ -14521,6 +14547,7 @@ async function acceptIncomingVoiceCall() {
   const isVideo = VC_STATE.callType === "video";
 
   showVoiceCallModal({
+    peerKey: VC_STATE.peerKey,
     peerName: VC_STATE.peerName,
     peerRole: VC_STATE.peerRole,
     statusText: isVideo ? "Starting smooth HD video..." : "Connecting...",
@@ -15302,7 +15329,7 @@ function renderGroupCallTiles() {
       tile.className = "cg-tile";
       tile.innerHTML = `
         ${isVideo ? `<video class="${isMe ? "mirrored" : ""}" autoplay playsinline ${isMe ? "muted" : ""}></video>` : ""}
-        <div class="cg-tile-avatar" style="background:${av.bg};">${esc(av.initials)}</div>
+        <div class="cg-tile-avatar" style="background:${av.bg};">${isMe ? renderMyOwnProfileAvatarInnerHtml(av.initials) : renderCommPeerAvatarInnerHtml((STATE.dashData?.commDirectory || []).find(u => String(u.userKey || "").toLowerCase() === kLow) || { userKey: pt.userKey, displayName: pt.name }, av.initials)}</div>
         <div class="cg-tile-status"></div>
         <div class="cg-tile-label">
           <span class="cg-tile-name">${esc(isMe ? `${pt.name} (You)` : pt.name)}</span>
@@ -18622,9 +18649,12 @@ function renderCommForwardList() {
   const filtered = dir.filter(u => !q || `${u.displayName} ${u.roleLabel} ${u.flatNo}`.toLowerCase().includes(q));
   box.innerHTML = filtered.length ? filtered.map(u => `
     <div class="dc-fwd-user-row">
-      <div style="min-width:0;">
+      <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
+        <div class="dc-avatar" style="width:34px;height:34px;font-size:0.75rem;background:${getAvatarMeta(u.displayName).bg};">${renderCommPeerAvatarInnerHtml(u, getAvatarMeta(u.displayName).initials)}</div>
+        <div style="min-width:0;">
         <div style="font-weight:800;font-size:0.86rem;color:#0f172a;">${esc(u.displayName)}</div>
         <small class="muted-text">${esc(u.roleLabel)}${u.flatNo ? ` • Flat ${esc(u.flatNo)}` : ""}</small>
+        </div>
       </div>
       <button type="button" class="btn btn-success" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="executeForwardCommMessage('${esc(u.userKey)}', this)">↪️ Send</button>
     </div>`).join("") : `<p class="muted-text" style="text-align:center;padding:1rem;">No active chat contacts found.</p>`;
@@ -19022,6 +19052,9 @@ function startDashboardLiveAutoRefresh() {
       const res = await apiCall({ action: "getDashboardData", clientSheetRev: curRev, _bgSilent: true });
       if (res && res.ok) {
         if (res.unchanged) {
+          if (res.canTakeScreenshot !== undefined) {
+            applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
+          }
           if (STATE.dashData) {
             STATE.dashData.cacheMode = res.cacheMode || "DELTA_SKIP";
             STATE.dashData.perfMs = res.perfMs || 0;
@@ -19031,7 +19064,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v172_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -27242,7 +27275,17 @@ function initGlobalCopyAndScreenshotProtection() {
 function buildAdminScreenshotPermissionCardHtml() {
   if (STATE.user?.role !== "Admin") return "";
   const allowedList = STATE.dashData?.screenshotAllowedUsers || [];
-  const allowedKeys = new Set(allowedList.map(u => `${String(u.role || "").toLowerCase()}::${String(u.loginId || u.name || "").toLowerCase()}`));
+  const allowedKeys = new Set();
+  allowedList.forEach(u => {
+    const r = String(u.role || "").trim().toLowerCase();
+    const lid = String(u.loginId || "").trim().toLowerCase();
+    const nm = String(u.name || "").trim().toLowerCase();
+    const fl = String(u.flatNo || "").trim().toLowerCase().replace(/^flat\s*/i, "");
+    if (r && lid) allowedKeys.add(`${r}::${lid}`);
+    if (r && nm) allowedKeys.add(`${r}::${nm}`);
+    if (r === "member" && fl) allowedKeys.add(`member::${fl}`);
+    if (r === "tenant" && nm && fl) allowedKeys.add(`tenant::${nm}::${fl}`);
+  });
 
   const allUsers = [];
 
@@ -27338,10 +27381,14 @@ function buildAdminScreenshotPermissionCardHtml() {
         </div>
         <div style="max-height:240px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.28rem 0.65rem;">
           ${uniqueUsers.map(u => {
-            const k = `${u.role.toLowerCase()}::${String(u.loginId || u.name).toLowerCase()}`;
+            const rL = u.role.toLowerCase();
+            const isAllowedRow = allowedKeys.has(`${rL}::${String(u.loginId || "").toLowerCase()}`)
+              || allowedKeys.has(`${rL}::${String(u.name || "").toLowerCase()}`)
+              || (rL === "member" && allowedKeys.has(`member::${String(u.flatNo || "").toLowerCase().replace(/^flat\s*/i, "")}`))
+              || (rL === "tenant" && allowedKeys.has(`tenant::${String(u.name || "").toLowerCase()}::${String(u.flatNo || "").toLowerCase().replace(/^flat\s*/i, "")}`));
             return `
               <label class="ssp-row" data-role="${esc(u.role)}" data-lbl="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.77rem;font-weight:600;cursor:pointer;">
-                <input type="checkbox" class="ssp-chk" data-role="${esc(u.role)}" data-login="${esc(u.loginId)}" data-name="${esc(u.name)}" data-flat="${esc(u.flatNo)}" ${allowedKeys.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                <input type="checkbox" class="ssp-chk" data-role="${esc(u.role)}" data-login="${esc(u.loginId)}" data-name="${esc(u.name)}" data-flat="${esc(u.flatNo)}" ${isAllowedRow ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
                 <span>${esc(u.label)}</span>
               </label>`;
           }).join("")}
@@ -27378,6 +27425,9 @@ async function saveScreenshotPermissionsAction() {
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
   try {
     const res = await apiCall({ action: "saveScreenshotPermissions", allowedUsers });
+    if (res.ok && STATE.dashData) {
+      STATE.dashData.screenshotAllowedUsers = res.screenshotAllowedUsers || allowedUsers;
+    }
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
   } finally {
@@ -27461,7 +27511,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.2)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.3)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27797,11 +27847,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.1" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.3" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.9" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.0" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -27809,7 +27859,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.9" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.0" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -27850,9 +27900,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 30),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 31),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 30),
+      minIosBuild: Number($("avMinIosBuild")?.value || 31),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -29360,4 +29410,135 @@ function collectSocietyAdsTargetValues() {
     try { return JSON.parse(c.value); } catch (e) { return null; }
   }).filter(Boolean);
   return { targetScope, targetUsers };
+}
+/* ==================== V17.3: DIXIT CONNECT & CALL PROFILE PHOTO AVATARS + CLICKABLE PROFILE POPUP ==================== */
+
+function renderMyOwnProfileAvatarInnerHtml(fallbackInitials = "👤") {
+  const safeIni = String(fallbackInitials || "👤").replace(/'/g, "");
+  const customProf = STATE.dashData?.myProfile || null;
+  const customPhoto = String(customProf?.photoUrl || "").trim();
+  const rawPhoto = String(STATE.dashData?.myProfilePhotoUrl || STATE.dashData?.staffModule?.myStaffProfile?.faceRefUrl || "").trim();
+  const nm = String(customProf?.displayName || STATE.user?.name || STATE.user?.loginId || "U").trim();
+
+  if (customPhoto && (customPhoto.startsWith("data:image/") || /^https?:\/\//i.test(customPhoto))) {
+    const src = customPhoto.startsWith("data:image/") ? customPhoto : getDrivePreviewImgUrl(customPhoto);
+    return `<img src="${esc(src)}" alt="${esc(nm)}" onerror="this.parentElement.textContent='${esc(safeIni)}'" />`;
+  }
+
+  if (STATE.user?.role === "Society") {
+    const posStr = String(STATE.user.position || STATE.user.loginId || "").trim();
+    const pubHit = (STATE.publicData?.committee || []).find(m =>
+      String(m.name || "").trim().toLowerCase() === nm.toLowerCase() ||
+      (posStr && String(m.position || "").trim().toLowerCase() === posStr.toLowerCase())
+    );
+    const canonicalName = String(pubHit?.name || nm).trim();
+    const fbUrl = (pubHit?.photoUrl && pubHit.photoUrl !== "NONE" ? pubHit.photoUrl : "") || rawPhoto;
+    const cands = buildGitHubPhotosCandidatesForName(canonicalName, posStr, fbUrl);
+    if (cands.length) {
+      const sNm = canonicalName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const sPos = posStr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const sFb = String(fbUrl || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      return `<img src="${esc(cands[0])}" data-photo-step="0" alt="${esc(canonicalName)}" onerror="cyclePortalCommitteeAvatar(this,'${sNm}','${sPos}','${sFb}','${esc(safeIni)}')" />`;
+    }
+  }
+
+  if (rawPhoto && (rawPhoto.startsWith("data:image/") || /^https?:\/\//i.test(rawPhoto))) {
+    const src = rawPhoto.startsWith("data:image/") ? rawPhoto : getDrivePreviewImgUrl(rawPhoto);
+    return `<img src="${esc(src)}" alt="${esc(nm)}" onerror="this.parentElement.textContent='${esc(safeIni)}'" />`;
+  }
+  return esc(safeIni);
+}
+
+function renderCommPeerAvatarInnerHtml(peerObj, fallbackInitials = "👤") {
+  const safeIni = String(fallbackInitials || "👤").replace(/'/g, "");
+  if (!peerObj) return esc(safeIni);
+  const pUrl = String(peerObj.photoUrl || "").trim();
+  const uKey = String(peerObj.userKey || "").trim();
+  const rawName = String(peerObj.canonicalName || peerObj.displayName || "User").replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const isCommittee = uKey.toLowerCase().startsWith("society::") || ["Head", "Account", "Committee"].includes(peerObj.roleKey);
+
+  // 1. Direct uploaded profile photo (User_Profiles / KYSM / Staff / Society Positions)
+  if (pUrl && (pUrl.startsWith("data:image/") || /^https?:\/\//i.test(pUrl))) {
+    const src = pUrl.startsWith("data:image/") ? pUrl : getDrivePreviewImgUrl(pUrl);
+    if (isCommittee) {
+      const sNm = rawName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const sPos = String(peerObj.roleLabel || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      return `<img src="${esc(src)}" data-photo-step="-1" alt="${esc(rawName)}" onerror="cyclePortalCommitteeAvatar(this,'${sNm}','${sPos}','','${esc(safeIni)}')" />`;
+    }
+    return `<img src="${esc(src)}" alt="${esc(rawName)}" onerror="this.parentElement.textContent='${esc(safeIni)}'" />`;
+  }
+
+  // 2. Committee Member fallback to GitHub Photos/ folder by member name
+  if (isCommittee && rawName) {
+    if (!GITHUB_PHOTOS_INDEX && !GITHUB_PHOTOS_FETCHING) preloadGitHubPhotosFolderIndex();
+    const posStr = String(peerObj.roleLabel || "").trim();
+    const cands = buildGitHubPhotosCandidatesForName(rawName, posStr, "");
+    if (cands.length) {
+      const sNm = rawName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const sPos = posStr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      return `<img src="${esc(cands[0])}" data-photo-step="0" alt="${esc(rawName)}" onerror="cyclePortalCommitteeAvatar(this,'${sNm}','${sPos}','','${esc(safeIni)}')" />`;
+    }
+  }
+
+  return esc(safeIni);
+}
+
+function openCommUserProfileModal(peerUserKey) {
+  if (!peerUserKey) return;
+  const kLow = String(peerUserKey || "").trim().toLowerCase();
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").trim().toLowerCase();
+  if (kLow && kLow === myKeyLow) {
+    openMyProfileModal();
+    return;
+  }
+  const peer = (STATE.dashData?.commDirectory || []).find(u => String(u.userKey || "").toLowerCase() === kLow);
+  if (!peer) return;
+
+  const av = getAvatarMeta(peer.displayName || "User");
+  const myAcc = STATE.dashData?.myCommAccess || {};
+  const canCall = Boolean(myAcc.canCall && peer.canCall);
+  const canVideo = Boolean(myAcc.canVideo && peer.canVideo);
+  const canChat = Boolean(myAcc.canChat && peer.canChat);
+
+  if ($("cppTitle")) $("cppTitle").textContent = peer.displayName || "User Profile";
+  if ($("cppSubtitle")) $("cppSubtitle").textContent = `${peer.roleLabel || "Member"}${peer.flatNo ? " • Flat " + peer.flatNo : ""}`;
+
+  const detailRows = [];
+  if (peer.flatNo && peer.flatNo !== "ALL") detailRows.push(["🏠 Flat No.", `Flat ${peer.flatNo}`]);
+  if (peer.roleLabel) detailRows.push(["🛡️ Portal Role", peer.roleLabel]);
+  if (peer.mobile) detailRows.push(["📞 Mobile", `<a href="tel:${esc(peer.mobile)}" style="color:#0f766e;font-weight:800;text-decoration:none;">${esc(peer.mobile)}</a>`]);
+  if (peer.email) detailRows.push(["✉️ Email", esc(peer.email)]);
+  if (peer.bloodGroup) detailRows.push(["🩸 Blood Group", esc(peer.bloodGroup)]);
+  if (peer.occupation) detailRows.push(["💼 Occupation", esc(peer.occupation)]);
+  if (peer.dob) detailRows.push(["🎂 Date of Birth", esc(peer.dob)]);
+  if (peer.emergencyContact) detailRows.push(["🚨 Emergency", esc(peer.emergencyContact)]);
+  if (peer.bioAddress) detailRows.push(["📝 About / Note", esc(peer.bioAddress)]);
+  if (peer.fingerprint) detailRows.push(["🔒 E2EE Key", `<code>${esc(peer.fingerprint)}</code>`]);
+
+  const body = $("cppBody");
+  if (body) {
+    body.innerHTML = `
+      <div style="text-align:center;">
+        <div class="cpp-hero-avatar" style="background:${av.bg};">
+          ${renderCommPeerAvatarInnerHtml(peer, av.initials)}
+        </div>
+        <div style="font-size:1.12rem;font-weight:900;color:#0f172a;">${esc(peer.displayName)}</div>
+        <div style="font-size:0.82rem;color:#475569;margin-top:2px;">${esc(peer.subtitle || peer.roleLabel)}</div>
+
+        <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.8rem;">
+          ${canChat ? `<button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();selectCommPeer('${esc(peer.userKey)}')">💬 Chat</button>` : ""}
+          ${canCall ? `<button type="button" class="btn btn-success" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Voice Call</button>` : ""}
+          ${canVideo ? `<button type="button" class="btn" style="background:#2563eb;color:#fff;padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVideoCall('${esc(peer.userKey)}')">📹 Video Call</button>` : ""}
+        </div>
+
+        <div class="cpp-detail-list">
+          ${detailRows.map(([k, v]) => `<div class="cpp-detail-row"><span style="color:#475569;font-weight:700;">${k}</span><span style="color:#0f172a;font-weight:800;text-align:right;word-break:break-word;">${v}</span></div>`).join("")}
+        </div>
+      </div>`;
+  }
+  $("commPeerProfileModal")?.classList.remove("hidden");
+}
+
+function closeCommPeerProfileModal() {
+  $("commPeerProfileModal")?.classList.add("hidden");
 }

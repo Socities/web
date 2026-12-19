@@ -58,8 +58,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.9"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "30") ?? 30
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.0"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "31") ?? 31
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -137,12 +137,21 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.bounces = false
 
-        // Mount WebView inside an iOS secure container (UITextField.isSecureTextEntry) so OS screenshots & screen recordings are blanked when disallowed!
+        // Mount WebView inside an attached iOS secure container (UITextField.isSecureTextEntry) so toggling Enable/Disable works live!
+        let savedShotAllow = UserDefaults.standard.bool(forKey: "gvh_screenshot_allowed")
         let sf = UITextField()
-        sf.isSecureTextEntry = true
+        sf.isSecureTextEntry = !savedShotAllow
         sf.isUserInteractionEnabled = true
         sf.translatesAutoresizingMaskIntoConstraints = false
+        sf.backgroundColor = .clear
         self.secureField = sf
+        view.addSubview(sf)
+        NSLayoutConstraint.activate([
+            sf.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            sf.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            sf.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            sf.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
 
         if let secureCanvas = sf.subviews.first {
             secureCanvas.isUserInteractionEnabled = true
@@ -172,7 +181,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
 
         setupIosScreenshotObservers()
-        applyIosScreenshotProtection(allowed: false)
+        let initialAllow = !(UserDefaults.standard.string(forKey: "gvh_token") ?? "").isEmpty && UserDefaults.standard.bool(forKey: "gvh_screenshot_allowed")
+        applyIosScreenshotProtection(allowed: initialAllow)
 
         requestNativePermissions()
         loadPortalFresh()
@@ -185,9 +195,14 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     private func applyIosScreenshotProtection(allowed: Bool) {
-        self.screenshotAllowed = allowed
-        self.secureField?.isSecureTextEntry = !allowed
-        handleScreenCaptureChanged()
+        DispatchQueue.main.async {
+            self.screenshotAllowed = allowed
+            UserDefaults.standard.set(allowed, forKey: "gvh_screenshot_allowed")
+            self.secureField?.isSecureTextEntry = !allowed
+            self.secureField?.layoutIfNeeded()
+            self.view.layoutIfNeeded()
+            self.handleScreenCaptureChanged()
+        }
     }
 
     @objc private func handleScreenCaptureChanged() {
@@ -230,7 +245,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.0.9&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.1.0&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""

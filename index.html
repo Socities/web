@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v85" />
+  <link rel="stylesheet" href="styles.css?v=20261219v86" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v85" defer></script>
+  <script src="app.js?v=20261219v86" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.0.9</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.1.0</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -154,7 +154,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.9
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.0
     </div>
   </div>
 </footer>
@@ -1701,5 +1701,21 @@
 <!-- V17.1: DIXIT CONNECT CHAT BACKUP RESTORE PICKER -->
 <input id="dcRestoreFilesInput" type="file" multiple accept=".txt,.json,image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx" style="display:none;" onchange="handleDcRestoreInputPicked(this)" />
 <input id="dcRestoreFolderInput" type="file" webkitdirectory multiple style="display:none;" onchange="handleDcRestoreInputPicked(this)" />
+
+<!-- V17.3: DIXIT CONNECT USER PROFILE VIEW MODAL (ON CLICK/TAP OF USER CIRCLE) -->
+<div id="commPeerProfileModal" class="modal-backdrop hidden" style="z-index:1356;">
+  <div class="modal auth-modal-modern" style="max-width:440px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#0f766e 100%);">
+      <div class="auth-brand-badge">👤</div>
+      <div style="min-width:0;">
+        <h3 id="cppTitle" style="margin:0;">User Profile</h3>
+        <p id="cppSubtitle" class="auth-subtitle">Dixit Connect Member Details</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCommPeerProfileModal()" aria-label="Close">&times;</button>
+    </div>
+    <div id="cppBody" class="auth-modal-body" style="max-height:76vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
 </body>
 </html>

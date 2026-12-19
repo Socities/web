@@ -1,11 +1,11 @@
 {
-  "webVersion": "17.2",
-  "androidVersion": "2.0.9",
-  "androidVersionCode": 30,
-  "iosVersion": "2.0.9",
-  "iosBuild": 30,
+  "webVersion": "17.3",
+  "androidVersion": "2.1.0",
+  "androidVersionCode": 31,
+  "iosVersion": "2.1.0",
+  "iosBuild": 31,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.2: Video advertisements now play with sound ON by default with a user Mute/Unmute button (YouTube, Drive & MP4), and Admin can target advertisements to Individuals or Selected Members & Tenants."
+  "releaseNotes": "v17.3 / v2.1.0: Dixit Connect & Voice/Video Calls now display each user's Profile Photo, tapping/clicking top-left avatar circles opens Profile popups, and fixed real-time Screenshot Enable/Disable across Web, Android (FLAG_SECURE surface relayout) & iOS."
 }
