@@ -58,8 +58,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.8"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "29") ?? 29
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.9"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "30") ?? 30
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -103,6 +103,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
           },
           saveBase64File: function(fileName, mimeType, base64Data) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveBase64File', fileName: fileName, mimeType: mimeType, base64: base64Data });
+          },
+          saveChatBackupFile: function(fileName, mimeType, base64Data) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveChatBackupFile', fileName: fileName, mimeType: mimeType, base64: base64Data });
           },
           saveAppBranding: function(appName, appLogoDataUrl) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveAppBranding', appName: String(appName || ''), appLogoDataUrl: String(appLogoDataUrl || '') });
@@ -227,7 +230,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.0.8&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.0.9&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -380,6 +383,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 let fn = body["fileName"] as? String ?? "Dixit_Society_File.pdf"
                 let b64 = body["base64"] as? String ?? ""
                 self.shareBase64File(fileName: fn, base64Str: b64)
+            case "saveChatBackupFile":
+                let fn = body["fileName"] as? String ?? "SOCIETY_CHAT_BACKUP.txt"
+                let b64 = body["base64"] as? String ?? ""
+                self.saveFileToIosChatBackupFolder(fileName: fn, base64Str: b64)
             case "requestPushPermission":
                 self.requestNativePermissions()
             case "downloadAndInstallUpdate":
@@ -423,6 +430,20 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         utt.voice = AVSpeechSynthesisVoice(language: "en-IN") ?? AVSpeechSynthesisVoice(language: "en-US")
         utt.rate = min(max(AVSpeechUtteranceDefaultSpeechRate * rate, 0.35), 0.62)
         synthesizer.speak(utt)
+    }
+
+    private func saveFileToIosChatBackupFolder(fileName: String, base64Str: String) {
+        let clean = base64Str.components(separatedBy: ",").last ?? base64Str
+        guard let data = Data(base64Encoded: clean, options: .ignoreUnknownCharacters) else { return }
+        let safeName = fileName.replacingOccurrences(of: "/", with: "_")
+        if let docsUrl = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let backupDir = docsUrl.appendingPathComponent("Downloads", isDirectory: true).appendingPathComponent("SOCIETY CHAT BACKUP", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true, attributes: nil)
+                let destUrl = backupDir.appendingPathComponent(safeName)
+                try data.write(to: destUrl, options: .atomic)
+            } catch {}
+        }
     }
 
     private func shareBase64File(fileName: String, base64Str: String) {

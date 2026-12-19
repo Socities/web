@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzxwXPX-N2lIW0YvM5U2BQ7XKfrfaHh6zqAUewvWEBLSCDbAQexuAFSir0EFbaWtGiF/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxgJf0L2v0ZijAUXvJYW1p8UkA2ykVwfMGPivCDKD0URzSJlY-2rFr9t5OKhZnuQyBI/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,9 +23,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.0";
-const CLIENT_NATIVE_FALLBACK_VER = "2.0.8";
-const CLIENT_NATIVE_FALLBACK_CODE = 29;
+const CLIENT_WEB_VERSION = "17.1";
+const CLIENT_NATIVE_FALLBACK_VER = "2.0.9";
+const CLIENT_NATIVE_FALLBACK_CODE = 30;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1222,7 +1222,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v170_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v171_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1488,7 +1488,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v171_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7227,11 +7227,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v82")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v82", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v83")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v83", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v82", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v83", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7319,7 +7319,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v82", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v83", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7569,7 +7569,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v170_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v171_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8154,7 +8154,11 @@ function viewSecuritiesLog() {
           ${v.actionBy ? `<br><small class="muted-text">By ${esc(v.actionBy)} (${esc(v.actionRole)})</small>` : ""}
         </td>
         <td>
-          ${v.status === "Approved" ? `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="markGateVisitorExit('${esc(v.requestId)}')">🚪 Mark Exit</button>` : `<small class="muted-text">${v.exitTime ? "Exited " + esc(new Date(v.exitTime).toLocaleTimeString("en-IN")) : "—"}</small>`}
+          ${v.status === "Approved"
+            ? `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.75rem;" onclick="markGateVisitorExit('${esc(v.requestId)}')">🚪 Mark Exit</button>`
+            : (/missed|auto-cancelled/i.test(String(v.status || ""))
+              ? `<button type="button" class="btn" style="background:#d97706;color:#fff;padding:0.28rem 0.6rem;font-size:0.74rem;" onclick="regenerateGateVisitorRequest('${esc(v.requestId)}')">🔄 Re-Send Request</button>`
+              : `<small class="muted-text">${v.exitTime ? "Exited " + esc(new Date(v.exitTime).toLocaleTimeString("en-IN")) : "—"}</small>`)}
         </td>
       </tr>`;
   }).join("");
@@ -8192,6 +8196,13 @@ function viewSecuritiesLog() {
 async function markGateVisitorExit(requestId) {
   const res = await apiCall({ action: "markVisitorExited", requestId });
   if (!res.ok) alert(res.error);
+  await pollSecurityUpdatesNow();
+}
+
+async function regenerateGateVisitorRequest(requestId) {
+  if (!confirm("Re-send a fresh Gate Approval Ring to this resident?")) return;
+  const res = await apiCall({ action: "regenerateVisitorRequest", requestId });
+  alert(res.ok ? res.message : res.error);
   await pollSecurityUpdatesNow();
 }
 
@@ -8595,6 +8606,36 @@ function openVisitorCallModalById(reqId) {
   if (v) showIncomingVisitorModal(v);
 }
 
+function getPromptedVisitorIdMap() {
+  try {
+    const m = JSON.parse(localStorage.getItem("gvh_prompted_visitor_ids_v171") || "{}");
+    return (m && typeof m === "object") ? m : {};
+  } catch (e) { return {}; }
+}
+
+function markVisitorReqPrompted(reqId) {
+  if (!reqId) return;
+  try {
+    const m = getPromptedVisitorIdMap();
+    m[String(reqId)] = Date.now();
+    const keys = Object.keys(m);
+    if (keys.length > 80) {
+      keys.sort((a, b) => Number(m[a] || 0) - Number(m[b] || 0)).slice(0, keys.length - 80).forEach(k => delete m[k]);
+    }
+    localStorage.setItem("gvh_prompted_visitor_ids_v171", JSON.stringify(m));
+  } catch (e) {}
+}
+
+function dismissIncomingVisitorModal() {
+  if (ACTIVE_VISITOR_MODAL_REQ?.requestId) {
+    markVisitorReqPrompted(ACTIVE_VISITOR_MODAL_REQ.requestId);
+  }
+  stopVisitorRingtone();
+  stopBackgroundVisitorAlertLoop();
+  $("visitorCallModal")?.classList.add("hidden");
+  ACTIVE_VISITOR_MODAL_REQ = null;
+}
+
 function checkPendingVisitorsFromState() {
   if (!STATE.user || (STATE.user.role !== "Member" && STATE.user.role !== "Tenant")) return;
   const pending = STATE.dashData?.myPendingVisitors || [];
@@ -8607,9 +8648,20 @@ function checkPendingVisitorsFromState() {
     }
     return;
   }
-  const latest = pending[0];
-  if (!ACTIVE_VISITOR_MODAL_REQ || ACTIVE_VISITOR_MODAL_REQ.requestId !== latest.requestId) {
-    showIncomingVisitorModal(latest);
+  const promptedMap = getPromptedVisitorIdMap();
+  const freshUnprompted = pending.find(v => v && v.requestId && !promptedMap[String(v.requestId)]);
+  if (!freshUnprompted) {
+    if (ACTIVE_VISITOR_MODAL_REQ && !pending.some(v => v.requestId === ACTIVE_VISITOR_MODAL_REQ.requestId)) {
+      stopVisitorRingtone();
+      stopBackgroundVisitorAlertLoop();
+      $("visitorCallModal")?.classList.add("hidden");
+      ACTIVE_VISITOR_MODAL_REQ = null;
+    }
+    return;
+  }
+  if (!ACTIVE_VISITOR_MODAL_REQ || ACTIVE_VISITOR_MODAL_REQ.requestId !== freshUnprompted.requestId) {
+    markVisitorReqPrompted(freshUnprompted.requestId);
+    showIncomingVisitorModal(freshUnprompted);
   }
 }
 
@@ -9117,7 +9169,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v171_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10321,7 +10373,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v171_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -10485,6 +10537,7 @@ function viewCommitteePositions() {
       <td><span class="badge" style="background:${/head/i.test(p.service) ? "#fef3c7;color:#92400e" : /account/i.test(p.service) ? "#dcfce7;color:#166534" : "#e0e7ff;color:#3730a3"};">${esc(p.service || "Committee")}</span></td>
       <td><b>${p.flatNo ? "Flat " + esc(p.flatNo) : "—"}</b></td>
       <td><b>${esc(p.name || "—")}</b></td>
+      <td>${p.mobile ? `<span style="font-weight:700;color:#0f766e;">📞 ${esc(p.mobile)}</span>` : "<span class='muted-text'>—</span>"}</td>
       <td style="white-space:nowrap;">
         <button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="editCommitteePosition(${idx})">✏️ Edit / Re-assign</button>
         <button type="button" class="btn btn-danger" style="padding:0.28rem 0.6rem;font-size:0.78rem;" onclick="removeCommitteePosition(${idx})">🗑️ Remove</button>
@@ -10528,7 +10581,11 @@ function viewCommitteePositions() {
               <input id="cpMemberName" type="text" value="${ed ? esc(ed.name) : ""}" required placeholder="Type member's full name freely..." />
               <small class="muted-text" style="font-size:0.75rem;display:block;margin-top:2px;">Not restricted to Flat Owner or Tenant name — type the exact person holding this position.</small>
             </div>
-            <div style="grid-column:1 / -1;">
+            <div>
+              <label for="cpMobile">Committee Member Mobile No. (Saved in Column H)</label>
+              <input id="cpMobile" type="tel" value="${ed ? esc(ed.mobile || "") : ""}" placeholder="10-digit mobile number" />
+            </div>
+            <div>
               <label for="cpPassword">${ed ? "Change Login Password (Optional — Leave blank to keep existing password)" : "Initial Login Password (Optional — Defaults to Society@123 if blank)"}</label>
               <input id="cpPassword" type="text" minlength="4" placeholder="${ed ? "Leave blank to keep current password" : "Min 4 chars (or leave blank for Society@123)"}" style="max-width:380px;" />
             </div>
@@ -10550,7 +10607,7 @@ function viewCommitteePositions() {
       </div>
       <div style="overflow-x:auto;">
         <table>
-          <thead><tr><th>Position</th><th>Service / Portal Role</th><th>Flat No.</th><th>Assigned Member Name</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Position</th><th>Service / Portal Role</th><th>Flat No.</th><th>Assigned Member Name</th><th>Mobile (Col H)</th><th>Actions</th></tr></thead>
           <tbody>${rowsHtml || "<tr><td colspan='5'>No committee positions assigned yet.</td></tr>"}</tbody>
         </table>
       </div>
@@ -10630,6 +10687,7 @@ async function submitCommitteePosition(e) {
   const service = ($("cpService")?.value || "Committee").trim();
   const flatNo = ($("cpFlatNo")?.value || "").trim();
   const memberName = ($("cpMemberName")?.value || "").trim();
+  const mobile = ($("cpMobile")?.value || "").trim();
   const password = ($("cpPassword")?.value || "").trim();
 
   if (!position || !memberName) {
@@ -10647,6 +10705,7 @@ async function submitCommitteePosition(e) {
       service,
       flatNo,
       memberName,
+      mobile,
       password
     });
     alert(res.ok ? res.message : res.error);
@@ -12216,7 +12275,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.8</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.0</b> yet.
+        Your web portal is on <b>v2.0.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.1</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12249,6 +12308,7 @@ function viewSecureComm() {
             ${acc.canCall ? `<button type="button" class="dc-icon-btn" title="Start Group Video / Audio Conference Call" onclick="openGroupCallPicker('new')">👥</button>` : ""}
             ${STATE.user?.role === "Admin" ? `<button type="button" class="dc-icon-btn" title="Assign Call & Chat Permissions" onclick="switchPortalTab('commAccessAdmin')">⚙️</button>` : ""}
             <button type="button" class="dc-icon-btn" title="Start New Chat / Call" onclick="switchCommSideTab('people')">➕</button>
+            ${acc.canChat ? buildDcBackupMenuButtonHtml("side") : ""}
           </div>
         </div>
 
@@ -12578,6 +12638,7 @@ function renderSelectedPeerChatPanel() {
         ${allowVideo ? `<button type="button" class="dc-video-cta" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')">📹 <span class="dc-call-cta-txt">Video</span></button>` : ""}
         ${allowCall ? `<button type="button" class="dc-call-cta" title="Secure Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 <span class="dc-call-cta-txt">Call</span></button>` : ""}
         <button type="button" class="dc-icon-btn" title="Chat Info" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</button>
+        ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
     </div>
 
@@ -18935,7 +18996,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v170_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v171_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -23579,75 +23640,83 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
   if (!s || !body) return;
   const dVal = initDate || getLocalTodayIso();
   const mVal = initMonth || dVal.slice(0, 7);
+  const brand = getSocietyBrand();
+  const isMgrView = hasRight(["Head", "Sub-Head", "Account"]);
+  const showDriveCol = isMgrView;
+  const logoSrc = brand.logoDataUrl || brand.appLogoDataUrl || "./icon-192.png";
+  const periodInit = initMode === "daily" ? `Daily (${dVal})` : (initMode === "monthly" ? `Monthly (${mVal})` : "All Dates");
 
   body.innerHTML = `
-    <div class="sar-profile-header">
-      ${s.faceRefUrl ? `<img class="sar-profile-photo" src="${esc(s.faceRefUrl)}" alt="${esc(s.name)}" />` : `<div class="sar-profile-photo" style="display:flex;align-items:center;justify-content:center;font-size:2rem;">👷</div>`}
-      <div style="flex:1;min-width:220px;">
-        <div style="font-size:1.05rem;font-weight:900;color:#0f172a;">${esc(s.name)} <span class="badge">${esc(s.position)}</span></div>
-        <div style="font-size:0.8rem;color:#334155;margin-top:3px;">
-          <b>User ID:</b> ${esc(s.linkedRole || "—")}:${esc(s.linkedLoginId || "—")} &nbsp;|&nbsp;
-          <b>Mobile:</b> ${esc(s.mobile || "—")} &nbsp;|&nbsp;
-          <b>DOB:</b> ${esc(s.dob || "—")} &nbsp;|&nbsp;
-          <b>Shift:</b> ${esc(s.jobStartTime || "09:00")}–${esc(s.jobEndTime || "18:00")} (Late &gt;${Number(s.lateGraceMins ?? 15)}m, Early &lt;${Number(s.earlyGraceMins ?? 15)}m, Half ≥${Number(s.halfDayMins ?? 120)}m)
+    <div class="sar-sheet-shell">
+      <div class="sar-brand-top">
+        <div class="sar-brand-center">
+          <img class="sar-brand-logo" src="${esc(logoSrc)}" alt="${esc(brand.siteTitle)}" onerror="this.style.display='none'" />
+          <div>
+            <div class="sar-brand-title">${esc(brand.siteTitle)}</div>
+            <div class="sar-brand-sub">${esc(brand.headerSubtitle)}</div>
+          </div>
         </div>
-        ${(s.address || s.city || s.fatherName || s.education) ? `
-        <div style="font-size:0.78rem;color:#475569;margin-top:3px;">
-          ${s.fatherName ? `<b>Father:</b> ${esc(s.fatherName)} &nbsp;|&nbsp; ` : ""}
-          ${s.education ? `<b>Education:</b> ${esc(s.education)} &nbsp;|&nbsp; ` : ""}
-          ${(s.address || s.city || s.state || s.pinCode) ? `<b>Address:</b> ${esc([s.address, s.city, s.state, s.pinCode].filter(Boolean).join(", "))}` : ""}
-        </div>` : ""}
-        <div style="font-size:0.8rem;color:#0369a1;margin-top:4px;font-weight:700;">
-          📍 <b>Registered Geo-Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"}
-          &nbsp;|&nbsp; <span style="color:#b91c1c;">Highlighted if &gt;150–200m</span>
+        <div id="sarPeriodMeta" class="sar-period-meta">Period: <b>${esc(periodInit)}</b> • Generated: ${esc(getLocalTodayIso())}</div>
+      </div>
+
+      <div class="sar-profile-header" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:0.7rem 0.9rem;margin-bottom:0.7rem;">
+        ${s.faceRefUrl ? `<img class="sar-profile-photo" src="${esc(getDrivePreviewImgUrl(s.faceRefUrl))}" alt="${esc(s.name)}" style="border:2px solid #4338ca;" />` : `<div class="sar-profile-photo" style="display:flex;align-items:center;justify-content:center;font-size:2rem;">👷</div>`}
+        <div style="flex:1;min-width:220px;">
+          <div style="font-size:1.05rem;font-weight:900;color:#0f172a;">${esc(s.name)} — ${esc(s.position)} (${esc(s.staffId)})</div>
+          <div style="font-size:0.81rem;color:#1e293b;margin-top:3px;">
+            User ID: <b>${esc(s.linkedRole || "—")}:${esc(s.linkedLoginId || "—")}</b> | DOB: ${esc(s.dob || "—")} | Shift: ${esc(s.jobStartTime || "09:00")}–${esc(s.jobEndTime || "18:00")} | Mobile: ${esc(s.mobile || "—")}
+          </div>
+          <div style="font-size:0.8rem;color:#0369a1;margin-top:3px;font-weight:700;">
+            <b>Registered Geo-Tag:</b> ${s.hasGeoTag ? `${esc(s.regLat)}, ${esc(s.regLng)}${s.regGeoAddress ? " (" + esc(s.regGeoAddress) + ")" : ""}` : "Not Registered"} — <span style="color:#dc2626;font-weight:800;">Highlighted Amber (150–200m) / Red (&gt;200m)</span>
+          </div>
+        </div>
+        ${isMgrView ? `<button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Staff Form PDF</button>` : ""}
+      </div>
+
+      <div class="report-filter-bar" style="margin-bottom:0.55rem;padding:0.55rem 0.7rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <div>
+          <label for="sarFilterMode">Filter Period</label>
+          <select id="sarFilterMode" onchange="onSarFilterChange()" style="margin:0;">
+            <option value="daily" ${initMode === "daily" ? "selected" : ""}>📅 Daily Filter</option>
+            <option value="monthly" ${initMode === "monthly" ? "selected" : ""}>🗓️ Monthly Auto-Calculation</option>
+            <option value="all" ${initMode === "all" ? "selected" : ""}>📚 All Recorded Dates</option>
+          </select>
+        </div>
+        <div id="sarDateWrap" class="${initMode === "daily" ? "" : "hidden"}">
+          <label for="sarFilterDate">Select Date</label>
+          <input id="sarFilterDate" type="date" value="${esc(dVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
+        </div>
+        <div id="sarMonthWrap" class="${initMode === "monthly" ? "" : "hidden"}">
+          <label for="sarFilterMonth">Select Month</label>
+          <input id="sarFilterMonth" type="month" value="${esc(mVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
         </div>
       </div>
-      ${(STATE.user?.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(STATE.user?.subRole)) ? `<button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(s.staffId)}')">📄 Staff Form PDF</button>` : ""}
-    </div>
 
-    <div class="report-filter-bar" style="margin-bottom:0.85rem;">
-      <div>
-        <label for="sarFilterMode">Filter Period</label>
-        <select id="sarFilterMode" onchange="onSarFilterChange()" style="margin:0;">
-          <option value="daily" ${initMode === "daily" ? "selected" : ""}>📅 Daily Filter</option>
-          <option value="monthly" ${initMode === "monthly" ? "selected" : ""}>🗓️ Monthly Auto-Calculation</option>
-          <option value="all" ${initMode === "all" ? "selected" : ""}>📚 All Recorded Dates</option>
-        </select>
-      </div>
-      <div id="sarDateWrap" class="${initMode === "daily" ? "" : "hidden"}">
-        <label for="sarFilterDate">Select Date</label>
-        <input id="sarFilterDate" type="date" value="${esc(dVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
-      </div>
-      <div id="sarMonthWrap" class="${initMode === "monthly" ? "" : "hidden"}">
-        <label for="sarFilterMonth">Select Month</label>
-        <input id="sarFilterMonth" type="month" value="${esc(mVal)}" onchange="renderStaffAttRecordTableOnly()" style="margin:0;" />
-      </div>
-    </div>
+      <div id="sarKpiStrip" class="sar-kpi-pill-bar"></div>
 
-    <div id="sarKpiStrip" class="report-kpi-row" style="margin-bottom:0.8rem;"></div>
-
-    <div style="overflow-x:auto;max-height:390px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:10px;">
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Holiday</th>
-            <th>Expected IN</th>
-            <th>Expected OUT</th>
-            <th>Expected Total Working Hours</th>
-            <th>Status</th>
-            <th>IN</th>
-            <th>OUT</th>
-            <th>Actual Working Hour</th>
-            <th>Late</th>
-            <th>Early</th>
-            <th>Flag</th>
-            <th>Geo-Fence (&gt;150–200m)</th>
-            ${hasRight(["Head", "Sub-Head", "Account"]) ? "<th>Drive Link</th>" : ""}
-          </tr>
-        </thead>
-        <tbody id="sarTableBody"></tbody>
-      </table>
+      <div class="sar-sheet-table-wrap">
+        <table class="sar-sheet-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Holiday</th>
+              <th>Expected IN</th>
+              <th>Expected OUT</th>
+              <th>Expected Total Working Hours</th>
+              <th>Status</th>
+              <th>IN</th>
+              <th>OUT</th>
+              <th>Actual Working Hour</th>
+              <th>Late</th>
+              <th>Early</th>
+              <th>Flag</th>
+              <th>Geo-Fence (&gt;150–200m)</th>
+              ${showDriveCol ? "<th>Drive Link</th>" : ""}
+            </tr>
+          </thead>
+          <tbody id="sarTableBody"></tbody>
+        </table>
+      </div>
     </div>`;
 
   renderStaffAttRecordTableOnly();
@@ -23659,15 +23728,22 @@ function renderStaffAttRecordTableOnly() {
   const canSeeDrive = hasRight(["Head", "Sub-Head", "Account"]);
   const colSpan = canSeeDrive ? 14 : 13;
 
+  if ($("sarPeriodMeta")) {
+    $("sarPeriodMeta").innerHTML = `Period: <b>${esc(rep.periodLabel)}</b> • Generated: ${esc(getLocalTodayIso())}`;
+  }
   if ($("sarKpiStrip")) {
     $("sarKpiStrip").innerHTML = `
-      <div class="stat-box" style="border-left-color:#0f172a;"><h4>Days in Month</h4><p>${summary.totalDaysInMonth}</p></div>
-      <div class="stat-box" style="border-left-color:#0284c7;"><h4>Working Days</h4><p style="color:#0369a1;">${summary.totalWorkingDays}</p></div>
-      <div class="stat-box" style="border-left-color:#7c3aed;"><h4>Official Holidays</h4><p style="color:#6d28d9;">${summary.officialHolidays}</p></div>
-      <div class="stat-box"><h4>Present / Half</h4><p style="color:#16a34a;">${summary.presentDays}P / ${summary.halfDays}H</p></div>
-      <div class="stat-box" style="border-left-color:#f97316;"><h4>Late / Early</h4><p style="color:#c2410c;">${summary.lateComeDays}L / ${summary.earlyGoDays}E</p></div>
-      <div class="stat-box" style="border-left-color:#2563eb;"><h4>Leave / Absent</h4><p style="color:#dc2626;">${summary.leaveDays}L / ${summary.absentDays}A</p></div>
-      <div class="stat-box" style="border-left-color:#b91c1c;"><h4>Geo &gt;150m</h4><p style="color:#b91c1c;">${summary.geoWarnCount + summary.geoExceededCount}</p></div>`;
+      <span class="sar-kpi-pill">📅 Days in Month: ${summary.totalDaysInMonth}</span>
+      <span class="sar-kpi-pill">💼 Working Days: ${summary.totalWorkingDays}</span>
+      <span class="sar-kpi-pill">🎉 Official Holidays: ${summary.officialHolidays}</span>
+      <span class="sar-kpi-pill">✅ Present: ${summary.presentDays}</span>
+      <span class="sar-kpi-pill">🌓 Half Day: ${summary.halfDays}</span>
+      <span class="sar-kpi-pill">⏰ Late Come: ${summary.lateComeDays}</span>
+      <span class="sar-kpi-pill">🏃 Early Go: ${summary.earlyGoDays}</span>
+      <span class="sar-kpi-pill">🗓️ Leaves: ${summary.leaveDays}</span>
+      <span class="sar-kpi-pill">🎉 Holidays: ${summary.holidayDays}</span>
+      <span class="sar-kpi-pill">❌ Absent: ${summary.absentDays}</span>
+      <span class="sar-kpi-pill">🚨 Geo &gt;150m: ${summary.geoWarnCount + summary.geoExceededCount}</span>`;
   }
 
   const tbody = $("sarTableBody");
@@ -23697,7 +23773,7 @@ function renderStaffAttRecordTableOnly() {
       : "text-align:center;";
 
     return `
-      <tr class="${gm.rowCls}" style="${r.isAbsent && !gm.rowCls ? "background:#fff1f2;" : ""}">
+      <tr class="${gm.rowCls}${r.isAbsent && !gm.rowCls ? " is-absent-row" : ""}">
         <td style="white-space:nowrap;"><b>${esc(r.date)}</b></td>
         <td style="text-align:center;">${r.holidayLabel ? esc(r.holidayLabel) : ""}</td>
         <td style="white-space:nowrap;text-align:center;">${esc(r.expectedIn || "")}</td>
@@ -25299,8 +25375,16 @@ async function openBiometricSetupModal(isManualOpen = false) {
 
   const chk = $("bioPermConsentChk");
   if (chk) chk.checked = false;
+  const bothBtn = $("bioConfigureBothBtn");
   const devBtn = $("bioConfigureNowBtn");
   const faceBtn = $("bioConfigureFaceBtn");
+  if (bothBtn) {
+    bothBtn.disabled = true;
+    bothBtn.classList.toggle("hidden", !(cap.deviceBio && cap.cameraFace));
+    bothBtn.textContent = (isThisUserConfigured && saved.hasDeviceBio && saved.hasFaceId)
+      ? "🔄 Re-Configure BOTH Fingerprint & Face ID"
+      : "👆😊 Enable BOTH Fingerprint & Face ID (Recommended)";
+  }
   if (devBtn) {
     devBtn.disabled = true;
     devBtn.classList.toggle("hidden", !cap.deviceBio);
@@ -25331,6 +25415,7 @@ function closeBiometricSetupModal(neverAskAgain = false) {
 
 function onBioConsentToggle() {
   const checked = Boolean($("bioPermConsentChk")?.checked);
+  if ($("bioConfigureBothBtn")) $("bioConfigureBothBtn").disabled = !checked;
   if ($("bioConfigureNowBtn")) $("bioConfigureNowBtn").disabled = !checked;
   if ($("bioConfigureFaceBtn")) $("bioConfigureFaceBtn").disabled = !checked;
 }
@@ -25401,13 +25486,28 @@ async function runInitialBiometricConfiguration(method = "DEVICE") {
       configuredAt: new Date().toISOString()
     });
 
-    setBioSetupStatus(isFace ? "✅ Live Face ID Login is now ACTIVE on this phone!" : "✅ Fingerprint / Phone Biometric Login is now ACTIVE!", "ok");
+    const nowBothOn = Boolean(
+      (!isFace ? true : Boolean(isSameUser && prevSaved.hasDeviceBio)) &&
+      (isFace ? true : Boolean(isSameUser && prevSaved.hasFaceId))
+    );
     syncBiometricHeaderButton();
     if (STATE.activeTab === "passwords") renderActiveTab();
-    setTimeout(() => {
-      closeBiometricSetupModal(false);
-      showLiveFlashToast(isFace ? "😊 Face ID Enabled" : "👆 Biometric Login Enabled", `You can now sign in as ${STATE.user.name} using ${isFace ? "Face ID" : "Fingerprint / Biometric"}.`);
-    }, 900);
+    if (nowBothOn || !cap.deviceBio || !cap.cameraFace) {
+      setBioSetupStatus("✅ Fingerprint, Face ID & Password Login are ALL ACTIVE on this device!", "ok");
+      setTimeout(() => {
+        closeBiometricSetupModal(false);
+        showLiveFlashToast("👆😊 All 3 Login Modes Active", `You can now sign in as ${STATE.user.name} via Fingerprint, Face ID, or Password!`);
+      }, 950);
+    } else {
+      setBioSetupStatus(
+        isFace
+          ? "✅ Face ID is ACTIVE! You can also tap 'Verify Fingerprint' below to enable BOTH, or close this popup."
+          : "✅ Fingerprint is ACTIVE! You can also tap 'Verify Live Face ID' below to enable BOTH, or close this popup.",
+        "ok"
+      );
+      onBioConsentToggle();
+    }
+    return true;
   } catch (err) {
     setBioSetupStatus("❌ " + (err?.message || "Biometric setup error."), "err");
     onBioConsentToggle();
@@ -27261,7 +27361,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.0)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.1)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27597,11 +27697,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.0" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.1" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.8" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.9" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -27609,7 +27709,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.8" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.9" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -27650,9 +27750,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 29),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 30),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 29),
+      minIosBuild: Number($("avMinIosBuild")?.value || 30),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -28556,5 +28656,483 @@ function applyPendingSimMatchesToLogin(autoSelectFirst = true) {
   }
   if (autoSelectFirst && !SIM_LOGIN_USER_MANUALLY_CHANGED) {
     selectSimMatchedLoginOption(0);
+  }
+}
+/* ==================== V17.1: 3-WAY LOGIN (FINGERPRINT + FACE ID + PASSWORD) & DIXIT CONNECT CHAT BACKUP / CLEAR / RESTORE ==================== */
+
+async function runEnableBothBiometrics() {
+  if (!$("bioPermConsentChk")?.checked) {
+    setBioSetupStatus("Please tick the permission checkbox above first.", "err");
+    return;
+  }
+  const ok1 = await runInitialBiometricConfiguration("DEVICE");
+  if (!ok1) return;
+  const savedAfter = getStoredBiometricProfile();
+  if (savedAfter && savedAfter.hasFaceId) return;
+  setBioSetupStatus("✅ Step 1 (Fingerprint) done! Now starting Step 2: Live Face ID scan...", "ok");
+  setTimeout(() => {
+    runInitialBiometricConfiguration("FACE_ID");
+  }, 600);
+}
+
+/* ---------- DIXIT CONNECT TOP-RIGHT BACKUP / CLEAR / RESTORE MENU ---------- */
+let DC_RESTORE_WITH_MEDIA = false;
+
+function buildDcBackupMenuButtonHtml(slot = "chat") {
+  const id = `dcBackupMenu_${slot}`;
+  return `
+    <div class="dc-backup-menu-wrap">
+      <button type="button" class="dc-icon-btn" title="Chat Backup, Clear &amp; Restore (SOCIETY CHAT BACKUP)" onclick="toggleDcBackupMenu(event,'${id}')">⋮</button>
+      <div id="${id}" class="dc-backup-dropdown hidden" onclick="event.stopPropagation()">
+        <div class="dc-backup-menu-hdr">📂 SOCIETY CHAT BACKUP &amp; CLEAR</div>
+        <button type="button" class="dc-backup-menu-item is-danger" onclick="handleDcMenuAction('clear_with_media')">🗑️ Clear All Chats (With Media &amp; Attachments)</button>
+        <button type="button" class="dc-backup-menu-item is-danger" onclick="handleDcMenuAction('clear_without_media')">🧹 Clear All Chats (Without Media &amp; Attachments)</button>
+        <div class="dc-backup-menu-sep"></div>
+        <button type="button" class="dc-backup-menu-item" onclick="handleDcMenuAction('backup_with_media')">💾 Backup All Chats (With Media &amp; Attachments)</button>
+        <button type="button" class="dc-backup-menu-item" onclick="handleDcMenuAction('backup_without_media')">📝 Backup All Chats (Without Media &amp; Attachments)</button>
+        <button type="button" class="dc-backup-menu-item" style="color:#b45309;" onclick="handleDcMenuAction('backup_and_clear_with_media')">📦 Backup &amp; Clear All Chats (With Media &amp; Attachments)</button>
+        <div class="dc-backup-menu-sep"></div>
+        <button type="button" class="dc-backup-menu-item" style="color:#0f766e;" onclick="handleDcMenuAction('restore_without_media')">📥 Restore All (Without Media &amp; Attachments)</button>
+        <button type="button" class="dc-backup-menu-item" style="color:#0f766e;" onclick="handleDcMenuAction('restore_with_media')">📂 Restore All (With Media &amp; Attachments)</button>
+      </div>
+    </div>`;
+}
+
+function closeAllDcBackupMenus() {
+  document.querySelectorAll(".dc-backup-dropdown").forEach(el => el.classList.add("hidden"));
+}
+
+function toggleDcBackupMenu(ev, menuId) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const target = $(menuId);
+  const wasOpen = target && !target.classList.contains("hidden");
+  closeAllDcBackupMenus();
+  if (target && !wasOpen) {
+    target.classList.remove("hidden");
+  }
+}
+
+document.addEventListener("click", () => closeAllDcBackupMenus());
+
+async function handleDcMenuAction(actionKey) {
+  closeAllDcBackupMenus();
+  if (actionKey === "clear_with_media") return runDcClearAllChats(true);
+  if (actionKey === "clear_without_media") return runDcClearAllChats(false);
+  if (actionKey === "backup_with_media") return runDcBackupAllChats(true, false);
+  if (actionKey === "backup_without_media") return runDcBackupAllChats(false, false);
+  if (actionKey === "backup_and_clear_with_media") return runDcBackupAllChats(true, true);
+  if (actionKey === "restore_without_media") return startDcRestoreAllChats(false);
+  if (actionKey === "restore_with_media") return startDcRestoreAllChats(true);
+}
+
+function parseDcDecryptedMsgObject(plainStr) {
+  const s = String(plainStr || "");
+  if (s.startsWith("{")) {
+    try {
+      const obj = JSON.parse(s);
+      if (obj && typeof obj === "object") return obj;
+    } catch (e) {}
+  }
+  return { t: "text", text: s };
+}
+
+function uint8ToBase64Chunked(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function textToBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(String(str || ""));
+  return uint8ToBase64Chunked(bytes);
+}
+
+function sanitizeBackupFileName(name, fallback = "file.bin") {
+  const clean = String(name || "").trim().replace(/[^a-zA-Z0-9._ -]/g, "_").replace(/\s+/g, "_");
+  return clean || fallback;
+}
+
+async function saveBackupFilesToDeviceFolder(filesToWrite) {
+  if (typeof isInsideNativeAndroidApp === "function" && isInsideNativeAndroidApp() && window.GvhAndroid && typeof window.GvhAndroid.saveChatBackupFile === "function") {
+    let saved = 0;
+    for (const f of filesToWrite) {
+      const b64 = f.bytes ? uint8ToBase64Chunked(f.bytes) : textToBase64Utf8(f.text || "");
+      const outPath = window.GvhAndroid.saveChatBackupFile(f.name, f.mime || "text/plain", b64);
+      if (outPath) saved++;
+    }
+    return { ok: true, count: saved, location: "Downloads/SOCIETY CHAT BACKUP/" };
+  }
+
+  if (typeof isInsideNativeIosApp === "function" && isInsideNativeIosApp() && window.GvhIos && typeof window.GvhIos.saveChatBackupFile === "function") {
+    for (const f of filesToWrite) {
+      const b64 = f.bytes ? uint8ToBase64Chunked(f.bytes) : textToBase64Utf8(f.text || "");
+      window.GvhIos.saveChatBackupFile(f.name, f.mime || "text/plain", b64);
+    }
+    return { ok: true, count: filesToWrite.length, location: "Files → On My iPhone → SOCITIES by Dixit → Downloads → SOCIETY CHAT BACKUP" };
+  }
+
+  if (typeof window.showDirectoryPicker === "function") {
+    try {
+      const rootDir = await window.showDirectoryPicker({ id: "socities_chat_backup", startIn: "downloads", mode: "readwrite" });
+      const targetDir = rootDir.name.toUpperCase() === "SOCIETY CHAT BACKUP"
+        ? rootDir
+        : await rootDir.getDirectoryHandle("SOCIETY CHAT BACKUP", { create: true });
+      let saved = 0;
+      for (const f of filesToWrite) {
+        const fh = await targetDir.getFileHandle(f.name, { create: true });
+        const wr = await fh.createWritable();
+        if (f.bytes) await wr.write(f.bytes);
+        else await wr.write(f.text || "");
+        await wr.close();
+        saved++;
+      }
+      return { ok: true, count: saved, location: `${rootDir.name}/SOCIETY CHAT BACKUP/` };
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return { ok: false, cancelled: true, error: "Folder selection cancelled." };
+      }
+    }
+  }
+
+  for (const f of filesToWrite) {
+    const blob = f.bytes
+      ? new Blob([f.bytes], { type: f.mime || "application/octet-stream" })
+      : new Blob([f.text || ""], { type: f.mime || "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    await new Promise(r => setTimeout(r, 180));
+  }
+  return { ok: true, count: filesToWrite.length, location: "Browser Downloads folder (SOCIETY CHAT BACKUP)" };
+}
+
+async function fetchAndDecryptAllMyChatsForBackup(includeMedia) {
+  await ensureMyE2eeKeyPair();
+  const res = await apiCall({ action: "getAllMySecureChatsForBackup", includeMedia });
+  if (!res || !res.ok) throw new Error(res?.error || "Could not fetch chats for backup.");
+  const myKeyLow = String(res.myCommKey || STATE.dashData?.myCommKey || "").toLowerCase();
+  const dir = STATE.dashData?.commDirectory || [];
+  const items = [];
+  const attachmentFiles = [];
+  const mediaFileIds = [];
+  const mediaMsgIds = [];
+
+  for (const m of (res.messages || [])) {
+    const isMine = String(m.senderKey || "").toLowerCase() === myKeyLow;
+    const peerKey = isMine ? m.recipientKey : m.senderKey;
+    const peer = dir.find(u => String(u.userKey || "").toLowerCase() === String(peerKey || "").toLowerCase()) || null;
+    const plain = await decryptChatMessageSmart(m, peer, isMine);
+    const parsed = parseDcDecryptedMsgObject(plain);
+    const hasAtt = Boolean(parsed && parsed.fileId);
+    if (hasAtt) {
+      mediaMsgIds.push(m.msgId);
+      mediaFileIds.push(parsed.fileId);
+    }
+
+    let savedAttFileName = "";
+    if (includeMedia && hasAtt) {
+      try {
+        const pubKeys = isMine
+          ? [m.recipientPubKeyJwk, peer?.publicKeyJwk, m.senderPubKeyJwk]
+          : [m.senderPubKeyJwk, peer?.publicKeyJwk, m.recipientPubKeyJwk];
+        const entry = await fetchAndDecryptChatMedia(m.msgId, parsed.fileId, parsed.mime || "application/octet-stream", parsed.name || "attachment", m.threadKey, pubKeys);
+        if (entry && entry.bytes) {
+          savedAttFileName = sanitizeBackupFileName(`${m.msgId}_${parsed.name || "attachment.bin"}`);
+          attachmentFiles.push({
+            name: savedAttFileName,
+            mime: entry.mime || parsed.mime || "application/octet-stream",
+            bytes: entry.bytes
+          });
+        }
+      } catch (e) {}
+    }
+
+    items.push({
+      msgId: m.msgId,
+      threadKey: m.threadKey,
+      peerKey,
+      peerName: isMine ? (m.recipientName || peer?.displayName || peerKey) : (m.senderName || peer?.displayName || peerKey),
+      peerRole: isMine ? (m.recipientRole || peer?.roleLabel || "") : (m.senderRole || peer?.roleLabel || ""),
+      senderKey: m.senderKey,
+      senderName: m.senderName,
+      senderRole: m.senderRole,
+      recipientKey: m.recipientKey,
+      recipientName: m.recipientName,
+      recipientRole: m.recipientRole,
+      createdAt: m.createdAt,
+      isMine,
+      hasAttachment: hasAtt,
+      attType: parsed.t || "text",
+      attName: parsed.name || "",
+      attMime: parsed.mime || "",
+      attBackupFile: savedAttFileName,
+      text: parsed.text || parsed.caption || (parsed.t === "sticker_pack" ? `${parsed.icon || ""} ${parsed.label || ""}` : "")
+    });
+  }
+
+  return { myCommKey: res.myCommKey, items, attachmentFiles, mediaFileIds, mediaMsgIds };
+}
+
+async function runDcClearAllChats(includeMedia) {
+  const label = includeMedia
+    ? "ALL chats INCLUDING media & attachments"
+    : "ALL text chats (KEEPING media & attachments)";
+  if (!confirm(`Clear ${label} from your Dixit Connect view?`)) return;
+
+  showLiveFlashToast("⏳ Clearing Chats", "Scanning and clearing selected chat history...");
+  try {
+    let keepMsgIds = [];
+    let trashFileIds = [];
+    const data = await fetchAndDecryptAllMyChatsForBackup(false);
+    if (includeMedia) {
+      trashFileIds = data.mediaFileIds || [];
+    } else {
+      keepMsgIds = data.mediaMsgIds || [];
+    }
+    const res = await apiCall({
+      action: "clearAllMySecureChats",
+      includeMedia,
+      keepMsgIds,
+      trashFileIds
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      COMM_STATE.messages = [];
+      COMM_STATE.lastRenderSig = "";
+      await pollSecureChatNow(false);
+      if (COMM_STATE.selectedPeerKey) renderSelectedPeerChatPanel();
+    }
+  } catch (err) {
+    alert("Clear failed: " + (err?.message || err));
+  }
+}
+
+async function runDcBackupAllChats(includeMedia, clearAfterBackup) {
+  if (clearAfterBackup && !confirm("Backup ALL chats (with media & attachments) into SOCIETY CHAT BACKUP folder and then CLEAR them from Dixit Connect?")) {
+    return;
+  }
+  showLiveFlashToast("💾 Backing Up Chats", includeMedia ? "Decrypting chats & attachments..." : "Preparing chat text backup...");
+  try {
+    const data = await fetchAndDecryptAllMyChatsForBackup(includeMedia);
+    if (!data.items.length) {
+      return alert("No chat messages found to back up.");
+    }
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const filteredItems = includeMedia ? data.items : data.items.filter(x => !x.hasAttachment || x.text);
+
+    const lines = [
+      "================================================================",
+      "SOCITIES by Dixit — DIXIT CONNECT CHAT BACKUP",
+      `Account: ${STATE.user?.name || ""} (${data.myCommKey})`,
+      `Exported At: ${new Date().toLocaleString("en-IN")}`,
+      `Mode: ${includeMedia ? "WITH MEDIA & ATTACHMENTS" : "TEXT ONLY (WITHOUT MEDIA & ATTACHMENTS)"}`,
+      `Total Messages: ${filteredItems.length} | Attachments Saved: ${includeMedia ? data.attachmentFiles.length : 0}`,
+      "================================================================",
+      ""
+    ];
+
+    filteredItems.forEach(m => {
+      const dt = m.createdAt ? new Date(m.createdAt).toLocaleString("en-IN") : "";
+      const attPart = (includeMedia && m.attBackupFile) ? ` [ATTACHMENT: ${m.attBackupFile}]` : (m.hasAttachment ? ` [MEDIA: ${m.attName || m.attType}]` : "");
+      lines.push(`[${dt}] ${m.senderName || m.senderKey} -> ${m.recipientName || m.recipientKey}: ${m.text || ""}${attPart}`);
+    });
+
+    const restoreMeta = {
+      schema: "SOCITIES_CHAT_BACKUP_V1",
+      exportedAt: new Date().toISOString(),
+      ownerKey: data.myCommKey,
+      includeMedia,
+      messages: filteredItems
+    };
+    lines.push("");
+    lines.push("---SOCITIES_RESTORE_JSON_START---");
+    lines.push(JSON.stringify(restoreMeta));
+    lines.push("---SOCITIES_RESTORE_JSON_END---");
+
+    const filesToWrite = [
+      {
+        name: `SOCIETY_CHAT_BACKUP_${stamp}.txt`,
+        mime: "text/plain;charset=utf-8",
+        text: lines.join("\n")
+      }
+    ];
+    if (includeMedia) {
+      data.attachmentFiles.forEach(af => filesToWrite.push(af));
+    }
+
+    const saveRes = await saveBackupFilesToDeviceFolder(filesToWrite);
+    if (!saveRes.ok) {
+      if (!saveRes.cancelled) alert(saveRes.error || "Backup save failed.");
+      return;
+    }
+
+    if (clearAfterBackup) {
+      const clr = await apiCall({
+        action: "clearAllMySecureChats",
+        includeMedia: true,
+        keepMsgIds: [],
+        trashFileIds: data.mediaFileIds || []
+      });
+      COMM_STATE.messages = [];
+      COMM_STATE.lastRenderSig = "";
+      await pollSecureChatNow(false);
+      if (COMM_STATE.selectedPeerKey) renderSelectedPeerChatPanel();
+      alert(`✅ Backup & Clear Complete!\n• Saved ${saveRes.count} file(s) to: ${saveRes.location}\n• ${clr.ok ? clr.message : (clr.error || "Cleared.")}`);
+    } else {
+      alert(`✅ Chat Backup Saved!\n• Files written: ${saveRes.count} (.txt + ${includeMedia ? data.attachmentFiles.length : 0} attachment(s))\n• Folder: ${saveRes.location}`);
+    }
+  } catch (err) {
+    alert("Backup error: " + (err?.message || err));
+  }
+}
+
+async function startDcRestoreAllChats(includeMedia) {
+  DC_RESTORE_WITH_MEDIA = Boolean(includeMedia);
+
+  if (typeof window.showDirectoryPicker === "function") {
+    try {
+      const dirHandle = await window.showDirectoryPicker({ id: "socities_chat_backup", startIn: "downloads", mode: "read" });
+      let backupDir = dirHandle;
+      try {
+        if (dirHandle.name.toUpperCase() !== "SOCIETY CHAT BACKUP") {
+          backupDir = await dirHandle.getDirectoryHandle("SOCIETY CHAT BACKUP", { create: false });
+        }
+      } catch (e) {
+        backupDir = dirHandle;
+      }
+      const pickedFiles = [];
+      for await (const [, handle] of backupDir.entries()) {
+        if (handle.kind === "file") {
+          pickedFiles.push(await handle.getFile());
+        }
+      }
+      if (!pickedFiles.length) return alert("No backup .txt files found in the selected folder.");
+      return await executeDcRestoreFromFiles(pickedFiles, DC_RESTORE_WITH_MEDIA);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+
+  const inp = $("dcRestoreFilesInput");
+  if (inp) {
+    inp.value = "";
+    alert(includeMedia
+      ? "Open your Downloads → SOCIETY CHAT BACKUP folder and select the backup .txt file along with its attachment files."
+      : "Open your Downloads → SOCIETY CHAT BACKUP folder and select the backup .txt file.");
+    inp.click();
+  }
+}
+
+async function handleDcRestoreInputPicked(inputEl) {
+  const files = [...(inputEl?.files || [])];
+  if (inputEl) inputEl.value = "";
+  if (!files.length) return;
+  await executeDcRestoreFromFiles(files, DC_RESTORE_WITH_MEDIA);
+}
+
+async function executeDcRestoreFromFiles(files, includeMedia) {
+  const txtFiles = files.filter(f => /\.txt$/i.test(f.name || "")).sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+  if (!txtFiles.length) {
+    return alert("No SOCIETY_CHAT_BACKUP_*.txt file found among selected files.");
+  }
+
+  showLiveFlashToast("📥 Restoring Chats", "Reading backup file & re-encrypting messages...");
+  try {
+    await ensureMyE2eeKeyPair();
+    const txtContent = await txtFiles[0].text();
+    const mBlock = /---SOCITIES_RESTORE_JSON_START---\s*([\s\S]*?)\s*---SOCITIES_RESTORE_JSON_END---/.exec(txtContent);
+    if (!mBlock || !mBlock[1]) {
+      return alert("The selected .txt file does not contain a valid SOCITIES Chat Backup block.");
+    }
+    const backupObj = JSON.parse(mBlock[1]);
+    const msgs = Array.isArray(backupObj.messages) ? backupObj.messages : [];
+    if (!msgs.length) return alert("Backup file contains 0 messages.");
+
+    const fileByName = {};
+    files.forEach(f => { fileByName[String(f.name || "").trim()] = f; });
+
+    const dir = STATE.dashData?.commDirectory || [];
+    const myKey = String(STATE.dashData?.myCommKey || "");
+    const myKeyLow = myKey.toLowerCase();
+    const prepared = [];
+
+    for (const m of msgs) {
+      const peerKey = String(m.peerKey || (String(m.senderKey || "").toLowerCase() === myKeyLow ? m.recipientKey : m.senderKey) || "").trim();
+      const peer = dir.find(u => String(u.userKey || "").toLowerCase() === peerKey.toLowerCase());
+      if (!peer || !peer.publicKeyJwk) continue;
+
+      const threadKey = [myKeyLow, peer.userKey.toLowerCase()].sort().join("<->");
+      let plainObj = null;
+
+      if (includeMedia && m.hasAttachment && m.attBackupFile && fileByName[m.attBackupFile]) {
+        try {
+          const fObj = fileByName[m.attBackupFile];
+          const bytes = new Uint8Array(await fObj.arrayBuffer());
+          const encBlob = await encryptBinaryForThread(bytes, peer.publicKeyJwk, threadKey);
+          const upRes = await apiCall({
+            action: "uploadSecureChatAttachment",
+            recipientKey: peer.userKey,
+            encryptedBlob: encBlob,
+            kind: m.attType || "document",
+            fileName: m.attName || fObj.name
+          });
+          if (upRes && upRes.ok && upRes.fileId) {
+            plainObj = {
+              t: m.attType || "document",
+              fileId: upRes.fileId,
+              name: m.attName || fObj.name,
+              mime: m.attMime || fObj.type || "application/octet-stream",
+              size: bytes.length,
+              caption: m.text || ""
+            };
+          }
+        } catch (e) {}
+      }
+
+      if (!plainObj) {
+        if (!m.text) continue;
+        plainObj = { t: "text", text: m.text };
+      }
+
+      const plainStr = plainObj.t === "text" ? plainObj.text : JSON.stringify(plainObj);
+      const cipherPayload = await encryptChatPlaintext(plainStr, peer.publicKeyJwk, threadKey);
+      prepared.push({
+        msgId: m.msgId || "",
+        senderKey: m.isMine ? myKey : peer.userKey,
+        senderName: m.isMine ? (STATE.user?.name || m.senderName) : (peer.displayName || m.senderName),
+        senderRole: m.isMine ? (STATE.user?.role || m.senderRole) : (peer.roleLabel || m.senderRole),
+        recipientKey: m.isMine ? peer.userKey : myKey,
+        recipientName: m.isMine ? peer.displayName : (STATE.user?.name || ""),
+        recipientRole: m.isMine ? peer.roleLabel : (STATE.user?.role || ""),
+        cipherPayload,
+        senderPubKeyJwk: m.isMine ? COMM_STATE.myPubJwkStr : peer.publicKeyJwk,
+        recipientPubKeyJwk: m.isMine ? peer.publicKeyJwk : COMM_STATE.myPubJwkStr,
+        recipientFingerprint: peer.fingerprint || "",
+        createdAt: m.createdAt || new Date().toISOString()
+      });
+    }
+
+    if (!prepared.length) {
+      return alert("No messages could be restored (check that recipients have active Dixit Connect E2EE keys).");
+    }
+
+    const res = await apiCall({ action: "restoreSecureChatBackupMessages", messages: prepared });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      COMM_STATE.lastRenderSig = "";
+      await pollSecureChatNow(true);
+      if (COMM_STATE.selectedPeerKey) renderSelectedPeerChatPanel();
+    }
+  } catch (err) {
+    alert("Restore error: " + (err?.message || err));
   }
 }

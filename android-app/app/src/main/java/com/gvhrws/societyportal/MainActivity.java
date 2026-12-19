@@ -427,7 +427,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.8&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.9&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -541,6 +541,44 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> webView.evaluateJavascript(
             "if (window.onGvhNativeFcmToken) window.onGvhNativeFcmToken('" + safeTok + "');", null
         ));
+    }
+
+    private String saveFileToChatBackupFolderInternal(String rawFileName, String mimeType, String base64Data) {
+        try {
+            String safeName = (rawFileName != null && !rawFileName.trim().isEmpty())
+                ? rawFileName.trim().replaceAll("[^a-zA-Z0-9._ -]", "_")
+                : ("chat_backup_" + System.currentTimeMillis() + ".txt");
+            String safeMime = (mimeType != null && !mimeType.trim().isEmpty()) ? mimeType.trim() : "text/plain";
+            String cleanB64 = base64Data == null ? "" : base64Data;
+            int commaIdx = cleanB64.indexOf(',');
+            if (commaIdx != -1) cleanB64 = cleanB64.substring(commaIdx + 1);
+            byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SOCIETY CHAT BACKUP");
+                ContentResolver resolver = getContentResolver();
+                Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri != null) {
+                    try (OutputStream os = resolver.openOutputStream(uri)) {
+                        if (os != null) os.write(bytes);
+                    }
+                    return "Downloads/SOCIETY CHAT BACKUP/" + safeName;
+                }
+            } else {
+                File dlRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                File sub = new File(dlRoot, "SOCIETY CHAT BACKUP");
+                if (!sub.exists()) sub.mkdirs();
+                File outFile = new File(sub, safeName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+                return outFile.getAbsolutePath();
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     private void saveFileToDownloads(String rawFileName, String mimeType, String base64Data) {
@@ -1145,7 +1183,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.0.8";
+                return "2.0.9";
             }
         }
 
@@ -1158,7 +1196,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 29;
+                return 30;
             }
         }
 
@@ -1280,6 +1318,11 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void saveBase64File(String fileName, String mimeType, String base64Data) {
             saveFileToDownloads(fileName, mimeType, base64Data);
+        }
+
+        @JavascriptInterface
+        public String saveChatBackupFile(String fileName, String mimeType, String base64Data) {
+            return saveFileToChatBackupFolderInternal(fileName, mimeType, base64Data);
         }
 
         @JavascriptInterface
