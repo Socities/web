@@ -262,7 +262,13 @@ public class MainActivity extends AppCompatActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String url = uri != null ? uri.toString() : "";
-                if (url.startsWith("https://socities.github.io")) {
+                if (request != null && !request.isForMainFrame()) {
+                    return false;
+                }
+                if (url.startsWith("https://socities.github.io")
+                        || url.startsWith("https://www.youtube.com/embed/")
+                        || url.startsWith("https://www.youtube-nocookie.com/embed/")
+                        || url.startsWith("https://drive.google.com/file/")) {
                     return false;
                 }
                 if (url.startsWith("tel:")) {
@@ -401,7 +407,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.5&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.7&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -1023,7 +1029,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.0.5";
+                return "2.0.7";
             }
         }
 
@@ -1036,7 +1042,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 26;
+                return 28;
             }
         }
 

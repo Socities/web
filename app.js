@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbx3JGkmXJwSP5hSpdpyO_JREw2F6a00petCCWkb0pOlOx2ff764I9HwjqUyaQXi8jM6/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzTLHBN4adu0jDMeSikcVY-CwxPcDeDm4I5dVwVPis49PzCYfDiC3yYxObExt-6pfZf/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,9 +23,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "16.5";
-const CLIENT_NATIVE_FALLBACK_VER = "2.0.5";
-const CLIENT_NATIVE_FALLBACK_CODE = 26;
+const CLIENT_WEB_VERSION = "16.7";
+const CLIENT_NATIVE_FALLBACK_VER = "2.0.7";
+const CLIENT_NATIVE_FALLBACK_CODE = 28;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -892,20 +892,7 @@ function buildCommitteeAvatarFallback(name) {
 function cycleCommitteePhoto(imgEl, rawName) {
   const step = Number(imgEl.dataset.photoStep || 0) + 1;
   imgEl.dataset.photoStep = String(step);
-  const encName = encodeURIComponent(rawName);
-  const lowerName = encodeURIComponent(String(rawName || "").toLowerCase());
-  const candidates = [
-    `./Photos/${encName}.jpg`,
-    `./Photos/${encName}.JPG`,
-    `./Photos/${encName}.jpeg`,
-    `./Photos/${encName}.JPEG`,
-    `./Photos/${encName}.png`,
-    `./Photos/${encName}.PNG`,
-    `./Photos/${encName}.webp`,
-    `./Photos/${lowerName}.jpg`,
-    `./Photos/${lowerName}.jpeg`,
-    `./Photos/${lowerName}.png`
-  ];
+  const candidates = buildGitHubPhotosCandidatesForName(rawName, "", "");
   if (step < candidates.length) {
     imgEl.src = candidates[step];
   } else {
@@ -1232,7 +1219,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v165_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v167_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1498,7 +1485,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7236,11 +7223,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v76")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v76", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v78")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v78", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v76", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v78", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7328,7 +7315,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v76", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v78", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7578,7 +7565,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v165_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v167_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7591,6 +7578,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSocitiesSplashScreen();
   registerServiceWorker();
   checkLiveVersionManifest();
+  preloadGitHubPhotosFolderIndex();
   init();
 });
 /* ==================== 90-DAY SESSION WATCHER & SERVICE WORKER PUSH BRIDGE ==================== */
@@ -9096,7 +9084,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9450,6 +9438,7 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["myProfileModal", closeMyProfileModal],
     ["contentVisModal", closeContentVisModal],
     ["staffCourtesyModal", closeStaffCourtesyModal],
     ["adminManualAttModal", closeAdminManualAttModal],
@@ -10297,7 +10286,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12192,7 +12181,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.5</b> yet.
+        Your web portal is on <b>v2.0.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.7</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18911,7 +18900,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -24460,7 +24449,11 @@ function showSocietyAdItem(ad) {
   const driveId = extractDriveFileIdClient(mUrl);
 
   if (isVideo && ytId) {
-    wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(ytId)}?autoplay=1&mute=1&playsinline=1&rel=0&controls=1&loop=1&playlist=${esc(ytId)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:100%;height:300px;border:none;"></iframe>`;
+    const safeOrigin = (typeof window !== "undefined" && window.location && /^https?:\/\//i.test(window.location.origin))
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : "";
+    const ytSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&mute=1&playsinline=1&rel=0&controls=1&modestbranding=1&enablejsapi=1${safeOrigin}&loop=1&playlist=${encodeURIComponent(ytId)}`;
+    wrap.innerHTML = `<iframe src="${esc(ytSrc)}" title="${esc(ad.title || "Sponsored Video")}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="width:100%;height:300px;border:none;display:block;"></iframe>`;
   } else if (isVideo && driveId && /drive\.google\.com/i.test(mUrl)) {
     const directStream = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`;
     const previewIframe = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
@@ -26072,30 +26065,115 @@ function quickExportStaffAttExcel(staffId) {
 }
 /* ==================== V16.0: USER PROFILE AVATAR, COURTESY OVERRIDE, CONTENT EXPIRY & STAFF VISIBILITY ENGINE ==================== */
 
+const GITHUB_PHOTOS_PAGES_BASE = "https://socities.github.io/web/Photos/";
+const GITHUB_PHOTOS_RAW_BASE = "https://raw.githubusercontent.com/socities/web/main/Photos/";
+let GITHUB_PHOTOS_INDEX = null;
+let GITHUB_PHOTOS_FETCHING = false;
+
+function normalizePhotoMatchKey(name) {
+  return String(name || "").toLowerCase().replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[^a-z0-9]/g, "");
+}
+
+function preloadGitHubPhotosFolderIndex() {
+  if (GITHUB_PHOTOS_INDEX || GITHUB_PHOTOS_FETCHING) return;
+  try {
+    const cachedRaw = sessionStorage.getItem("gvh_gh_photos_idx_v167");
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && parsed.ts && (Date.now() - parsed.ts) < 30 * 60 * 1000 && Array.isArray(parsed.files)) {
+        GITHUB_PHOTOS_INDEX = parsed.files;
+        return;
+      }
+    }
+  } catch (e) {}
+
+  GITHUB_PHOTOS_FETCHING = true;
+  fetch("https://api.github.com/repos/socities/web/contents/Photos", { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(list => {
+      if (!Array.isArray(list)) return;
+      const files = list
+        .filter(f => f && f.type === "file" && /\.(jpg|jpeg|png|webp|jfif|gif)$/i.test(String(f.name || "")))
+        .map(f => ({
+          name: String(f.name || "").trim(),
+          norm: normalizePhotoMatchKey(f.name),
+          pagesUrl: GITHUB_PHOTOS_PAGES_BASE + encodeURIComponent(String(f.name || "").trim()),
+          rawUrl: String(f.download_url || (GITHUB_PHOTOS_RAW_BASE + encodeURIComponent(String(f.name || "").trim())))
+        }));
+      GITHUB_PHOTOS_INDEX = files;
+      try { sessionStorage.setItem("gvh_gh_photos_idx_v167", JSON.stringify({ ts: Date.now(), files })); } catch (e) {}
+      if (STATE.user) updatePortalUserAvatarUI();
+    })
+    .catch(() => {})
+    .finally(() => { GITHUB_PHOTOS_FETCHING = false; });
+}
+
+function buildGitHubPhotosCandidatesForName(rawName, posName = "", fallbackUrl = "") {
+  const out = [];
+  const push = u => { if (u && !out.includes(u)) out.push(u); };
+  const cleanName = String(rawName || "").trim();
+  const cleanPos = String(posName || "").trim();
+  const normName = normalizePhotoMatchKey(cleanName);
+  const normPos = normalizePhotoMatchKey(cleanPos);
+
+  // 1. Exact case/separator-insensitive match from live GitHub repo Photos/ folder index!
+  if (Array.isArray(GITHUB_PHOTOS_INDEX) && GITHUB_PHOTOS_INDEX.length) {
+    const matchByName = GITHUB_PHOTOS_INDEX.find(f => f.norm === normName)
+      || (normName.length >= 4 ? GITHUB_PHOTOS_INDEX.find(f => f.norm.includes(normName) || normName.includes(f.norm)) : null);
+    if (matchByName) {
+      push(`./Photos/${encodeURIComponent(matchByName.name)}`);
+      push(matchByName.pagesUrl);
+      push(matchByName.rawUrl);
+    }
+    if (normPos && normPos !== normName) {
+      const matchByPos = GITHUB_PHOTOS_INDEX.find(f => f.norm === normPos);
+      if (matchByPos) {
+        push(`./Photos/${encodeURIComponent(matchByPos.name)}`);
+        push(matchByPos.pagesUrl);
+        push(matchByPos.rawUrl);
+      }
+    }
+  }
+
+  // 2. Direct candidate URLs in GitHub Photos/ folder (relative + GitHub Pages + GitHub Raw)
+  const variants = [];
+  if (cleanName) {
+    const titleCase = cleanName.split(/\s+/).map(w => w ? (w[0].toUpperCase() + w.slice(1).toLowerCase()) : "").join(" ");
+    const lowerCase = cleanName.toLowerCase();
+    const underCase = cleanName.replace(/\s+/g, "_");
+    [cleanName, titleCase, lowerCase, underCase].forEach(v => { if (v && !variants.includes(v)) variants.push(v); });
+  }
+  const exts = [".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG", ".webp"];
+  variants.forEach((v, vIdx) => {
+    const enc = encodeURIComponent(v);
+    const useExts = vIdx === 0 ? exts : [".jpg", ".jpeg", ".png"];
+    useExts.forEach(ext => {
+      push(`./Photos/${enc}${ext}`);
+      push(`${GITHUB_PHOTOS_PAGES_BASE}${enc}${ext}`);
+      push(`${GITHUB_PHOTOS_RAW_BASE}${enc}${ext}`);
+    });
+  });
+
+  if (cleanPos && cleanPos.toLowerCase() !== cleanName.toLowerCase()) {
+    const encP = encodeURIComponent(cleanPos);
+    [".jpg", ".jpeg", ".png"].forEach(ext => {
+      push(`./Photos/${encP}${ext}`);
+      push(`${GITHUB_PHOTOS_PAGES_BASE}${encP}${ext}`);
+    });
+  }
+
+  // 3. Fallback uploaded photoUrl (Google Drive / Data URL)
+  if (fallbackUrl) {
+    if (fallbackUrl.startsWith("data:image/")) push(fallbackUrl);
+    else if (/^https?:\/\//i.test(fallbackUrl)) push(getDrivePreviewImgUrl(fallbackUrl));
+  }
+  return out;
+}
+
 function cyclePortalCommitteeAvatar(imgEl, rawName, posName, fallbackUrl, initials) {
   const step = Number(imgEl.dataset.photoStep || 0) + 1;
   imgEl.dataset.photoStep = String(step);
-  const encName = encodeURIComponent(String(rawName || "").trim());
-  const lowerName = encodeURIComponent(String(rawName || "").trim().toLowerCase());
-  const encPos = posName ? encodeURIComponent(String(posName).trim()) : "";
-  const candidates = [
-    `./Photos/${encName}.jpg`,
-    `./Photos/${encName}.JPG`,
-    `./Photos/${encName}.jpeg`,
-    `./Photos/${encName}.JPEG`,
-    `./Photos/${encName}.png`,
-    `./Photos/${encName}.PNG`,
-    `./Photos/${encName}.webp`,
-    `./Photos/${lowerName}.jpg`,
-    `./Photos/${lowerName}.jpeg`,
-    `./Photos/${lowerName}.png`
-  ];
-  if (encPos && encPos !== encName) {
-    candidates.push(`./Photos/${encPos}.jpg`, `./Photos/${encPos}.png`, `./Photos/${encPos}.jpeg`);
-  }
-  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
-    candidates.push(getDrivePreviewImgUrl(fallbackUrl));
-  }
+  const candidates = buildGitHubPhotosCandidatesForName(rawName, posName, fallbackUrl);
   if (step < candidates.length) {
     imgEl.src = candidates[step];
   } else {
@@ -26107,24 +26185,52 @@ function cyclePortalCommitteeAvatar(imgEl, rawName, posName, fallbackUrl, initia
 function updatePortalUserAvatarUI() {
   const el = $("portalUserAvatar");
   if (!el || !STATE.user) return;
+  const customProf = STATE.dashData?.myProfile || null;
+  const customDisplayName = customProf?.displayName ? String(customProf.displayName).trim() : "";
+  if (customDisplayName && $("portalWelcome")) {
+    $("portalWelcome").textContent = `Welcome, ${customDisplayName}`;
+  }
+
+  const customPhoto = String(customProf?.photoUrl || "").trim();
   const rawPhoto = String(STATE.dashData?.myProfilePhotoUrl || STATE.dashData?.staffModule?.myStaffProfile?.faceRefUrl || "").trim();
   const nm = String(STATE.user.name || STATE.user.loginId || "U").trim();
-  const parts = nm.replace(/[^a-zA-Z0-9 ]/g, "").trim().split(/\s+/).filter(Boolean);
-  const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : nm.slice(0, 2).toUpperCase();
+  const parts = (customDisplayName || nm).replace(/[^a-zA-Z0-9 ]/g, "").trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : (customDisplayName || nm).slice(0, 2).toUpperCase();
 
-  if (STATE.user.role === "Society") {
-    const safeNmJs = nm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    const safePosJs = String(STATE.user.position || STATE.user.loginId || "").trim().replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    const safeFbJs = (rawPhoto && /^https?:\/\//i.test(rawPhoto)) ? rawPhoto.replace(/\\/g, "\\\\").replace(/'/g, "\\'") : "";
-    const safeIniJs = (initials || "👤").replace(/'/g, "");
-    const firstSrc = `./Photos/${encodeURIComponent(nm)}.jpg`;
-    el.innerHTML = `<img src="${esc(firstSrc)}" data-photo-step="0" alt="${esc(nm)}" onerror="cyclePortalCommitteeAvatar(this,'${safeNmJs}','${safePosJs}','${safeFbJs}','${safeIniJs}')" />`;
+  // 1. If ANY user (including Committee, Member, Tenant, Staff, Security, Admin) uploaded a custom Profile Photo in My Profile, display it!
+  if (customPhoto && (customPhoto.startsWith("data:image/") || /^https?:\/\//i.test(customPhoto))) {
+    const src = customPhoto.startsWith("data:image/") ? customPhoto : getDrivePreviewImgUrl(customPhoto);
+    const safeIni = (initials || "👤").replace(/'/g, "");
+    el.innerHTML = `<img src="${esc(src)}" alt="${esc(customDisplayName || nm)}" onerror="this.parentElement.textContent='${esc(safeIni)}'" />`;
     return;
   }
 
-  if (rawPhoto && /^https?:\/\//i.test(rawPhoto)) {
-    const src = getDrivePreviewImgUrl(rawPhoto);
-    el.innerHTML = `<img src="${esc(src)}" alt="${esc(nm)}" onerror="this.parentElement.textContent='${esc(initials)}'" />`;
+  // 2. For Committee Members (Society role): fetch directly from GitHub Photos/ folder by member/candidate name!
+  if (STATE.user.role === "Society") {
+    if (!GITHUB_PHOTOS_INDEX && !GITHUB_PHOTOS_FETCHING) preloadGitHubPhotosFolderIndex();
+    const pubList = STATE.publicData?.committee || [];
+    const posStr = String(STATE.user.position || STATE.user.loginId || "").trim();
+    const pubHit = pubList.find(m =>
+      String(m.name || "").trim().toLowerCase() === nm.toLowerCase() ||
+      (posStr && String(m.position || "").trim().toLowerCase() === posStr.toLowerCase())
+    );
+    const canonicalName = String(pubHit?.name || nm).trim();
+    const fallbackUrl = (pubHit?.photoUrl && pubHit.photoUrl !== "NONE" ? pubHit.photoUrl : "") || rawPhoto;
+    const candidates = buildGitHubPhotosCandidatesForName(canonicalName, posStr, fallbackUrl);
+    if (candidates.length) {
+      const safeNmJs = canonicalName.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const safePosJs = posStr.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const safeFbJs = String(fallbackUrl || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      const safeIniJs = (initials || "👤").replace(/'/g, "");
+      el.innerHTML = `<img src="${esc(candidates[0])}" data-photo-step="0" alt="${esc(canonicalName)}" onerror="cyclePortalCommitteeAvatar(this,'${safeNmJs}','${safePosJs}','${safeFbJs}','${safeIniJs}')" />`;
+      return;
+    }
+  }
+
+  // 3. Default for Members / Tenants / Staff / Securities / Admin (Drive / KYSM / FaceRef)
+  if (rawPhoto && (rawPhoto.startsWith("data:image/") || /^https?:\/\//i.test(rawPhoto))) {
+    const src = rawPhoto.startsWith("data:image/") ? rawPhoto : getDrivePreviewImgUrl(rawPhoto);
+    el.innerHTML = `<img src="${esc(src)}" alt="${esc(customDisplayName || nm)}" onerror="this.parentElement.textContent='${esc(initials)}'" />`;
   } else {
     el.textContent = initials || "👤";
   }
@@ -27008,7 +27114,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.5)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.7)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27206,7 +27312,11 @@ function enforceMandatoryAppUpdate(info) {
       <span class="badge" style="background:#dcfce7;color:#166534;">New: ${esc(newV)}</span>`;
   }
   if ($("fuReleaseNotes")) {
-    $("fuReleaseNotes").textContent = notes;
+    const conflictTip = kind === "android"
+      ? "\n\nNote: If Android shows 'package conflicts with an existing package' (only when upgrading from older v2.0.5 or earlier), uninstall the old app once and install this APK. All future updates from v2.0.6+ will auto-upgrade smoothly."
+      : "";
+    $("fuReleaseNotes").textContent = notes + conflictTip;
+    $("fuReleaseNotes").style.whiteSpace = "pre-line";
   }
   if ($("fuDirectLink")) {
     if (dlUrl) {
@@ -27339,11 +27449,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 16.5" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 16.7" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.5" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.7" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -27351,7 +27461,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.5" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.7" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -27392,9 +27502,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 26),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 28),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 26),
+      minIosBuild: Number($("avMinIosBuild")?.value || 28),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -27403,5 +27513,130 @@ async function saveAppVersionPolicyAction(e) {
     if (res.ok) await refreshDashboard(true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✓ Save Mandatory App Version Policy"; }
+  }
+}
+/* ==================== V16.7: UNIVERSAL MY PROFILE EDITOR (ALL PORTAL USERS) ==================== */
+
+let MY_PROFILE_PENDING_PHOTO = null;
+let MY_PROFILE_REMOVE_PHOTO = false;
+
+function openMyProfileModal() {
+  if (!STATE.user) return;
+  MY_PROFILE_PENDING_PHOTO = null;
+  MY_PROFILE_REMOVE_PHOTO = false;
+  if ($("mpPhotoFile")) $("mpPhotoFile").value = "";
+
+  const u = STATE.user;
+  const prof = STATE.dashData?.myProfile || {};
+  const stf = STATE.dashData?.staffModule?.myStaffProfile || {};
+  const kysm = STATE.dashData?.myKysm || {};
+
+  if ($("mpModalSub")) {
+    $("mpModalSub").textContent = `${u.role}${u.position ? " • " + u.position : ""}${u.flatNo && u.flatNo !== "ALL" ? " • Flat " + u.flatNo : ""} (${u.loginId || u.name})`;
+  }
+  if ($("mpDisplayName")) $("mpDisplayName").value = prof.displayName || u.name || "";
+  if ($("mpMobile")) $("mpMobile").value = prof.mobile || stf.mobile || kysm.contactNo || "";
+  if ($("mpEmail")) $("mpEmail").value = prof.email || "";
+  if ($("mpDob")) $("mpDob").value = prof.dob || stf.dob || "";
+  if ($("mpBloodGroup")) $("mpBloodGroup").value = prof.bloodGroup || "";
+  if ($("mpOccupation")) $("mpOccupation").value = prof.occupation || stf.position || "";
+  if ($("mpEmergency")) $("mpEmergency").value = prof.emergencyContact || "";
+  if ($("mpBioAddress")) $("mpBioAddress").value = prof.bioAddress || stf.address || "";
+
+  const prev = $("mpPhotoPreview");
+  const headerImg = $("portalUserAvatar")?.querySelector("img");
+  const curSrc = prof.photoUrl
+    ? (prof.photoUrl.startsWith("data:image/") ? prof.photoUrl : getDrivePreviewImgUrl(prof.photoUrl))
+    : (headerImg && headerImg.src ? headerImg.src : "");
+  if (prev) {
+    if (curSrc) {
+      prev.innerHTML = `<img src="${esc(curSrc)}" alt="Profile" />`;
+    } else {
+      prev.textContent = $("portalUserAvatar")?.textContent || "👤";
+    }
+  }
+  if ($("mpRemovePhotoBtn")) {
+    $("mpRemovePhotoBtn").classList.toggle("hidden", !prof.photoUrl);
+    $("mpRemovePhotoBtn").textContent = u.role === "Society" ? "🔄 Use GitHub Photos Folder" : "🗑️ Remove Custom Photo";
+  }
+  if ($("mpPhotoHint")) {
+    $("mpPhotoHint").textContent = u.role === "Society"
+      ? "Default fetched from GitHub Photos folder by member name — or upload a custom photo here."
+      : "Upload a JPG/PNG/WebP photo from gallery or camera.";
+  }
+
+  $("myProfileModal")?.classList.remove("hidden");
+}
+
+function closeMyProfileModal() {
+  $("myProfileModal")?.classList.add("hidden");
+}
+
+async function onMyProfilePhotoPicked(inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  if (!/^image\//i.test(file.type || "")) {
+    alert("Please select an image file (JPG, PNG, or WebP).");
+    inputEl.value = "";
+    return;
+  }
+  try {
+    const dataUrl = await fileToBase64(file, 480, 0.82);
+    MY_PROFILE_PENDING_PHOTO = {
+      base64: dataUrl,
+      mimeType: "image/jpeg",
+      fileName: file.name || "profile.jpg"
+    };
+    MY_PROFILE_REMOVE_PHOTO = false;
+    if ($("mpPhotoPreview")) {
+      $("mpPhotoPreview").innerHTML = `<img src="${esc(dataUrl)}" alt="Preview" />`;
+    }
+    $("mpRemovePhotoBtn")?.classList.remove("hidden");
+  } catch (err) {
+    alert("Could not process selected photo: " + (err?.message || err));
+  }
+}
+
+function markRemoveMyProfilePhoto() {
+  MY_PROFILE_PENDING_PHOTO = null;
+  MY_PROFILE_REMOVE_PHOTO = true;
+  if ($("mpPhotoFile")) $("mpPhotoFile").value = "";
+  if ($("mpPhotoPreview")) $("mpPhotoPreview").textContent = "👤";
+  $("mpRemovePhotoBtn")?.classList.add("hidden");
+}
+
+async function submitMyUserProfile(e) {
+  e.preventDefault();
+  const displayName = ($("mpDisplayName")?.value || "").trim();
+  if (!displayName) return alert("Display Name is required.");
+
+  const btn = $("mpSaveProfileBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveMyUserProfile",
+      displayName,
+      mobile: ($("mpMobile")?.value || "").trim(),
+      email: ($("mpEmail")?.value || "").trim(),
+      dob: ($("mpDob")?.value || "").trim(),
+      bloodGroup: ($("mpBloodGroup")?.value || "").trim(),
+      occupation: ($("mpOccupation")?.value || "").trim(),
+      emergencyContact: ($("mpEmergency")?.value || "").trim(),
+      bioAddress: ($("mpBioAddress")?.value || "").trim(),
+      photo: MY_PROFILE_PENDING_PHOTO,
+      removePhoto: MY_PROFILE_REMOVE_PHOTO
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      if (STATE.dashData) {
+        STATE.dashData.myProfile = res.myProfile;
+        STATE.dashData.myProfilePhotoUrl = res.myProfilePhotoUrl || "";
+      }
+      updatePortalUserAvatarUI();
+      closeMyProfileModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Profile & Photo"; }
   }
 }

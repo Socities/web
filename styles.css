@@ -7738,3 +7738,68 @@ textarea:not([readonly]):not([disabled]),
   border-radius: 12px !important;
   box-shadow: 0 8px 20px rgba(22, 163, 74, 0.32);
 }
+
+/* ==================== V16.7: CLICKABLE USER AVATAR & MY PROFILE MODAL ==================== */
+.portal-user-avatar.is-clickable {
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.portal-user-avatar.is-clickable:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgba(67, 56, 202, 0.35);
+}
+
+.portal-user-avatar.is-clickable::after {
+  content: "📷";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid #4338ca;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+}
+
+.mp-photo-editor-box {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  flex-wrap: wrap;
+  padding: 0.78rem 0.9rem;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+}
+
+.mp-photo-preview-circle {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #4338ca;
+  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mp-photo-preview-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

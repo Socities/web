@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="referrer" content="no-referrer" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#1e1b4b" />
   <meta name="application-name" content="SOCITIES by Dixit" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v76" />
+  <link rel="stylesheet" href="styles.css?v=20261219v78" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v76" defer></script>
+  <script src="app.js?v=20261219v78" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.0.5</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.0.7</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -113,7 +113,7 @@
   <section id="portalView" class="hidden">
     <div class="card flex-between">
       <div class="portal-welcome-wrap">
-        <div id="portalUserAvatar" class="portal-user-avatar" aria-hidden="true">👤</div>
+        <button id="portalUserAvatar" type="button" class="portal-user-avatar is-clickable" title="Click to upload your Profile Photo & Details" onclick="openMyProfileModal()">👤</button>
         <div>
           <h2 id="portalWelcome">Welcome</h2>
           <span class="badge" id="portalRoleBadge"></span>
@@ -126,6 +126,7 @@
         <button id="notifBellBtn" class="btn btn-outline notif-bell-btn" type="button" onclick="openNotifDrawer()">
           🔔 Alerts <span id="notifBadgeCount" class="notif-badge hidden">0</span>
         </button>
+        <button id="myProfileHeaderBtn" class="btn btn-outline" type="button" onclick="openMyProfileModal()">👤 My Profile</button>
         <button id="refreshDataBtn" class="btn btn-outline" type="button" onclick="refreshDashboard(true, this)">🔄 Refresh</button>
         <button class="btn btn-danger" type="button" onclick="logout()">Logout</button>
       </div>
@@ -152,7 +153,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.5
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.7
     </div>
   </div>
 </footer>
@@ -1477,6 +1478,89 @@
     <div style="display:flex;flex-direction:column;gap:0.55rem;margin-top:1rem;">
       <button id="fuInstallBtn" type="button" class="btn fu-primary-btn" onclick="startMandatoryAppUpdate()">⬇️ Download &amp; Auto-Install Update</button>
       <a id="fuDirectLink" class="btn btn-outline hidden" style="text-decoration:none;text-align:center;font-size:0.82rem;" href="#" target="_blank" rel="noopener">🌐 Open Direct Download Link</a>
+    </div>
+  </div>
+</div>
+
+
+<!-- V16.7: UNIVERSAL MY PROFILE MODAL (EVERY USER CAN UPLOAD PHOTO & UPDATE DETAILS) -->
+<div id="myProfileModal" class="modal-backdrop hidden" style="z-index:1348;">
+  <div class="modal auth-modal-modern" style="max-width:540px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#2563eb 100%);">
+      <div class="auth-brand-badge">👤</div>
+      <div>
+        <h3 style="margin:0;">My Profile Photo &amp; Details</h3>
+        <p id="mpModalSub" class="auth-subtitle">Upload your profile photo &amp; update personal details</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeMyProfileModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="max-height:76vh;overflow-y:auto;">
+      <form onsubmit="submitMyUserProfile(event)">
+        <div class="mp-photo-editor-box">
+          <div id="mpPhotoPreview" class="mp-photo-preview-circle">👤</div>
+          <div style="flex:1;min-width:190px;">
+            <strong style="font-size:0.86rem;color:#0f172a;display:block;">Profile Photo</strong>
+            <small id="mpPhotoHint" class="muted-text" style="display:block;margin-bottom:0.45rem;">Upload JPG/PNG/WebP photo (auto-optimized).</small>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+              <label class="btn btn-outline" style="margin:0;padding:0.32rem 0.68rem;font-size:0.78rem;cursor:pointer;">
+                📷 Choose / Take Photo
+                <input id="mpPhotoFile" type="file" accept="image/*" style="display:none;" onchange="onMyProfilePhotoPicked(this)" />
+              </label>
+              <button id="mpRemovePhotoBtn" type="button" class="btn btn-outline hidden" style="padding:0.32rem 0.65rem;font-size:0.76rem;border-color:#dc2626;color:#991b1b;" onclick="markRemoveMyProfilePhoto()">🗑️ Reset Photo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-2" style="gap:0.65rem;margin-top:0.75rem;">
+          <div>
+            <label for="mpDisplayName">Full / Display Name *</label>
+            <input id="mpDisplayName" required placeholder="Your full name" />
+          </div>
+          <div>
+            <label for="mpMobile">Mobile Number</label>
+            <input id="mpMobile" type="tel" placeholder="10-digit mobile number" />
+          </div>
+          <div>
+            <label for="mpEmail">Email Address</label>
+            <input id="mpEmail" type="email" placeholder="name@example.com" />
+          </div>
+          <div>
+            <label for="mpDob">Date of Birth</label>
+            <input id="mpDob" type="date" />
+          </div>
+          <div>
+            <label for="mpBloodGroup">Blood Group</label>
+            <select id="mpBloodGroup">
+              <option value="">Select Blood Group</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+          <div>
+            <label for="mpOccupation">Occupation / Profession</label>
+            <input id="mpOccupation" placeholder="e.g., Engineer, Business, Homemaker" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <label for="mpEmergency">Emergency Contact (Name &amp; Phone)</label>
+            <input id="mpEmergency" placeholder="e.g., Spouse / Relative — 98XXXXXXXX" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <label for="mpBioAddress">About / Bio / Address Note</label>
+            <textarea id="mpBioAddress" rows="2" placeholder="Optional personal note or alternate address..."></textarea>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.85rem;">
+          <button type="button" class="btn btn-outline" onclick="closeMyProfileModal()">Cancel</button>
+          <button id="mpSaveProfileBtn" type="submit" class="btn btn-success">✓ Save Profile &amp; Photo</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
