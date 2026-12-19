@@ -7640,3 +7640,101 @@ textarea:not([readonly]):not([disabled]),
     text-align: center;
   }
 }
+
+/* ==================== V16.5: MANDATORY FORCE-UPDATE LOCK SCREEN ==================== */
+.force-update-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999998;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.97) 0%, rgba(30, 27, 75, 0.98) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.force-update-backdrop.hidden {
+  display: none !important;
+}
+
+.force-update-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 1.65rem 1.45rem;
+  text-align: center;
+  box-shadow: 0 25px 65px rgba(0, 0, 0, 0.55);
+  border: 2px solid #c7d2fe;
+}
+
+.fu-icon-ring {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 0.5rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4338ca 0%, #2563eb 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  box-shadow: 0 10px 25px rgba(67, 56, 202, 0.35);
+}
+
+.fu-version-strip {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.85rem;
+}
+
+.fu-release-notes {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.fu-progress-wrap {
+  margin-top: 0.85rem;
+  text-align: left;
+}
+
+.fu-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.fu-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb 0%, #16a34a 100%);
+  transition: width 0.25s ease;
+}
+
+.fu-progress-text {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  text-align: center;
+}
+
+.fu-primary-btn {
+  width: 100%;
+  padding: 0.82rem 1rem !important;
+  font-size: 0.96rem !important;
+  font-weight: 900 !important;
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.32);
+}

@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbx2PaIGaH3MwZJQWb9TQIMXEQFVy5O_CyiXC1bROGu8p_4N6_UJ8XyIQT13mwjjaIxF/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbx3JGkmXJwSP5hSpdpyO_JREw2F6a00petCCWkb0pOlOx2ff764I9HwjqUyaQXi8jM6/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,6 +23,11 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
+const CLIENT_WEB_VERSION = "16.5";
+const CLIENT_NATIVE_FALLBACK_VER = "2.0.5";
+const CLIENT_NATIVE_FALLBACK_CODE = 26;
+let BOOT_URL_APP_VER = "";
+try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
 let ACTIVE_DOC_PREVIEW_HTML = "";
 let ACTIVE_DOC_PREVIEW_TITLE = "GVH_Document";
@@ -313,8 +318,19 @@ async function apiCall(payload) {
     return { ok: false, error: "API_URL is not configured in app.js." };
   }
   try {
+    if (STATE.forceUpdateLocked && payload?.action !== "getPublicData") {
+      return { ok: false, updateRequired: true, error: "New version arrived! Please download and install the update." };
+    }
     const isBgPoll = Boolean(payload && payload._bgSilent);
-    const cleanPayload = { ...payload, token: payload.token || STATE.token };
+    const cMeta = getClientVersionMeta();
+    const cleanPayload = {
+      ...payload,
+      token: payload.token || STATE.token,
+      _clientPlatform: cMeta.platform,
+      _clientWebVer: cMeta.webVer,
+      _clientNativeVer: cMeta.nativeVer,
+      _clientNativeCode: cMeta.nativeCode
+    };
     delete cleanPayload._bgSilent;
 
     const timeoutMs = Number(payload?._timeoutMs || (isBgPoll ? 30000 : 55000));
@@ -337,6 +353,13 @@ async function apiCall(payload) {
     try {
       const json = JSON.parse(text);
       showApiBanner("");
+      if (json && json.updateRequired) {
+        enforceMandatoryAppUpdate(json);
+        return json;
+      }
+      if (json && json.appUpdatePolicy) {
+        evaluateAppUpdatePolicy(json.appUpdatePolicy);
+      }
       if (json && json.ok === false && STATE.token && payload.action !== "login" && payload.action !== "logout" && payload.action !== "getPublicData") {
         const errStr = String(json.error || "").toLowerCase();
         const isTrueSessionDrop = Boolean(json.sessionExpired) || (errStr.includes("session") && (errStr.includes("expired") || errStr.includes("unauthorized") || errStr.includes("logged out")));
@@ -1209,7 +1232,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v162_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v165_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1475,7 +1498,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -4372,7 +4395,9 @@ function viewAdminCms() {
     </div>
     ${buildCommitteeRightsManagerCardHtml()}
     ${buildAccountNotifBlockCardHtml("cms")}
-    ${buildAdminScreenshotPermissionCardHtml()}`;
+    ${buildAdminScreenshotPermissionCardHtml()}
+    ${buildAdminSheetSpeedOptimizerCardHtml()}
+    ${buildAdminAppVersionControlCardHtml()}`;
 }
 
 function viewAdminApprovals() {
@@ -7211,11 +7236,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v73")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v73", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v76")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v76", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v73", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v76", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7303,7 +7328,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v73", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v76", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7553,7 +7578,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v162_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v165_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7565,6 +7590,7 @@ document.addEventListener("DOMContentLoaded", () => {
   startStaffPunchLiveTicker();
   initSocitiesSplashScreen();
   registerServiceWorker();
+  checkLiveVersionManifest();
   init();
 });
 /* ==================== 90-DAY SESSION WATCHER & SERVICE WORKER PUSH BRIDGE ==================== */
@@ -9070,7 +9096,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9407,6 +9433,9 @@ function switchPortalTab(tabId) {
 }
 
 window.handleGvhBackPress = function() {
+  if (STATE.forceUpdateLocked || ($("forceUpdateLockModal") && !$("forceUpdateLockModal").classList.contains("hidden"))) {
+    return true;
+  }
   if ($("voiceCallModal") && !$("voiceCallModal").classList.contains("hidden")) {
     return true;
   }
@@ -10268,7 +10297,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12163,7 +12192,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.2</b> yet.
+        Your web portal is on <b>v2.0.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.5</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18849,7 +18878,7 @@ function startDashboardLiveAutoRefresh() {
   if (DASH_AUTO_REFRESH_TIMER) return;
   LAST_DASH_LIVE_SIG = computeDashLiveSig(STATE.dashData);
 
-  // Every User Portal auto-activates Refresh Data every 90 seconds (auto-pauses while typing or inside modals)
+  // Every User Portal auto-activates Refresh Data every 180 seconds (auto-pauses while typing or inside modals)
   const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal", "staffHub"]);
 
   DASH_AUTO_REFRESH_TIMER = setInterval(async () => {
@@ -18867,12 +18896,22 @@ function startDashboardLiveAutoRefresh() {
       refBtn.textContent = "⏳ Syncing...";
     }
     try {
-      const res = await apiCall({ action: "getDashboardData", _bgSilent: true });
+      await checkLiveVersionManifest();
+      if (STATE.forceUpdateLocked) return;
+      const curRev = STATE.dashData?.sheetRev || "";
+      const res = await apiCall({ action: "getDashboardData", clientSheetRev: curRev, _bgSilent: true });
       if (res && res.ok) {
+        if (res.unchanged) {
+          if (STATE.dashData) {
+            STATE.dashData.cacheMode = res.cacheMode || "DELTA_SKIP";
+            STATE.dashData.perfMs = res.perfMs || 0;
+          }
+          return;
+        }
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v165_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -18898,7 +18937,7 @@ function startDashboardLiveAutoRefresh() {
         if (!refBtn.disabled) refBtn.textContent = origBtnTxt;
       }
     }
-  }, 90000);
+  }, 180000);
 }
 
 /* ==================== V13.0: QUICK ELECTION ENABLE/DISABLE ==================== */
@@ -23065,20 +23104,83 @@ function closeStaffAttRecordModal() {
   $("staffAttRecordModal")?.classList.add("hidden");
 }
 
-function parseTimeToMinsClient(raw) {
+function parseTimeToSecsClient(raw, fallbackIso = "") {
   const s = String(raw || "").trim();
-  if (!s) return null;
-  let m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(s);
+  if (!s || s === "—") return null;
+
+  let m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i.exec(s);
   if (m) {
-    let h = Number(m[1]), mn = Number(m[2]);
-    const ap = m[3].toUpperCase();
+    let h = Number(m[1]), mn = Number(m[2]), sc = Number(m[3] || 0);
+    const ap = m[4].toUpperCase();
     if (ap === "PM" && h < 12) h += 12;
     if (ap === "AM" && h === 12) h = 0;
-    return h * 60 + mn;
+    return h * 3600 + mn * 60 + sc;
   }
-  m = /^(\d{1,2}):(\d{2})/.exec(s);
-  if (m) return Number(m[1]) * 60 + Number(m[2]);
+
+  m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (m) {
+    return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0);
+  }
+
+  if (/1899|1900|GMT/i.test(s)) {
+    if (fallbackIso) {
+      const fd = new Date(fallbackIso);
+      if (!isNaN(fd.getTime())) {
+        return fd.getHours() * 3600 + fd.getMinutes() * 60 + fd.getSeconds();
+      }
+    }
+    const gm = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+    if (gm) {
+      return Number(gm[1]) * 3600 + Number(gm[2]) * 60 + Number(gm[3] || 0);
+    }
+  }
+
+  m = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+  if (m) return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0);
   return null;
+}
+
+function parseTimeToMinsClient(raw, fallbackIso = "") {
+  const secs = parseTimeToSecsClient(raw, fallbackIso);
+  return secs !== null ? Math.floor(secs / 60) : null;
+}
+
+function formatSecsAs12hShort(totalSecs) {
+  if (totalSecs === null || totalSecs === undefined || isNaN(totalSecs)) return "—";
+  const s = ((Math.round(totalSecs) % 86400) + 86400) % 86400;
+  const h24 = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ap = h24 >= 12 ? "PM" : "AM";
+  const h12 = (h24 % 12) || 12;
+  return `${h12}:${String(mm).padStart(2, "0")} ${ap}`;
+}
+
+function formatSecsAsHMSDuration(totalSecs, padHours2 = false) {
+  if (totalSecs === null || totalSecs === undefined || isNaN(totalSecs)) return "—";
+  const abs = Math.max(0, Math.round(Math.abs(totalSecs)));
+  const hh = Math.floor(abs / 3600);
+  const mm = Math.floor((abs % 3600) / 60);
+  const ss = abs % 60;
+  const hStr = padHours2 ? String(hh).padStart(2, "0") : String(hh);
+  return `${hStr}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+}
+
+function formatAttDateTimeCell(ymdDate, totalSecs) {
+  if (!ymdDate || totalSecs === null || totalSecs === undefined || isNaN(totalSecs)) return "—";
+  const parts = String(ymdDate).split("-").map(Number);
+  const dObj = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(ymdDate);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dayStr = isNaN(dObj.getTime())
+    ? ymdDate
+    : `${days[dObj.getDay()]} ${mons[dObj.getMonth()]} ${String(dObj.getDate()).padStart(2, "0")} ${dObj.getFullYear()}`;
+  const s = ((Math.round(totalSecs) % 86400) + 86400) % 86400;
+  const h24 = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  const ap = h24 >= 12 ? "PM" : "AM";
+  const h12 = (h24 % 12) || 12;
+  return `${dayStr} ----- ${String(h12).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")} ${ap}`;
 }
 
 function toFullDriveViewLink(rawUrl) {
@@ -23196,45 +23298,65 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
 
     const inTimeStr = inPunch ? inPunch.time : "";
     const outTimeStr = outPunch ? outPunch.time : "";
-    const inMin = parseTimeToMinsClient(inTimeStr);
-    const outMin = parseTimeToMinsClient(outTimeStr);
+    const inSecs = inPunch ? parseTimeToSecsClient(inTimeStr, inPunch.createdAt) : null;
+    const outSecs = outPunch ? parseTimeToSecsClient(outTimeStr, outPunch.createdAt) : null;
+    const inMin = inSecs !== null ? Math.floor(inSecs / 60) : null;
+    const outMin = outSecs !== null ? Math.floor(outSecs / 60) : null;
 
-    const schedMins = endMin > startMin ? (endMin - startMin) : ((endMin + 1440) - startMin);
+    const startSecs = startMin * 60;
+    const endSecs = endMin * 60;
+    const isNightShift = endMin <= startMin;
+    const schedSecs = endSecs > startSecs ? (endSecs - startSecs) : ((endSecs + 86400) - startSecs);
+    const schedMins = Math.round(schedSecs / 60);
+
+    let workedSecs = null;
     let workedMins = null;
     let workedPct = null;
-    if (inMin !== null && outMin !== null) {
-      workedMins = outMin >= inMin ? (outMin - inMin) : ((outMin + 1440) - inMin);
-      workedPct = schedMins > 0 ? Math.round((workedMins / schedMins) * 100) : 100;
+    if (inSecs !== null && outSecs !== null) {
+      workedSecs = outSecs >= inSecs ? (outSecs - inSecs) : ((outSecs + 86400) - inSecs);
+      workedMins = Math.floor(workedSecs / 60);
+      workedPct = schedSecs > 0 ? Math.round((workedSecs / schedSecs) * 100) : 100;
     }
 
-    const isNightShift = endMin <= startMin;
-    let lateMins = 0, earlyMins = 0;
-    if (inMin !== null) {
-      let lateDiff = inMin - startMin;
-      if (isNightShift && inMin < endMin) lateDiff = (inMin + 1440) - startMin;
-      if (lateDiff > lateGrace) lateMins = lateDiff;
+    let lateSecs = 0, earlySecs = 0;
+    if (inSecs !== null) {
+      let lateDiffS = inSecs - startSecs;
+      if (isNightShift && inSecs < endSecs) lateDiffS = (inSecs + 86400) - startSecs;
+      if (lateDiffS > lateGrace * 60) lateSecs = lateDiffS;
     }
-    if (outMin !== null) {
-      let earlyDiff = endMin - outMin;
+    if (outSecs !== null) {
+      let earlyDiffS = endSecs - outSecs;
       if (isNightShift) {
-        earlyDiff = outMin >= startMin ? ((endMin + 1440) - outMin) : (endMin - outMin);
+        earlyDiffS = outSecs >= startSecs ? ((endSecs + 86400) - outSecs) : (endSecs - outSecs);
       }
-      if (earlyDiff > earlyGrace) earlyMins = earlyDiff;
+      if (earlyDiffS > earlyGrace * 60) earlySecs = earlyDiffS;
     }
+
     const approvedLateFlag = Boolean(inPunch && (/late come approved/i.test(inPunch.remarks || "") || /late in/i.test(inPunch.faceVerified || "")));
     const approvedEarlyFlag = Boolean(outPunch && (/early go approved/i.test(outPunch.remarks || "") || /early out/i.test(outPunch.faceVerified || "")));
-    if (approvedLateFlag && lateMins === 0 && inMin !== null) {
-      let ld = inMin - startMin;
-      if (isNightShift && inMin < endMin) ld = (inMin + 1440) - startMin;
-      lateMins = Math.max(1, ld);
+    if (approvedLateFlag && lateSecs === 0 && inSecs !== null) {
+      let ld = inSecs - startSecs;
+      if (isNightShift && inSecs < endSecs) ld = (inSecs + 86400) - startSecs;
+      lateSecs = Math.max(60, ld);
     }
-    if (approvedEarlyFlag && earlyMins === 0 && outMin !== null) {
-      let ed = isNightShift ? (outMin >= startMin ? ((endMin + 1440) - outMin) : (endMin - outMin)) : (endMin - outMin);
-      earlyMins = Math.max(1, ed);
+    if (approvedEarlyFlag && earlySecs === 0 && outSecs !== null) {
+      let ed = isNightShift ? (outSecs >= startSecs ? ((endSecs + 86400) - outSecs) : (endSecs - outSecs)) : (endSecs - outSecs);
+      earlySecs = Math.max(60, ed);
     }
 
-    const isLateCome = lateMins > 0 || approvedLateFlag;
-    const isEarlyGo = earlyMins > 0 || approvedEarlyFlag;
+    const lateMins = lateSecs > 0 ? Math.ceil(lateSecs / 60) : 0;
+    const earlyMins = earlySecs > 0 ? Math.ceil(earlySecs / 60) : 0;
+    const isLateCome = lateSecs > 0 || approvedLateFlag;
+    const isEarlyGo = earlySecs > 0 || approvedEarlyFlag;
+
+    const expectedInDisplay = formatSecsAs12hShort(startSecs);
+    const expectedOutDisplay = formatSecsAs12hShort(endSecs);
+    const expectedTotalHoursDisplay = formatSecsAsHMSDuration(schedSecs, false);
+    const inDisplay = inSecs !== null ? formatAttDateTimeCell(dt, inSecs) : "—";
+    const outDisplay = outSecs !== null ? formatAttDateTimeCell(dt, outSecs) : "—";
+    const actualWorkingHoursDisplay = workedSecs !== null ? formatSecsAsHMSDuration(workedSecs, false) : "";
+    const lateHMS = isLateCome ? `+${formatSecsAsHMSDuration(lateSecs, true)}` : "—";
+    const earlyHMS = isEarlyGo ? `-${formatSecsAsHMSDuration(earlySecs, true)}` : "—";
 
     const courtesyList = Array.isArray(allCourtesy) ? allCourtesy : (STATE.dashData?.staffModule?.courtesyOverrides || STATE.dashData?.staffModule?.myCourtesyOverrides || []);
     const courtesyRec = courtesyList.find(c => c.staffId === stId && String(c.date || "").slice(0, 10) === dt) || null;
@@ -23312,16 +23434,27 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     if (geoFlag === "WARN_150_200M") summary.geoWarnCount++;
     if (geoFlag === "EXCEEDED_200M") summary.geoExceededCount++;
 
+    const hasShiftRow = Boolean(punches.length > 0 || isHoliday || isLeave);
     dailyRows.push({
       date: dt,
+      holidayLabel: isHoliday ? (hol?.title ? `Yes (${hol.title})` : "Yes") : (punches.length > 0 ? "No" : ""),
+      expectedIn: hasShiftRow ? expectedInDisplay : "",
+      expectedOut: hasShiftRow ? expectedOutDisplay : "",
+      expectedTotalHours: hasShiftRow ? expectedTotalHoursDisplay : "",
       dayStatus,
       statusNote,
-      inTime: inTimeStr || "—",
-      outTime: outTimeStr || "—",
+      inTime: inDisplay,
+      outTime: outDisplay,
+      actualWorkingHours: actualWorkingHoursDisplay,
+      isShortHours: workedSecs !== null && workedPct !== null && workedPct < 80,
       isLateCome,
       lateMins,
+      lateSecs,
+      lateHMS,
       isEarlyGo,
       earlyMins,
+      earlySecs,
+      earlyHMS,
       isHalfDay,
       isLeave,
       isHoliday,
@@ -23331,11 +23464,12 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
       regCoords: staff?.regLat ? `${staff.regLat}, ${staff.regLng}` : "",
       maxDist,
       geoFlag,
+      workedSecs,
       workedMins,
       workedPct,
       courtesyRec,
-      inDriveLink: inPunch ? toFullDriveViewLink(inPunch.snapshotUrl) : "",
-      outDriveLink: outPunch ? toFullDriveViewLink(outPunch.snapshotUrl) : "",
+      inDriveLink: inPunch && inPunch.snapshotUrl ? toFullDriveViewLink(inPunch.snapshotUrl) : "",
+      outDriveLink: outPunch && outPunch.snapshotUrl ? toFullDriveViewLink(outPunch.snapshotUrl) : "",
       punches
     });
   });
@@ -23426,14 +23560,19 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
         <thead>
           <tr>
             <th>Date</th>
+            <th>Holiday</th>
+            <th>Expected IN</th>
+            <th>Expected OUT</th>
+            <th>Expected Total Working Hours</th>
             <th>Status</th>
-            <th>IN Time</th>
-            <th>OUT Time</th>
-            <th>Late Come</th>
-            <th>Early Go</th>
-            <th>Half / Leave / Holiday / Absent</th>
-            <th>Punched vs. Reg. Coords (&gt;150–200m)</th>
-            <th>Drive Link</th>
+            <th>IN</th>
+            <th>OUT</th>
+            <th>Actual Working Hour</th>
+            <th>Late</th>
+            <th>Early</th>
+            <th>Flag</th>
+            <th>Geo-Fence (&gt;150–200m)</th>
+            ${hasRight(["Head", "Sub-Head", "Account"]) ? "<th>Drive Link</th>" : ""}
           </tr>
         </thead>
         <tbody id="sarTableBody"></tbody>
@@ -23446,6 +23585,8 @@ function renderStaffAttRecordModalBody(initMode = "monthly", initDate = "", init
 function renderStaffAttRecordTableOnly() {
   const rep = getFilteredIndividualStaffAtt();
   const { dailyRows, summary } = rep;
+  const canSeeDrive = hasRight(["Head", "Sub-Head", "Account"]);
+  const colSpan = canSeeDrive ? 14 : 13;
 
   if ($("sarKpiStrip")) {
     $("sarKpiStrip").innerHTML = `
@@ -23473,24 +23614,33 @@ function renderStaffAttRecordTableOnly() {
     if (r.isAbsent) tags.push(`<span class="att-day-pill st-absent">Absent</span>`);
 
     const links = [];
-    if (r.inDriveLink) links.push(`<a href="${esc(r.inDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#1d4ed8;">📷 IN Drive</a>`);
-    if (r.outDriveLink) links.push(`<a href="${esc(r.outDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#dc2626;">📷 OUT Drive</a>`);
+    if (canSeeDrive && r.inDriveLink) links.push(`<a href="${esc(r.inDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#1d4ed8;">📷 IN Drive</a>`);
+    if (canSeeDrive && r.outDriveLink) links.push(`<a href="${esc(r.outDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#dc2626;">📷 OUT Drive</a>`);
+
+    const actualCellStyle = r.actualWorkingHours
+      ? (r.isShortHours ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;" : "font-weight:800;color:#15803d;text-align:center;")
+      : "text-align:center;";
 
     return `
-      <tr class="${gm.rowCls}">
-        <td><b>${esc(r.date)}</b></td>
+      <tr class="${gm.rowCls}" style="${r.isAbsent && !gm.rowCls ? "background:#fff1f2;" : ""}">
+        <td style="white-space:nowrap;"><b>${esc(r.date)}</b></td>
+        <td style="text-align:center;">${r.holidayLabel ? esc(r.holidayLabel) : ""}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedIn || "")}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedOut || "")}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedTotalHours || "")}</td>
         <td><span class="att-day-pill ${stCls}">${esc(r.dayStatus)}</span></td>
-        <td><b>${esc(r.inTime)}</b></td>
-        <td><b>${esc(r.outTime)}</b></td>
-        <td>${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">Yes (+${r.lateMins}m)</span>` : "—"}</td>
-        <td>${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">Yes (-${r.earlyMins}m)</span>` : "—"}</td>
-        <td>${tags.join(" ") || (r.workedPct !== null ? `<small style="font-weight:800;color:#15803d;">${r.workedPct}% shift</small>` : "—")}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}${hasRight("Head") ? `<br><button type="button" class="btn btn-outline" style="margin-top:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffCourtesyModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}','${esc(r.dayStatus)}','${esc(r.workedPct !== null ? r.workedPct + "%" : "N/A")}')">🤝 Courtesy</button>` : ""}</td>
+        <td style="white-space:nowrap;font-size:0.78rem;"><b>${esc(r.inTime)}</b></td>
+        <td style="white-space:nowrap;font-size:0.78rem;"><b>${esc(r.outTime)}</b></td>
+        <td style="${actualCellStyle}">${esc(r.actualWorkingHours || "")}</td>
+        <td style="white-space:nowrap;">${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">${esc(r.lateHMS)}</span>` : "—"}</td>
+        <td style="white-space:nowrap;">${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">${esc(r.earlyHMS)}</span>` : "—"}</td>
+        <td>${tags.join(" ") || (r.workedPct !== null ? `<small style="font-weight:800;color:#15803d;">${r.workedPct}%</small>` : "—")}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}${hasRight("Head") ? `<br><button type="button" class="btn btn-outline" style="margin-top:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffCourtesyModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}','${esc(r.dayStatus)}','${esc(r.workedPct !== null ? r.workedPct + "%" : "N/A")}')">🤝 Courtesy</button>` : ""}</td>
         <td>
-          ${r.inCoords || r.outCoords ? `<span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br><small>${r.inCoords ? "IN: " + esc(r.inCoords) : ""}${r.inCoords && r.outCoords ? "<br>" : ""}${r.outCoords ? "OUT: " + esc(r.outCoords) : ""}</small>` : "<small class='muted-text'>—</small>"}
+          ${r.inCoords || r.outCoords ? `<span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br><small>${r.inCoords ? esc(r.inCoords) : ""}${r.inCoords && r.outCoords ? "<br>" : ""}${r.outCoords ? esc(r.outCoords) : ""}</small>` : "<small class='muted-text'>—</small>"}
         </td>
-        <td style="white-space:nowrap;">${links.join("<br>") || "—"}</td>
+        ${canSeeDrive ? `<td style="white-space:nowrap;">${links.join("<br>") || "—"}</td>` : ""}
       </tr>`;
-  }).join("") : "<tr><td colspan='9' style='text-align:center;padding:1.25rem;'>No dates in selected filter.</td></tr>";
+  }).join("") : `<tr><td colspan='${colSpan}' style='text-align:center;padding:1.25rem;'>No dates in selected filter.</td></tr>`;
 }
 
 function exportIndividualStaffAttExcel() {
@@ -23511,36 +23661,30 @@ function exportIndividualStaffAttExcel() {
     [`Total Days in Month=${summary.totalDaysInMonth} | Official Holidays=${summary.officialHolidays} | Total Working Days=${summary.totalWorkingDays} | Present=${summary.presentDays} | Half Day=${summary.halfDays} | Late Come=${summary.lateComeDays} | Early Go=${summary.earlyGoDays} | Leave=${summary.leaveDays} | Absent=${summary.absentDays} | Geo Alerts(>150m)=${summary.geoWarnCount + summary.geoExceededCount}`],
     [],
     [
-      "Date", "Auto Status", "IN Time", "OUT Time", "Late Come", "Late Mins",
-      "Early Go", "Early Mins", "Half Day", "Leave", "Holiday", "Absent",
-      "IN Coordinates", "OUT Coordinates", "Registered Coordinates",
-      "Max Distance (m)", "Geo-Fence Alert (>150-200m)",
-      "IN Snapshot Drive Link", "OUT Snapshot Drive Link", "Notes"
+      "Date", "Holiday", "Expected IN", "Expected OUT", "Expected Total Working Hours",
+      "Status", "IN", "OUT", "Actual Working Hour", "Late", "Early", "Flag",
+      "Geo-Fence (>150–200m)", "Notes"
     ]
   ];
 
   dailyRows.forEach(r => {
     const gm = getGeoBadgeMeta(r.maxDist, r.geoFlag);
+    const flagTxt = r.isHalfDay ? "Half Day" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")));
+    const geoTxt = (r.inCoords || r.outCoords) ? `${gm.label} (${r.inCoords || r.outCoords})` : "—";
     aoa.push([
       sanitizeExcelCell(r.date),
+      sanitizeExcelCell(r.holidayLabel || ""),
+      sanitizeExcelCell(r.expectedIn || ""),
+      sanitizeExcelCell(r.expectedOut || ""),
+      sanitizeExcelCell(r.expectedTotalHours || ""),
       sanitizeExcelCell(r.dayStatus),
       sanitizeExcelCell(r.inTime),
       sanitizeExcelCell(r.outTime),
-      r.isLateCome ? "Yes" : "No",
-      r.lateMins || 0,
-      r.isEarlyGo ? "Yes" : "No",
-      r.earlyMins || 0,
-      r.isHalfDay ? "Yes" : "No",
-      r.isLeave ? "Yes" : "No",
-      r.isHoliday ? "Yes" : "No",
-      r.isAbsent ? "Yes" : "No",
-      sanitizeExcelCell(r.inCoords || ""),
-      sanitizeExcelCell(r.outCoords || ""),
-      sanitizeExcelCell(r.regCoords || ""),
-      r.maxDist !== null ? Number(r.maxDist) : "",
-      sanitizeExcelCell(r.inCoords || r.outCoords ? gm.label : "—"),
-      sanitizeExcelCell(r.inDriveLink || ""),
-      sanitizeExcelCell(r.outDriveLink || ""),
+      sanitizeExcelCell(r.actualWorkingHours || ""),
+      sanitizeExcelCell(r.lateHMS || "—"),
+      sanitizeExcelCell(r.earlyHMS || "—"),
+      sanitizeExcelCell(flagTxt),
+      sanitizeExcelCell(geoTxt),
       sanitizeExcelCell(r.statusNote || "")
     ]);
   });
@@ -23548,14 +23692,15 @@ function exportIndividualStaffAttExcel() {
   const rawAoa = [[
     "Date", "Punch (IN/OUT)", "Time", "Face Match", "Punched Latitude", "Punched Longitude",
     "Punched Location", "Registered Latitude", "Registered Longitude",
-    "Distance (m)", "Geo-Fence Alert (>150-200m)", "Google Drive Snapshot Link", "Remarks"
+    "Distance (m)", "Geo-Fence Alert (>150-200m)", "Remarks"
   ]];
   rawRows.forEach(r => {
     const gm = getGeoBadgeMeta(r.distanceMeters, r.geoAlertFlag);
+    const pSecs = parseTimeToSecsClient(r.time, r.createdAt);
     rawAoa.push([
       sanitizeExcelCell(r.date),
       sanitizeExcelCell(r.punchType),
-      sanitizeExcelCell(r.time),
+      sanitizeExcelCell(pSecs !== null ? formatAttDateTimeCell(r.date, pSecs) : r.time),
       sanitizeExcelCell(`${r.faceVerified} (${r.faceConfidence || "—"})`),
       sanitizeExcelCell(r.lat || ""),
       sanitizeExcelCell(r.lng || ""),
@@ -23564,34 +23709,31 @@ function exportIndividualStaffAttExcel() {
       sanitizeExcelCell(r.regLng || staff.regLng || ""),
       r.distanceMeters !== null ? Number(r.distanceMeters) : "",
       sanitizeExcelCell(gm.label),
-      sanitizeExcelCell(toFullDriveViewLink(r.snapshotUrl)),
       sanitizeExcelCell(r.remarks || "")
     ]);
   });
 
   if (typeof XLSX === "undefined") {
     return downloadCsvFallback(dailyRows.map(r => ({
-      Date: r.date, Status: r.dayStatus, IN: r.inTime, OUT: r.outTime,
-      LateCome: r.isLateCome ? `Yes (+${r.lateMins}m)` : "No",
-      EarlyGo: r.isEarlyGo ? `Yes (-${r.earlyMins}m)` : "No",
-      HalfDay: r.isHalfDay ? "Yes" : "No", Leave: r.isLeave ? "Yes" : "No",
-      Holiday: r.isHoliday ? "Yes" : "No", Absent: r.isAbsent ? "Yes" : "No",
-      IN_Drive_Link: r.inDriveLink, OUT_Drive_Link: r.outDriveLink
+      Date: r.date, Holiday: r.holidayLabel || "", Expected_IN: r.expectedIn || "",
+      Expected_OUT: r.expectedOut || "", Expected_Total_Working_Hours: r.expectedTotalHours || "",
+      Status: r.dayStatus, IN: r.inTime, OUT: r.outTime,
+      Actual_Working_Hour: r.actualWorkingHours || "", Late: r.lateHMS || "—", Early: r.earlyHMS || "—",
+      Flag: r.isHalfDay ? "Half Day" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")))
     })), fn);
   }
 
   const wb = XLSX.utils.book_new();
   const ws1 = XLSX.utils.aoa_to_sheet(aoa);
   ws1["!cols"] = [
-    { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 10 },
-    { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 },
-    { wch: 21 }, { wch: 21 }, { wch: 21 }, { wch: 15 }, { wch: 25 },
-    { wch: 46 }, { wch: 46 }, { wch: 26 }
+    { wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 13 }, { wch: 24 },
+    { wch: 11 }, { wch: 30 }, { wch: 30 }, { wch: 19 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+    { wch: 34 }, { wch: 28 }
   ];
   const ws2 = XLSX.utils.aoa_to_sheet(rawAoa);
   ws2["!cols"] = [
-    { wch: 12 }, { wch: 12 }, { wch: 11 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
-    { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 25 }, { wch: 48 }, { wch: 24 }
+    { wch: 12 }, { wch: 12 }, { wch: 30 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
+    { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 25 }, { wch: 26 }
   ];
   const sumAoa = [
     ["Metric", "Value"],
@@ -23618,7 +23760,7 @@ function exportIndividualStaffAttExcel() {
   ws0["!cols"] = [{ wch: 32 }, { wch: 30 }];
   XLSX.utils.book_append_sheet(wb, ws0, "Attendance Summary");
   XLSX.utils.book_append_sheet(wb, ws1, "Daily Auto Attendance");
-  XLSX.utils.book_append_sheet(wb, ws2, "Raw Punches & Drive Links");
+  XLSX.utils.book_append_sheet(wb, ws2, "Raw Punches");
   saveExcelWorkbook(wb, fn);
 }
 
@@ -23630,37 +23772,49 @@ function exportIndividualStaffAttPdf(approvedDirect = false) {
   const { staff, periodLabel, dailyRows, summary } = rep;
   if (!staff) return;
   const brand = getSocietyBrand();
+  const canSeeDrive = hasRight(["Head", "Sub-Head", "Account"]);
+  const colSpan = canSeeDrive ? 14 : 13;
+
   const trs = dailyRows.map(r => {
     const gm = getGeoBadgeMeta(r.maxDist, r.geoFlag);
     const bg = gm.cls === "is-exceeded" ? "#fee2e2" : (gm.cls === "is-warn" ? "#fef9c3" : (r.isAbsent ? "#fff1f2" : "#ffffff"));
     const col = gm.cls === "is-exceeded" ? "#991b1b" : (gm.cls === "is-warn" ? "#854d0e" : "#166534");
+    const actualStyle = r.actualWorkingHours
+      ? (r.isShortHours ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;" : "font-weight:800;color:#15803d;text-align:center;")
+      : "text-align:center;";
+    const flagTxt = r.isHalfDay ? "Half Day" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")));
     return `
       <tr style="background:${bg};">
-        <td><b>${esc(r.date)}</b></td>
+        <td style="white-space:nowrap;"><b>${esc(r.date)}</b></td>
+        <td style="text-align:center;">${esc(r.holidayLabel || "")}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedIn || "")}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedOut || "")}</td>
+        <td style="white-space:nowrap;text-align:center;">${esc(r.expectedTotalHours || "")}</td>
         <td><b>${esc(r.dayStatus)}</b></td>
-        <td>${esc(r.inTime)}</td>
-        <td>${esc(r.outTime)}</td>
-        <td>${r.isLateCome ? `+${r.lateMins}m` : "—"}</td>
-        <td>${r.isEarlyGo ? `-${r.earlyMins}m` : "—"}</td>
-        <td>${r.isHalfDay ? "Half" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")))}</td>
+        <td style="white-space:nowrap;">${esc(r.inTime)}</td>
+        <td style="white-space:nowrap;">${esc(r.outTime)}</td>
+        <td style="${actualStyle}">${esc(r.actualWorkingHours || "")}</td>
+        <td style="white-space:nowrap;">${r.isLateCome ? esc(r.lateHMS) : "—"}</td>
+        <td style="white-space:nowrap;">${r.isEarlyGo ? esc(r.earlyHMS) : "—"}</td>
+        <td>${esc(flagTxt)}</td>
         <td style="color:${col};font-weight:700;">${r.inCoords || r.outCoords ? `${esc(gm.label)}<br><small>${esc(r.inCoords || r.outCoords)}</small>` : "—"}</td>
-        <td style="font-size:9px;word-break:break-all;">${r.inDriveLink ? `IN: <a href="${esc(r.inDriveLink)}">${esc(r.inDriveLink)}</a>` : ""}${r.outDriveLink ? `<br>OUT: <a href="${esc(r.outDriveLink)}">${esc(r.outDriveLink)}</a>` : (!r.inDriveLink ? "—" : "")}</td>
+        ${canSeeDrive ? `<td style="font-size:8.5px;word-break:break-all;">${r.inDriveLink ? `IN: <a href="${esc(r.inDriveLink)}">${esc(r.inDriveLink)}</a>` : ""}${r.outDriveLink ? `<br>OUT: <a href="${esc(r.outDriveLink)}">${esc(r.outDriveLink)}</a>` : (!r.inDriveLink ? "—" : "")}</td>` : ""}
       </tr>`;
-  }).join("") || `<tr><td colspan="9" style="text-align:center;">No records in selected period.</td></tr>`;
+  }).join("") || `<tr><td colspan="${colSpan}" style="text-align:center;">No records in selected period.</td></tr>`;
 
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Attendance Report — ${esc(staff.name)}</title>
   <style>
-    @page{size:A4 landscape;margin:8mm}
+    @page{size:A4 landscape;margin:7mm}
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:11px;padding:8px}
-    .sheet{max-width:292mm;margin:0 auto;background:#fff;padding:12px 15px;border-radius:8px}
+    body{font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#e2e8f0;font-size:10px;padding:8px}
+    .sheet{max-width:292mm;margin:0 auto;background:#fff;padding:10px 12px;border-radius:8px}
     .hdr-flex{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;padding:8px 12px;margin:8px 0}
     .hdr-flex img{width:64px;height:64px;border-radius:10px;object-fit:cover;border:2px solid #4338ca}
-    .sum-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px;font-size:11px;font-weight:800}
-    .sum-bar span{background:#eef2ff;border:1px solid #c7d2fe;padding:3px 9px;border-radius:999px}
-    table{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:6px}
-    th,td{border:1px solid #475569;padding:4px 6px;text-align:left;vertical-align:middle}
-    th{background:#1e293b;color:#fff}
+    .sum-bar{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 8px;font-size:10.5px;font-weight:800}
+    .sum-bar span{background:#eef2ff;border:1px solid #c7d2fe;padding:3px 8px;border-radius:999px}
+    table{width:100%;border-collapse:collapse;font-size:9.3px;margin-top:6px}
+    th,td{border:1px solid #475569;padding:3.5px 4.5px;text-align:left;vertical-align:middle}
+    th{background:#1e293b;color:#fff;font-size:9px}
     @media print{body{background:#fff;padding:0}.sheet{padding:0}}
   </style></head><body>
   <div class="sheet">
@@ -23687,7 +23841,24 @@ function exportIndividualStaffAttPdf(approvedDirect = false) {
       <span>🚨 Geo &gt;150m: ${summary.geoWarnCount + summary.geoExceededCount}</span>
     </div>
     <table>
-      <thead><tr><th>Date</th><th>Status</th><th>IN</th><th>OUT</th><th>Late</th><th>Early</th><th>Flag</th><th>Geo-Fence (&gt;150–200m)</th><th>Drive Link</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Holiday</th>
+          <th>Expected IN</th>
+          <th>Expected OUT</th>
+          <th>Expected Total Working Hours</th>
+          <th>Status</th>
+          <th>IN</th>
+          <th>OUT</th>
+          <th>Actual Working Hour</th>
+          <th>Late</th>
+          <th>Early</th>
+          <th>Flag</th>
+          <th>Geo-Fence (&gt;150–200m)</th>
+          ${canSeeDrive ? "<th>Drive Link</th>" : ""}
+        </tr>
+      </thead>
       <tbody>${trs}</tbody>
     </table>
     ${buildPdfBrandFooterHtml(brand, "")}
@@ -25901,6 +26072,38 @@ function quickExportStaffAttExcel(staffId) {
 }
 /* ==================== V16.0: USER PROFILE AVATAR, COURTESY OVERRIDE, CONTENT EXPIRY & STAFF VISIBILITY ENGINE ==================== */
 
+function cyclePortalCommitteeAvatar(imgEl, rawName, posName, fallbackUrl, initials) {
+  const step = Number(imgEl.dataset.photoStep || 0) + 1;
+  imgEl.dataset.photoStep = String(step);
+  const encName = encodeURIComponent(String(rawName || "").trim());
+  const lowerName = encodeURIComponent(String(rawName || "").trim().toLowerCase());
+  const encPos = posName ? encodeURIComponent(String(posName).trim()) : "";
+  const candidates = [
+    `./Photos/${encName}.jpg`,
+    `./Photos/${encName}.JPG`,
+    `./Photos/${encName}.jpeg`,
+    `./Photos/${encName}.JPEG`,
+    `./Photos/${encName}.png`,
+    `./Photos/${encName}.PNG`,
+    `./Photos/${encName}.webp`,
+    `./Photos/${lowerName}.jpg`,
+    `./Photos/${lowerName}.jpeg`,
+    `./Photos/${lowerName}.png`
+  ];
+  if (encPos && encPos !== encName) {
+    candidates.push(`./Photos/${encPos}.jpg`, `./Photos/${encPos}.png`, `./Photos/${encPos}.jpeg`);
+  }
+  if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
+    candidates.push(getDrivePreviewImgUrl(fallbackUrl));
+  }
+  if (step < candidates.length) {
+    imgEl.src = candidates[step];
+  } else {
+    imgEl.onerror = null;
+    if (imgEl.parentElement) imgEl.parentElement.textContent = initials || "👤";
+  }
+}
+
 function updatePortalUserAvatarUI() {
   const el = $("portalUserAvatar");
   if (!el || !STATE.user) return;
@@ -25908,6 +26111,16 @@ function updatePortalUserAvatarUI() {
   const nm = String(STATE.user.name || STATE.user.loginId || "U").trim();
   const parts = nm.replace(/[^a-zA-Z0-9 ]/g, "").trim().split(/\s+/).filter(Boolean);
   const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : nm.slice(0, 2).toUpperCase();
+
+  if (STATE.user.role === "Society") {
+    const safeNmJs = nm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const safePosJs = String(STATE.user.position || STATE.user.loginId || "").trim().replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const safeFbJs = (rawPhoto && /^https?:\/\//i.test(rawPhoto)) ? rawPhoto.replace(/\\/g, "\\\\").replace(/'/g, "\\'") : "";
+    const safeIniJs = (initials || "👤").replace(/'/g, "");
+    const firstSrc = `./Photos/${encodeURIComponent(nm)}.jpg`;
+    el.innerHTML = `<img src="${esc(firstSrc)}" data-photo-step="0" alt="${esc(nm)}" onerror="cyclePortalCommitteeAvatar(this,'${safeNmJs}','${safePosJs}','${safeFbJs}','${safeIniJs}')" />`;
+    return;
+  }
 
   if (rawPhoto && /^https?:\/\//i.test(rawPhoto)) {
     const src = getDrivePreviewImgUrl(rawPhoto);
@@ -26779,4 +26992,416 @@ function startStaffPunchLiveTicker() {
         ((inRec && !outRec && outWin.requiresApproval && !pendEarlyOut) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ Direct Check-Out appears 10 seconds before Job End Time (${esc(prof.jobEndTime || "18:00")}). ${outWin.tooEarlyForRequest ? `Early Check-Out approval opens ${formatMinsAsHM(outWin.earlyWindowMins)} before shift end.` : `Leaving early (${formatMinsAsHM(outWin.minutesDiff)} before end) requires Early Check-Out Approval with reason, Face ID &amp; GPS.`}</div>` : "");
     }
   }, 1000);
+}
+/* ==================== V16.3: GOOGLE SHEET SPEED & CACHE OPTIMIZER UI (ADMIN) ==================== */
+function buildAdminSheetSpeedOptimizerCardHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const ms = Number(STATE.dashData?.perfMs || 0);
+  const mode = String(STATE.dashData?.cacheMode || "FRESH_SHEET");
+  const modeBadge = mode === "RAM_CACHE"
+    ? `<span class="badge" style="background:#dcfce7;color:#166534;">⚡ RAM Cache Hit (${ms} ms)</span>`
+    : (mode === "DELTA_SKIP"
+      ? `<span class="badge" style="background:#dbeafe;color:#1e40af;">⚡ Zero-Read Delta Sync (${ms} ms)</span>`
+      : `<span class="badge" style="background:#fef3c7;color:#92400e;">📊 Fresh Sheet Load (${ms} ms)</span>`);
+
+  return `
+    <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
+        <div style="flex:1;min-width:240px;">
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.5)</h3>
+          <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
+            Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          ${modeBadge}
+          <button id="optSheetBtn" type="button" class="btn btn-success" onclick="runAdminSheetOptimizerAction()">⚡ Optimize Sheet &amp; Warm Cache</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function runAdminSheetOptimizerAction() {
+  if (!confirm("Optimize Google Sheet now?\n\nThis will safely:\n1. Trim excess trailing blank rows (keeps all data + 50 buffer rows)\n2. Prune expired rows from User_Sessions\n3. Pre-warm high-speed RAM cache")) return;
+  const btn = $("optSheetBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Optimizing..."; }
+  try {
+    const res = await apiCall({ action: "adminOptimizeSheetPerformance" });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "⚡ Optimize Sheet & Warm Cache"; }
+  }
+}
+/* ==================== V16.5: MANDATORY APP VERSION GATE & AUTO-DOWNLOAD / AUTO-INSTALL ENGINE ==================== */
+
+let ACTIVE_FORCE_UPDATE_INFO = null;
+
+function compareSemverClient(a, b) {
+  const pa = String(a || "0").replace(/[^0-9.]/g, "").split(".").map(x => Number(x || 0));
+  const pb = String(b || "0").replace(/[^0-9.]/g, "").split(".").map(x => Number(x || 0));
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va < vb) return -1;
+    if (va > vb) return 1;
+  }
+  return 0;
+}
+
+function getClientVersionMeta() {
+  const isAnd = typeof isInsideNativeAndroidApp === "function" && isInsideNativeAndroidApp();
+  const isIos = typeof isInsideNativeIosApp === "function" && isInsideNativeIosApp();
+  let platform = "web";
+  let nativeVer = "";
+  let nativeCode = 0;
+
+  if (isAnd) {
+    platform = "android";
+    try {
+      if (window.GvhAndroid && typeof window.GvhAndroid.getAppVersionName === "function") {
+        nativeVer = String(window.GvhAndroid.getAppVersionName() || "").trim();
+      }
+      if (window.GvhAndroid && typeof window.GvhAndroid.getAppVersionCode === "function") {
+        nativeCode = Number(window.GvhAndroid.getAppVersionCode() || 0);
+      }
+    } catch (e) {}
+    if (!nativeVer && BOOT_URL_APP_VER) nativeVer = BOOT_URL_APP_VER;
+  } else if (isIos) {
+    platform = "ios";
+    try {
+      if (window.GvhIos && typeof window.GvhIos.getAppVersionName === "function") {
+        nativeVer = String(window.GvhIos.getAppVersionName() || "").trim();
+      }
+      if (window.GvhIos && typeof window.GvhIos.getAppBuildNumber === "function") {
+        nativeCode = Number(window.GvhIos.getAppBuildNumber() || 0);
+      }
+    } catch (e) {}
+    if (!nativeVer && BOOT_URL_APP_VER) nativeVer = BOOT_URL_APP_VER;
+  }
+
+  return {
+    platform,
+    webVer: CLIENT_WEB_VERSION,
+    nativeVer,
+    nativeCode
+  };
+}
+
+async function checkLiveVersionManifest() {
+  if (STATE.forceUpdateLocked) return;
+  try {
+    const resp = await fetch("./version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!resp || !resp.ok) return;
+    const vj = await resp.json();
+    if (!vj || typeof vj !== "object") return;
+    evaluateAppUpdatePolicy({
+      enforceMandatoryUpdate: vj.enforceMandatoryUpdate !== false,
+      minWebVersion: vj.webVersion || vj.minWebVersion || CLIENT_WEB_VERSION,
+      minAndroidVersion: vj.androidVersion || vj.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER,
+      minAndroidVersionCode: Number(vj.androidVersionCode || vj.minAndroidVersionCode || CLIENT_NATIVE_FALLBACK_CODE),
+      minIosVersion: vj.iosVersion || vj.minIosVersion || CLIENT_NATIVE_FALLBACK_VER,
+      minIosBuild: Number(vj.iosBuild || vj.minIosBuild || CLIENT_NATIVE_FALLBACK_CODE),
+      androidApkUrl: vj.androidApkUrl || ANDROID_APK_DOWNLOAD_URL,
+      iosUpdateUrl: vj.iosUpdateUrl || IOS_APP_DOWNLOAD_URL || "",
+      releaseNotes: vj.releaseNotes || ""
+    });
+  } catch (e) {}
+}
+
+function evaluateAppUpdatePolicy(policy) {
+  if (!policy || policy.enforceMandatoryUpdate === false) return false;
+  const meta = getClientVersionMeta();
+
+  // 1. Check Native Android App Version
+  if (meta.platform === "android") {
+    const reqCode = Number(policy.minAndroidVersionCode || 0);
+    const reqVer = String(policy.minAndroidVersion || "").trim();
+    const codeOld = meta.nativeCode > 0 && reqCode > 0 && meta.nativeCode < reqCode;
+    const verOld = meta.nativeVer && reqVer && compareSemverClient(meta.nativeVer, reqVer) < 0;
+    const missingNative = !meta.nativeCode && !meta.nativeVer;
+    if (codeOld || verOld || missingNative) {
+      enforceMandatoryAppUpdate({
+        platform: "android",
+        updateKind: "android",
+        currentVersion: meta.nativeVer ? `v${meta.nativeVer}${meta.nativeCode ? " (Build " + meta.nativeCode + ")" : ""}` : "Older Android App",
+        latestVersion: `v${reqVer || CLIENT_NATIVE_FALLBACK_VER}${reqCode ? " (Build " + reqCode + ")" : ""}`,
+        downloadUrl: policy.androidApkUrl || ANDROID_APK_DOWNLOAD_URL,
+        releaseNotes: policy.releaseNotes || ""
+      });
+      return true;
+    }
+  }
+
+  // 2. Check Native iOS App Version
+  if (meta.platform === "ios") {
+    const reqBuild = Number(policy.minIosBuild || 0);
+    const reqVer = String(policy.minIosVersion || "").trim();
+    const buildOld = meta.nativeCode > 0 && reqBuild > 0 && meta.nativeCode < reqBuild;
+    const verOld = meta.nativeVer && reqVer && compareSemverClient(meta.nativeVer, reqVer) < 0;
+    const missingNative = !meta.nativeCode && !meta.nativeVer;
+    if (buildOld || verOld || missingNative) {
+      enforceMandatoryAppUpdate({
+        platform: "ios",
+        updateKind: "ios",
+        currentVersion: meta.nativeVer ? `v${meta.nativeVer}${meta.nativeCode ? " (Build " + meta.nativeCode + ")" : ""}` : "Older iOS App",
+        latestVersion: `v${reqVer || CLIENT_NATIVE_FALLBACK_VER}${reqBuild ? " (Build " + reqBuild + ")" : ""}`,
+        downloadUrl: policy.iosUpdateUrl || IOS_APP_DOWNLOAD_URL || "",
+        releaseNotes: policy.releaseNotes || ""
+      });
+      return true;
+    }
+  }
+
+  // 3. Check Web / PWA App Version
+  const reqWeb = String(policy.minWebVersion || "").trim();
+  if (reqWeb && compareSemverClient(meta.webVer, reqWeb) < 0) {
+    enforceMandatoryAppUpdate({
+      platform: meta.platform,
+      updateKind: "web",
+      currentVersion: `v${meta.webVer}`,
+      latestVersion: `v${reqWeb}`,
+      downloadUrl: "",
+      releaseNotes: policy.releaseNotes || ""
+    });
+    return true;
+  }
+  return false;
+}
+
+function enforceMandatoryAppUpdate(info) {
+  STATE.forceUpdateLocked = true;
+  ACTIVE_FORCE_UPDATE_INFO = info || {};
+
+  // Immediately stop all background timers & hide old portal views so the old version stops working completely
+  try {
+    if (DASH_AUTO_REFRESH_TIMER) { clearInterval(DASH_AUTO_REFRESH_TIMER); DASH_AUTO_REFRESH_TIMER = null; }
+    if (NOTIF_POLL_TIMER) { clearInterval(NOTIF_POLL_TIMER); NOTIF_POLL_TIMER = null; }
+    if (PUBLIC_LANDING_REFRESH_TIMER) { clearInterval(PUBLIC_LANDING_REFRESH_TIMER); PUBLIC_LANDING_REFRESH_TIMER = null; }
+    if (typeof STAFF_PUNCH_TICK_TIMER !== "undefined" && STAFF_PUNCH_TICK_TIMER) { clearInterval(STAFF_PUNCH_TICK_TIMER); STAFF_PUNCH_TICK_TIMER = null; }
+  } catch (e) {}
+
+  $("portalView")?.classList.add("hidden");
+  $("publicView")?.classList.add("hidden");
+
+  const kind = String(info?.updateKind || info?.platform || "web").toLowerCase();
+  const curV = String(info?.currentVersion || "Old Version");
+  const newV = String(info?.latestVersion || "Latest Version");
+  const dlUrl = String(info?.downloadUrl || (kind === "android" ? ANDROID_APK_DOWNLOAD_URL : "")).trim();
+  const notes = String(info?.releaseNotes || "New version arrived! Download and install to continue using the app.").trim();
+
+  if ($("fuTitle")) {
+    $("fuTitle").textContent = kind === "android"
+      ? "New Android Version Arrived!"
+      : (kind === "ios" ? "New iOS Version Arrived!" : "New Version Arrived!");
+  }
+  if ($("fuSubMsg")) {
+    $("fuSubMsg").textContent = "This older installed version has stopped working. Please download and install the new update to continue.";
+  }
+  if ($("fuVersionStrip")) {
+    $("fuVersionStrip").innerHTML = `
+      <span class="badge" style="background:#fee2e2;color:#991b1b;">Installed: ${esc(curV)}</span>
+      <span style="font-weight:900;color:#64748b;">→</span>
+      <span class="badge" style="background:#dcfce7;color:#166534;">New: ${esc(newV)}</span>`;
+  }
+  if ($("fuReleaseNotes")) {
+    $("fuReleaseNotes").textContent = notes;
+  }
+  if ($("fuDirectLink")) {
+    if (dlUrl) {
+      $("fuDirectLink").href = dlUrl;
+      $("fuDirectLink").classList.remove("hidden");
+    } else {
+      $("fuDirectLink").classList.add("hidden");
+    }
+  }
+  if ($("fuInstallBtn")) {
+    $("fuInstallBtn").disabled = false;
+    $("fuInstallBtn").textContent = kind === "web"
+      ? "⬇️ Download & Auto-Install Update Now"
+      : "⬇️ Download & Auto-Install New App";
+  }
+
+  $("forceUpdateLockModal")?.classList.remove("hidden");
+}
+
+window.onGvhUpdateProgress = function(pct, statusText, isError = false) {
+  const wrap = $("fuProgressWrap");
+  const fill = $("fuProgressFill");
+  const txt = $("fuProgressText");
+  const btn = $("fuInstallBtn");
+  if (wrap) wrap.classList.remove("hidden");
+  if (fill) fill.style.width = `${Math.max(0, Math.min(100, Number(pct || 0)))}%`;
+  if (txt) {
+    txt.textContent = statusText || "";
+    txt.style.color = isError ? "#b91c1c" : "#1e3a8a";
+  }
+  if (btn && isError) {
+    btn.disabled = false;
+    btn.textContent = "🔄 Retry Download & Auto-Install";
+  }
+  if (btn && !isError && Number(pct) >= 100) {
+    btn.disabled = false;
+    btn.textContent = "📦 Launch Installer Again";
+  }
+};
+
+async function startMandatoryAppUpdate() {
+  const info = ACTIVE_FORCE_UPDATE_INFO || {};
+  const kind = String(info.updateKind || info.platform || "web").toLowerCase();
+  const dlUrl = String(info.downloadUrl || (kind === "android" ? ANDROID_APK_DOWNLOAD_URL : "")).trim();
+  const btn = $("fuInstallBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Downloading Update...";
+  }
+
+  // 1. ANDROID NATIVE: In-app APK download + automatic Android package installer launch!
+  if (kind === "android" && typeof isInsideNativeAndroidApp === "function" && isInsideNativeAndroidApp()) {
+    if (window.GvhAndroid && typeof window.GvhAndroid.downloadAndInstallApk === "function") {
+      window.onGvhUpdateProgress(5, "Starting APK download...", false);
+      window.GvhAndroid.downloadAndInstallApk(dlUrl || ANDROID_APK_DOWNLOAD_URL, String(info.latestVersion || ""));
+      return;
+    }
+    // Older Android APK without in-app updater bridge -> open direct APK download link so Android downloads & installs it
+    window.onGvhUpdateProgress(50, "Opening Android APK download...", false);
+    window.location.href = dlUrl || ANDROID_APK_DOWNLOAD_URL;
+    return;
+  }
+
+  // 2. iOS NATIVE: Trigger OTA itms-services:// / TestFlight / App Store update or fresh WebView bundle reload
+  if (kind === "ios" && typeof isInsideNativeIosApp === "function" && isInsideNativeIosApp()) {
+    window.onGvhUpdateProgress(45, dlUrl ? "Opening iOS App update installer..." : "Refreshing iOS app bundle...", false);
+    if (window.GvhIos && typeof window.GvhIos.downloadAndInstallUpdate === "function") {
+      window.GvhIos.downloadAndInstallUpdate(dlUrl);
+      return;
+    }
+    if (dlUrl) {
+      window.location.href = dlUrl;
+      return;
+    }
+  }
+
+  // 3. WEB / PWA AUTO-INSTALL: Purge old Service Workers & caches while preserving 90-day login session, then hard-reload!
+  try {
+    window.onGvhUpdateProgress(25, "Downloading latest Web application files...", false);
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister().catch(() => {})));
+    }
+    window.onGvhUpdateProgress(55, "Clearing outdated app cache...", false);
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
+    }
+    try {
+      localStorage.removeItem("gvh_public_cache");
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith("gvh_dash_")) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+    window.onGvhUpdateProgress(90, "Installing new version & restarting...", false);
+    setTimeout(() => {
+      window.location.replace(window.location.pathname + "?upd=" + Date.now());
+    }, 450);
+  } catch (e) {
+    window.location.reload();
+  }
+}
+
+/* ---------- ADMIN CMS: APP VERSION & MANDATORY AUTO-UPDATE CONTROL ---------- */
+function buildAdminAppVersionControlCardHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const p = STATE.dashData?.appUpdatePolicy || STATE.publicData?.appUpdatePolicy || {
+    enforceMandatoryUpdate: true,
+    minWebVersion: CLIENT_WEB_VERSION,
+    minAndroidVersion: CLIENT_NATIVE_FALLBACK_VER,
+    minAndroidVersionCode: CLIENT_NATIVE_FALLBACK_CODE,
+    minIosVersion: CLIENT_NATIVE_FALLBACK_VER,
+    minIosBuild: CLIENT_NATIVE_FALLBACK_CODE,
+    androidApkUrl: ANDROID_APK_DOWNLOAD_URL,
+    iosUpdateUrl: IOS_APP_DOWNLOAD_URL || "",
+    releaseNotes: ""
+  };
+
+  return `
+    <div class="card" style="border-left:5px solid #2563eb;background:#eff6ff;margin-top:1.1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;align-items:center;">
+        <div>
+          <h3 style="margin:0;color:#1e3a8a;">🚀 Mandatory App Version &amp; Auto-Update Control (Web, Android &amp; iOS)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.81rem;color:#1e40af;">
+            When a new version is set here (or deployed), older installed Web, Android &amp; iOS apps immediately stop working and show a full-screen <b>New Version Arrived — Download &amp; Auto-Install</b> screen.
+          </p>
+        </div>
+        <span class="badge" style="background:${p.enforceMandatoryUpdate ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${p.enforceMandatoryUpdate ? "🛡️ Mandatory Lock Active" : "⚠️ Lock Paused"}</span>
+      </div>
+      <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
+        <div>
+          <label for="avMinWeb">Required Web Version</label>
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 16.5" required />
+        </div>
+        <div>
+          <label for="avMinAndVer">Required Android Version</label>
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.5" required />
+        </div>
+        <div>
+          <label for="avMinAndCode">Android Build Code (versionCode)</label>
+          <input id="avMinAndCode" type="number" min="1" value="${Number(p.minAndroidVersionCode || CLIENT_NATIVE_FALLBACK_CODE)}" required />
+        </div>
+        <div>
+          <label for="avMinIosVer">Required iOS Version</label>
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.0.5" required />
+        </div>
+        <div>
+          <label for="avMinIosBuild">iOS Build Number</label>
+          <input id="avMinIosBuild" type="number" min="1" value="${Number(p.minIosBuild || CLIENT_NATIVE_FALLBACK_CODE)}" required />
+        </div>
+        <div style="display:flex;align-items:center;padding-top:1.1rem;">
+          <label style="display:inline-flex;align-items:center;gap:0.45rem;font-size:0.82rem;font-weight:800;color:#1e3a8a;cursor:pointer;margin:0;">
+            <input id="avEnforceChk" type="checkbox" ${p.enforceMandatoryUpdate !== false ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
+            <span>Stop Old Versions Automatically</span>
+          </label>
+        </div>
+        <div style="grid-column:1/-1;">
+          <label for="avAndUrl">Android APK Direct Download URL (.apk)</label>
+          <input id="avAndUrl" value="${esc(p.androidApkUrl || ANDROID_APK_DOWNLOAD_URL)}" placeholder="https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk" />
+        </div>
+        <div style="grid-column:1/-1;">
+          <label for="avIosUrl">iOS Update / OTA Manifest URL (itms-services://... or TestFlight / App Store Link)</label>
+          <input id="avIosUrl" value="${esc(p.iosUpdateUrl || "")}" placeholder="Optional: itms-services://?action=download-manifest&url=... or TestFlight link" />
+        </div>
+        <div style="grid-column:1/-1;">
+          <label for="avNotes">Update Message / Release Notes Shown to Users</label>
+          <input id="avNotes" value="${esc(p.releaseNotes || "")}" placeholder="New version arrived! Download and install to continue." />
+        </div>
+        <div style="grid-column:1/-1;">
+          <button id="avSaveBtn" type="submit" class="btn btn-success">✓ Save Mandatory App Version Policy</button>
+        </div>
+      </form>
+    </div>`;
+}
+
+async function saveAppVersionPolicyAction(e) {
+  e.preventDefault();
+  const btn = $("avSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveAppVersionPolicy",
+      enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
+      minWebVersion: ($("avMinWeb")?.value || "").trim(),
+      minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 26),
+      minIosVersion: ($("avMinIosVer")?.value || "").trim(),
+      minIosBuild: Number($("avMinIosBuild")?.value || 26),
+      androidApkUrl: ($("avAndUrl")?.value || "").trim(),
+      iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
+      releaseNotes: ($("avNotes")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Mandatory App Version Policy"; }
+  }
 }

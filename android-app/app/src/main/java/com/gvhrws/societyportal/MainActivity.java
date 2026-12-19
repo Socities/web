@@ -36,7 +36,9 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
-import android.view.WindowManager;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.location.Location;
 import android.location.LocationManager;
 import android.webkit.CookieManager;
@@ -82,6 +84,9 @@ public class MainActivity extends AppCompatActivity {
     private String pendingPushPayload = "";
     private boolean pageLoadedOnce = false;
     private UserPresentReceiver unlockPendencyReceiver = null;
+    private File pendingUpdateApkFile = null;
+    private boolean waitingForInstallPermission = false;
+    private volatile boolean apkUpdateInProgress = false;
     private TextToSpeech nativeTts;
     private boolean nativeTtsReady = false;
     private WebView activePrintWebView;
@@ -396,7 +401,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.2&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.5&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -722,6 +727,13 @@ public class MainActivity extends AppCompatActivity {
             SessionStore.clearPendingUnlockPendency(this);
             deliverPushToWeb("PENDENCY", savedPend);
         }
+        if (waitingForInstallPermission && pendingUpdateApkFile != null && pendingUpdateApkFile.exists()) {
+            boolean canInst = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls();
+            if (canInst) {
+                waitingForInstallPermission = false;
+                launchApkInstaller(pendingUpdateApkFile);
+            }
+        }
     }
 
     @Override
@@ -857,6 +869,139 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void notifyUpdateProgressToWeb(int pct, String message, boolean isError) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String safeMsg = (message != null ? message : "").replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+            String js = "if (typeof window.onGvhUpdateProgress === 'function') { window.onGvhUpdateProgress(" + pct + ", '" + safeMsg + "', " + (isError ? "true" : "false") + "); }";
+            try { webView.evaluateJavascript(js, null); } catch (Exception ignored) {}
+        });
+    }
+
+    private void startNativeApkDownloadAndAutoInstall(String apkUrl, String latestVersion) {
+        if (apkUpdateInProgress) return;
+        if (apkUrl == null || apkUrl.trim().isEmpty()) {
+            notifyUpdateProgressToWeb(0, "APK download link is missing.", true);
+            return;
+        }
+        apkUpdateInProgress = true;
+        notifyUpdateProgressToWeb(2, "Connecting to update server...", false);
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            FileOutputStream fos = null;
+            try {
+                String currentUrl = apkUrl.trim();
+                int redirects = 0;
+                while (redirects < 7) {
+                    URL u = new URL(currentUrl);
+                    conn = (HttpURLConnection) u.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(25000);
+                    conn.setReadTimeout(60000);
+                    conn.setRequestProperty("User-Agent", "SOCITIES-by-Dixit-Android-Updater");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM
+                            || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.trim().isEmpty()) break;
+                        currentUrl = new URL(u, loc).toString();
+                        redirects++;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (conn == null || conn.getResponseCode() >= 400) {
+                    int rc = conn != null ? conn.getResponseCode() : -1;
+                    notifyUpdateProgressToWeb(0, "Download failed (HTTP " + rc + "). Tap direct link below.", true);
+                    apkUpdateInProgress = false;
+                    return;
+                }
+
+                long totalLen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                        ? conn.getContentLengthLong()
+                        : conn.getContentLength();
+
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) {
+                    dir = new File(getFilesDir(), "updates");
+                }
+                if (!dir.exists()) dir.mkdirs();
+
+                File outFile = new File(dir, "SOCITIES-by-Dixit-update.apk");
+                if (outFile.exists()) outFile.delete();
+
+                in = conn.getInputStream();
+                fos = new FileOutputStream(outFile);
+                byte[] buf = new byte[16384];
+                long downloaded = 0L;
+                int lastPct = 2;
+                int read;
+                while ((read = in.read(buf)) != -1) {
+                    fos.write(buf, 0, read);
+                    downloaded += read;
+                    if (totalLen > 0) {
+                        int pct = (int) Math.min(99L, Math.max(5L, (downloaded * 100L) / totalLen));
+                        if (pct >= lastPct + 3 || pct == 99) {
+                            lastPct = pct;
+                            notifyUpdateProgressToWeb(pct, "Downloading update... " + pct + "% (" + (downloaded / 1024) + " KB)", false);
+                        }
+                    } else if (downloaded % (256 * 1024) < 16384) {
+                        notifyUpdateProgressToWeb(50, "Downloading update... " + (downloaded / 1024) + " KB", false);
+                    }
+                }
+                fos.flush();
+                fos.close();
+                fos = null;
+                in.close();
+                in = null;
+
+                if (!outFile.exists() || outFile.length() < 100000L) {
+                    notifyUpdateProgressToWeb(0, "Downloaded file was incomplete. Please try again.", true);
+                    apkUpdateInProgress = false;
+                    return;
+                }
+
+                pendingUpdateApkFile = outFile;
+                apkUpdateInProgress = false;
+                notifyUpdateProgressToWeb(100, "Download complete! Launching auto-installer...", false);
+                runOnUiThread(() -> launchApkInstaller(outFile));
+            } catch (Exception ex) {
+                apkUpdateInProgress = false;
+                notifyUpdateProgressToWeb(0, "Download error: " + (ex.getMessage() != null ? ex.getMessage() : "Network error"), true);
+            } finally {
+                try { if (fos != null) fos.close(); } catch (Exception ignored) {}
+                try { if (in != null) in.close(); } catch (Exception ignored) {}
+                try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
+            }
+        }).start();
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        if (apkFile == null || !apkFile.exists()) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                waitingForInstallPermission = true;
+                notifyUpdateProgressToWeb(100, "Allow 'Install unknown apps' for SOCITIES by Dixit — installation will start automatically when you return!", false);
+                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(permIntent);
+                return;
+            }
+            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(installIntent);
+            notifyUpdateProgressToWeb(100, "Installer opened! Tap 'Update' / 'Install' to complete.", false);
+        } catch (Exception ex) {
+            notifyUpdateProgressToWeb(100, "Could not launch installer automatically: " + ex.getMessage(), true);
+        }
+    }
+
     private void applyScreenshotProtection(boolean allowed) {
         try {
             if (allowed) {
@@ -871,6 +1016,40 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean isNativeApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String getAppVersionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "2.0.5";
+            }
+        }
+
+        @JavascriptInterface
+        public int getAppVersionCode() {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    return (int) pi.getLongVersionCode();
+                }
+                return pi.versionCode;
+            } catch (Exception e) {
+                return 26;
+            }
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(String apkUrl, String latestVersion) {
+            startNativeApkDownloadAndAutoInstall(apkUrl, latestVersion);
+        }
+
+        @JavascriptInterface
+        public void triggerPendingApkInstall() {
+            if (pendingUpdateApkFile != null && pendingUpdateApkFile.exists()) {
+                runOnUiThread(() -> launchApkInstaller(pendingUpdateApkFile));
+            }
         }
 
         @JavascriptInterface

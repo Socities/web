@@ -1,0 +1,11 @@
+{
+  "webVersion": "16.5",
+  "androidVersion": "2.0.5",
+  "androidVersionCode": 26,
+  "iosVersion": "2.0.5",
+  "iosBuild": 26,
+  "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
+  "iosUpdateUrl": "",
+  "enforceMandatoryUpdate": true,
+  "releaseNotes": "New version arrived! Download and install the latest update to continue using the app."
+}

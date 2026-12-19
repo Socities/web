@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v73" />
+  <link rel="stylesheet" href="styles.css?v=20261219v76" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v73" defer></script>
+  <script src="app.js?v=20261219v76" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.0.2</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.0.5</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -152,7 +152,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.2
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.5
     </div>
   </div>
 </footer>
@@ -1456,6 +1456,28 @@
     <div style="font-size:2.4rem;">🛡️</div>
     <h3 style="margin:0.4rem 0 0.25rem;">Screenshots Disabled</h3>
     <p style="margin:0;font-size:0.86rem;opacity:0.9;">Taking screenshots is restricted for your account by society security policy.</p>
+  </div>
+</div>
+
+
+<!-- V16.5: MANDATORY APP UPDATE LOCK SCREEN (UNCLOSABLE UNTIL UPDATED) -->
+<div id="forceUpdateLockModal" class="force-update-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fuTitle">
+  <div class="force-update-card">
+    <div class="fu-icon-ring">🚀</div>
+    <h2 id="fuTitle" style="margin:0.4rem 0 0.25rem;color:#0f172a;font-size:1.35rem;">New Version Arrived!</h2>
+    <p id="fuSubMsg" style="margin:0;color:#475569;font-size:0.9rem;line-height:1.45;">
+      Your installed application version is outdated and has stopped working. Please download and install the latest version to continue.
+    </p>
+    <div id="fuVersionStrip" class="fu-version-strip"></div>
+    <div id="fuReleaseNotes" class="fu-release-notes"></div>
+    <div id="fuProgressWrap" class="fu-progress-wrap hidden">
+      <div class="fu-progress-track"><div id="fuProgressFill" class="fu-progress-fill" style="width:0%;"></div></div>
+      <div id="fuProgressText" class="fu-progress-text">Preparing download...</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0.55rem;margin-top:1rem;">
+      <button id="fuInstallBtn" type="button" class="btn fu-primary-btn" onclick="startMandatoryAppUpdate()">⬇️ Download &amp; Auto-Install Update</button>
+      <a id="fuDirectLink" class="btn btn-outline hidden" style="text-decoration:none;text-align:center;font-size:0.82rem;" href="#" target="_blank" rel="noopener">🌐 Open Direct Download Link</a>
+    </div>
   </div>
 </div>
 

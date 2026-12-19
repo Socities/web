@@ -58,8 +58,19 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.5"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "26") ?? 26
         let bridgeScript = """
         window.GvhIos = {
+          getAppVersionName: function() {
+            return '\(iosShortVer)';
+          },
+          getAppBuildNumber: function() {
+            return \(iosBuildNum);
+          },
+          downloadAndInstallUpdate: function(updateUrl) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'downloadAndInstallUpdate', url: String(updateUrl || '') });
+          },
           saveSession: function(apiUrl, token, role, flatNo, name) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveSession', apiUrl: apiUrl, token: token, role: role, flatNo: flatNo, name: name });
           },
@@ -216,7 +227,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.0.2&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.0.5&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -371,6 +382,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 self.shareBase64File(fileName: fn, base64Str: b64)
             case "requestPushPermission":
                 self.requestNativePermissions()
+            case "downloadAndInstallUpdate":
+                let rawUrl = (body["url"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !rawUrl.isEmpty, let u = URL(string: rawUrl) {
+                    UIApplication.shared.open(u, options: [:], completionHandler: nil)
+                } else {
+                    let types: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeServiceWorkerRegistrations]
+                    WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: Date(timeIntervalSince1970: 0)) {
+                        DispatchQueue.main.async {
+                            self.loadPortalFresh()
+                        }
+                    }
+                }
             default:
                 break
             }
