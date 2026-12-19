@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v78" />
+  <link rel="stylesheet" href="styles.css?v=20261219v81" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v78" defer></script>
+  <script src="app.js?v=20261219v81" defer></script>
 </head>
 <body>
 
@@ -126,6 +126,7 @@
         <button id="notifBellBtn" class="btn btn-outline notif-bell-btn" type="button" onclick="openNotifDrawer()">
           🔔 Alerts <span id="notifBadgeCount" class="notif-badge hidden">0</span>
         </button>
+        <button id="adminSheetsPopupBtn" class="btn btn-outline hidden" type="button" style="border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openAdminSheetEditorPopup()">📊 Sheets Editor</button>
         <button id="myProfileHeaderBtn" class="btn btn-outline" type="button" onclick="openMyProfileModal()">👤 My Profile</button>
         <button id="refreshDataBtn" class="btn btn-outline" type="button" onclick="refreshDashboard(true, this)">🔄 Refresh</button>
         <button class="btn btn-danger" type="button" onclick="logout()">Logout</button>
@@ -1221,6 +1222,7 @@
     <div id="sarModalBody" class="rr-review-scroll"></div>
     <div id="sarModalFooter" class="rr-review-footer" style="justify-content:space-between;">
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button id="sarAdminAddAttBtn" type="button" class="btn hidden" style="background:#b45309;color:#fff;" onclick="openAdminEditAttModalFromHeader()">✏️ Add / Edit Attendance (Admin)</button>
         <button id="sarAttExcelBtn" type="button" class="btn btn-success" onclick="exportIndividualStaffAttExcel()">📥 Export Excel (.xlsx)</button>
         <span id="sarAttPdfBtnWrap"><button type="button" class="btn" style="background:#1e3a8a;color:#fff;" onclick="exportIndividualStaffAttPdf()">📄 Highlighted PDF Report</button></span>
       </div>
@@ -1559,6 +1561,125 @@
         <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.85rem;">
           <button type="button" class="btn btn-outline" onclick="closeMyProfileModal()">Cancel</button>
           <button id="mpSaveProfileBtn" type="submit" class="btn btn-success">✓ Save Profile &amp; Photo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- V16.8: ADMIN GOOGLE SPREADSHEET VIEW, EDIT & DELETE POPUP WINDOW -->
+<div id="adminSheetEditorModal" class="modal-backdrop hidden" style="z-index:1352;padding:0.5rem;">
+  <div class="modal gs-editor-modal-box" role="dialog" aria-modal="true" aria-labelledby="gseModalTitle">
+    <div class="gse-header-bar">
+      <div style="display:flex;align-items:center;gap:0.65rem;min-width:0;">
+        <div class="gse-logo-badge">📊</div>
+        <div style="min-width:0;">
+          <h3 id="gseModalTitle" style="margin:0;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Google Spreadsheet Live Editor (Admin)</h3>
+          <div id="gseModalSub" style="font-size:0.75rem;opacity:0.9;">View, Edit Cells, Add Rows &amp; Delete Data Across Every Sheet</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+        <button id="gseReloadBtn" type="button" class="btn btn-outline gse-hdr-btn" onclick="reloadAdminSheetEditor(true)">🔄 Reload</button>
+        <button type="button" class="btn btn-outline gse-hdr-btn" onclick="exportRawSheetsExcel(false)">📥 Export Sheet</button>
+        <button type="button" class="btn btn-outline gse-hdr-btn" onclick="exportRawSheetsExcel(true)">📚 Export All</button>
+        <button type="button" class="close-btn auth-close" onclick="closeAdminSheetEditorPopup()" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div id="gseSheetTabs" class="gse-sheet-tabs">
+      <span style="font-size:0.8rem;color:#64748b;">Loading sheets...</span>
+    </div>
+
+    <div class="gse-toolbar">
+      <div class="gse-formula-group">
+        <span id="gseActiveCellRef" class="gse-cell-ref">A1</span>
+        <input id="gseFormulaInput" type="text" placeholder="Click any cell below to inspect or edit full value..." oninput="onGseFormulaBarInput(this.value)" />
+      </div>
+      <div class="gse-action-group">
+        <input id="gseSearchInput" type="text" placeholder="🔍 Search rows..." oninput="renderAdminSheetEditorGrid()" style="max-width:170px;margin:0;padding:0.32rem 0.55rem;font-size:0.78rem;" />
+        <button type="button" class="btn" style="background:#2563eb;color:#fff;padding:0.34rem 0.65rem;font-size:0.77rem;" onclick="toggleGseAddRowDrawer()">➕ Add Row</button>
+        <button id="gseSaveBtn" type="button" class="btn btn-success" style="padding:0.34rem 0.72rem;font-size:0.77rem;" onclick="saveAdminSheetEdits()" disabled>💾 Save Changes (0)</button>
+        <button id="gseDiscardBtn" type="button" class="btn btn-outline hidden" style="padding:0.34rem 0.6rem;font-size:0.76rem;" onclick="discardAdminSheetEdits()">↩️ Discard</button>
+        <button id="gseDeleteSelBtn" type="button" class="btn btn-danger hidden" style="padding:0.34rem 0.65rem;font-size:0.77rem;" onclick="deleteSelectedAdminSheetRows()">🗑️ Delete Selected (0)</button>
+        <button type="button" class="btn btn-outline" style="border-color:#dc2626;color:#991b1b;padding:0.34rem 0.6rem;font-size:0.76rem;" onclick="clearActiveAdminSheetData()">🧹 Clear Sheet</button>
+      </div>
+    </div>
+
+    <div id="gseAddRowDrawer" class="gse-add-drawer hidden">
+      <div class="flex-between" style="gap:0.5rem;margin-bottom:0.45rem;">
+        <strong id="gseAddRowTitle" style="font-size:0.84rem;color:#1e3a8a;">➕ Add New Row</strong>
+        <button type="button" class="btn btn-outline" style="padding:0.18rem 0.55rem;font-size:0.74rem;" onclick="toggleGseAddRowDrawer(false)">✕ Close</button>
+      </div>
+      <form onsubmit="submitGseAddRowForm(event)">
+        <div id="gseAddRowFields" class="gse-add-fields-grid"></div>
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.55rem;">
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.65rem;font-size:0.78rem;" onclick="toggleGseAddRowDrawer(false)">Cancel</button>
+          <button id="gseAddRowSubmitBtn" type="submit" class="btn btn-success" style="padding:0.32rem 0.85rem;font-size:0.78rem;">✓ Append Row to Google Sheet</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="gseGridWrap" class="gse-grid-wrap">
+      <div style="text-align:center;padding:3rem;color:#64748b;"><strong>⏳ Loading all Google Sheet worksheets...</strong></div>
+    </div>
+
+    <div class="gse-status-bar">
+      <span id="gseStatusLeft">Ready</span>
+      <span id="gseStatusRight" class="muted-text">Tip: Edit cells directly or via formula bar, then click Save Changes.</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- V16.9: ADMIN DIRECT EDIT / CHANGE STAFF ATTENDANCE DAY MODAL -->
+<div id="adminEditAttModal" class="modal-backdrop hidden" style="z-index:1355;">
+  <div class="modal auth-modal-modern" style="max-width:500px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#7c2d12 0%,#1d4ed8 100%);">
+      <div class="auth-brand-badge">✏️</div>
+      <div>
+        <h3 id="aeaModalTitle" style="margin:0;">Edit Staff Attendance (Admin)</h3>
+        <p id="aeaModalSub" class="auth-subtitle">Modify IN/OUT Time, Status &amp; Remarks directly</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeAdminEditAttModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body">
+      <form onsubmit="submitAdminEditAttForm(event)">
+        <input type="hidden" id="aeaStaffId" value="" />
+        <div class="grid grid-2" style="gap:0.65rem;">
+          <div>
+            <label for="aeaDate">Attendance Date *</label>
+            <input id="aeaDate" type="date" required />
+          </div>
+          <div>
+            <label for="aeaStatusOverride">Flag / Status Rule</label>
+            <select id="aeaStatusOverride">
+              <option value="AUTO">⚡ Auto-Calculate (50% Absent / 80% Half Day)</option>
+              <option value="Present">✅ Force Present</option>
+              <option value="Half-Day">🌓 Force Half Day</option>
+              <option value="Absent">❌ Force Absent</option>
+              <option value="Leave">🗓️ Force Leave</option>
+            </select>
+          </div>
+          <div>
+            <label for="aeaInTime">IN Time (Leave blank to clear IN)</label>
+            <input id="aeaInTime" type="time" step="1" />
+          </div>
+          <div>
+            <label for="aeaOutTime">OUT Time (Leave blank to clear OUT)</label>
+            <input id="aeaOutTime" type="time" step="1" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <label for="aeaRemarks">Admin Edit Remark *</label>
+            <input id="aeaRemarks" required placeholder="e.g., Corrected punch time by Admin" value="Edited by Admin" />
+          </div>
+        </div>
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-top:0.85rem;">
+          <button id="aeaDeleteBtn" type="button" class="btn btn-danger" style="padding:0.42rem 0.72rem;font-size:0.8rem;" onclick="deleteAdminEditAttDay()">🗑️ Delete Day Entry</button>
+          <div style="display:flex;gap:0.5rem;">
+            <button type="button" class="btn btn-outline" onclick="closeAdminEditAttModal()">Cancel</button>
+            <button id="aeaSaveBtn" type="submit" class="btn btn-success">✓ Save Attendance</button>
+          </div>
         </div>
       </form>
     </div>

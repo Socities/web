@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzTLHBN4adu0jDMeSikcVY-CwxPcDeDm4I5dVwVPis49PzCYfDiC3yYxObExt-6pfZf/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwA1xB17OzPwEb4AMl1lcrq67YY6DWLxADECmzNt4TMT_Eo0TDYQI52S6n0_tGp5xy3/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,7 +23,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "16.7";
+const CLIENT_WEB_VERSION = "16.9";
 const CLIENT_NATIVE_FALLBACK_VER = "2.0.7";
 const CLIENT_NATIVE_FALLBACK_CODE = 28;
 let BOOT_URL_APP_VER = "";
@@ -1214,12 +1214,13 @@ async function enterPortal() {
   updatePortalUserAvatarUI();
   updatePortalRoleBadgeUI();
   $("notifBellBtn")?.classList.remove("hidden");
+  $("adminSheetsPopupBtn")?.classList.toggle("hidden", STATE.user?.role !== "Admin");
   startSessionExpiryWatch();
   syncSessionToNativeAndroidApp();
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v167_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v169_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1485,7 +1486,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1703,8 +1704,8 @@ function buildTabs() {
     tabs.push({ id: "adminCms", label: "Admin CMS & Styling" });
     tabs.push({ id: "adminApprovals", label: "Approvals" });
   }
-  if (u.isElevated) {
-    tabs.push({ id: "allSheetsViewer", label: "🗂️ All Google Sheets" });
+  if (u.role === "Admin") {
+    tabs.push({ id: "allSheetsViewer", label: "📊 Google Sheets Editor" });
   }
   tabs.push({ id: "passwords", label: u.role === "Admin" ? "🔑 Manage Passwords" : "🔑 Change Password" });
 
@@ -6935,6 +6936,7 @@ function viewAllSheetsViewer() {
           <p id="rawSheetsMeta" class="muted-text">Loading all worksheets, columns, and rows from Google Sheets...</p>
         </div>
         <div class="action-group">
+          <button class="btn" type="button" style="background:#0f766e;color:#fff;" onclick="openAdminSheetEditorPopup()">✏️ Open Spreadsheet Editor Popup</button>
           <button class="btn btn-outline" type="button" id="reloadSheetsBtn" onclick="loadAllSheetsRaw(true)">🔄 Reload Live Sheets</button>
           <button class="btn btn-success" type="button" onclick="exportRawSheetsExcel(false)">📥 Export Selected (.xlsx)</button>
           <button class="btn" type="button" onclick="exportRawSheetsExcel(true)">📚 Export All Sheets (.xlsx)</button>
@@ -7223,11 +7225,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v78")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v78", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v81")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v81", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v78", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v81", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7315,7 +7317,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v78", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v81", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7565,7 +7567,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v167_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v169_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9084,7 +9086,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9438,6 +9440,8 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["adminEditAttModal", closeAdminEditAttModal],
+    ["adminSheetEditorModal", closeAdminSheetEditorPopup],
     ["myProfileModal", closeMyProfileModal],
     ["contentVisModal", closeContentVisModal],
     ["staffCourtesyModal", closeStaffCourtesyModal],
@@ -10286,7 +10290,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12181,7 +12185,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.0.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.7</b> yet.
+        Your web portal is on <b>v2.0.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.9</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -18900,7 +18904,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v167_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v169_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -23082,6 +23086,7 @@ function openStaffAttRecordModal(staffId) {
   if (!s) return alert("Attendance profile not found.");
   SAR_MODAL_STAFF_ID = s.staffId;
   $("sarAttExcelBtn")?.classList.toggle("hidden", !isMgr);
+  $("sarAdminAddAttBtn")?.classList.toggle("hidden", STATE.user?.role !== "Admin");
   if ($("sarModalTitle")) $("sarModalTitle").textContent = `Attendance Record — ${s.name} (${s.position})`;
   if ($("sarModalSub")) $("sarModalSub").textContent = `User ID: ${s.linkedRole || "Staff"}:${s.linkedLoginId || "—"} • Registered Geo-Tag: ${s.hasGeoTag ? `${s.regLat}, ${s.regLng}` : "Not Set"}`;
   renderStaffAttRecordModalBody("monthly", getLocalTodayIso(), getLocalTodayIso().slice(0, 7));
@@ -23112,12 +23117,6 @@ function parseTimeToSecsClient(raw, fallbackIso = "") {
   }
 
   if (/1899|1900|GMT/i.test(s)) {
-    if (fallbackIso) {
-      const fd = new Date(fallbackIso);
-      if (!isNaN(fd.getTime())) {
-        return fd.getHours() * 3600 + fd.getMinutes() * 60 + fd.getSeconds();
-      }
-    }
     const gm = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
     if (gm) {
       return Number(gm[1]) * 3600 + Number(gm[2]) * 60 + Number(gm[3] || 0);
@@ -23298,41 +23297,50 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     const schedSecs = endSecs > startSecs ? (endSecs - startSecs) : ((endSecs + 86400) - startSecs);
     const schedMins = Math.round(schedSecs / 60);
 
+    // Actual Working Hour = OUT - IN (wrap +24h ONLY for night shifts where Job End <= Job Start)
     let workedSecs = null;
     let workedMins = null;
     let workedPct = null;
     if (inSecs !== null && outSecs !== null) {
-      workedSecs = outSecs >= inSecs ? (outSecs - inSecs) : ((outSecs + 86400) - inSecs);
+      if (outSecs >= inSecs) {
+        workedSecs = outSecs - inSecs;
+      } else if (isNightShift) {
+        workedSecs = (outSecs + 86400) - inSecs;
+      } else {
+        workedSecs = 0;
+      }
       workedMins = Math.floor(workedSecs / 60);
-      workedPct = schedSecs > 0 ? Math.round((workedSecs / schedSecs) * 100) : 100;
+      workedPct = schedSecs > 0 ? Math.round((workedSecs / schedSecs) * 1000) / 10 : 100;
     }
 
-    let lateSecs = 0, earlySecs = 0;
+    // Late = Job Start Time (IN) - IN  (when IN is after Job Start Time -> negative shortfall -HH:MM:SS)
+    let lateSecs = 0;
     if (inSecs !== null) {
-      let lateDiffS = inSecs - startSecs;
-      if (isNightShift && inSecs < endSecs) lateDiffS = (inSecs + 86400) - startSecs;
-      if (lateDiffS > lateGrace * 60) lateSecs = lateDiffS;
-    }
-    if (outSecs !== null) {
-      let earlyDiffS = endSecs - outSecs;
-      if (isNightShift) {
-        earlyDiffS = outSecs >= startSecs ? ((endSecs + 86400) - outSecs) : (endSecs - outSecs);
+      let effIn = inSecs;
+      if (isNightShift && inSecs < endSecs) effIn = inSecs + 86400;
+      const diffStartMinusIn = startSecs - effIn; // negative when late
+      if (diffStartMinusIn < 0) {
+        lateSecs = Math.abs(diffStartMinusIn);
       }
-      if (earlyDiffS > earlyGrace * 60) earlySecs = earlyDiffS;
+    }
+
+    // Early = OUT - Job End Time (OUT) (when OUT is before Job End Time -> negative shortfall -HH:MM:SS)
+    let earlySecs = 0;
+    if (outSecs !== null) {
+      let effOut = outSecs;
+      let effEnd = endSecs;
+      if (isNightShift) {
+        effEnd = endSecs + 86400;
+        if (outSecs < startSecs) effOut = outSecs + 86400;
+      }
+      const diffOutMinusEnd = effOut - effEnd; // negative when early
+      if (diffOutMinusEnd < 0) {
+        earlySecs = Math.abs(diffOutMinusEnd);
+      }
     }
 
     const approvedLateFlag = Boolean(inPunch && (/late come approved/i.test(inPunch.remarks || "") || /late in/i.test(inPunch.faceVerified || "")));
     const approvedEarlyFlag = Boolean(outPunch && (/early go approved/i.test(outPunch.remarks || "") || /early out/i.test(outPunch.faceVerified || "")));
-    if (approvedLateFlag && lateSecs === 0 && inSecs !== null) {
-      let ld = inSecs - startSecs;
-      if (isNightShift && inSecs < endSecs) ld = (inSecs + 86400) - startSecs;
-      lateSecs = Math.max(60, ld);
-    }
-    if (approvedEarlyFlag && earlySecs === 0 && outSecs !== null) {
-      let ed = isNightShift ? (outSecs >= startSecs ? ((endSecs + 86400) - outSecs) : (endSecs - outSecs)) : (endSecs - outSecs);
-      earlySecs = Math.max(60, ed);
-    }
-
     const lateMins = lateSecs > 0 ? Math.ceil(lateSecs / 60) : 0;
     const earlyMins = earlySecs > 0 ? Math.ceil(earlySecs / 60) : 0;
     const isLateCome = lateSecs > 0 || approvedLateFlag;
@@ -23344,11 +23352,17 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     const inDisplay = inSecs !== null ? formatAttDateTimeCell(dt, inSecs) : "—";
     const outDisplay = outSecs !== null ? formatAttDateTimeCell(dt, outSecs) : "—";
     const actualWorkingHoursDisplay = workedSecs !== null ? formatSecsAsHMSDuration(workedSecs, false) : "";
-    const lateHMS = isLateCome ? `+${formatSecsAsHMSDuration(lateSecs, true)}` : "—";
-    const earlyHMS = isEarlyGo ? `-${formatSecsAsHMSDuration(earlySecs, true)}` : "—";
+    const lateHMS = lateSecs > 0 ? `-${formatSecsAsHMSDuration(lateSecs, true)}` : "—";
+    const earlyHMS = earlySecs > 0 ? `-${formatSecsAsHMSDuration(earlySecs, true)}` : "—";
 
     const courtesyList = Array.isArray(allCourtesy) ? allCourtesy : (STATE.dashData?.staffModule?.courtesyOverrides || STATE.dashData?.staffModule?.myCourtesyOverrides || []);
     const courtesyRec = courtesyList.find(c => c.staffId === stId && String(c.date || "").slice(0, 10) === dt) || null;
+
+    // Detect explicit Admin status override tag saved via Admin Edit Attendance
+    const adminForcedMatch = punches
+      .map(p => /\[ADMIN_STATUS:([^\]]+)\]/i.exec(String(p.remarks || "")))
+      .find(Boolean);
+    const adminForcedStatus = adminForcedMatch ? String(adminForcedMatch[1] || "").trim() : "";
 
     let dayStatus = "Absent";
     let statusNote = "";
@@ -23365,28 +23379,53 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
         isHalfDay = true;
       }
       statusNote = `🤝 Courtesy (${courtesyRec.courtesyStatus}) by ${courtesyRec.approvedBy}: ${courtesyRec.remark}`;
-    } else if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave")) {
-      dayStatus = manualPunch.status;
-      isAbsent = dayStatus === "Absent";
-      isLeave = dayStatus === "Leave";
-      statusNote = manualPunch.remarks || "Admin Manual";
-    } else if (punches.length > 0) {
-      const explicitHalf = punches.some(p => p.status === "Half-Day");
-      if (workedPct !== null && workedPct < 50) {
+    } else if (adminForcedStatus) {
+      if (adminForcedStatus === "Half-Day" || adminForcedStatus === "Half Day") {
+        dayStatus = "Half Day";
+        isHalfDay = true;
+      } else if (adminForcedStatus === "Absent") {
         dayStatus = "Absent";
         isAbsent = true;
-        statusNote = `Worked ${workedPct}% (<50% of shift)`;
-      } else if (workedPct !== null && workedPct < 80) {
-        dayStatus = "Half Day";
-        isHalfDay = true;
-        statusNote = `Worked ${workedPct}% (<80% of shift)`;
-      } else if (explicitHalf || lateMins >= halfThresh || earlyMins >= halfThresh || (lateMins + earlyMins) >= halfThresh || (halfOnBoth && isLateCome && isEarlyGo)) {
-        dayStatus = "Half Day";
-        isHalfDay = true;
-        statusNote = explicitHalf ? "Marked Half-Day" : (halfOnBoth && isLateCome && isEarlyGo ? "Late Come + Early Go" : `Late/Early ≥ ${halfThresh}m`);
+      } else if (adminForcedStatus === "Leave") {
+        dayStatus = "Leave";
+        isLeave = true;
       } else {
         dayStatus = "Present";
-        if (workedPct !== null) statusNote = `Worked ${workedPct}%`;
+      }
+      statusNote = `Admin Override (${dayStatus})`;
+    } else if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave" || manualPunch.status === "Half-Day")) {
+      dayStatus = manualPunch.status === "Half-Day" ? "Half Day" : manualPunch.status;
+      isAbsent = dayStatus === "Absent";
+      isLeave = dayStatus === "Leave";
+      isHalfDay = dayStatus === "Half Day";
+      statusNote = manualPunch.remarks || "Admin Manual";
+    } else if (punches.length > 0) {
+      // Exact 50% / 80% Actual Working Hour vs Expected Total Working Hour Flag Rule:
+      // - Actual Working Hour < 50% of Expected Total Working Hour -> Absent
+      // - Actual Working Hour < 80% of Expected Total Working Hour -> Half Day
+      // - Actual Working Hour >= 80% of Expected Total Working Hour -> Present
+      if (workedPct !== null) {
+        if (workedPct < 50) {
+          dayStatus = "Absent";
+          isAbsent = true;
+          statusNote = `Worked ${workedPct}% (<50% of ${expectedTotalHoursDisplay})`;
+        } else if (workedPct < 80) {
+          dayStatus = "Half Day";
+          isHalfDay = true;
+          statusNote = `Worked ${workedPct}% (<80% of ${expectedTotalHoursDisplay})`;
+        } else {
+          dayStatus = "Present";
+          statusNote = `Worked ${workedPct}%`;
+        }
+      } else if (dt < todayIso) {
+        // Past day with IN only (no OUT punch recorded -> 0 worked hours < 50%)
+        dayStatus = "Absent";
+        isAbsent = true;
+        statusNote = "No OUT punch (0% < 50%)";
+      } else {
+        // Current day shift still in progress (IN punched, awaiting OUT)
+        dayStatus = "Present";
+        statusNote = "Shift in progress (awaiting OUT)";
       }
     } else if (hol) {
       dayStatus = "Holiday";
@@ -23434,8 +23473,12 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
       statusNote,
       inTime: inDisplay,
       outTime: outDisplay,
+      inSecs,
+      outSecs,
+      adminForcedStatus,
       actualWorkingHours: actualWorkingHoursDisplay,
-      isShortHours: workedSecs !== null && workedPct !== null && workedPct < 80,
+      isAbsentHours: workedSecs !== null && workedPct !== null && workedPct < 50,
+      isShortHours: workedSecs !== null && workedPct !== null && workedPct >= 50 && workedPct < 80,
       isLateCome,
       lateMins,
       lateSecs,
@@ -23607,7 +23650,11 @@ function renderStaffAttRecordTableOnly() {
     if (canSeeDrive && r.outDriveLink) links.push(`<a href="${esc(r.outDriveLink)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:800;color:#dc2626;">📷 OUT Drive</a>`);
 
     const actualCellStyle = r.actualWorkingHours
-      ? (r.isShortHours ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;" : "font-weight:800;color:#15803d;text-align:center;")
+      ? (r.isAbsentHours
+        ? "background:#991b1b;color:#ffffff;font-weight:900;text-align:center;"
+        : (r.isShortHours
+          ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;"
+          : "font-weight:800;color:#15803d;text-align:center;"))
       : "text-align:center;";
 
     return `
@@ -23623,7 +23670,7 @@ function renderStaffAttRecordTableOnly() {
         <td style="${actualCellStyle}">${esc(r.actualWorkingHours || "")}</td>
         <td style="white-space:nowrap;">${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">${esc(r.lateHMS)}</span>` : "—"}</td>
         <td style="white-space:nowrap;">${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">${esc(r.earlyHMS)}</span>` : "—"}</td>
-        <td>${tags.join(" ") || (r.workedPct !== null ? `<small style="font-weight:800;color:#15803d;">${r.workedPct}%</small>` : "—")}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}${hasRight("Head") ? `<br><button type="button" class="btn btn-outline" style="margin-top:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffCourtesyModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}','${esc(r.dayStatus)}','${esc(r.workedPct !== null ? r.workedPct + "%" : "N/A")}')">🤝 Courtesy</button>` : ""}</td>
+        <td>${tags.join(" ") || (r.workedPct !== null ? `<small style="font-weight:800;color:#15803d;">${r.workedPct}%</small>` : "—")}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}${STATE.user?.role === "Admin" ? `<br><button type="button" class="btn btn-outline" style="margin-top:3px;margin-right:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#b45309;color:#92400e;font-weight:800;" onclick="openAdminEditAttModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}')">✏️ Edit</button>` : ""}${hasRight("Head") ? `<button type="button" class="btn btn-outline" style="margin-top:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffCourtesyModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}','${esc(r.dayStatus)}','${esc(r.workedPct !== null ? r.workedPct + "%" : "N/A")}')">🤝 Courtesy</button>` : ""}</td>
         <td>
           ${r.inCoords || r.outCoords ? `<span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br><small>${r.inCoords ? esc(r.inCoords) : ""}${r.inCoords && r.outCoords ? "<br>" : ""}${r.outCoords ? esc(r.outCoords) : ""}</small>` : "<small class='muted-text'>—</small>"}
         </td>
@@ -23769,7 +23816,11 @@ function exportIndividualStaffAttPdf(approvedDirect = false) {
     const bg = gm.cls === "is-exceeded" ? "#fee2e2" : (gm.cls === "is-warn" ? "#fef9c3" : (r.isAbsent ? "#fff1f2" : "#ffffff"));
     const col = gm.cls === "is-exceeded" ? "#991b1b" : (gm.cls === "is-warn" ? "#854d0e" : "#166534");
     const actualStyle = r.actualWorkingHours
-      ? (r.isShortHours ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;" : "font-weight:800;color:#15803d;text-align:center;")
+      ? (r.isAbsentHours
+        ? "background:#991b1b;color:#ffffff;font-weight:900;text-align:center;"
+        : (r.isShortHours
+          ? "background:#854d0e;color:#fef08a;font-weight:900;text-align:center;"
+          : "font-weight:800;color:#15803d;text-align:center;"))
       : "text-align:center;";
     const flagTxt = r.isHalfDay ? "Half Day" : (r.isLeave ? "Leave" : (r.isHoliday ? "Holiday" : (r.isAbsent ? "Absent" : "—")));
     return `
@@ -26656,16 +26707,25 @@ function buildAccountNotifBlockCardHtml(prefix = "head") {
   const blockedKeys = new Set((cfg.blockedUsers || []).map(u => `${String(u.role || "").toLowerCase()}::${String(u.loginId || u.name || "").toLowerCase()}`));
 
   const usersList = [];
-  (STATE.dashData?.allFlats || []).forEach(f => {
-    const fNo = String(f["Flat No."] || f["Flat No"] || "").trim();
-    const nm = String(f["Owner Name"] || "").trim();
+  const rawFlatsAnb = STATE.dashData?.flats || STATE.publicData?.publicFlats || [];
+  rawFlatsAnb.forEach(f => {
+    const fNo = String(f.flatNo || f["Flat No."] || f["Flat No"] || "").trim();
+    const nm = String(f.ownerName || f["Owner Name"] || "").trim();
     if (fNo) usersList.push({ role: "Member", loginId: fNo, name: nm || fNo, flatNo: fNo, label: `🏠 Flat ${fNo} — ${nm || "Owner"} (Member)` });
   });
-  (STATE.dashData?.allTenantsBrief || []).forEach(t => {
-    if (t.tenantName) usersList.push({ role: "Tenant", loginId: t.tenantName, name: t.tenantName, flatNo: t.flatNo, label: `🔑 Flat ${t.flatNo} — ${t.tenantName} (Tenant)` });
+  const rawTenantsAnb = (STATE.dashData?.allTenantsBrief && STATE.dashData.allTenantsBrief.length)
+    ? STATE.dashData.allTenantsBrief
+    : (STATE.dashData?.tenants || STATE.publicData?.publicTenants || []);
+  rawTenantsAnb.forEach(t => {
+    const tName = String(t.tenantName || t["Tenant Name"] || "").trim();
+    const tFlat = String(t.flatNo || t["Flat No."] || t["Flat No"] || "").trim();
+    if (tName) usersList.push({ role: "Tenant", loginId: tName, name: tName, flatNo: tFlat, label: `🔑 Flat ${tFlat || "—"} — ${tName} (Tenant)` });
   });
-  (STATE.dashData?.allPositions || []).forEach(p => {
-    if (p.position) usersList.push({ role: "Society", loginId: p.position, name: p.name || p.position, flatNo: p.flatNo, label: `🏛️ ${p.position} — ${p.name || ""} (Committee)` });
+  (STATE.dashData?.allPositions || STATE.publicData?.committee || []).forEach(p => {
+    const pos = String(p.position || "").trim();
+    const nm = String(p.name || pos).trim();
+    const fl = String(p.flatNo || "").trim();
+    if (pos) usersList.push({ role: "Society", loginId: pos, name: nm, flatNo: fl, label: `🏛️ ${pos} — ${nm} (Committee)` });
   });
 
   const modeBadge = cfg.mode === "ALL"
@@ -26946,24 +27006,55 @@ function buildAdminScreenshotPermissionCardHtml() {
   const allowedKeys = new Set(allowedList.map(u => `${String(u.role || "").toLowerCase()}::${String(u.loginId || u.name || "").toLowerCase()}`));
 
   const allUsers = [];
-  (STATE.dashData?.allFlats || []).forEach(f => {
-    const fNo = String(f["Flat No."] || f["Flat No"] || "").trim();
-    const nm = String(f["Owner Name"] || "").trim();
-    if (fNo) allUsers.push({ role: "Member", loginId: fNo, name: nm || fNo, flatNo: fNo, label: `🏠 Flat ${fNo} — ${nm || "Owner"} (Member)` });
-  });
-  (STATE.dashData?.allTenantsBrief || []).forEach(t => {
-    if (t.tenantName) allUsers.push({ role: "Tenant", loginId: t.tenantName, name: t.tenantName, flatNo: t.flatNo, label: `🔑 Flat ${t.flatNo} — ${t.tenantName} (Tenant)` });
-  });
-  (STATE.dashData?.allPositions || []).forEach(p => {
-    if (p.position) allUsers.push({ role: "Society", loginId: p.position, name: p.name || p.position, flatNo: p.flatNo, label: `🏛️ ${p.position} — ${p.name || ""} (Committee)` });
-  });
-  (STATE.dashData?.staffModule?.staffList || []).forEach(s => {
-    if (s.linkedRole && s.linkedLoginId && String(s.linkedRole).toLowerCase() !== "admin") {
-      allUsers.push({ role: s.linkedRole, loginId: s.linkedLoginId, name: s.name, flatNo: "", label: `👷 ${s.name} (${s.position} • ${s.linkedRole})` });
+
+  // 1. All Flat Owners (Members)
+  const rawFlats = STATE.dashData?.flats || STATE.publicData?.publicFlats || [];
+  rawFlats.forEach(f => {
+    const fNo = String(f.flatNo || f["Flat No."] || f["Flat No"] || "").trim();
+    const nm = String(f.ownerName || f["Owner Name"] || "").trim();
+    if (fNo) {
+      allUsers.push({ role: "Member", loginId: fNo, name: nm || fNo, flatNo: fNo, label: `🏠 Flat ${fNo} — ${nm || "Owner"} (Member)` });
     }
   });
-  (STATE.dashData?.allSecurities || []).forEach(g => {
-    if (g.username) allUsers.push({ role: "Securities", loginId: g.username, name: g.name || g.username, flatNo: "GATE", label: `🛡️ ${g.name || g.username} (Security)` });
+
+  // 2. All Active Tenants
+  const rawTenants = (STATE.dashData?.allTenantsBrief && STATE.dashData.allTenantsBrief.length)
+    ? STATE.dashData.allTenantsBrief
+    : (STATE.dashData?.tenants || STATE.publicData?.publicTenants || []);
+  rawTenants.forEach(t => {
+    const tName = String(t.tenantName || t["Tenant Name"] || "").trim();
+    const tFlat = String(t.flatNo || t["Flat No."] || t["Flat No"] || "").trim();
+    if (tName) {
+      allUsers.push({ role: "Tenant", loginId: tName, name: tName, flatNo: tFlat, label: `🔑 Flat ${tFlat || "—"} — ${tName} (Tenant)` });
+    }
+  });
+
+  // 3. All Committee Members
+  (STATE.dashData?.allPositions || STATE.publicData?.committee || []).forEach(p => {
+    const pos = String(p.position || "").trim();
+    const nm = String(p.name || pos).trim();
+    const fl = String(p.flatNo || "").trim();
+    if (pos) {
+      allUsers.push({ role: "Society", loginId: pos, name: nm, flatNo: fl, label: `🏛️ ${pos} — ${nm} (Committee)` });
+    }
+  });
+
+  // 4. All Staff
+  (STATE.dashData?.staffModule?.staffList || []).forEach(s => {
+    const lr = String(s.linkedRole || "").trim();
+    const lid = String(s.linkedLoginId || "").trim();
+    if (lr && lid && lr.toLowerCase() !== "admin") {
+      allUsers.push({ role: lr, loginId: lid, name: s.name || lid, flatNo: "", label: `👷 ${s.name || lid} (${s.position || "Staff"} • ${lr})` });
+    }
+  });
+
+  // 5. All Securities
+  (STATE.dashData?.allSecurities || STATE.dashData?.allSecuritiesBrief || STATE.publicData?.publicSecurities || []).forEach(g => {
+    const uname = String(g.username || "").trim();
+    const nm = String(g.name || uname).trim();
+    if (uname) {
+      allUsers.push({ role: "Securities", loginId: uname, name: nm, flatNo: "GATE", label: `🛡️ ${nm} (Security)` });
+    }
   });
 
   // Deduplicate by role::loginId
@@ -26975,12 +27066,15 @@ function buildAdminScreenshotPermissionCardHtml() {
     return true;
   });
 
+  const cntByRole = { Member: 0, Tenant: 0, Society: 0, Staff: 0, Securities: 0 };
+  uniqueUsers.forEach(u => { if (cntByRole[u.role] !== undefined) cntByRole[u.role]++; });
+
   return `
     <div class="card" style="border-left:5px solid #0f172a;background:#f8fafc;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.55rem;align-items:center;">
         <div>
           <h3 style="margin:0;color:#0f172a;">📸 Screenshot Protection &amp; Permission Control (Admin)</h3>
-          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.81rem;">Screenshots are <b>disabled for ALL users (including Admin)</b> across Android, iOS &amp; Web. Check users below to <b>Allow</b> screenshots, or uncheck to <b>Disallow</b> them.</p>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.81rem;">Screenshots are <b>disabled for ALL users (including Admin)</b> across Android, iOS &amp; Web. Check any user(s) below to <b>Allow</b> screenshots, or uncheck to <b>Disallow</b> them.</p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
           <span class="badge" style="background:${allowedList.length ? "#fef3c7;color:#92400e" : "#fee2e2;color:#991b1b"};">${allowedList.length ? `✅ ${allowedList.length} Selected User(s) Allowed` : "🔒 Blocked for Everyone (Incl. Admin)"}</span>
@@ -26990,14 +27084,24 @@ function buildAdminScreenshotPermissionCardHtml() {
       </div>
       <div style="margin-top:0.65rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem 0.7rem;">
         <div class="flex-between" style="gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
-          <strong style="font-size:0.8rem;color:#0f172a;">Allow / Disallow Selected Users (Web, Android &amp; iOS):</strong>
-          <input type="text" placeholder="Search flat, name, staff..." style="max-width:220px;padding:0.26rem 0.52rem;font-size:0.78rem;margin:0;" oninput="filterSspList(this.value)" />
+          <strong style="font-size:0.8rem;color:#0f172a;">Allow / Disallow Selected Users (${uniqueUsers.length} Total Users):</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <select id="sspRoleFilter" onchange="filterSspList()" style="width:auto;padding:0.26rem 0.5rem;font-size:0.78rem;margin:0;">
+              <option value="ALL">All Users (${uniqueUsers.length})</option>
+              <option value="Member">🏠 Members (${cntByRole.Member})</option>
+              <option value="Tenant">🔑 Tenants (${cntByRole.Tenant})</option>
+              <option value="Society">🏛️ Committee (${cntByRole.Society})</option>
+              <option value="Staff">👷 Staff (${cntByRole.Staff})</option>
+              <option value="Securities">🛡️ Securities (${cntByRole.Securities})</option>
+            </select>
+            <input id="sspSearchInput" type="text" placeholder="Search flat, name, role..." style="max-width:210px;padding:0.26rem 0.52rem;font-size:0.78rem;margin:0;" oninput="filterSspList()" />
+          </div>
         </div>
-        <div style="max-height:195px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.28rem 0.65rem;">
+        <div style="max-height:240px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.28rem 0.65rem;">
           ${uniqueUsers.map(u => {
             const k = `${u.role.toLowerCase()}::${String(u.loginId || u.name).toLowerCase()}`;
             return `
-              <label class="ssp-row" data-lbl="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.77rem;font-weight:600;cursor:pointer;">
+              <label class="ssp-row" data-role="${esc(u.role)}" data-lbl="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.77rem;font-weight:600;cursor:pointer;">
                 <input type="checkbox" class="ssp-chk" data-role="${esc(u.role)}" data-login="${esc(u.loginId)}" data-name="${esc(u.name)}" data-flat="${esc(u.flatNo)}" ${allowedKeys.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
                 <span>${esc(u.label)}</span>
               </label>`;
@@ -27007,11 +27111,15 @@ function buildAdminScreenshotPermissionCardHtml() {
     </div>`;
 }
 
-function filterSspList(q) {
-  const ql = String(q || "").trim().toLowerCase();
+function filterSspList() {
+  const ql = String($("sspSearchInput")?.value || "").trim().toLowerCase();
+  const roleF = String($("sspRoleFilter")?.value || "ALL");
   document.querySelectorAll(".ssp-row").forEach(el => {
     const lbl = el.getAttribute("data-lbl") || "";
-    el.style.display = (!ql || lbl.includes(ql)) ? "flex" : "none";
+    const rl = el.getAttribute("data-role") || "";
+    const matchRole = roleF === "ALL" || rl === roleF;
+    const matchTxt = !ql || lbl.includes(ql);
+    el.style.display = (matchRole && matchTxt) ? "flex" : "none";
   });
 }
 
@@ -27114,13 +27222,14 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.7)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v16.9)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
           ${modeBadge}
+          <button type="button" class="btn" style="background:#0f766e;color:#fff;" onclick="openAdminSheetEditorPopup()">📊 Open Spreadsheet Editor Popup</button>
           <button id="optSheetBtn" type="button" class="btn btn-success" onclick="runAdminSheetOptimizerAction()">⚡ Optimize Sheet &amp; Warm Cache</button>
         </div>
       </div>
@@ -27638,5 +27747,540 @@ async function submitMyUserProfile(e) {
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "✓ Save Profile & Photo"; }
+  }
+}
+/* ==================== V16.8: ADMIN GOOGLE SPREADSHEET VIEW, EDIT, ADD & DELETE POPUP ENGINE ==================== */
+
+const GSE_STATE = {
+  activeSheetName: "",
+  dirtyCells: {},
+  selectedRows: new Set(),
+  activeCell: null,
+  saving: false
+};
+
+function gseColNumToLetter(col1Based) {
+  let n = Number(col1Based || 1);
+  let s = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s || "A";
+}
+
+function getActiveGseSheetObj() {
+  const sheets = STATE.allSheetsData?.sheets || [];
+  if (!sheets.length) return null;
+  return sheets.find(s => s.name === GSE_STATE.activeSheetName) || sheets[0];
+}
+
+function updateGseToolbarButtons() {
+  const dirtyCount = Object.keys(GSE_STATE.dirtyCells).length;
+  const selCount = GSE_STATE.selectedRows.size;
+
+  const saveBtn = $("gseSaveBtn");
+  if (saveBtn) {
+    saveBtn.disabled = dirtyCount === 0 || GSE_STATE.saving;
+    saveBtn.textContent = GSE_STATE.saving ? "⏳ Saving..." : `💾 Save Changes (${dirtyCount})`;
+  }
+  $("gseDiscardBtn")?.classList.toggle("hidden", dirtyCount === 0);
+
+  const delBtn = $("gseDeleteSelBtn");
+  if (delBtn) {
+    delBtn.classList.toggle("hidden", selCount === 0);
+    delBtn.textContent = `🗑️ Delete Selected (${selCount})`;
+  }
+}
+
+async function openAdminSheetEditorPopup(initialSheetName = "") {
+  if (STATE.user?.role !== "Admin") {
+    return alert("Only Admin users can open the Google Spreadsheet Editor.");
+  }
+  if (initialSheetName) GSE_STATE.activeSheetName = initialSheetName;
+  $("adminSheetEditorModal")?.classList.remove("hidden");
+
+  if (!STATE.allSheetsData || !(STATE.allSheetsData.sheets || []).length) {
+    await reloadAdminSheetEditor(false);
+  } else {
+    if (!GSE_STATE.activeSheetName || !STATE.allSheetsData.sheets.some(s => s.name === GSE_STATE.activeSheetName)) {
+      GSE_STATE.activeSheetName = STATE.selectedSheetName && STATE.selectedSheetName !== "__ALL__"
+        ? STATE.selectedSheetName
+        : STATE.allSheetsData.sheets[0].name;
+    }
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+  }
+}
+
+function closeAdminSheetEditorPopup() {
+  const dirtyCount = Object.keys(GSE_STATE.dirtyCells).length;
+  if (dirtyCount > 0 && !confirm(`You have ${dirtyCount} unsaved cell edit(s). Discard changes and close the spreadsheet popup?`)) {
+    return;
+  }
+  GSE_STATE.dirtyCells = {};
+  GSE_STATE.selectedRows.clear();
+  GSE_STATE.activeCell = null;
+  $("gseAddRowDrawer")?.classList.add("hidden");
+  $("adminSheetEditorModal")?.classList.add("hidden");
+}
+
+async function reloadAdminSheetEditor(forceMsg = false) {
+  const dirtyCount = Object.keys(GSE_STATE.dirtyCells).length;
+  if (dirtyCount > 0 && !confirm(`Reloading will discard ${dirtyCount} unsaved cell edit(s). Continue?`)) {
+    return;
+  }
+  GSE_STATE.dirtyCells = {};
+  GSE_STATE.selectedRows.clear();
+  GSE_STATE.activeCell = null;
+  updateGseToolbarButtons();
+
+  const btn = $("gseReloadBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Loading..."; }
+  const wrap = $("gseGridWrap");
+  if (wrap) {
+    wrap.innerHTML = `<div style="text-align:center;padding:3rem;color:#64748b;"><strong>⏳ Fetching all live Google Sheet worksheets...</strong></div>`;
+  }
+  try {
+    const res = await apiCall({ action: "getAllSheetsRaw" });
+    if (!res.ok) {
+      if (wrap) wrap.innerHTML = `<p class="error-text" style="padding:1.25rem;">⚠️ ${esc(res.error || "Failed to load Google Sheets.")}</p>`;
+      return;
+    }
+    STATE.allSheetsData = res;
+    if (!GSE_STATE.activeSheetName || !(res.sheets || []).some(s => s.name === GSE_STATE.activeSheetName)) {
+      GSE_STATE.activeSheetName = res.sheets?.[0]?.name || "";
+    }
+    STATE.selectedSheetName = GSE_STATE.activeSheetName;
+    if ($("gseModalTitle")) $("gseModalTitle").textContent = `📊 ${res.spreadsheetName || "Google Spreadsheet"} — Live Editor (Admin)`;
+    if ($("gseModalSub")) $("gseModalSub").textContent = `${(res.sheets || []).length} Worksheets • Direct View, Inline Edit, Add Row & Delete`;
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+    if (STATE.activeTab === "allSheetsViewer" && typeof renderAllSheetsGrid === "function") {
+      renderAllSheetsGrid();
+    }
+    if (forceMsg && $("gseStatusLeft")) {
+      $("gseStatusLeft").textContent = `✅ Reloaded ${(res.sheets || []).length} live sheet(s) at ${new Date().toLocaleTimeString("en-IN")}`;
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Reload"; }
+  }
+}
+
+function renderAdminSheetEditorTabs() {
+  const tabsEl = $("gseSheetTabs");
+  if (!tabsEl) return;
+  const sheets = STATE.allSheetsData?.sheets || [];
+  tabsEl.innerHTML = sheets.map((sh, idx) => {
+    const isAct = sh.name === GSE_STATE.activeSheetName;
+    return `<button type="button" class="gse-tab-pill ${isAct ? "active" : ""}" onclick="selectGseSheetTab(${idx})">${sh.isHidden ? "👁️‍🗨️ " : "📄 "}${esc(sh.name)} (${sh.rowCount})</button>`;
+  }).join("");
+}
+
+function selectGseSheetTab(idx) {
+  const sheets = STATE.allSheetsData?.sheets || [];
+  const nextSh = sheets[idx];
+  if (!nextSh) return;
+  const dirtyCount = Object.keys(GSE_STATE.dirtyCells).length;
+  if (dirtyCount > 0 && nextSh.name !== GSE_STATE.activeSheetName) {
+    if (!confirm(`You have ${dirtyCount} unsaved edit(s) in "${GSE_STATE.activeSheetName}". Switch sheet and discard them?`)) return;
+  }
+  GSE_STATE.activeSheetName = nextSh.name;
+  STATE.selectedSheetName = nextSh.name;
+  GSE_STATE.dirtyCells = {};
+  GSE_STATE.selectedRows.clear();
+  GSE_STATE.activeCell = null;
+  $("gseAddRowDrawer")?.classList.add("hidden");
+  if ($("gseSearchInput")) $("gseSearchInput").value = "";
+  if ($("gseFormulaInput")) $("gseFormulaInput").value = "";
+  if ($("gseActiveCellRef")) $("gseActiveCellRef").textContent = "A1";
+  renderAdminSheetEditorTabs();
+  renderAdminSheetEditorGrid();
+}
+
+function renderAdminSheetEditorGrid() {
+  const wrap = $("gseGridWrap");
+  if (!wrap) return;
+  const sh = getActiveGseSheetObj();
+  if (!sh) {
+    wrap.innerHTML = `<p class="muted-text" style="padding:1.5rem;">No worksheets available.</p>`;
+    return;
+  }
+
+  const rows = sh.rows || [];
+  const totalCols = Math.max(sh.colCount || 0, rows[0]?.length || 0);
+  const query = String($("gseSearchInput")?.value || "").trim().toLowerCase();
+
+  if (!rows.length || !totalCols) {
+    wrap.innerHTML = `<div style="padding:2rem;text-align:center;color:#64748b;">
+      <p>Worksheet <b>${esc(sh.name)}</b> is currently empty (0 rows).</p>
+      <button type="button" class="btn" style="background:#2563eb;color:#fff;" onclick="toggleGseAddRowDrawer(true)">➕ Add First Row</button>
+    </div>`;
+    if ($("gseStatusLeft")) $("gseStatusLeft").textContent = `${sh.name}: 0 rows × 0 cols`;
+    updateGseToolbarButtons();
+    return;
+  }
+
+  const headersRow = rows[0] || [];
+  let headCells = `<th class="gse-sticky-corner"><input type="checkbox" id="gseSelectAllChk" title="Select all visible data rows" onchange="toggleAllGseRows(this.checked)" style="width:14px;height:14px;margin:0;" /> #</th>`;
+  for (let c = 0; c < totalCols; c++) {
+    const colLtr = gseColNumToLetter(c + 1);
+    const hdrName = String(headersRow[c] || "").trim();
+    headCells += `<th title="${esc(colLtr + (hdrName ? " — " + hdrName : ""))}"><span style="color:#fde047;">${colLtr}</span>${hdrName ? ` <span style="opacity:0.85;font-weight:600;">• ${esc(hdrName.slice(0, 22))}</span>` : ""}</th>`;
+  }
+
+  const bodyRowsHtml = [];
+  let visibleCount = 0;
+
+  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+    const rowNum = rIdx + 1;
+    const rArr = rows[rIdx] || [];
+    if (query && rIdx > 0) {
+      const joined = rArr.join(" ").toLowerCase();
+      if (!joined.includes(query)) continue;
+    }
+    visibleCount++;
+    const isHdr = rowNum === 1;
+    const isSel = GSE_STATE.selectedRows.has(rowNum);
+
+    let tds = `<td class="gse-row-ctrl">
+      ${isHdr ? `<span style="width:14px;display:inline-block;text-align:center;">📌</span>` : `<input type="checkbox" class="gse-row-chk" value="${rowNum}" ${isSel ? "checked" : ""} onchange="toggleGseRowSelect(${rowNum}, this.checked)" style="width:14px;height:14px;margin:0;" />`}
+      <span style="min-width:24px;text-align:right;">${rowNum}</span>
+      ${isHdr ? "" : `<button type="button" class="gse-del-row-btn" title="Delete Row ${rowNum}" onclick="deleteSingleAdminSheetRow(${rowNum})">🗑️</button>`}
+    </td>`;
+
+    for (let cIdx = 0; cIdx < totalCols; cIdx++) {
+      const colNum = cIdx + 1;
+      const key = `${rowNum}:${colNum}`;
+      const dirtyObj = GSE_STATE.dirtyCells[key];
+      const cellVal = dirtyObj ? dirtyObj.value : String(rArr[cIdx] ?? "");
+      const dirtyCls = dirtyObj ? " is-dirty" : "";
+      tds += `<td><input type="text" class="gse-cell-input${dirtyCls}" data-row="${rowNum}" data-col="${colNum}" value="${esc(cellVal)}" onfocus="onGseCellFocus(${rowNum},${colNum},this)" oninput="onGseCellInput(${rowNum},${colNum},this)" /></td>`;
+    }
+
+    bodyRowsHtml.push(`<tr class="${isHdr ? "gse-header-row" : ""}">${tds}</tr>`);
+  }
+
+  wrap.innerHTML = `<table class="gse-table"><thead><tr>${headCells}</tr></thead><tbody>${bodyRowsHtml.join("")}</tbody></table>`;
+  if ($("gseStatusLeft")) {
+    $("gseStatusLeft").textContent = `📄 ${sh.name}: Showing ${visibleCount}/${rows.length} rows × ${totalCols} cols`;
+  }
+  updateGseToolbarButtons();
+}
+
+function onGseCellFocus(rowNum, colNum, inputEl) {
+  GSE_STATE.activeCell = { row: rowNum, col: colNum };
+  if ($("gseActiveCellRef")) $("gseActiveCellRef").textContent = `${gseColNumToLetter(colNum)}${rowNum}`;
+  if ($("gseFormulaInput")) $("gseFormulaInput").value = inputEl ? inputEl.value : "";
+}
+
+function onGseCellInput(rowNum, colNum, inputEl) {
+  const sh = getActiveGseSheetObj();
+  const orig = String(sh?.rows?.[rowNum - 1]?.[colNum - 1] ?? "");
+  const val = inputEl ? inputEl.value : "";
+  const key = `${rowNum}:${colNum}`;
+
+  if (val === orig) {
+    delete GSE_STATE.dirtyCells[key];
+    inputEl?.classList.remove("is-dirty");
+  } else {
+    GSE_STATE.dirtyCells[key] = { row: rowNum, col: colNum, orig, value: val };
+    inputEl?.classList.add("is-dirty");
+  }
+  if (GSE_STATE.activeCell && GSE_STATE.activeCell.row === rowNum && GSE_STATE.activeCell.col === colNum) {
+    if ($("gseFormulaInput")) $("gseFormulaInput").value = val;
+  }
+  updateGseToolbarButtons();
+}
+
+function onGseFormulaBarInput(val) {
+  if (!GSE_STATE.activeCell) return;
+  const { row, col } = GSE_STATE.activeCell;
+  const cellEl = document.querySelector(`.gse-cell-input[data-row="${row}"][data-col="${col}"]`);
+  if (cellEl) {
+    cellEl.value = val;
+    onGseCellInput(row, col, cellEl);
+  }
+}
+
+function toggleGseRowSelect(rowNum, checked) {
+  if (checked) GSE_STATE.selectedRows.add(rowNum);
+  else GSE_STATE.selectedRows.delete(rowNum);
+  updateGseToolbarButtons();
+}
+
+function toggleAllGseRows(checked) {
+  document.querySelectorAll(".gse-row-chk").forEach(chk => {
+    chk.checked = checked;
+    const rn = Number(chk.value);
+    if (checked) GSE_STATE.selectedRows.add(rn);
+    else GSE_STATE.selectedRows.delete(rn);
+  });
+  updateGseToolbarButtons();
+}
+
+function replaceLocalSheetObj(updatedSheet) {
+  if (!updatedSheet || !STATE.allSheetsData || !Array.isArray(STATE.allSheetsData.sheets)) return;
+  const idx = STATE.allSheetsData.sheets.findIndex(s => s.name === updatedSheet.name);
+  if (idx >= 0) STATE.allSheetsData.sheets[idx] = updatedSheet;
+  else STATE.allSheetsData.sheets.push(updatedSheet);
+  if (STATE.activeTab === "allSheetsViewer" && typeof renderAllSheetsGrid === "function") {
+    renderAllSheetsGrid();
+  }
+}
+
+function discardAdminSheetEdits() {
+  GSE_STATE.dirtyCells = {};
+  renderAdminSheetEditorGrid();
+  if ($("gseStatusLeft")) $("gseStatusLeft").textContent = "↩️ Discarded unsaved edits.";
+}
+
+async function saveAdminSheetEdits() {
+  const sh = getActiveGseSheetObj();
+  const list = Object.values(GSE_STATE.dirtyCells);
+  if (!sh || !list.length) return;
+
+  GSE_STATE.saving = true;
+  updateGseToolbarButtons();
+  try {
+    const res = await apiCall({
+      action: "adminUpdateSheetCells",
+      sheetName: sh.name,
+      updates: list.map(u => ({ row: u.row, col: u.col, value: u.value }))
+    });
+    if (!res.ok) {
+      alert(res.error || "Failed to save cell changes.");
+      return;
+    }
+    GSE_STATE.dirtyCells = {};
+    if (res.sheet) replaceLocalSheetObj(res.sheet);
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+    if ($("gseStatusLeft")) $("gseStatusLeft").textContent = res.message || "✅ Saved changes!";
+  } finally {
+    GSE_STATE.saving = false;
+    updateGseToolbarButtons();
+  }
+}
+
+async function deleteSingleAdminSheetRow(rowNum) {
+  const sh = getActiveGseSheetObj();
+  if (!sh) return;
+  if (!confirm(`Permanently delete Row #${rowNum} from Google Sheet "${sh.name}"?\n\nThis action immediately updates the live Google Sheet.`)) return;
+  await executeAdminSheetRowsDelete([rowNum]);
+}
+
+async function deleteSelectedAdminSheetRows() {
+  const sh = getActiveGseSheetObj();
+  const rows = [...GSE_STATE.selectedRows];
+  if (!sh || !rows.length) return;
+  if (!confirm(`Permanently delete ${rows.length} selected row(s) from Google Sheet "${sh.name}"?\n\nRows: ${rows.sort((a,b)=>a-b).slice(0, 15).join(", ")}${rows.length > 15 ? "..." : ""}`)) return;
+  await executeAdminSheetRowsDelete(rows);
+}
+
+async function executeAdminSheetRowsDelete(rowNumbers) {
+  const sh = getActiveGseSheetObj();
+  if (!sh) return;
+  const delBtn = $("gseDeleteSelBtn");
+  if (delBtn) { delBtn.disabled = true; delBtn.textContent = "⏳ Deleting..."; }
+  try {
+    const res = await apiCall({
+      action: "adminDeleteSheetRows",
+      sheetName: sh.name,
+      rowNumbers
+    });
+    if (!res.ok) {
+      alert(res.error || "Failed to delete rows.");
+      return;
+    }
+    GSE_STATE.dirtyCells = {};
+    GSE_STATE.selectedRows.clear();
+    if (res.sheet) replaceLocalSheetObj(res.sheet);
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+    if ($("gseStatusLeft")) $("gseStatusLeft").textContent = res.message || "🗑️ Rows deleted!";
+  } finally {
+    if (delBtn) delBtn.disabled = false;
+    updateGseToolbarButtons();
+  }
+}
+
+async function clearActiveAdminSheetData() {
+  const sh = getActiveGseSheetObj();
+  if (!sh) return;
+  const typed = prompt(`⚠️ DANGER: This will clear ALL data rows (Row 2 to ${sh.rowCount}) in "${sh.name}" (headers in Row 1 will stay).\n\nType the exact sheet name "${sh.name}" to confirm:`);
+  if (typed === null) return;
+  if (typed.trim() !== sh.name) {
+    return alert(`Cancelled — typed name did not match "${sh.name}".`);
+  }
+  const res = await apiCall({ action: "adminClearSheetData", sheetName: sh.name });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    GSE_STATE.dirtyCells = {};
+    GSE_STATE.selectedRows.clear();
+    if (res.sheet) replaceLocalSheetObj(res.sheet);
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+  }
+}
+
+function toggleGseAddRowDrawer(forceOpen) {
+  const drawer = $("gseAddRowDrawer");
+  if (!drawer) return;
+  const sh = getActiveGseSheetObj();
+  if (!sh) return;
+  const shouldShow = typeof forceOpen === "boolean" ? forceOpen : drawer.classList.contains("hidden");
+  if (!shouldShow) {
+    drawer.classList.add("hidden");
+    return;
+  }
+  const headers = (sh.rows && sh.rows[0] && sh.rows[0].length)
+    ? sh.rows[0]
+    : ["Col A", "Col B", "Col C", "Col D"];
+  if ($("gseAddRowTitle")) $("gseAddRowTitle").textContent = `➕ Add New Row to "${sh.name}" (${headers.length} Columns)`;
+  const fieldsBox = $("gseAddRowFields");
+  if (fieldsBox) {
+    fieldsBox.innerHTML = headers.map((h, i) => `
+      <div>
+        <label>${gseColNumToLetter(i + 1)}: ${esc(String(h || ("Column " + (i + 1))))}</label>
+        <input type="text" class="gse-new-row-input" data-col="${i}" placeholder="${esc(String(h || ""))}" />
+      </div>`).join("");
+  }
+  drawer.classList.remove("hidden");
+}
+
+async function submitGseAddRowForm(e) {
+  e.preventDefault();
+  const sh = getActiveGseSheetObj();
+  if (!sh) return;
+  const inputs = [...document.querySelectorAll(".gse-new-row-input")];
+  const values = inputs.map(inp => inp.value ?? "");
+  if (!values.some(v => String(v).trim() !== "")) {
+    return alert("Please enter at least one field value before adding the row.");
+  }
+  const btn = $("gseAddRowSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Adding..."; }
+  try {
+    const res = await apiCall({ action: "adminAppendSheetRow", sheetName: sh.name, values });
+    if (!res.ok) {
+      alert(res.error || "Failed to add row.");
+      return;
+    }
+    if (res.sheet) replaceLocalSheetObj(res.sheet);
+    toggleGseAddRowDrawer(false);
+    renderAdminSheetEditorTabs();
+    renderAdminSheetEditorGrid();
+    if ($("gseStatusLeft")) $("gseStatusLeft").textContent = res.message || "✅ Row added!";
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Append Row to Google Sheet"; }
+  }
+}
+/* ==================== V16.9: ADMIN DIRECT ATTENDANCE EDIT / CHANGE / DELETE MODAL ==================== */
+
+function secsToHHMMSSInput(totalSecs) {
+  if (totalSecs === null || totalSecs === undefined || isNaN(totalSecs)) return "";
+  const s = ((Math.round(totalSecs) % 86400) + 86400) % 86400;
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+}
+
+function openAdminEditAttModalFromHeader() {
+  if (STATE.user?.role !== "Admin") return;
+  const sid = SAR_MODAL_STAFF_ID;
+  if (!sid) return;
+  const dt = $("sarFilterMode")?.value === "daily"
+    ? ($("sarFilterDate")?.value || getLocalTodayIso())
+    : getLocalTodayIso();
+  openAdminEditAttModal(sid, dt);
+}
+
+function openAdminEditAttModal(staffId, dateStr) {
+  if (STATE.user?.role !== "Admin") return alert("Only Admin users can edit staff attendance.");
+  const sm = STATE.dashData?.staffModule || {};
+  const s = (sm.staffList || []).find(x => x.staffId === staffId) || (sm.myStaffProfile?.staffId === staffId ? sm.myStaffProfile : null);
+  if (!s) return alert("Staff member not found.");
+
+  const rep = computeStaffAutoAttendanceReport(
+    s, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [],
+    "daily", dateStr, String(dateStr || "").slice(0, 7), sm.courtesyOverrides || []
+  );
+  const row = (rep.dailyRows || []).find(r => r.date === dateStr) || null;
+
+  if ($("aeaStaffId")) $("aeaStaffId").value = s.staffId;
+  if ($("aeaModalTitle")) $("aeaModalTitle").textContent = `Edit Attendance — ${s.name}`;
+  if ($("aeaModalSub")) $("aeaModalSub").textContent = `${s.position} • Shift: ${s.jobStartTime || "09:00"} – ${s.jobEndTime || "18:00"}`;
+  if ($("aeaDate")) $("aeaDate").value = dateStr || getLocalTodayIso();
+  if ($("aeaInTime")) $("aeaInTime").value = row && row.inSecs !== null ? secsToHHMMSSInput(row.inSecs) : "";
+  if ($("aeaOutTime")) $("aeaOutTime").value = row && row.outSecs !== null ? secsToHHMMSSInput(row.outSecs) : "";
+  if ($("aeaStatusOverride")) $("aeaStatusOverride").value = (row && row.adminForcedStatus) ? row.adminForcedStatus : "AUTO";
+  if ($("aeaRemarks")) $("aeaRemarks").value = "Edited by Admin";
+
+  $("adminEditAttModal")?.classList.remove("hidden");
+}
+
+function closeAdminEditAttModal() {
+  $("adminEditAttModal")?.classList.add("hidden");
+}
+
+async function submitAdminEditAttForm(e) {
+  e.preventDefault();
+  if (STATE.user?.role !== "Admin") return;
+  const staffId = ($("aeaStaffId")?.value || "").trim();
+  const date = ($("aeaDate")?.value || "").trim();
+  const inTime = ($("aeaInTime")?.value || "").trim();
+  const outTime = ($("aeaOutTime")?.value || "").trim();
+  const statusOverride = $("aeaStatusOverride")?.value || "AUTO";
+  const remarks = ($("aeaRemarks")?.value || "").trim() || "Edited by Admin";
+
+  const btn = $("aeaSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "adminEditStaffAttendanceDay",
+      staffId,
+      date,
+      inTime,
+      outTime,
+      statusOverride,
+      remarks,
+      deleteAll: false
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeAdminEditAttModal();
+      await refreshDashboard(true);
+      if (SAR_MODAL_STAFF_ID === staffId) renderStaffAttRecordTableOnly();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Attendance"; }
+  }
+}
+
+async function deleteAdminEditAttDay() {
+  if (STATE.user?.role !== "Admin") return;
+  const staffId = ($("aeaStaffId")?.value || "").trim();
+  const date = ($("aeaDate")?.value || "").trim();
+  if (!staffId || !date) return;
+  if (!confirm(`Delete ALL attendance punches for this staff member on ${date}?`)) return;
+  const btn = $("aeaDeleteBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Deleting..."; }
+  try {
+    const res = await apiCall({
+      action: "adminEditStaffAttendanceDay",
+      staffId,
+      date,
+      deleteAll: true
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeAdminEditAttModal();
+      await refreshDashboard(true);
+      if (SAR_MODAL_STAFF_ID === staffId) renderStaffAttRecordTableOnly();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🗑️ Delete Day Entry"; }
   }
 }

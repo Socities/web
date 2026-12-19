@@ -1,5 +1,5 @@
 {
-  "webVersion": "16.7",
+  "webVersion": "16.9",
   "androidVersion": "2.0.7",
   "androidVersionCode": 28,
   "iosVersion": "2.0.7",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v16.7 / v2.0.7: Every user can now upload their Profile Photo & update personal details (My Profile), and Committee Member photos fetch reliably from the GitHub Photos folder by member name."
+  "releaseNotes": "v16.9: Fixed Attendance sheet time parsing & formulas (Actual=OUT-IN, Late=Job Start-IN, Early=OUT-Job End, Flag Absent <50% / Half Day <80%) and added direct Admin Attendance Edit/Delete controls."
 }
