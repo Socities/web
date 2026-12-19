@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261218v70" />
+  <link rel="stylesheet" href="styles.css?v=20261219v73" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261218v70" defer></script>
+  <script src="app.js?v=20261219v73" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v1.9.9</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.0.2</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -112,9 +112,12 @@
   <!-- AUTHENTICATED PORTAL VIEW -->
   <section id="portalView" class="hidden">
     <div class="card flex-between">
-      <div>
-        <h2 id="portalWelcome">Welcome</h2>
-        <span class="badge" id="portalRoleBadge"></span>
+      <div class="portal-welcome-wrap">
+        <div id="portalUserAvatar" class="portal-user-avatar" aria-hidden="true">👤</div>
+        <div>
+          <h2 id="portalWelcome">Welcome</h2>
+          <span class="badge" id="portalRoleBadge"></span>
+        </div>
       </div>
       <div class="action-group">
         <button id="installAppBtn" class="btn btn-outline hidden" type="button" onclick="triggerPwaInstall()">📲 Install App</button>
@@ -149,7 +152,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 1.9.9
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.0.2
     </div>
   </div>
 </footer>
@@ -521,7 +524,7 @@
           ⚠️ <b>Note on `.ipa` files:</b> Apple iOS blocks opening `.ipa` files directly from the Files app (unlike Android `.apk`). Always use Safari <b>Add to Home Screen</b> above, or sign the `.ipa` via TestFlight/App Store.
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <button id="iosProfileDlLink" type="button" class="btn btn-outline" style="border-color:#4338ca;color:#312e81;flex:1;text-align:center;font-size:0.8rem;" onclick="downloadIosAppProfile(event)">⚙️ Alternate: Download iOS Profile (.mobileconfig)</button>
+          <button id="iosProfileDlLink" type="button" class="btn" style="background:#1e1b4b;color:#fff;flex:1;text-align:center;font-size:0.82rem;" onclick="downloadIosAppProfile(event)">🍎 Install via Safari (Copy Link &amp; Steps)</button>
           <a id="iosNativeIpaLink" class="btn btn-outline hidden" style="text-decoration:none;" href="#" target="_blank" rel="noopener">🍎 Get Native iOS App</a>
         </div>
       </div>
@@ -1217,8 +1220,8 @@
     <div id="sarModalBody" class="rr-review-scroll"></div>
     <div id="sarModalFooter" class="rr-review-footer" style="justify-content:space-between;">
       <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-        <button type="button" class="btn btn-success" onclick="exportIndividualStaffAttExcel()">📥 Export Excel (.xlsx)</button>
-        <button type="button" class="btn" style="background:#1e3a8a;color:#fff;" onclick="exportIndividualStaffAttPdf()">📄 Highlighted PDF Report</button>
+        <button id="sarAttExcelBtn" type="button" class="btn btn-success" onclick="exportIndividualStaffAttExcel()">📥 Export Excel (.xlsx)</button>
+        <span id="sarAttPdfBtnWrap"><button type="button" class="btn" style="background:#1e3a8a;color:#fff;" onclick="exportIndividualStaffAttPdf()">📄 Highlighted PDF Report</button></span>
       </div>
       <button type="button" class="btn btn-outline" onclick="closeStaffAttRecordModal()">Close</button>
     </div>
@@ -1372,6 +1375,87 @@
         </div>
       </form>
     </div>
+  </div>
+</div>
+
+
+<!-- V16.0: HEAD & ADMIN STAFF ATTENDANCE COURTESY OVERRIDE MODAL (MANDATORY REMARK) -->
+<div id="staffCourtesyModal" class="modal-backdrop hidden" style="z-index:1345;">
+  <div class="modal auth-modal-modern" style="max-width:470px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1d4ed8 100%);">
+      <div class="auth-brand-badge">🤝</div>
+      <div>
+        <h3 style="margin:0;">Attendance Courtesy Override</h3>
+        <p id="scModalSub" class="auth-subtitle">Head &amp; Admin Review (Half Day / Full Day)</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeStaffCourtesyModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body">
+      <div id="scInfoStrip" class="flat-status-strip" style="margin-bottom:0.8rem;"></div>
+      <form onsubmit="submitStaffCourtesyForm(event)">
+        <input type="hidden" id="scStaffId" value="" />
+        <input type="hidden" id="scDate" value="" />
+        <label for="scStatus">Mark Entry Out of Courtesy As *</label>
+        <select id="scStatus" required>
+          <option value="Half Day">🌓 Half Day (Courtesy)</option>
+          <option value="Full Day">✅ Full Day / Present (Courtesy)</option>
+        </select>
+        <label for="scRemark">Mandatory Remark — Why Are You Allowing This? *</label>
+        <textarea id="scRemark" rows="3" required minlength="4" placeholder="e.g., Assigned outside society duty / approved medical emergency / shift handover delay..."></textarea>
+        <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.75rem;">
+          <button type="button" class="btn btn-outline" onclick="closeStaffCourtesyModal()">Cancel</button>
+          <button id="scSaveBtn" type="submit" class="btn btn-success">✓ Save Courtesy Override</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- V16.0: HEAD & ADMIN CONTENT VISIBLE-TILL DATE/TIME & STAFF VISIBILITY MODAL -->
+<div id="contentVisModal" class="modal-backdrop hidden" style="z-index:1346;">
+  <div class="modal auth-modal-modern" style="max-width:500px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#4338ca 100%);">
+      <div class="auth-brand-badge">👁️</div>
+      <div>
+        <h3 id="cvModalTitle" style="margin:0;">Dashboard Expiry &amp; Staff Visibility</h3>
+        <p id="cvModalSub" class="auth-subtitle">Control Visible Till Date/Time &amp; Which Staff Can View</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeContentVisModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body">
+      <form onsubmit="submitContentVisModal(event)">
+        <input type="hidden" id="cvItemType" value="" />
+        <input type="hidden" id="cvItemId" value="" />
+        <div id="cvExpiryWrap">
+          <label for="cvValidUntil">Visible on Dashboard Till (Date &amp; Time — Leave blank for no expiry)</label>
+          <input id="cvValidUntil" type="datetime-local" />
+        </div>
+        <label for="cvStaffAccess">Allow Staff to View</label>
+        <select id="cvStaffAccess" onchange="onCvStaffAccessChange()">
+          <option value="NONE">🔒 Hidden from Staff (Default)</option>
+          <option value="ALL">👥 Allow ALL Staff</option>
+          <option value="SELECTED">✅ Allow Selected Staff Only</option>
+        </select>
+        <div id="cvStaffListWrap" class="notice-recip-box hidden" style="margin-top:0.5rem;">
+          <strong style="font-size:0.8rem;color:#0f172a;display:block;margin-bottom:0.35rem;">Select Allowed Staff Members:</strong>
+          <div id="cvStaffCheckList" class="notice-recip-scroll" style="max-height:170px;"></div>
+        </div>
+        <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.85rem;">
+          <button type="button" class="btn btn-outline" onclick="closeContentVisModal()">Cancel</button>
+          <button id="cvSaveBtn" type="submit" class="btn btn-success">✓ Save Visibility Rules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- V16.2: SCREENSHOT PROTECTION SHIELD OVERLAY -->
+<div id="screenshotShieldOverlay" class="screenshot-shield-overlay hidden" aria-hidden="true">
+  <div class="screenshot-shield-box">
+    <div style="font-size:2.4rem;">🛡️</div>
+    <h3 style="margin:0.4rem 0 0.25rem;">Screenshots Disabled</h3>
+    <p style="margin:0;font-size:0.86rem;opacity:0.9;">Taking screenshots is restricted for your account by society security policy.</p>
   </div>
 </div>
 

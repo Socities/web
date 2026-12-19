@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxIKnTA2WzJj3iT2w0YiDuvCWVntL_ki0dd3DfSmjKwpPBtotw8U2rQAcRlwYt18D67/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbx2PaIGaH3MwZJQWb9TQIMXEQFVy5O_CyiXC1bROGu8p_4N6_UJ8XyIQT13mwjjaIxF/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -694,6 +694,8 @@ function getSocietyBrand() {
   const headerTextColor = String(s.headerTextColor || "#0f172a").trim();
   const footerBgColor = String(s.footerBgColor || "#f8fafc").trim();
   const footerTextColor = String(s.footerTextColor || "#111827").trim();
+  const appName = String(s.appName || "").trim() || "SOCITIES by Dixit";
+  const appLogoDataUrl = String(s.appLogoDataUrl || "").trim();
   const logoDataUrl = String(s.logoDataUrl || "").trim();
   const headerImageDataUrl = String(s.headerImageDataUrl || "").trim();
   const footerImageDataUrl = String(s.footerImageDataUrl || "").trim();
@@ -702,7 +704,7 @@ function getSocietyBrand() {
     footerAddress, footerEmail, footerReg, rulesBookletRef,
     useImageHeaderFooter, primaryColor,
     headerBgColor, headerTextColor, footerBgColor, footerTextColor,
-    logoDataUrl, headerImageDataUrl, footerImageDataUrl
+    appName, appLogoDataUrl, logoDataUrl, headerImageDataUrl, footerImageDataUrl
   };
 }
 
@@ -821,11 +823,12 @@ function applySiteSettings(s = {}) {
   $("footerReg").textContent = b.footerReg;
   $("welcomeHeading").textContent = s.welcomeHeading || "Current Managing Committee";
   $("welcomeSubtext").textContent = s.welcomeSubtext || "";
-  document.title = `SOCITIES by Dixit — ${b.siteTitle}`;
+  document.title = `${b.appName} — ${b.siteTitle}`;
   ORIGINAL_DOC_TITLE = document.title;
   const authSub = document.querySelector("#authModal .auth-subtitle");
-  if (authSub) authSub.textContent = `${b.siteTitle} Society Portal`;
+  if (authSub) authSub.textContent = `${b.appName} • ${b.siteTitle}`;
   if ($("kysmModalSub")) $("kysmModalSub").textContent = b.fullName;
+  applyCustomAppBrandingEverywhere(b.appName, b.appLogoDataUrl || b.logoDataUrl);
 
   const useImg = String(s.useImageHeaderFooter ?? "true") === "true";
   const loadB = (imgId, wId, tId, src, fbs) => {
@@ -1157,6 +1160,7 @@ async function logout(reasonMessage = "") {
   LAST_GUARD_STATUS_MAP = {};
   stopVisitorRingtone();
   stopBackgroundVisitorAlertLoop();
+  applyScreenshotProtectionPolicy(false);
   clearNativeAndroidSession();
   if (NOTIF_POLL_TIMER) { clearInterval(NOTIF_POLL_TIMER); NOTIF_POLL_TIMER = null; }
   stopHandbookAudio();
@@ -1197,18 +1201,15 @@ async function enterPortal() {
   $("portalTabs").innerHTML = "";
   $("authControls").innerHTML = `<span style="font-size:0.9rem;">Logged in: <b>${esc(STATE.user.name)}</b></span>`;
   $("portalWelcome").textContent = `Welcome, ${STATE.user.name}`;
-  $("portalRoleBadge").textContent = STATE.user.role === "Securities"
-    ? `🛡️ Security Gate Desk${STATE.user.gate ? " • " + STATE.user.gate : ""}${STATE.user.shift ? " (" + STATE.user.shift + ")" : ""}`
-    : (STATE.user.role === "Staff"
-      ? `👷 Staff Portal • ${STATE.user.position || "Staff"} (ID: ${STATE.user.loginId})`
-      : `${STATE.user.role}${STATE.user.subRole && STATE.user.subRole !== STATE.user.role ? " • " + STATE.user.subRole : ""} (Flat: ${STATE.user.flatNo})`);
-  $("notifBellBtn")?.classList.toggle("hidden", STATE.user.role === "Securities");
+  updatePortalUserAvatarUI();
+  updatePortalRoleBadgeUI();
+  $("notifBellBtn")?.classList.remove("hidden");
   startSessionExpiryWatch();
   syncSessionToNativeAndroidApp();
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v159_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v162_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1221,7 +1222,7 @@ async function enterPortal() {
         (STATE.publicData ||= { settings: {} }).settings = res.publicSettings;
         applySiteSettings(res.publicSettings);
       }
-      STATE.dashData = res;
+      STATE.dashData = res; syncUserRightsFromDash(res);
       try { localStorage.setItem(cacheKey, JSON.stringify(res)); } catch (e) {}
       try { sessionStorage.setItem(cacheKey, JSON.stringify(res)); } catch (e) {}
     }
@@ -1283,7 +1284,7 @@ async function enterPortal() {
       await new Promise(r => setTimeout(r, 900));
       res = await apiCall({ action: "getDashboardData" });
       if (res && res.ok) {
-        STATE.dashData = res;
+        STATE.dashData = res; syncUserRightsFromDash(res);
         try { localStorage.setItem(cacheKey, JSON.stringify(res)); } catch (e) {}
       }
     }
@@ -1307,6 +1308,7 @@ async function enterPortal() {
       return;
     }
     if (applyExpiredTenantLockIfNeeded(res)) return;
+    updatePortalUserAvatarUI();
     updateNotifBellUI(false);
     buildTabs();
     if (!$("docPreviewModal") || $("docPreviewModal").classList.contains("hidden")) {
@@ -1449,7 +1451,7 @@ async function acknowledgePendencyModal() {
   if ((!res || !res.ok) && (res?.isTimeout || res?.isNetworkError)) {
     await new Promise(r => setTimeout(r, 900));
     res = await apiCall({ action: "getDashboardData" });
-    if (res && res.ok) STATE.dashData = res;
+    if (res && res.ok) STATE.dashData = res; syncUserRightsFromDash(res);
   }
   if (!res || !res.ok) {
     const errLow = String(res?.error || "").toLowerCase();
@@ -1473,7 +1475,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1500,7 +1502,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
       applySiteSettings(res.publicSettings);
     }
 
-    STATE.dashData = res;
+    STATE.dashData = res; syncUserRightsFromDash(res);
     if (res.tenantTenureExpired) {
       return enterPortal();
     }
@@ -1508,6 +1510,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     try { sessionStorage.setItem(key, JSON.stringify(res)); } catch (e) {}
     updateNotifBellUI(true);
     startNotificationPolling();
+    updatePortalUserAvatarUI();
     buildTabs();
     renderActiveTab();
     if (typeof initSocietyAdsEngine === "function") initSocietyAdsEngine();
@@ -1658,28 +1661,28 @@ function buildTabs() {
   if (u.role !== "Tenant") {
     tabs.push({ id: "expensesReport", label: "📑 Expenses Query & Report" });
   }
-  if (u.role === "Admin" || u.subRole === "Head") tabs.push({ id: "headTools", label: "📢 Notices, Events & Polls" });
-  if (u.role === "Admin" || u.subRole === "Account") tabs.push({ id: "accountEntry", label: "Account Entries" });
-  if (u.role === "Admin" || u.subRole === "Head" || u.subRole === "Account") {
+  if (hasRight("Head", u)) tabs.push({ id: "headTools", label: "📢 Notices, Events & Polls" });
+  if (hasRight("Account", u)) tabs.push({ id: "accountEntry", label: "Account Entries" });
+  if (hasRight(["Head", "Account"], u)) {
     tabs.push({ id: "prevPendency", label: "📌 Previous Pendency" });
   }
-  if (u.role === "Admin" || u.subRole === "Head") {
+  if (hasRight("Head", u)) {
     const submittedCnt = (STATE.dashData?.kysmRoster || []).filter(r => r.status === "Submitted").length;
     const totalCnt = (STATE.dashData?.kysmRoster || []).length;
     tabs.push({ id: "kysmAdmin", label: `📋 KYSM Forms (${submittedCnt}/${totalCnt})` });
     const gateTotal = (STATE.dashData?.gateVisitorEntries || []).length + (STATE.dashData?.gateGuestEntries || []).length;
     tabs.push({ id: "gateEntriesReport", label: `🛡️ Visitor List & Gate Entries (${gateTotal})` });
   }
-  tabs.push({ id: "maintenanceHub", label: (u.role === "Admin" || u.subRole === "Ment") ? "🛠️ Maintenance Control (Ment)" : "🛠️ Maintenance & Guidelines" });
+  tabs.push({ id: "maintenanceHub", label: hasRight("Ment", u) ? "🛠️ Maintenance Control (Ment)" : "🛠️ Maintenance & Guidelines" });
   tabs.push({ id: "complaintsHub", label: "💬 Complaints & Suggestions" });
-  if (u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole) || STATE.dashData?.staffModule?.myStaffProfile) {
+  if (hasRight(["Head", "Sub-Head", "Account"], u) || STATE.dashData?.staffModule?.myStaffProfile) {
     tabs.push({ id: "staffHub", label: "👷 Staff, Attendance & Salary" });
   }
   if (u.role === "Society" || u.role === "Admin") { tabs.push({ id: "pocketClaims", label: "💳 Pocket Claims" }); }
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: (u.role === "Member" || u.role === "Tenant") ? "🚗 Vehicle Lookup & QR" : "🚗 Vehicle Search" });
-  if (u.role === "Member" || u.role === "Admin" || u.subRole === "Head") {
+  if (u.role === "Member" || hasRight("Head", u)) {
     tabs.push({ id: "tenants", label: "Tenant & Police Verification" });
   }
   if (u.role === "Admin") {
@@ -2142,7 +2145,7 @@ function viewOverview() {
         <td>₹${Number(p.monthlyRate || 0).toLocaleString("en-IN")}/mo</td>
         <td style="font-weight:700;color:#dc2626;">₹${Number(p.flatPendingTotal || 0).toLocaleString("en-IN")}</td>
         <td>${rangeBadges}${oldBadge || (!rangeBadges ? `<span class="badge" style="background:#fee2e2;color:#991b1b;">Old Dues Pending</span>` : "")}</td>
-        ${(STATE.user.role === "Admin" || STATE.user.subRole === "Head" || STATE.user.subRole === "Account")
+        ${hasRight(["Head", "Account"])
           ? `<td><button type="button" class="btn btn-outline" style="padding:0.22rem 0.5rem;font-size:0.74rem;" onclick="publishMaintenancePendencyNotification('${esc(p.flatNo)}', this)">🔔 Notify</button></td>` : ""}
       </tr>`;
   }).join("");
@@ -2209,6 +2212,7 @@ function viewOverview() {
     ${buildHomeElectionBannerHtml()}
     ${spotlight}
     ${eventSpotlight}
+    ${renderDashboardTimedMaintAndGuidesHtml()}
     <div class="dash-kpi-grid">
       <div class="dash-kpi-card kpi-bank">
         <div class="dash-kpi-label">🏦 Society Bank Account</div>
@@ -2292,12 +2296,12 @@ function viewOverview() {
           <h3>⏳ Pending Payments (Total: ₹${Number(a.pendingMaintenanceAmount || 0).toLocaleString("en-IN")})</h3>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <span class="badge" style="background:#fee2e2;color:#991b1b;">${(a.pendingList || []).length} Pending</span>
-            ${(STATE.user.role === "Admin" || STATE.user.subRole === "Head" || STATE.user.subRole === "Account") && (a.pendingList || []).length
+            ${hasRight(["Head", "Account"]) && (a.pendingList || []).length
               ? `<button type="button" class="pendency-broadcast-btn" onclick="publishMaintenancePendencyNotification('ALL', this)">📢 Publish Pendency Alert</button>` : ""}
           </div>
         </div>
         <div class="dash-scroll-table">
-          <table><thead><tr><th>Flat</th><th>Member / Tenant</th><th>Rate</th><th>Pending (₹)</th><th>Pending Month(s)</th>${(STATE.user.role === "Admin" || STATE.user.subRole === "Head" || STATE.user.subRole === "Account") ? "<th>Alert</th>" : ""}</tr></thead><tbody>${pendingRows || "<tr><td colspan='6'>🎉 All flats up to date!</td></tr>"}</tbody></table>
+          <table><thead><tr><th>Flat</th><th>Member / Tenant</th><th>Rate</th><th>Pending (₹)</th><th>Pending Month(s)</th>${hasRight(["Head", "Account"]) ? "<th>Alert</th>" : ""}</tr></thead><tbody>${pendingRows || "<tr><td colspan='6'>🎉 All flats up to date!</td></tr>"}</tbody></table>
         </div>
       </div>
     </div>
@@ -3506,6 +3510,7 @@ function viewHeadTools() {
       <td><span class="badge">${esc(n["Target Portal"])}</span></td>
       <td><span class="badge">${esc(n.Status || "Active")}</span></td>
       <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.3rem 0.55rem;font-size:0.75rem;border-color:#7c3aed;color:#5b21b6;" onclick="openContentVisModal('NOTICE','${esc(n["Notice ID"])}','${esc(n.Title)}','${esc(n.validUntil || "")}','${esc(n.staffAccess || "NONE")}','${esc((n.staffIds || []).join(","))}')">👁️ Staff/Expiry</button>
         <button class="btn btn-outline" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;border-color:#2563eb;color:#1d4ed8;" onclick="openNoticeSeenModal(${idx})">👁️ Seen (${seenCnt})</button>
         <button class="btn ${h ? "btn-success" : "btn-outline"}" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="toggleNotice('${esc(n["Notice ID"])}')">${h ? "Show" : "Hide"}</button>
         <button class="btn btn-danger" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="removeNotice('${esc(n["Notice ID"])}')">Delete</button>
@@ -3528,6 +3533,7 @@ function viewHeadTools() {
       <td><span class="badge">${esc(ev["Target Portal"])}</span></td>
       <td><span class="badge">${esc(ev.Status || "Active")}</span></td>
       <td style="white-space:nowrap;">
+        <button class="btn btn-outline" type="button" style="padding:0.3rem 0.55rem;font-size:0.75rem;border-color:#7c3aed;color:#5b21b6;" onclick="openContentVisModal('EVENT','${esc(ev["Event ID"])}','${esc(ev.Title)}','${esc(ev.validUntil || "")}','${esc(ev.staffAccess || "NONE")}','${esc((ev.staffIds || []).join(","))}')">👁️ Staff/Expiry</button>
         <button class="btn btn-outline" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;border-color:#4338ca;color:#3730a3;" onclick="openEventSeenModal(${idx})">👁️ Seen (${seenCnt})</button>
         <button class="btn ${h ? "btn-success" : "btn-outline"}" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="toggleEvent('${esc(ev["Event ID"])}')">${h ? "Show" : "Hide"}</button>
         <button class="btn btn-danger" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="removeEvent('${esc(ev["Event ID"])}')">Delete</button>
@@ -3537,21 +3543,25 @@ function viewHeadTools() {
 
   const pRows = (STATE.dashData.allPolls || []).map(pl => {
     const h = pl.status === "Hidden";
-    return `<tr><td>${esc(pl.createdAt)}</td><td><b>${esc(pl.title)}</b><br><small class="muted-text">${pl.questions.length} Q • ${pl.totalVotes} Votes</small></td><td><span class="badge">${esc(pl.target)}</span></td><td><span class="badge">${esc(pl.status)}</span></td><td style="white-space:nowrap;"><button class="btn ${h ? "btn-success" : "btn-outline"}" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="togglePoll('${esc(pl.pollId)}')">${h ? "Show" : "Hide"}</button> <button class="btn btn-danger" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="removePoll('${esc(pl.pollId)}')">Delete</button></td></tr>`;
+    return `<tr><td>${esc(pl.createdAt)}</td><td><b>${esc(pl.title)}</b><br><small class="muted-text">${pl.questions.length} Q • ${pl.totalVotes} Votes</small></td><td><span class="badge">${esc(pl.target)}</span></td><td><span class="badge">${esc(pl.status)}</span></td><td style="white-space:nowrap;"><button class="btn btn-outline" type="button" style="padding:0.3rem 0.52rem;font-size:0.74rem;border-color:#7c3aed;color:#5b21b6;" onclick="openContentVisModal('POLL','${esc(pl.pollId)}','${esc(pl.title)}','${esc(pl.validUntil || "")}','${esc(pl.staffAccess || "NONE")}','${esc((pl.staffIds || []).join(","))}')">👁️ Staff/Expiry</button> <button class="btn ${h ? "btn-success" : "btn-outline"}" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="togglePoll('${esc(pl.pollId)}')">${h ? "Show" : "Hide"}</button> <button class="btn btn-danger" type="button" style="padding:0.3rem 0.6rem;font-size:0.78rem;" onclick="removePoll('${esc(pl.pollId)}')">Delete</button></td></tr>`;
   }).join("");
 
   return `
+    ${buildGlobalStaffVisibilityBannerHtml()}
+    ${buildAccountNotifBlockCardHtml("head")}
     <div class="grid grid-2">
       <div class="card">
         <h3>📢 Publish Notice</h3>
         <form onsubmit="submitNotice(event)">
           <label for="nTarget">Target Audience</label>
-          <select id="nTarget" onchange="onNoticeTargetChange()">
+          <select id="nTarget" onchange="onNoticeTargetChange();onContentTargetToggleStaff('n',this.value)">
             <option value="All">All Portals (Everyone)</option>
             <option value="Member">Members Only (All Flat Owners)</option>
             <option value="Tenant">Tenants Only (All Tenants)</option>
             <option value="Committee">Committee Members (Excluding Head)</option>
             <option value="Individual">Specific Individual(s) (Committee / Members / Tenants)</option>
+            <option value="Staff_All">👷 All Society Staff Only</option>
+            <option value="Staff_Selected">👷 Selected Staff Only</option>
           </select>
 
           <div id="nIndividualWrap" class="notice-recip-box hidden">
@@ -3568,6 +3578,7 @@ function viewHeadTools() {
           <textarea id="nMsg" rows="4" required placeholder="Enter full notice details..."></textarea>
           <label for="nAttachment">📎 Attachment (Optional — PDF or Image, max 8 MB)</label>
           <input id="nAttachment" type="file" accept="image/*,.pdf" />
+          ${buildContentExpiryAndStaffVisFieldsHtml("n")}
           <button id="nPublishBtn" class="btn" type="submit">Publish Notice</button>
         </form>
       </div>
@@ -3614,6 +3625,7 @@ function viewHeadTools() {
 
           <label for="evAttachment">📎 Event Invitation / Flyer Attachment (Optional — PDF or Image, max 8 MB)</label>
           <input id="evAttachment" type="file" accept="image/*,.pdf" />
+          ${buildContentExpiryAndStaffVisFieldsHtml("ev")}
           <button id="evPublishBtn" class="btn" style="background:#4338ca;color:#fff;" type="submit">📅 Publish Society Event</button>
         </form>
       </div>
@@ -3623,7 +3635,7 @@ function viewHeadTools() {
     <div class="card"><h3>🗂️ Manage Notices &amp; Read Receipts</h3><div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Notice &amp; Attachment</th><th>Target</th><th>Status</th><th>Actions</th></tr></thead><tbody>${nRows || "<tr><td colspan='5'>No notices yet.</td></tr>"}</tbody></table></div></div>
 
     <div class="grid grid-2">
-      <div class="card"><h3>📊 Create Poll</h3><form onsubmit="submitCreatePoll(event)"><label>Poll Title</label><input id="pTitle" required /><label>Target Portal</label><select id="pTarget"><option value="All">All Portals</option><option value="Member">Members Only</option><option value="Tenant">Tenants Only</option></select><div class="grid grid-2"><div><label>Questions</label><select id="pNumQ" onchange="buildPollQuestionsUI()">${[1,2,3,4,5].map(n => `<option value="${n}">${n}</option>`).join("")}</select></div><div><label>Choices</label><select id="pNumC" onchange="buildPollQuestionsUI()">${[2,3,4,5,6].map(n => `<option value="${n}">${n}</option>`).join("")}</select></div></div><div id="pollQuestionsContainer"></div><button class="btn btn-success" type="submit">Launch Poll</button></form></div>
+      <div class="card"><h3>📊 Create Poll</h3><form onsubmit="submitCreatePoll(event)"><label>Poll Title</label><input id="pTitle" required /><label>Target Portal</label><select id="pTarget"><option value="All">All Portals</option><option value="Member">Members Only</option><option value="Tenant">Tenants Only</option></select><div class="grid grid-2"><div><label>Questions</label><select id="pNumQ" onchange="buildPollQuestionsUI()">${[1,2,3,4,5].map(n => `<option value="${n}">${n}</option>`).join("")}</select></div><div><label>Choices</label><select id="pNumC" onchange="buildPollQuestionsUI()">${[2,3,4,5,6].map(n => `<option value="${n}">${n}</option>`).join("")}</select></div></div><div id="pollQuestionsContainer"></div>${buildContentExpiryAndStaffVisFieldsHtml("p")}<button class="btn btn-success" type="submit">Launch Poll</button></form></div>
       <div class="card"><h3>📊 Manage Polls</h3><div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Poll</th><th>Target</th><th>Status</th><th>Actions</th></tr></thead><tbody>${pRows || "<tr><td colspan='5'>No polls yet.</td></tr>"}</tbody></table></div></div>
     </div>`;
 }
@@ -3889,6 +3901,7 @@ async function submitEvent(e) {
 
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Publishing Event..."; }
   try {
+    const visEv = readContentVisFieldsFromForm("ev", targetPortal);
     const r = await apiCall({
       action: "publishEvent",
       title: $("evTitle").value,
@@ -3898,7 +3911,10 @@ async function submitEvent(e) {
       message: $("evMsg").value,
       targetPortal,
       targetRecipients,
-      attachment
+      attachment,
+      validUntil: visEv.validUntil,
+      staffAccess: visEv.staffAccess,
+      staffIds: visEv.staffIds
     });
     alert(r.ok ? r.message : r.error);
     if (r.ok) await refreshDashboard(true);
@@ -4290,7 +4306,25 @@ function viewAdminCms() {
       <h3>🎨 Admin CMS — Multi-Society Branding, Content, Fonts, Colors &amp; Banners</h3><p class="muted-text" style="font-size:0.83rem;margin:-0.25rem 0 0.85rem;">All portals, <b>PDF Receipts, Expense Vouchers, KYSM PDFs, and Excel Statements</b> automatically use the Society Title, Subtitle, Address, Email, Reg No., Logo, and Header/Footer Mode configured here (defaulting to Golden Valley Heights if left blank).</p>
       <form onsubmit="submitCms(event)" class="grid grid-2">
         <div><label>Header/Footer Mode</label><select id="cmsUseImg"><option value="true" ${uI ? "selected" : ""}>Image Banner</option><option value="false" ${!uI ? "selected" : ""}>Text &amp; Logo</option></select></div>
-        <div><label>Site Title</label><input id="cmsTitle" value="${esc(s.siteTitle)}" /></div>
+        <div style="grid-column:1/-1;background:#eef2ff;border:1.5px solid #c7d2fe;border-radius:12px;padding:0.78rem 0.9rem;">
+          <h4 style="margin:0 0 0.5rem;color:#1e1b4b;">📱 Application Branding — Name &amp; Logo (Web, Android &amp; iOS)</h4>
+          <div class="grid grid-2" style="gap:0.75rem;">
+            <div>
+              <label for="cmsAppName">Application Name (Web, Android &amp; iOS)</label>
+              <input id="cmsAppName" value="${esc(s.appName || "SOCITIES by Dixit")}" placeholder="e.g., SOCITIES by Dixit" />
+            </div>
+            <div>
+              <label for="cmsAppLogoFile">📱 Application Logo Image (Web Favicon, Login &amp; Mobile App)</label>
+              <div class="cms-media-preview-box">
+                ${s.appLogoDataUrl ? `<img src="${esc(s.appLogoDataUrl)}" alt="App Logo" />` : `<span style="font-size:1.3rem;">📱</span>`}
+                <div style="flex:1;min-width:0;font-size:0.76rem;">${s.appLogoDataUrl ? "<b>Custom App Logo Active</b>" : "<span class='muted-text'>Default App Icon</span>"}</div>
+                ${s.appLogoDataUrl ? `<button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.72rem;" onclick="deleteCmsMediaAsset('applogo')">🗑️ Reset</button>` : ""}
+              </div>
+              <input type="file" id="cmsAppLogoFile" accept="image/*" />
+            </div>
+          </div>
+        </div>
+        <div><label>Society Site Title</label><input id="cmsTitle" value="${esc(s.siteTitle)}" /></div>
         <div><label>Subtitle</label><input id="cmsSub" value="${esc(s.headerSubtitle)}" /></div>
         <div><label>Welcome Heading</label><input id="cmsWHead" value="${esc(s.welcomeHeading)}" /></div>
         <div><label>Welcome Subtext</label><input id="cmsWSub" value="${esc(s.welcomeSubtext)}" /></div>
@@ -4335,7 +4369,10 @@ function viewAdminCms() {
         </div>
         <div style="align-self:end;"><button class="btn btn-success" type="submit">✓ Save CMS &amp; Upload Selected Images</button></div>
       </form>
-    </div>`;
+    </div>
+    ${buildCommitteeRightsManagerCardHtml()}
+    ${buildAccountNotifBlockCardHtml("cms")}
+    ${buildAdminScreenshotPermissionCardHtml()}`;
 }
 
 function viewAdminApprovals() {
@@ -4434,7 +4471,7 @@ function renderAdvanceBadgeHtml(r) {
 
 function viewExpensesReport() {
   const cats = STATE.dashData.accounts?.expenseCategories || [];
-  const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
+  const canSettle = hasRight("Account");
   return `
     <div class="card">
       <div class="flex-between" style="margin-bottom:0.85rem;flex-wrap:wrap;gap:0.5rem;"><h3>📑 Expenses Query &amp; Report</h3><div style="display:flex;gap:0.5rem;flex-wrap:wrap;"><button class="btn btn-outline" type="button" onclick="openRecordViewer('expense')">🔍 Record Viewer (|&lt; &lt;&lt; &gt;&gt; &gt;|)</button><button class="btn btn-danger" type="button" onclick="exportFilteredReport('expenses')">📥 Export Clean Excel</button></div></div>
@@ -4479,7 +4516,7 @@ function getFilteredExpenses() {
 
 function renderExpensesTable() {
   const list = getFilteredExpenses();
-  const canSettle = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
+  const canSettle = hasRight("Account");
   const tot = list.reduce((s, r) => s + Number(r.Amount || 0), 0);
   const openAdvTot = list
     .filter(r => isAdvanceExpenseRow(r) && getAdvanceStatusOfRow(r) === "Open")
@@ -5467,13 +5504,21 @@ async function submitNotice(e) {
 
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Publishing Notice..."; }
   try {
+    const visN = readContentVisFieldsFromForm("n", targetPortal);
+    if ((targetPortal === "Staff_Selected" || visN.staffAccess === "SELECTED") && !visN.staffIds.length) {
+      alert("Please select at least one Staff member.");
+      return;
+    }
     const r = await apiCall({
       action: "publishNotice",
       title: $("nTitle").value,
       message: $("nMsg").value,
       targetPortal,
       targetRecipients,
-      attachment
+      attachment,
+      validUntil: visN.validUntil,
+      staffAccess: visN.staffAccess,
+      staffIds: visN.staffIds
     });
     alert(r.ok ? r.message : r.error);
     if (r.ok) await refreshDashboard(true);
@@ -5490,7 +5535,8 @@ async function submitCreatePoll(e) {
     text: el.value.trim(),
     choices: [...document.querySelectorAll(`.pq-choice-${i}`)].map(c => c.value.trim())
   }));
-  const r = await apiCall({ action: "createPoll", title: $("pTitle").value, targetPortal: $("pTarget").value, questions: qs });
+  const visP = readContentVisFieldsFromForm("p", $("pTarget").value);
+  const r = await apiCall({ action: "createPoll", title: $("pTitle").value, targetPortal: $("pTarget").value, questions: qs, validUntil: visP.validUntil, staffAccess: visP.staffAccess, staffIds: visP.staffIds });
   alert(r.ok ? r.message : r.error);
   if (r.ok) refreshDashboard(true);
 }
@@ -5800,6 +5846,7 @@ async function submitCms(e) {
   e.preventDefault();
   const g = id => $(id)?.value ?? "";
   const settings = {
+    appName: g("cmsAppName").trim() || "SOCITIES by Dixit",
     useImageHeaderFooter: g("cmsUseImg"),
     siteTitle: g("cmsTitle"),
     headerSubtitle: g("cmsSub"),
@@ -5818,7 +5865,8 @@ async function submitCms(e) {
     footerBgColor: g("cmsFBg"),
     footerTextColor: g("cmsFText")
   };
-  const lf = $("cmsLogoFile")?.files[0], hf = $("cmsHeadImgFile")?.files[0], ff = $("cmsFootImgFile")?.files[0];
+  const af = $("cmsAppLogoFile")?.files[0], lf = $("cmsLogoFile")?.files[0], hf = $("cmsHeadImgFile")?.files[0], ff = $("cmsFootImgFile")?.files[0];
+  if (af) settings.appLogoDataUrl = await fileToBase64(af, 512, 0.85);
   if (lf) settings.logoDataUrl = await fileToBase64(lf, 300, 0.75);
   if (hf) settings.headerImageDataUrl = await fileToBase64(hf, 900, 0.72);
   if (ff) settings.footerImageDataUrl = await fileToBase64(ff, 900, 0.72);
@@ -5839,6 +5887,7 @@ async function deleteCmsMediaAsset(kind) {
   if (r.ok) {
     const s = (STATE.publicData ||= { settings: {} }).settings;
     if (kind === "logo") s.logoDataUrl = "";
+    else if (kind === "applogo") s.appLogoDataUrl = "";
     else if (kind === "header") { s.headerImageDataUrl = ""; s.headerImageDeleted = "true"; }
     else if (kind === "footer") { s.footerImageDataUrl = ""; s.footerImageDeleted = "true"; }
     localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData));
@@ -7162,11 +7211,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v70")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v70", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v73")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v73", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261218v70", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v73", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7254,7 +7303,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261218v70", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v73", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7503,8 +7552,8 @@ function startNotificationPolling() {
     if (!STATE.token || !STATE.user || document.hidden) return;
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
-      STATE.dashData = res;
-      const k = "gvh_dash_v159_" + STATE.user.role + "_" + STATE.user.loginId;
+      STATE.dashData = res; syncUserRightsFromDash(res);
+      const k = "gvh_dash_v162_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7512,6 +7561,8 @@ function startNotificationPolling() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initGlobalCopyAndScreenshotProtection();
+  startStaffPunchLiveTicker();
   initSocitiesSplashScreen();
   registerServiceWorker();
   init();
@@ -8718,7 +8769,7 @@ function getUnifiedGateEntries() {
 }
 
 function viewGateEntriesReport() {
-  if (!(STATE.user?.role === "Admin" || STATE.user?.subRole === "Head")) {
+  if (!hasRight("Head")) {
     return `<div class="card"><h3>🔒 Restricted</h3><p class="muted-text">Gate Entries Report is available only to Admin, Master Admin, and Head.</p></div>`;
   }
 
@@ -9019,7 +9070,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9300,7 +9351,7 @@ function initMobileAppDownloadPrompt() {
     titleEl.textContent = "Download SOCITIES by Dixit iPhone (iOS) App";
     descEl.textContent = "Install the full-screen iPhone App directly from this web portal (Camera, Mic, Calls, Video & Alerts).";
     btnEl.textContent = "🍎 Download iPhone App";
-    btnEl.href = IOS_APP_DOWNLOAD_URL || IOS_PROFILE_DOWNLOAD_URL;
+    btnEl.href = IOS_APP_DOWNLOAD_URL || "#";
     banner.classList.remove("hidden");
   } else {
     banner.classList.add("hidden");
@@ -9370,6 +9421,8 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["contentVisModal", closeContentVisModal],
+    ["staffCourtesyModal", closeStaffCourtesyModal],
     ["adminManualAttModal", closeAdminManualAttModal],
     ["staffAttRecordModal", closeStaffAttRecordModal],
     ["staffAttModal", closeStaffAttModal],
@@ -10215,7 +10268,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -10738,7 +10791,7 @@ function renderRecordViewerCurrent() {
   const list = RV_STATE.filtered || [];
   const total = list.length;
   const isRec = RV_STATE.type === "receipt";
-  const canEditAccounts = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account";
+  const canEditAccounts = hasRight("Account");
   const isResident = STATE.user?.role === "Member" || STATE.user?.role === "Tenant";
   const myFlatKey = String(STATE.user?.flatNo || "").trim().toLowerCase();
 
@@ -11069,7 +11122,7 @@ async function submitRulesHandbook(e) {
 
 function viewRulesHandbook() {
   const hb = STATE.dashData?.rulesHandbook || null;
-  const canManage = STATE.user?.role === "Admin" || STATE.user?.subRole === "Head";
+  const canManage = hasRight("Head");
   const brand = getSocietyBrand();
 
   const summaryRaw = hb ? (hb.summaryText || buildSmartHandbookSummary(hb.fullText || "")) : "";
@@ -12110,7 +12163,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v1.9.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v15.9</b> yet.
+        Your web portal is on <b>v2.0.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v16.2</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -17379,25 +17432,21 @@ function downloadIosAppProfile(ev) {
     window.open(IOS_APP_DOWNLOAD_URL, "_blank", "noopener");
     return;
   }
+  const portalUrl = "https://socities.github.io/web/";
   const ua = navigator.userAgent || "";
   const isIos = /iphone|ipad|ipod/i.test(ua);
   const isSafari = isIos && /safari/i.test(ua) && !/crios|fxios|edgios|opios/i.test(ua);
 
-  if (isIos && !isSafari) {
-    alert("Apple iOS only installs app profiles from Safari.\n\nPlease open this portal link in Safari, then tap 'Install iPhone App Profile' (or tap Share ⬆️ → Add to Home Screen).");
-  }
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(portalUrl).catch(() => {});
+    }
+  } catch (e) {}
 
-  if (isIos) {
-    // Modern iOS 15–18 Safari blocks data: URIs for .mobileconfig (showing raw XML or invalid address).
-    // Navigate directly to the hosted HTTPS .mobileconfig file, or guide to Safari Share -> Add to Home Screen.
-    window.location.href = IOS_PROFILE_DOWNLOAD_URL + "?v=198";
+  if (isIos && !isSafari) {
+    alert("Link copied! (" + portalUrl + ")\n\nTo install SOCITIES by Dixit on iPhone:\n1. Open Apple Safari and paste the copied link.\n2. Tap the Share icon (⬆️) at the bottom.\n3. Tap 'Add to Home Screen' → 'Add'.");
   } else {
-    const a = document.createElement("a");
-    a.href = "data:application/x-apple-aspen-config;base64," + IOS_MOBILECONFIG_B64;
-    a.download = "Dixit-Society-iOS.mobileconfig";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    alert("How to Install SOCITIES by Dixit on iPhone (Full-Screen App):\n\n1. Make sure you are in Apple Safari on https://socities.github.io/web/ (link copied!).\n2. Tap the Share button (⬆️) at the bottom of Safari.\n3. Scroll down and tap 'Add to Home Screen' → 'Add'.\n\nThe full-screen SOCITIES by Dixit icon will appear directly on your Home Screen!");
   }
 }
 
@@ -17568,9 +17617,10 @@ let EDITING_MAINT_JOB = null;
 let EDITING_MAINT_GUIDE = null;
 
 function viewMaintenanceHub() {
-  const canEdit = STATE.user?.role === "Admin" || STATE.user?.subRole === "Ment";
+  const canEdit = hasRight("Ment");
+  const canPublishGuide = canEdit || hasRight("Head");
   const isAdmin = STATE.user?.role === "Admin";
-  const isApprover = isAdmin || STATE.user?.subRole === "Account" || STATE.user?.subRole === "Head";
+  const isApprover = hasRight(["Account", "Head"]);
   const jobs = STATE.dashData?.maintenanceJobs || [];
   const guides = STATE.dashData?.maintenanceGuidelines || [];
   const chgReqs = STATE.dashData?.maintChangeRequests || [];
@@ -17623,6 +17673,7 @@ function viewMaintenanceHub() {
         <div class="flex-between" style="margin-top:0.55rem;flex-wrap:wrap;gap:0.4rem;">
           <small class="muted-text">Updated by ${esc(j.updatedBy || "Maintenance Team")}</small>
           <div style="display:flex;gap:0.38rem;flex-wrap:wrap;">
+            ${hasRight("Head") ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.72rem;border-color:#7c3aed;color:#5b21b6;" onclick="openContentVisModal('MAINT_JOB','${esc(j.jobId)}','${esc(j.title)}','${esc(j.validUntil || "")}','${esc(j.staffAccess || "NONE")}','${esc((j.staffIds || []).join(","))}')">👁️ Staff/Expiry</button>` : ""}
             ${canDirectEdit ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="editMaintenanceJob('${esc(j.jobId)}')">${j.accountStatus === "Returned by Account" ? "🔁 Re-Check &amp; Edit" : "✏️ Edit"}</button>` : ""}
             ${canDirectDelete ? `<button type="button" class="btn btn-danger" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="removeMaintenanceJob('${esc(j.jobId)}')">🗑️ Delete</button>` : ""}
             ${needTwoStage ? `
@@ -17687,6 +17738,7 @@ function viewMaintenanceHub() {
           <input id="mpVendor" placeholder="Optional vendor name" />
           <label for="mpAttFile">📎 Proposal / Quotation Attachment (PDF/Image, max 8 MB)</label>
           <input id="mpAttFile" type="file" accept="image/*,.pdf" />
+          ${buildContentExpiryAndStaffVisFieldsHtml("mp")}
           <button id="mpSaveBtn" type="submit" class="btn" style="background:#7c3aed;color:#fff;margin-top:0.4rem;">📋 Save Maintenance Proposal</button>
         </form>
       </div>
@@ -17768,6 +17820,7 @@ function viewMaintenanceHub() {
             <span>🔔 Notify residents</span>
           </label>
 
+          ${buildContentExpiryAndStaffVisFieldsHtml("mj", ed?.validUntil || "", ed?.staffAccess || "NONE", ed?.staffIds || [])}
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
             <button id="mjSaveBtn" type="submit" class="btn btn-success">${ed ? "✓ Update Job" : "✓ Save Maintenance Job"}</button>
             ${ed ? `<button type="button" class="btn btn-outline" onclick="cancelEditMaintJob()">Cancel</button>` : ""}
@@ -17783,10 +17836,12 @@ function viewMaintenanceHub() {
             ${["Maintenance Guideline", "Resident Advice & Precaution", "Suggestion / Best Practice", "Water / Power Shutdown Advisory", "Lift / Safety Guideline"].map(c => `<option ${(edG && edG.category === c) ? "selected" : ""}>${esc(c)}</option>`).join("")}
           </select>
           <label for="mgTarget">Target Audience</label>
-          <select id="mgTarget">
+          <select id="mgTarget" onchange="onContentTargetToggleStaff('mg', this.value)">
             <option value="All" ${(!edG || edG.targetPortal === "All") ? "selected" : ""}>All Portals (Members, Tenants &amp; Committee)</option>
             <option value="Member" ${(edG && edG.targetPortal === "Member") ? "selected" : ""}>Members (Flat Owners) Only</option>
             <option value="Tenant" ${(edG && edG.targetPortal === "Tenant") ? "selected" : ""}>Tenants Only</option>
+            <option value="Staff_All" ${(edG && edG.targetPortal === "Staff_All") ? "selected" : ""}>👷 All Society Staff Only</option>
+            <option value="Staff_Selected" ${(edG && edG.targetPortal === "Staff_Selected") ? "selected" : ""}>👷 Selected Staff Only</option>
           </select>
           <label for="mgTitle">Headline / Subject *</label>
           <input id="mgTitle" required value="${edG ? esc(edG.title) : ""}" placeholder="e.g., Water Conservation Guidelines" />
@@ -17799,6 +17854,7 @@ function viewMaintenanceHub() {
               <input id="mgRemoveAttChk" type="checkbox" style="width:16px;height:16px;margin:0;" />
               <span>Remove existing attachment (${esc(edG.attachmentName || "file")})</span>
             </label>` : ""}
+          ${buildContentExpiryAndStaffVisFieldsHtml("mg", edG?.validUntil || "", edG?.staffAccess || "NONE", edG?.staffIds || [])}
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.45rem;">
             <button id="mgPubBtn" type="submit" class="btn" style="background:#312e81;color:#fff;">${edG ? "✓ Update Guideline" : "📢 Publish Guideline"}</button>
             ${edG ? `<button type="button" class="btn btn-outline" onclick="cancelEditMaintGuideline()">Cancel</button>` : ""}
@@ -17807,9 +17863,39 @@ function viewMaintenanceHub() {
       </div>
     </div>` : "";
 
+  const headOnlyGuideCardHtml = (!canEdit && canPublishGuide) ? `
+    <div class="card" style="border-top:4px solid #312e81;margin-bottom:1.1rem;">
+      <h3>📢 Publish Advice, Suggestions &amp; Guidelines (To Residents or All / Selected Staff — Head)</h3>
+      <form onsubmit="submitMaintGuideline(event)" class="stf-form-2col">
+        <div>
+          <label for="mgCategory">Advisory Category</label>
+          <select id="mgCategory">
+            ${["Maintenance Guideline", "Staff Instruction & SOP", "Resident Advice & Precaution", "Suggestion / Best Practice", "Lift / Safety Guideline"].map(c => `<option>${esc(c)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label for="mgTarget">Target Audience</label>
+          <select id="mgTarget" onchange="onContentTargetToggleStaff('mg', this.value)">
+            <option value="All">All Portals (Members, Tenants &amp; Committee)</option>
+            <option value="Member">Members Only</option>
+            <option value="Tenant">Tenants Only</option>
+            <option value="Staff_All">👷 All Society Staff Only</option>
+            <option value="Staff_Selected">👷 Selected Staff Only</option>
+          </select>
+        </div>
+        <div class="stf-span-full"><label for="mgTitle">Headline / Subject *</label><input id="mgTitle" required placeholder="e.g., Gate Security & Duty Handover Guidelines" /></div>
+        <div class="stf-span-full"><label for="mgMsg">Detailed Guidelines *</label><textarea id="mgMsg" rows="3" required placeholder="Enter full guidelines..."></textarea></div>
+        <div><label for="mgAttFile">📎 Attachment (Optional, max 8 MB)</label><input id="mgAttFile" type="file" accept="image/*,.pdf" /></div>
+        <div>${buildContentExpiryAndStaffVisFieldsHtml("mg")}</div>
+        <div class="stf-span-full"><button id="mgPubBtn" type="submit" class="btn" style="background:#312e81;color:#fff;">📢 Publish Guideline</button></div>
+      </form>
+    </div>` : "";
+
   return `
+    ${buildGlobalStaffVisibilityBannerHtml()}
     ${approvalsCardHtml}
     ${formsHtml}
+    ${headOnlyGuideCardHtml}
     <div class="grid grid-3" style="gap:0.9rem;">
       <div class="card">
         <h3>📋 Proposals of Near Future Jobs (${proposals.length})</h3>
@@ -17836,11 +17922,12 @@ function viewMaintenanceHub() {
               ${g.status === "Hidden" ? `<span class="badge" style="background:#fee2e2;color:#991b1b;">Hidden</span>` : ""}
               <h4 style="margin:0.35rem 0 0;color:#1e1b4b;">${esc(g.title)}</h4>
             </div>
-            ${canEdit ? `
+            ${(canEdit || STATE.user?.subRole === "Head") ? `
               <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-                <button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="editMaintGuideline('${esc(g.guideId)}')">✏️ Edit</button>
+                ${hasRight("Head") ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.72rem;border-color:#7c3aed;color:#5b21b6;" onclick="openContentVisModal('MAINT_GUIDE','${esc(g.guideId)}','${esc(g.title)}','${esc(g.validUntil || "")}','${esc(g.staffAccess || "NONE")}','${esc((g.staffIds || []).join(","))}')">👁️ Staff/Expiry</button>` : ""}
+                ${canEdit ? `<button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="editMaintGuideline('${esc(g.guideId)}')">✏️ Edit</button>
                 <button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="toggleMaintGuidelineAction('${esc(g.guideId)}')">${g.status === "Hidden" ? "Show" : "Hide"}</button>
-                <button type="button" class="btn btn-danger" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="deleteMaintGuidelineAction('${esc(g.guideId)}')">🗑️ Delete</button>
+                <button type="button" class="btn btn-danger" style="padding:0.22rem 0.55rem;font-size:0.74rem;" onclick="deleteMaintGuidelineAction('${esc(g.guideId)}')">🗑️ Delete</button>` : ""}
               </div>` : ""}
           </div>
           <p style="margin:0.4rem 0 0;color:#334155;white-space:pre-wrap;">${esc(g.message)}</p>
@@ -17931,7 +18018,8 @@ async function submitMaintenanceProposal(e) {
       costPrecision: "Approx",
       progressPct: 0,
       notifyResidents: false,
-      attachment
+      attachment,
+      ...readContentVisFieldsFromForm("mp", "All")
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
@@ -17980,7 +18068,8 @@ async function submitMaintenanceJob(e) {
       progressPct: Number($("mjProgress")?.value || 0),
       notifyResidents: Boolean($("mjNotifyChk")?.checked),
       removeAttachment: Boolean($("mjRemoveAttChk")?.checked),
-      attachment
+      attachment,
+      ...readContentVisFieldsFromForm("mj", "All")
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
@@ -18037,7 +18126,8 @@ async function submitMaintGuideline(e) {
       targetPortal: $("mgTarget")?.value || "All",
       title: ($("mgTitle")?.value || "").trim(),
       message: ($("mgMsg")?.value || "").trim(),
-      attachment
+      attachment,
+      ...readContentVisFieldsFromForm("mg", $("mgTarget")?.value || "All")
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
@@ -18759,7 +18849,7 @@ function startDashboardLiveAutoRefresh() {
   if (DASH_AUTO_REFRESH_TIMER) return;
   LAST_DASH_LIVE_SIG = computeDashLiveSig(STATE.dashData);
 
-  // Live Google Sheet sync every 4 seconds across ALL viewing tabs (auto-pauses when typing or inside modals/forms)
+  // Every User Portal auto-activates Refresh Data every 90 seconds (auto-pauses while typing or inside modals)
   const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal", "staffHub"]);
 
   DASH_AUTO_REFRESH_TIMER = setInterval(async () => {
@@ -18770,14 +18860,21 @@ function startDashboardLiveAutoRefresh() {
     if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
 
     DASH_AUTO_REFRESH_BUSY = true;
+    const refBtn = $("refreshDataBtn");
+    const origBtnTxt = refBtn ? refBtn.textContent : "🔄 Refresh";
+    if (refBtn && !refBtn.disabled) {
+      refBtn.classList.add("is-auto-syncing");
+      refBtn.textContent = "⏳ Syncing...";
+    }
     try {
       const res = await apiCall({ action: "getDashboardData", _bgSilent: true });
       if (res && res.ok) {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
-        STATE.dashData = res;
-        const k = "gvh_dash_v159_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        STATE.dashData = res; syncUserRightsFromDash(res);
+        const k = "gvh_dash_v162_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
+        updatePortalUserAvatarUI();
         updateNotifBellUI(true);
 
         if (changed) {
@@ -18796,8 +18893,12 @@ function startDashboardLiveAutoRefresh() {
     } catch (e) {
     } finally {
       DASH_AUTO_REFRESH_BUSY = false;
+      if (refBtn) {
+        refBtn.classList.remove("is-auto-syncing");
+        if (!refBtn.disabled) refBtn.textContent = origBtnTxt;
+      }
     }
-  }, 8000);
+  }, 90000);
 }
 
 /* ==================== V13.0: QUICK ELECTION ENABLE/DISABLE ==================== */
@@ -18866,7 +18967,7 @@ let EDITING_POCKET_CLAIM = null;
 
 function viewPocketClaimsTab() {
   const claims = STATE.dashData?.pocketClaims || [];
-  const isApprover = STATE.user?.role === "Admin" || STATE.user?.subRole === "Account" || STATE.user?.subRole === "Head";
+  const isApprover = hasRight(["Account", "Head"]);
   const ed = EDITING_POCKET_CLAIM;
   const todayIso = getLocalTodayIso();
 
@@ -20623,7 +20724,7 @@ function computeTabRequestCounts() {
   const counts = {};
 
   // 1. Account Entries (Admin / Account): only pending receipts, unpaid approved claims & unverified completed jobs
-  if (u.role === "Admin" || u.subRole === "Account") {
+  if (hasRight("Account", u)) {
     const pendRes = (d.residentReceiptRequests || []).filter(r => r.status === "Pending Account Approval").length;
     const readyClaims = (d.pocketClaims || []).filter(c => c.status === "Approved - Ready for Payment").length;
     const pendJobs = (d.maintenanceJobs || []).filter(j => j.stage === "Completed" && (!j.accountStatus || j.accountStatus === "Submitted to Account")).length;
@@ -20751,7 +20852,7 @@ function computeTabRequestCounts() {
     const { inRec } = getMyTodayPunchState(d.staffModule.myStaffProfile, d.staffModule.myAttendance || d.staffModule.attendanceLogs || []);
     if (!inRec) staffBadgeTot += 1;
   }
-  if (u.role === "Admin" || u.subRole === "Head") {
+  if (hasRight("Head", u)) {
     const pendLeaves = (d.staffModule?.staffLeaves || []).filter(l => l.status === "Pending").length;
     const pendPdfReqs = (d.staffModule?.staffFormRequests || []).filter(r => r.status === "Pending").length;
     const pendAttReqs = (d.staffModule?.staffAttRequests || []).filter(r => r.status === "Pending").length;
@@ -21137,7 +21238,7 @@ async function finalizeAutoPayReceiptSubmission({ paymentMode, refNo, gatewayTag
 
 /* ---------- 3. ACCOUNT SPECIAL SOCIETY WELFARE PAYMENT NOTIFICATIONS ---------- */
 function buildAccountWelfarePanelHtml() {
-  if (!(STATE.user?.role === "Admin" || STATE.user?.subRole === "Account")) return "";
+  if (!hasRight("Account")) return "";
   const list = STATE.dashData?.welfarePaymentNotices || [];
   return `
     <div id="welfarePayCreatorCard" class="acct-form-card" style="margin-bottom:1.15rem;">
@@ -21333,33 +21434,62 @@ function getMyTodayPunchState(prof, myAttList) {
   return { today, inRec, outRec };
 }
 
-function getLocalNowMinutesClient() {
+function getLocalNowSecondsClient() {
   const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+  return n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds();
+}
+
+function getLocalNowMinutesClient() {
+  return Math.floor(getLocalNowSecondsClient() / 60);
+}
+
+function formatMinsAsHM(totalMins) {
+  const m = Math.max(0, Math.round(Number(totalMins || 0)));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  if (h > 0 && rem > 0) return `${h}h ${rem}m`;
+  if (h > 0) return `${h}h`;
+  return `${rem}m`;
 }
 
 function evaluateClientPunchWindow(prof, punchType) {
-  const nowMin = getLocalNowMinutesClient();
+  const nowSecs = getLocalNowSecondsClient();
   const startMin = parseTimeToMinsClient(prof?.jobStartTime || "09:00") ?? 540;
   const endMin = parseTimeToMinsClient(prof?.jobEndTime || "18:00") ?? 1080;
+  const startSecs = startMin * 60;
+  const endSecs = endMin * 60;
   const isNight = endMin <= startMin;
 
+  const lateCutoffMins = Math.max(0, Number(prof?.lateInCutoffMins !== undefined ? prof.lateInCutoffMins : 60));
+  const earlyWindowMins = Math.max(0, Number(prof?.earlyOutWindowMins !== undefined ? prof.earlyOutWindowMins : 0));
+
   if (punchType === "IN") {
-    let diffLate = nowMin - startMin;
-    if (isNight && nowMin < endMin) diffLate = (nowMin + 1440) - startMin;
+    let diffLateSecs = nowSecs - startSecs;
+    if (isNight && nowSecs < endSecs) diffLateSecs = (nowSecs + 86400) - startSecs;
+    const cutoffSecs = lateCutoffMins * 60;
     return {
-      requiresApproval: diffLate >= 60, // 1 hour or more late from Job Start Time
-      minutesDiff: Math.max(0, Math.round(diffLate)),
+      requiresApproval: diffLateSecs >= cutoffSecs && diffLateSecs > 0,
+      lateCutoffMins,
+      secondsDiff: Math.max(0, Math.round(diffLateSecs)),
+      minutesDiff: Math.max(0, Math.ceil(diffLateSecs / 60)),
       requestType: "LATE_IN"
     };
   }
-  let minsBeforeEnd = endMin - nowMin;
+
+  // OUT: Direct Check-Out button MUST NOT appear before 10 seconds prior to Job End Time!
+  let secsBeforeEnd = endSecs - nowSecs;
   if (isNight) {
-    minsBeforeEnd = nowMin >= startMin ? ((endMin + 1440) - nowMin) : (endMin - nowMin);
+    secsBeforeEnd = nowSecs >= startSecs ? ((endSecs + 86400) - nowSecs) : (endSecs - nowSecs);
   }
+  const directCheckOutBlocked = secsBeforeEnd > 10;
+  const earlyWindowSecs = earlyWindowMins * 60;
+  const tooEarlyForRequest = directCheckOutBlocked && earlyWindowMins > 0 && secsBeforeEnd > earlyWindowSecs;
   return {
-    requiresApproval: minsBeforeEnd > 5, // More than 5 minutes before Job End Time
-    minutesDiff: Math.max(0, Math.round(minsBeforeEnd)),
+    requiresApproval: directCheckOutBlocked,
+    tooEarlyForRequest,
+    earlyWindowMins,
+    secondsDiff: Math.max(0, Math.round(secsBeforeEnd)),
+    minutesDiff: Math.max(0, Math.ceil(secsBeforeEnd / 60)),
     requestType: "EARLY_OUT"
   };
 }
@@ -21383,7 +21513,7 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
   } else if (pendLateIn) {
     inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Late Check-In Approval Pending (${esc(pendLateIn.punchTime)})</button>`;
   } else if (inWin.requiresApproval) {
-    inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','LATE_IN')">⏰ Request Late Check-In Approval (${inWin.minutesDiff}m Late • Face ID + GPS)</button>`;
+    inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','LATE_IN')">⏰ Request Late Check-In Approval (${formatMinsAsHM(inWin.minutesDiff)} Late • Face ID + GPS)</button>`;
   } else {
     inBtnHtml = `<button type="button" class="btn stf-punch-in-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','NORMAL')">🟢 Punch IN (Face ID + GPS)</button>`;
   }
@@ -21395,8 +21525,10 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
     outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>${pendLateIn ? "⏳ Awaiting Check-In Approval" : "🔒 Check IN First to Check OUT"}</button>`;
   } else if (pendEarlyOut) {
     outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Early Check-Out Approval Pending (${esc(pendEarlyOut.punchTime)})</button>`;
+  } else if (outWin.tooEarlyForRequest) {
+    outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>🔒 Early Leave Request opens ${formatMinsAsHM(outWin.earlyWindowMins)} before ${esc(prof.jobEndTime || "18:00")}</button>`;
   } else if (outWin.requiresApproval) {
-    outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','EARLY_OUT')">🏃 Request Early Check-Out Approval (${outWin.minutesDiff}m Early • Face ID + GPS)</button>`;
+    outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','EARLY_OUT')">🏃 Request Early Check-Out Approval (${formatMinsAsHM(outWin.minutesDiff)} Early • Face ID + GPS)</button>`;
   } else {
     outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','NORMAL')">🔴 Punch OUT (Face ID + GPS)</button>`;
   }
@@ -21418,7 +21550,7 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
           </div>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffAttRecordModal('${esc(prof.staffId)}')">📊 My Attendance &amp; Excel</button>
+          <button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffAttRecordModal('${esc(prof.staffId)}')">${hasRight(["Head", "Sub-Head", "Account"]) ? "📊 My Attendance &amp; Excel" : "📊 View My Attendance"}</button>
           ${renderMyStaffFormPdfActionHtml(prof)}
         </div>
       </div>
@@ -21429,12 +21561,14 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
       </div>
 
       ${ready ? `
-        <div class="stf-punch-btn-row">
+        <div id="stfSelfPunchBtnRowLive" class="stf-punch-btn-row">
           ${inBtnHtml}
           ${outBtnHtml}
         </div>
-        ${(!inRec && inWin.requiresApproval && !pendLateIn) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ More than 1 hour late from Job Start Time (${esc(prof.jobStartTime || "09:00")}) — direct Check-In is disabled. Submit a Late Check-In Approval request with reason, Face ID &amp; GPS.</div>` : ""}
-        ${(inRec && !outRec && outWin.requiresApproval && !pendEarlyOut) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ More than 5 minutes before Job End Time (${esc(prof.jobEndTime || "18:00")}) — direct Check-Out appears within 5 minutes of end time. Submit an Early Check-Out Approval request with reason, Face ID &amp; GPS.</div>` : ""}` : `
+        <div id="stfSelfPunchHintLive">
+          ${(!inRec && inWin.requiresApproval && !pendLateIn) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ You are ${formatMinsAsHM(inWin.minutesDiff)} late (cutoff: ${formatMinsAsHM(inWin.lateCutoffMins)} after Job Start Time ${esc(prof.jobStartTime || "09:00")}) — direct Check-In is hidden. Submit a Late Check-In Approval request with reason, Face ID &amp; GPS.</div>` : ""}
+          ${(inRec && !outRec && outWin.requiresApproval && !pendEarlyOut) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ Direct Check-Out appears 10 seconds before Job End Time (${esc(prof.jobEndTime || "18:00")}). ${outWin.tooEarlyForRequest ? `Early Check-Out approval opens ${formatMinsAsHM(outWin.earlyWindowMins)} before shift end.` : `Leaving early (${formatMinsAsHM(outWin.minutesDiff)} before end) requires Early Check-Out Approval with reason, Face ID &amp; GPS.`}</div>` : ""}
+        </div>` : `
         <div style="margin-top:0.65rem;background:rgba(254,243,199,0.2);border:1px solid #fde047;border-radius:10px;padding:0.55rem 0.75rem;font-size:0.8rem;color:#fef08a;">
           ⚠️ Admin must complete your one-time <b>Camera Face ID</b> &amp; <b>Registered Geo-Location Tag</b> setup in <b>Staff → Edit</b> before you can punch IN/OUT.
         </div>`}
@@ -21451,7 +21585,7 @@ function renderDashboardStaffReceiverCardHtml() {
     cards.push(renderStaffSelfAttendanceCardHtml(sm.myStaffProfile, sm.myAttendance || sm.attendanceLogs || []));
   }
 
-  const isStaffMgr = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  const isStaffMgr = hasRight(["Head", "Sub-Head", "Account"], u);
   if (isStaffMgr && (sm.staffList || []).length > 0) {
     const today = getLocalTodayIso();
     const curYM = today.slice(0, 7);
@@ -21823,6 +21957,12 @@ function editStaffMemberInForm(staffId) {
   if ($("stfEarlyGrace")) $("stfEarlyGrace").value = Number(s.earlyGraceMins ?? 15);
   if ($("stfHalfDayMins")) $("stfHalfDayMins").value = Number(s.halfDayMins ?? 120);
   if ($("stfHalfBothChk")) $("stfHalfBothChk").checked = s.halfDayOnBothLateEarly !== false;
+  const xMins = Math.max(0, Number(s.lateInCutoffMins !== undefined ? s.lateInCutoffMins : 60));
+  const yMins = Math.max(0, Number(s.earlyOutWindowMins !== undefined ? s.earlyOutWindowMins : 0));
+  if ($("stfLateCutoffHrs")) $("stfLateCutoffHrs").value = Math.floor(xMins / 60);
+  if ($("stfLateCutoffMins")) $("stfLateCutoffMins").value = xMins % 60;
+  if ($("stfEarlyWindowHrs")) $("stfEarlyWindowHrs").value = Math.floor(yMins / 60);
+  if ($("stfEarlyWindowMins")) $("stfEarlyWindowMins").value = yMins % 60;
 
   if (String(s.linkedRole || "").toLowerCase() === "staff") {
     if ($("stfAcctMode")) $("stfAcctMode").value = "DEDICATED";
@@ -21887,8 +22027,8 @@ function viewStaffHub() {
   const u = STATE.user || {};
   const sm = STATE.dashData?.staffModule || { staffList: [], attendanceLogs: [], salaryRecords: [] };
   const isAdmin = u.role === "Admin";
-  const canViewRecordsAndRole = isAdmin || u.subRole === "Head" || u.subRole === "Sub-Head";
-  const canSalary = isAdmin || u.subRole === "Head" || u.subRole === "Account";
+  const canViewRecordsAndRole = hasRight(["Head", "Sub-Head"], u);
+  const canSalary = hasRight(["Head", "Account"], u);
   const staffList = sm.staffList || [];
   const attLogs = sm.attendanceLogs || [];
   const salLogs = sm.salaryRecords || [];
@@ -22069,6 +22209,22 @@ function viewStaffHub() {
               <input id="stfEarlyGrace" type="number" min="0" max="240" value="15" placeholder="e.g., 15" style="margin:0;" />
             </div>
             <div>
+              <label>Hide Check-In &amp; Require Late Approval After (X Hrs / Mins)</label>
+              <div style="display:flex;gap:0.35rem;">
+                <input id="stfLateCutoffHrs" type="number" min="0" max="12" value="1" placeholder="Hrs" title="Hours late (X)" style="margin:0;width:50%;" />
+                <input id="stfLateCutoffMins" type="number" min="0" max="59" value="0" placeholder="Mins" title="Minutes late (X)" style="margin:0;width:50%;" />
+              </div>
+              <small class="muted-text" style="font-size:0.7rem;">Check-In button hides after X hrs/mins late; Request Late Approval shows instead.</small>
+            </div>
+            <div>
+              <label>Early Check-Out Request Window Before End (Y Hrs / Mins)</label>
+              <div style="display:flex;gap:0.35rem;">
+                <input id="stfEarlyWindowHrs" type="number" min="0" max="12" value="0" placeholder="Hrs" title="Hours early (Y)" style="margin:0;width:50%;" />
+                <input id="stfEarlyWindowMins" type="number" min="0" max="59" value="0" placeholder="Mins" title="Minutes early (Y)" style="margin:0;width:50%;" />
+              </div>
+              <small class="muted-text" style="font-size:0.7rem;">Check-Out opens 10s before Job End. Set Y hrs/mins for early-leave request window (0h 0m = anytime before end).</small>
+            </div>
+            <div>
               <label for="stfHalfDayMins">Half Day Threshold (Late / Early mins)</label>
               <input id="stfHalfDayMins" type="number" min="15" max="480" value="120" placeholder="e.g., 120" style="margin:0;" />
             </div>
@@ -22227,6 +22383,7 @@ function viewStaffHub() {
 
   return `
     ${mySelfCardHtml}
+    ${renderStaffAllowedUpdatesPanelHtml()}
     ${buildStaffSelfLeavePanelHtml()}
     ${buildHeadAdminStaffApprovalsPanelHtml()}
     ${buildOfferStaffHolidayPanelHtml()}
@@ -22261,6 +22418,7 @@ function viewStaffHub() {
       </div>` : ""}
     ${salaryPanelHtml}
     <div class="grid grid-2">
+      ${(canViewRecordsAndRole || canSalary) ? `
       <div class="card">
         <h3>📸 Recent Daily Attendance Logs (Geo-Fence Highlighted) (${attLogs.length})</h3>
         <div class="dash-scroll-table">
@@ -22285,7 +22443,20 @@ function viewStaffHub() {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>` : (sm.myStaffProfile ? `
+      <div class="card" style="border-left:5px solid #1e3a8a;background:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;gap:0.75rem;">
+        <div>
+          <h3 style="margin:0;color:#1e3a8a;">📊 My Attendance Record (Popup View)</h3>
+          <p class="muted-text" style="margin:0.35rem 0 0;font-size:0.84rem;">View your complete daily &amp; monthly attendance, shift timings, IN/OUT punches, courtesy approvals, and geo-tag status inside a dedicated popup window.</p>
+          <div style="margin-top:0.65rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <span class="badge" style="background:#dbeafe;color:#1e40af;">📅 ${attLogs.length} Punch Log(s) Recorded</span>
+            <span class="badge" style="background:#f3e8ff;color:#6b21a8;">📄 PDF Download Requires Head / Admin Approval</span>
+          </div>
+        </div>
+        <div>
+          <button type="button" class="btn" style="background:#1e3a8a;color:#fff;width:100%;" onclick="openStaffAttRecordModal('${esc(sm.myStaffProfile.staffId)}')">👁️ Open My Attendance Popup Window</button>
+        </div>
+      </div>` : "")}
       <div class="card">
         <h3>💸 Staff Salary Payment History (${salLogs.length})</h3>
         <div class="dash-scroll-table">
@@ -22404,6 +22575,8 @@ async function submitStaffMemberForm(e) {
       earlyGraceMins: Number($("stfEarlyGrace")?.value ?? 15),
       halfDayMins: Number($("stfHalfDayMins")?.value ?? 120),
       halfDayOnBothLateEarly: Boolean($("stfHalfBothChk")?.checked),
+      lateInCutoffMins: Math.max(0, (Number($("stfLateCutoffHrs")?.value || 0) * 60) + Number($("stfLateCutoffMins")?.value || 0)),
+      earlyOutWindowMins: Math.max(0, (Number($("stfEarlyWindowHrs")?.value || 0) * 60) + Number($("stfEarlyWindowMins")?.value || 0)),
       facePhoto,
       faceVector: STAFF_REG_CAM.capturedFaceVector || null,
       aadharDoc,
@@ -22441,7 +22614,7 @@ async function promptEditStaffJobRole(staffId) {
 /* ---------- VIEW & DOWNLOAD STAFF REGISTRATION FORM PDF (PHOTO + ATTACHMENTS) ---------- */
 function openStaffFormPdf(staffId, approvedSingleUse = false) {
   const u = STATE.user || {};
-  const isDirectAllowed = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  const isDirectAllowed = hasRight(["Head", "Sub-Head", "Account"], u);
   if (!isDirectAllowed && !approvedSingleUse) {
     return alert("Direct download is restricted for Staff accounts. Every single Staff Form PDF download requires approval from Head or Admin.");
   }
@@ -22873,12 +23046,18 @@ async function captureAndSaveStaffAttendance() {
 /* ---------- INDIVIDUAL STAFF ATTENDANCE RECORD POPUP (HEAD, SUB-HEAD & ADMIN — DAILY/MONTHLY + GEO-FENCE HIGHLIGHT + EXPORT) ---------- */
 function openStaffAttRecordModal(staffId) {
   const sm = STATE.dashData?.staffModule || {};
-  const s = (sm.staffList || []).find(x => x.staffId === staffId) || (sm.myStaffProfile?.staffId === staffId ? sm.myStaffProfile : null);
-  if (!s) return alert("Staff member not found.");
-  SAR_MODAL_STAFF_ID = staffId;
+  const isMgr = hasRight(["Head", "Sub-Head", "Account"]);
+  const targetId = isMgr ? staffId : (sm.myStaffProfile?.staffId || staffId);
+  const s = isMgr
+    ? ((sm.staffList || []).find(x => x.staffId === targetId) || (sm.myStaffProfile?.staffId === targetId ? sm.myStaffProfile : null))
+    : (sm.myStaffProfile && sm.myStaffProfile.staffId === targetId ? sm.myStaffProfile : null);
+  if (!s) return alert("Attendance profile not found.");
+  SAR_MODAL_STAFF_ID = s.staffId;
+  $("sarAttExcelBtn")?.classList.toggle("hidden", !isMgr);
   if ($("sarModalTitle")) $("sarModalTitle").textContent = `Attendance Record — ${s.name} (${s.position})`;
   if ($("sarModalSub")) $("sarModalSub").textContent = `User ID: ${s.linkedRole || "Staff"}:${s.linkedLoginId || "—"} • Registered Geo-Tag: ${s.hasGeoTag ? `${s.regLat}, ${s.regLng}` : "Not Set"}`;
   renderStaffAttRecordModalBody("monthly", getLocalTodayIso(), getLocalTodayIso().slice(0, 7));
+  updateSarAttPdfButtonUI();
   $("staffAttRecordModal")?.classList.remove("hidden");
 }
 
@@ -22910,7 +23089,7 @@ function toFullDriveViewLink(rawUrl) {
   return u;
 }
 
-function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolidays, mode = "monthly", dayVal = "", monVal = "") {
+function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolidays, mode = "monthly", dayVal = "", monVal = "", allCourtesy = null) {
   const todayIso = getLocalTodayIso();
   const dVal = dayVal || todayIso;
   const mVal = monVal || todayIso.slice(0, 7);
@@ -23020,12 +23199,45 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     const inMin = parseTimeToMinsClient(inTimeStr);
     const outMin = parseTimeToMinsClient(outTimeStr);
 
-    let lateMins = 0, earlyMins = 0;
-    if (inMin !== null && inMin > startMin + lateGrace) lateMins = inMin - startMin;
-    if (outMin !== null && endMin > startMin && outMin < endMin - earlyGrace) earlyMins = endMin - outMin;
+    const schedMins = endMin > startMin ? (endMin - startMin) : ((endMin + 1440) - startMin);
+    let workedMins = null;
+    let workedPct = null;
+    if (inMin !== null && outMin !== null) {
+      workedMins = outMin >= inMin ? (outMin - inMin) : ((outMin + 1440) - inMin);
+      workedPct = schedMins > 0 ? Math.round((workedMins / schedMins) * 100) : 100;
+    }
 
-    const isLateCome = lateMins > 0;
-    const isEarlyGo = earlyMins > 0;
+    const isNightShift = endMin <= startMin;
+    let lateMins = 0, earlyMins = 0;
+    if (inMin !== null) {
+      let lateDiff = inMin - startMin;
+      if (isNightShift && inMin < endMin) lateDiff = (inMin + 1440) - startMin;
+      if (lateDiff > lateGrace) lateMins = lateDiff;
+    }
+    if (outMin !== null) {
+      let earlyDiff = endMin - outMin;
+      if (isNightShift) {
+        earlyDiff = outMin >= startMin ? ((endMin + 1440) - outMin) : (endMin - outMin);
+      }
+      if (earlyDiff > earlyGrace) earlyMins = earlyDiff;
+    }
+    const approvedLateFlag = Boolean(inPunch && (/late come approved/i.test(inPunch.remarks || "") || /late in/i.test(inPunch.faceVerified || "")));
+    const approvedEarlyFlag = Boolean(outPunch && (/early go approved/i.test(outPunch.remarks || "") || /early out/i.test(outPunch.faceVerified || "")));
+    if (approvedLateFlag && lateMins === 0 && inMin !== null) {
+      let ld = inMin - startMin;
+      if (isNightShift && inMin < endMin) ld = (inMin + 1440) - startMin;
+      lateMins = Math.max(1, ld);
+    }
+    if (approvedEarlyFlag && earlyMins === 0 && outMin !== null) {
+      let ed = isNightShift ? (outMin >= startMin ? ((endMin + 1440) - outMin) : (endMin - outMin)) : (endMin - outMin);
+      earlyMins = Math.max(1, ed);
+    }
+
+    const isLateCome = lateMins > 0 || approvedLateFlag;
+    const isEarlyGo = earlyMins > 0 || approvedEarlyFlag;
+
+    const courtesyList = Array.isArray(allCourtesy) ? allCourtesy : (STATE.dashData?.staffModule?.courtesyOverrides || STATE.dashData?.staffModule?.myCourtesyOverrides || []);
+    const courtesyRec = courtesyList.find(c => c.staffId === stId && String(c.date || "").slice(0, 10) === dt) || null;
 
     let dayStatus = "Absent";
     let statusNote = "";
@@ -23034,24 +23246,36 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
     let isHoliday = false;
     let isAbsent = false;
 
-    if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave")) {
+    if (courtesyRec) {
+      if (courtesyRec.courtesyStatus === "Full Day") {
+        dayStatus = "Present";
+      } else {
+        dayStatus = "Half Day";
+        isHalfDay = true;
+      }
+      statusNote = `🤝 Courtesy (${courtesyRec.courtesyStatus}) by ${courtesyRec.approvedBy}: ${courtesyRec.remark}`;
+    } else if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave")) {
       dayStatus = manualPunch.status;
       isAbsent = dayStatus === "Absent";
       isLeave = dayStatus === "Leave";
       statusNote = manualPunch.remarks || "Admin Manual";
     } else if (punches.length > 0) {
       const explicitHalf = punches.some(p => p.status === "Half-Day");
-      const autoHalf = explicitHalf ||
-        lateMins >= halfThresh ||
-        earlyMins >= halfThresh ||
-        (lateMins + earlyMins) >= halfThresh ||
-        (halfOnBoth && isLateCome && isEarlyGo);
-      if (autoHalf) {
+      if (workedPct !== null && workedPct < 50) {
+        dayStatus = "Absent";
+        isAbsent = true;
+        statusNote = `Worked ${workedPct}% (<50% of shift)`;
+      } else if (workedPct !== null && workedPct < 80) {
+        dayStatus = "Half Day";
+        isHalfDay = true;
+        statusNote = `Worked ${workedPct}% (<80% of shift)`;
+      } else if (explicitHalf || lateMins >= halfThresh || earlyMins >= halfThresh || (lateMins + earlyMins) >= halfThresh || (halfOnBoth && isLateCome && isEarlyGo)) {
         dayStatus = "Half Day";
         isHalfDay = true;
         statusNote = explicitHalf ? "Marked Half-Day" : (halfOnBoth && isLateCome && isEarlyGo ? "Late Come + Early Go" : `Late/Early ≥ ${halfThresh}m`);
       } else {
         dayStatus = "Present";
+        if (workedPct !== null) statusNote = `Worked ${workedPct}%`;
       }
     } else if (hol) {
       dayStatus = "Holiday";
@@ -23107,6 +23331,9 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
       regCoords: staff?.regLat ? `${staff.regLat}, ${staff.regLng}` : "",
       maxDist,
       geoFlag,
+      workedMins,
+      workedPct,
+      courtesyRec,
       inDriveLink: inPunch ? toFullDriveViewLink(inPunch.snapshotUrl) : "",
       outDriveLink: outPunch ? toFullDriveViewLink(outPunch.snapshotUrl) : "",
       punches
@@ -23130,7 +23357,7 @@ function getFilteredIndividualStaffAtt() {
   const mode = $("sarFilterMode")?.value || "monthly";
   const dayVal = $("sarFilterDate")?.value || getLocalTodayIso();
   const monVal = $("sarFilterMonth")?.value || getLocalTodayIso().slice(0, 7);
-  return computeStaffAutoAttendanceReport(s, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], mode, dayVal, monVal);
+  return computeStaffAutoAttendanceReport(s, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], mode, dayVal, monVal, sm.courtesyOverrides || sm.myCourtesyOverrides || []);
 }
 
 function onSarFilterChange() {
@@ -23257,7 +23484,7 @@ function renderStaffAttRecordTableOnly() {
         <td><b>${esc(r.outTime)}</b></td>
         <td>${r.isLateCome ? `<span style="color:#c2410c;font-weight:800;">Yes (+${r.lateMins}m)</span>` : "—"}</td>
         <td>${r.isEarlyGo ? `<span style="color:#b45309;font-weight:800;">Yes (-${r.earlyMins}m)</span>` : "—"}</td>
-        <td>${tags.join(" ") || "—"}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}</td>
+        <td>${tags.join(" ") || (r.workedPct !== null ? `<small style="font-weight:800;color:#15803d;">${r.workedPct}% shift</small>` : "—")}${r.statusNote ? `<br><small class="muted-text">${esc(r.statusNote)}</small>` : ""}${hasRight("Head") ? `<br><button type="button" class="btn btn-outline" style="margin-top:3px;padding:0.14rem 0.48rem;font-size:0.68rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="openStaffCourtesyModal('${esc(SAR_MODAL_STAFF_ID)}','${esc(r.date)}','${esc(r.dayStatus)}','${esc(r.workedPct !== null ? r.workedPct + "%" : "N/A")}')">🤝 Courtesy</button>` : ""}</td>
         <td>
           ${r.inCoords || r.outCoords ? `<span class="geo-coord-badge ${gm.cls}">${esc(gm.label)}</span><br><small>${r.inCoords ? "IN: " + esc(r.inCoords) : ""}${r.inCoords && r.outCoords ? "<br>" : ""}${r.outCoords ? "OUT: " + esc(r.outCoords) : ""}</small>` : "<small class='muted-text'>—</small>"}
         </td>
@@ -23267,6 +23494,9 @@ function renderStaffAttRecordTableOnly() {
 }
 
 function exportIndividualStaffAttExcel() {
+  if (!hasRight(["Head", "Sub-Head", "Account"])) {
+    return alert("Excel export is restricted to Society Management. Please use the Attendance PDF approval button.");
+  }
   const rep = getFilteredIndividualStaffAtt();
   const { staff, periodLabel, dailyRows, rawRows, summary } = rep;
   if (!staff) return;
@@ -23392,7 +23622,10 @@ function exportIndividualStaffAttExcel() {
   saveExcelWorkbook(wb, fn);
 }
 
-function exportIndividualStaffAttPdf() {
+function exportIndividualStaffAttPdf(approvedDirect = false) {
+  if (!approvedDirect && !hasRight(["Head", "Sub-Head", "Account"])) {
+    return alert("Every Attendance PDF download requires fresh Head or Admin approval. Please use the Request / Approved Download button.");
+  }
   const rep = getFilteredIndividualStaffAtt();
   const { staff, periodLabel, dailyRows, summary } = rep;
   if (!staff) return;
@@ -23473,7 +23706,7 @@ function onSalStaffChange() {
   const sm = STATE.dashData?.staffModule || {};
   const stf = (sm.staffList || []).find(s => s.staffId === staffId);
   const rep = stf
-    ? computeStaffAutoAttendanceReport(stf, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], "monthly", "", ym)
+    ? computeStaffAutoAttendanceReport(stf, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], "monthly", "", ym, sm.courtesyOverrides || [])
     : null;
   const pDays = rep ? (rep.summary.presentDays + rep.summary.holidayDays + rep.summary.leaveDays) : 30;
   const hDays = rep ? rep.summary.halfDays : 0;
@@ -23568,7 +23801,7 @@ function renderCommitteeComplaintsDashHtml() {
   if (!list.length) return "";
 
   const isComm = u.role === "Admin" || u.role === "Society";
-  const canForward = u.role === "Admin" || u.subRole === "Head";
+  const canForward = hasRight("Head", u);
   const visible = isComm
     ? list.filter(c => (c.type === "Complaint" && c.status !== "Resolved") || c.type === "Suggestion").slice(0, 8)
     : list.filter(c => c.isForwardedToMe || (c.type === "Complaint" && c.status !== "Resolved")).slice(0, 5);
@@ -23606,7 +23839,7 @@ function viewComplaintsHub() {
   const u = STATE.user || {};
   const list = STATE.dashData?.complaintsList || [];
   const isComm = u.role === "Admin" || u.role === "Society";
-  const canForward = u.role === "Admin" || u.subRole === "Head";
+  const canForward = hasRight("Head", u);
 
   return `
     <div class="card" style="border-top:4px solid #7c3aed;">
@@ -25343,12 +25576,12 @@ async function submitAdminManualAttForm(e) {
 
 function renderMyStaffFormPdfActionHtml(prof) {
   const u = STATE.user || {};
-  const isDirectMgr = u.role === "Admin" || ["Head", "Sub-Head", "Account"].includes(u.subRole);
+  const isDirectMgr = hasRight(["Head", "Sub-Head", "Account"], u);
   if (isDirectMgr) {
     return `<button type="button" class="btn" style="background:rgba(255,255,255,0.18);border:1.5px solid rgba(255,255,255,0.45);color:#fff;font-size:0.78rem;" onclick="openStaffFormPdf('${esc(prof.staffId)}')">📄 My Staff Form PDF</button>`;
   }
   const reqs = STATE.dashData?.staffModule?.myFormRequests || STATE.dashData?.staffModule?.staffFormRequests || [];
-  const mine = reqs.filter(r => r.staffId === prof.staffId);
+  const mine = reqs.filter(r => r.staffId === prof.staffId && String(r.docType || "STAFF_FORM").toUpperCase() === "STAFF_FORM");
   const approved = mine.find(r => r.status === "Approved");
   const pending = mine.find(r => r.status === "Pending");
 
@@ -25364,7 +25597,7 @@ function renderMyStaffFormPdfActionHtml(prof) {
 async function requestMyStaffFormPdfAction() {
   const reason = prompt("Every Staff Form PDF download requires Head or Admin approval.\n\nEnter reason for requesting your Staff Registration Form PDF:", "Personal record / bank verification");
   if (reason === null) return;
-  const res = await apiCall({ action: "requestStaffFormDownload", reason: reason.trim() || "Personal copy" });
+  const res = await apiCall({ action: "requestStaffFormDownload", docType: "STAFF_FORM", reason: reason.trim() || "Personal copy" });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
 }
@@ -25462,7 +25695,7 @@ async function submitStaffLeaveForm(e) {
 
 function buildHeadAdminStaffApprovalsPanelHtml() {
   const u = STATE.user || {};
-  if (!(u.role === "Admin" || u.subRole === "Head")) return "";
+  if (!hasRight("Head", u)) return "";
   const sm = STATE.dashData?.staffModule || {};
   const pendLeaves = (sm.staffLeaves || []).filter(l => l.status === "Pending");
   const pendPdfs = (sm.staffFormRequests || []).filter(r => r.status === "Pending");
@@ -25536,21 +25769,25 @@ function buildHeadAdminStaffApprovalsPanelHtml() {
   if (pendPdfs.length) {
     html += `
       <div class="card" style="border-left:5px solid #7c3aed;background:#faf5ff;margin-bottom:1rem;">
-        <h3 style="margin:0 0 0.55rem;color:#5b21b6;">📄 Pending Staff Form PDF Download Requests (1-Time Approval) (${pendPdfs.length})</h3>
+        <h3 style="margin:0 0 0.55rem;color:#5b21b6;">📄 Pending Staff Form &amp; Attendance PDF Download Requests (Every-Download Approval) (${pendPdfs.length})</h3>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>Staff</th><th>Reason</th><th>Requested At</th><th>Action</th></tr></thead>
+            <thead><tr><th>Staff</th><th>Document</th><th>Reason</th><th>Requested At</th><th>Action</th></tr></thead>
             <tbody>
-              ${pendPdfs.map(r => `
+              ${pendPdfs.map(r => {
+                const isAttPdf = String(r.docType || "STAFF_FORM").toUpperCase() === "ATTENDANCE_PDF";
+                return `
                 <tr>
                   <td><b>${esc(r.staffName)}</b><br><small class="muted-text">${esc(r.position)}</small></td>
+                  <td><span class="badge" style="background:${isAttPdf ? "#dbeafe;color:#1e40af" : "#f3e8ff;color:#6b21a8"};">${isAttPdf ? "📊 Attendance PDF" : "📄 My Staff Form PDF"}</span></td>
                   <td>${esc(r.reason || "—")}</td>
                   <td><small>${r.createdAt ? esc(new Date(r.createdAt).toLocaleString("en-IN")) : "—"}</small></td>
                   <td style="white-space:nowrap;">
                     <button type="button" class="btn btn-success" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="decideStaffFormPdfAction('${esc(r.reqId)}','Approved')">✓ Approve 1 Download</button>
                     <button type="button" class="btn btn-danger" style="padding:0.25rem 0.55rem;font-size:0.75rem;" onclick="decideStaffFormPdfAction('${esc(r.reqId)}','Rejected')">✕ Reject</button>
                   </td>
-                </tr>`).join("")}
+                </tr>`;
+              }).join("")}
             </tbody>
           </table>
         </div>
@@ -25661,4 +25898,885 @@ async function decideStaffAttReqAction(reqId, decision) {
 function quickExportStaffAttExcel(staffId) {
   SAR_MODAL_STAFF_ID = staffId;
   exportIndividualStaffAttExcel();
+}
+/* ==================== V16.0: USER PROFILE AVATAR, COURTESY OVERRIDE, CONTENT EXPIRY & STAFF VISIBILITY ENGINE ==================== */
+
+function updatePortalUserAvatarUI() {
+  const el = $("portalUserAvatar");
+  if (!el || !STATE.user) return;
+  const rawPhoto = String(STATE.dashData?.myProfilePhotoUrl || STATE.dashData?.staffModule?.myStaffProfile?.faceRefUrl || "").trim();
+  const nm = String(STATE.user.name || STATE.user.loginId || "U").trim();
+  const parts = nm.replace(/[^a-zA-Z0-9 ]/g, "").trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : nm.slice(0, 2).toUpperCase();
+
+  if (rawPhoto && /^https?:\/\//i.test(rawPhoto)) {
+    const src = getDrivePreviewImgUrl(rawPhoto);
+    el.innerHTML = `<img src="${esc(src)}" alt="${esc(nm)}" onerror="this.parentElement.textContent='${esc(initials)}'" />`;
+  } else {
+    el.textContent = initials || "👤";
+  }
+}
+
+/* ---------- HEAD & ADMIN COURTESY OVERRIDE MODAL ---------- */
+function openStaffCourtesyModal(staffId, dateStr, curStatus, workedStr) {
+  const s = (STATE.dashData?.staffModule?.staffList || []).find(x => x.staffId === staffId);
+  if ($("scStaffId")) $("scStaffId").value = staffId;
+  if ($("scDate")) $("scDate").value = dateStr;
+  if ($("scModalSub")) $("scModalSub").textContent = `${s ? s.name : staffId} • Date: ${dateStr}`;
+  if ($("scInfoStrip")) {
+    $("scInfoStrip").innerHTML = `<b>Current Auto-Status:</b> ${esc(curStatus)} (Shift Worked: <b>${esc(workedStr)}</b>)<br><small>Rule: &lt;50% worked = Absent • &lt;80% worked = Half Day. You may override out of courtesy with a mandatory reason below.</small>`;
+  }
+  if ($("scStatus")) $("scStatus").value = curStatus === "Absent" ? "Half Day" : "Full Day";
+  if ($("scRemark")) $("scRemark").value = "";
+  $("staffCourtesyModal")?.classList.remove("hidden");
+}
+
+function closeStaffCourtesyModal() {
+  $("staffCourtesyModal")?.classList.add("hidden");
+}
+
+async function submitStaffCourtesyForm(e) {
+  e.preventDefault();
+  const staffId = ($("scStaffId")?.value || "").trim();
+  const date = ($("scDate")?.value || "").trim();
+  const courtesyStatus = $("scStatus")?.value || "Half Day";
+  const remark = ($("scRemark")?.value || "").trim();
+  if (remark.length < 4) return alert("Please enter a mandatory remark explaining why you are allowing this courtesy entry.");
+  const btn = $("scSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "applyStaffAttCourtesyOverride", staffId, date, courtesyStatus, remark });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeStaffCourtesyModal();
+      await refreshDashboard(true);
+      if (SAR_MODAL_STAFF_ID === staffId) renderStaffAttRecordTableOnly();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Courtesy Override"; }
+  }
+}
+
+/* ---------- CONTENT VISIBLE-TILL DATE/TIME & STAFF VISIBILITY CONTROLS ---------- */
+function buildContentExpiryAndStaffVisFieldsHtml(prefix, curUntil = "", curAccess = "NONE", curStaffIds = []) {
+  const isHeadOrAdmin = hasRight("Head");
+  const staffList = STATE.dashData?.staffModule?.staffList || [];
+  const selSet = new Set(Array.isArray(curStaffIds) ? curStaffIds : []);
+  const normUntil = String(curUntil || "").trim().slice(0, 16);
+
+  return `
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem 0.72rem;margin:0.5rem 0;">
+      <label for="${prefix}ValidUntil" style="font-size:0.78rem;color:#1e3a8a;">⏳ Visible on Dashboard Till (Specific Date &amp; Time)</label>
+      <input id="${prefix}ValidUntil" type="datetime-local" value="${esc(normUntil)}" style="margin:0.2rem 0 0.45rem;" />
+      ${isHeadOrAdmin ? `
+        <label for="${prefix}StaffAccess" style="font-size:0.78rem;color:#5b21b6;">👷 Staff Portal Visibility (Hidden from Staff by Default)</label>
+        <select id="${prefix}StaffAccess" onchange="onInlineStaffVisChange('${prefix}')" style="margin:0.2rem 0 0;">
+          <option value="NONE" ${curAccess === "NONE" ? "selected" : ""}>🔒 Hide from Staff (Default)</option>
+          <option value="ALL" ${curAccess === "ALL" ? "selected" : ""}>👥 Allow ALL Staff to View</option>
+          <option value="SELECTED" ${curAccess === "SELECTED" ? "selected" : ""}>✅ Allow Selected Staff Only</option>
+        </select>
+        <div id="${prefix}StaffIdsWrap" class="${curAccess === "SELECTED" ? "" : "hidden"}" style="margin-top:0.45rem;max-height:130px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:0.4rem 0.55rem;">
+          ${staffList.length ? staffList.map(s => `
+            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.76rem;margin:0.18rem 0;cursor:pointer;font-weight:600;">
+              <input type="checkbox" class="${prefix}-staff-chk" value="${esc(s.staffId)}" ${selSet.has(s.staffId) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+              <span>${esc(s.name)} (${esc(s.position)})</span>
+            </label>`).join("") : `<small class="muted-text">No registered staff found yet.</small>`}
+        </div>` : ""}
+    </div>`;
+}
+
+function onInlineStaffVisChange(prefix) {
+  const val = $(`${prefix}StaffAccess`)?.value || "NONE";
+  $(`${prefix}StaffIdsWrap`)?.classList.toggle("hidden", val !== "SELECTED");
+}
+
+function onContentTargetToggleStaff(prefix, targetVal) {
+  const sel = $(`${prefix}StaffAccess`);
+  if (!sel) return;
+  if (targetVal === "Staff_All") {
+    sel.value = "ALL";
+    onInlineStaffVisChange(prefix);
+  } else if (targetVal === "Staff_Selected") {
+    sel.value = "SELECTED";
+    onInlineStaffVisChange(prefix);
+  }
+}
+
+function readContentVisFieldsFromForm(prefix, targetPortalVal = "") {
+  const validUntil = ($(`${prefix}ValidUntil`)?.value || "").trim();
+  let staffAccess = ($(`${prefix}StaffAccess`)?.value || "NONE").trim().toUpperCase();
+  if (targetPortalVal === "Staff_All") staffAccess = "ALL";
+  else if (targetPortalVal === "Staff_Selected") staffAccess = "SELECTED";
+  const staffIds = staffAccess === "SELECTED"
+    ? [...document.querySelectorAll(`.${prefix}-staff-chk:checked`)].map(c => c.value).filter(Boolean)
+    : [];
+  return { validUntil, staffAccess, staffIds };
+}
+
+function buildGlobalStaffVisibilityBannerHtml() {
+  if (!hasRight("Head")) return "";
+  const g = STATE.dashData?.globalStaffVisibility || { staffAccess: "NONE", staffIds: [] };
+  const lbl = g.staffAccess === "ALL"
+    ? "👥 ALL Staff allowed to view all active Notices, Events, Polls, Jobs, Proposals & Guidelines"
+    : (g.staffAccess === "SELECTED"
+      ? `✅ ${(g.staffIds || []).length} Selected Staff allowed to view all active items`
+      : "🔒 Per-Item Mode (Hidden from Staff unless explicitly allowed per item)");
+  return `
+    <div class="card" style="border-left:5px solid #7c3aed;background:#faf5ff;margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.55rem;align-items:center;">
+        <div>
+          <strong style="color:#5b21b6;font-size:0.9rem;">👷 Global Staff Dashboard Visibility Control (Head &amp; Admin)</strong>
+          <div style="font-size:0.8rem;color:#334155;margin-top:2px;">${esc(lbl)}</div>
+        </div>
+        <button type="button" class="btn" style="background:#7c3aed;color:#fff;font-size:0.78rem;padding:0.38rem 0.78rem;" onclick="openContentVisModal('GLOBAL','ALL_CONTENT','All Notices, Events, Polls, Jobs, Proposals & Guidelines','','${esc(g.staffAccess || "NONE")}','${esc((g.staffIds || []).join(","))}')">⚙️ Allow All / Selected Staff</button>
+      </div>
+    </div>`;
+}
+
+function openContentVisModal(itemType, itemId, title, curUntil = "", curAccess = "NONE", curStaffIdsCsv = "") {
+  if ($("cvItemType")) $("cvItemType").value = itemType;
+  if ($("cvItemId")) $("cvItemId").value = itemId;
+  if ($("cvModalTitle")) $("cvModalTitle").textContent = itemType === "GLOBAL" ? "Global Staff Access (All Content)" : "Visible Till & Staff Access";
+  if ($("cvModalSub")) $("cvModalSub").textContent = title || `${itemType}:${itemId}`;
+  $("cvExpiryWrap")?.classList.toggle("hidden", itemType === "GLOBAL");
+  if ($("cvValidUntil")) $("cvValidUntil").value = String(curUntil || "").slice(0, 16);
+  if ($("cvStaffAccess")) $("cvStaffAccess").value = curAccess || "NONE";
+
+  const selSet = new Set(String(curStaffIdsCsv || "").split(",").map(x => x.trim()).filter(Boolean));
+  const staffList = STATE.dashData?.staffModule?.staffList || [];
+  const box = $("cvStaffCheckList");
+  if (box) {
+    box.innerHTML = staffList.length ? staffList.map(s => `
+      <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.8rem;margin:0.25rem 0;cursor:pointer;font-weight:600;">
+        <input type="checkbox" class="cv-staff-chk" value="${esc(s.staffId)}" ${selSet.has(s.staffId) ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
+        <span>${esc(s.name)} — ${esc(s.position)}</span>
+      </label>`).join("") : `<p class="muted-text" style="margin:0;">No active staff registered yet.</p>`;
+  }
+  onCvStaffAccessChange();
+  $("contentVisModal")?.classList.remove("hidden");
+}
+
+function closeContentVisModal() {
+  $("contentVisModal")?.classList.add("hidden");
+}
+
+function onCvStaffAccessChange() {
+  const v = $("cvStaffAccess")?.value || "NONE";
+  $("cvStaffListWrap")?.classList.toggle("hidden", v !== "SELECTED");
+}
+
+async function submitContentVisModal(e) {
+  e.preventDefault();
+  const itemType = ($("cvItemType")?.value || "").trim();
+  const itemId = ($("cvItemId")?.value || "").trim();
+  const validUntil = itemType === "GLOBAL" ? "" : ($("cvValidUntil")?.value || "").trim();
+  const staffAccess = $("cvStaffAccess")?.value || "NONE";
+  const staffIds = staffAccess === "SELECTED"
+    ? [...document.querySelectorAll(".cv-staff-chk:checked")].map(c => c.value).filter(Boolean)
+    : [];
+  const btn = $("cvSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "updateContentVisibilityRule", itemType, itemId, validUntil, staffAccess, staffIds });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeContentVisModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Visibility Rules"; }
+  }
+}
+
+function renderDashboardTimedMaintAndGuidesHtml() {
+  const d = STATE.dashData || {};
+  const activeJobs = (d.dashboardMaintenanceJobs || (d.maintenanceJobs || []).filter(j => !j.isExpired)).slice(0, 6);
+  const activeGuides = (d.dashboardGuidelines || (d.maintenanceGuidelines || []).filter(g => !g.isExpired)).slice(0, 4);
+  if (!activeJobs.length && !activeGuides.length) return "";
+
+  return `
+    <div class="card" style="border-top:4px solid #0284c7;margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;">
+        <h3 style="margin:0;color:#0369a1;">🛠️ Active Proposals, Maintenance Jobs &amp; Guidelines</h3>
+        <button type="button" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.76rem;" onclick="switchPortalTab('maintenanceHub')">View All →</button>
+      </div>
+      <div class="dash-timed-maint-grid">
+        ${activeJobs.map(j => `
+          <div class="dash-timed-card" style="border-left-color:${j.stage === "Proposal" ? "#7c3aed" : (j.stage === "Ongoing" ? "#d97706" : (j.stage === "Completed" ? "#16a34a" : "#2563eb"))};">
+            <div class="flex-between" style="gap:0.35rem;flex-wrap:wrap;">
+              <span class="badge">${esc(j.stage)}</span>
+              ${j.validUntil ? `<span class="vis-expiry-chip">⏳ Till ${esc(j.validUntil.replace("T", " "))}</span>` : ""}
+            </div>
+            <div style="font-weight:800;font-size:0.88rem;color:#0f172a;margin-top:4px;">${esc(j.title)}</div>
+            <div class="muted-text" style="font-size:0.77rem;margin-top:2px;">${esc(j.category)}${j.description ? " — " + esc(j.description.slice(0, 110)) : ""}</div>
+          </div>`).join("")}
+        ${activeGuides.map(g => `
+          <div class="dash-timed-card" style="border-left-color:#312e81;background:#faf5ff;">
+            <div class="flex-between" style="gap:0.35rem;flex-wrap:wrap;">
+              <span class="badge" style="background:#eef2ff;color:#312e81;">📢 ${esc(g.category || "Guideline")}</span>
+              ${g.validUntil ? `<span class="vis-expiry-chip">⏳ Till ${esc(g.validUntil.replace("T", " "))}</span>` : ""}
+            </div>
+            <div style="font-weight:800;font-size:0.88rem;color:#1e1b4b;margin-top:4px;">${esc(g.title)}</div>
+            <div class="muted-text" style="font-size:0.77rem;margin-top:2px;">${esc((g.message || "").slice(0, 120))}</div>
+          </div>`).join("")}
+      </div>
+    </div>`;
+}
+
+function renderStaffAllowedUpdatesPanelHtml() {
+  const u = STATE.user || {};
+  if (u.role !== "Staff" && u.role !== "Securities") return "";
+  const d = STATE.dashData || {};
+  const notices = d.notices || [];
+  const events = d.events || [];
+  const polls = d.polls || [];
+  const jobs = d.dashboardMaintenanceJobs || d.maintenanceJobs || [];
+  const guides = d.dashboardGuidelines || d.maintenanceGuidelines || [];
+  const total = notices.length + events.length + polls.length + jobs.length + guides.length;
+  if (!total) return "";
+
+  return `
+    <div class="card" style="border-left:5px solid #4338ca;background:#f8fafc;margin-bottom:1rem;">
+      <h3 style="margin:0 0 0.55rem;color:#1e1b4b;">📢 Society Notices, Guidelines &amp; Updates Shared With You (${total})</h3>
+      <div class="dash-timed-maint-grid">
+        ${notices.map(n => `
+          <div class="dash-timed-card" style="border-left-color:#d97706;">
+            <span class="badge" style="background:#fef3c7;color:#92400e;">📢 NOTICE</span>
+            ${n.validUntil ? `<span class="vis-expiry-chip" style="margin-left:4px;">Till ${esc(n.validUntil.replace("T", " "))}</span>` : ""}
+            <div style="font-weight:800;margin-top:4px;">${esc(n.Title)}</div>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">${esc(n.Message)}</div>
+          </div>`).join("")}
+        ${guides.map(g => `
+          <div class="dash-timed-card" style="border-left-color:#312e81;">
+            <span class="badge" style="background:#eef2ff;color:#312e81;">📘 ${esc(g.category || "GUIDELINE")}</span>
+            ${g.validUntil ? `<span class="vis-expiry-chip" style="margin-left:4px;">Till ${esc(g.validUntil.replace("T", " "))}</span>` : ""}
+            <div style="font-weight:800;margin-top:4px;">${esc(g.title)}</div>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">${esc(g.message)}</div>
+          </div>`).join("")}
+        ${events.map(ev => `
+          <div class="dash-timed-card" style="border-left-color:#0284c7;">
+            <span class="badge" style="background:#e0f2fe;color:#0369a1;">📅 EVENT • ${esc(ev["Event Date"] || ev.Date)}</span>
+            <div style="font-weight:800;margin-top:4px;">${esc(ev.Title)}</div>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">${esc(ev.Message)}</div>
+          </div>`).join("")}
+        ${jobs.map(j => `
+          <div class="dash-timed-card" style="border-left-color:#0f766e;">
+            <span class="badge">🛠️ ${esc(j.stage)}</span>
+            <div style="font-weight:800;margin-top:4px;">${esc(j.title)}</div>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">${esc(j.category)}${j.description ? " — " + esc(j.description) : ""}</div>
+          </div>`).join("")}
+        ${polls.map(pl => `
+          <div class="dash-timed-card" style="border-left-color:#7c3aed;">
+            <span class="badge" style="background:#ede9fe;color:#5b21b6;">🗳️ POLL</span>
+            <div style="font-weight:800;margin-top:4px;">${esc(pl.title)}</div>
+            <div class="muted-text" style="font-size:0.76rem;margin-top:2px;">Shared by ${esc(pl.createdBy || "Society")}</div>
+          </div>`).join("")}
+      </div>
+    </div>`;
+}
+/* ==================== V16.1: MULTI-RIGHTS COMMITTEE HELPER, ACCOUNT NOTIF STOP-SHARING, ATTENDANCE PDF APPROVAL & APP BRANDING ==================== */
+
+function hasRight(rightOrList, userObj = STATE.user) {
+  const u = userObj || STATE.user;
+  if (!u) return false;
+  if (u.role === "Admin") return true;
+  const list = Array.isArray(rightOrList) ? rightOrList : [rightOrList];
+  if (list.includes(u.role)) return true;
+  if (u.subRole && list.includes(u.subRole)) return true;
+  if (Array.isArray(u.rights) && u.rights.some(r => list.includes(r))) return true;
+  return false;
+}
+
+function updatePortalRoleBadgeUI() {
+  const badgeEl = $("portalRoleBadge");
+  const u = STATE.user;
+  if (!badgeEl || !u) return;
+  if (u.role === "Securities") {
+    badgeEl.textContent = `🛡️ Security Gate Desk${u.gate ? " • " + u.gate : ""}${u.shift ? " (" + u.shift + ")" : ""}`;
+  } else if (u.role === "Staff") {
+    badgeEl.textContent = `👷 Staff Portal • ${u.position || "Staff"} (ID: ${u.loginId})`;
+  } else if (u.role === "Society") {
+    const rList = Array.isArray(u.rights) && u.rights.length ? u.rights.join(", ") : (u.subRole || "Committee");
+    badgeEl.textContent = `Society • ${u.position || u.loginId} [${rList}] (Flat: ${u.flatNo || "—"})`;
+  } else {
+    badgeEl.textContent = `${u.role}${u.subRole && u.subRole !== u.role ? " • " + u.subRole : ""} (Flat: ${u.flatNo})`;
+  }
+}
+
+function syncUserRightsFromDash(res) {
+  if (!res) return;
+  applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
+  if (!res.user || !STATE.user) return;
+  if (res.user.role === STATE.user.role && String(res.user.loginId || "").toLowerCase() === String(STATE.user.loginId || "").toLowerCase()) {
+    if (res.user.subRole) STATE.user.subRole = res.user.subRole;
+    if (Array.isArray(res.user.rights)) STATE.user.rights = res.user.rights.slice();
+    updatePortalRoleBadgeUI();
+  }
+}
+
+/* ---------- APPLICATION BRANDING (WEB, ANDROID & iOS) ---------- */
+function applyCustomAppBrandingEverywhere(appName, appLogoUrl) {
+  const cleanName = String(appName || "").trim() || "SOCITIES by Dixit";
+  const cleanLogo = String(appLogoUrl || "").trim();
+
+  try {
+    const mApp = document.querySelector('meta[name="application-name"]');
+    if (mApp) mApp.setAttribute("content", cleanName);
+    const mIos = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (mIos) mIos.setAttribute("content", cleanName);
+
+    if (cleanLogo && (cleanLogo.startsWith("data:image/") || cleanLogo.startsWith("http"))) {
+      const iconLinks = document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]');
+      iconLinks.forEach(lk => lk.setAttribute("href", cleanLogo));
+      const authBadge = document.querySelector("#authModal .auth-brand-badge");
+      if (authBadge) {
+        authBadge.innerHTML = `<img src="${esc(cleanLogo)}" alt="${esc(cleanName)}" class="app-logo-badge-img" />`;
+        authBadge.style.padding = "2px";
+        authBadge.style.overflow = "hidden";
+      }
+    }
+  } catch (e) {}
+
+  try {
+    if (window.GvhAndroid && typeof window.GvhAndroid.saveAppBranding === "function") {
+      window.GvhAndroid.saveAppBranding(cleanName, cleanLogo);
+    }
+  } catch (e) {}
+
+  try {
+    if (window.GvhIos && typeof window.GvhIos.saveAppBranding === "function") {
+      window.GvhIos.saveAppBranding(cleanName, cleanLogo);
+    } else if (window.webkit?.messageHandlers?.GvhIosBridge) {
+      window.webkit.messageHandlers.GvhIosBridge.postMessage({
+        cmd: "saveAppBranding",
+        appName: cleanName,
+        appLogoDataUrl: cleanLogo
+      });
+    }
+  } catch (e) {}
+}
+
+/* ---------- ADMIN COMMITTEE MEMBER RIGHTS MANAGER (HEAD / ACCOUNT / MENT) ---------- */
+function buildCommitteeRightsManagerCardHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const positions = STATE.dashData?.allPositions || [];
+  const savedMap = STATE.dashData?.committeeRightsMap || {};
+  if (!positions.length) return "";
+
+  const rowsHtml = positions.map(p => {
+    const posKey = String(p.position || "").trim().toLowerCase();
+    const svcLow = String(p.service || "").trim().toLowerCase();
+    let curRights = Array.isArray(savedMap[posKey]) ? savedMap[posKey] : null;
+    if (!curRights) {
+      curRights = [];
+      if (svcLow.includes("head") && !svcLow.includes("sub-head") && !svcLow.includes("sub head")) curRights.push("Head");
+      if (svcLow.includes("account")) curRights.push("Account");
+      if (svcLow.includes("ment") || svcLow.includes("maint")) curRights.push("Ment");
+    }
+    const rSet = new Set(curRights);
+    return `
+      <tr>
+        <td><b>${esc(p.position)}</b><br><small class="muted-text">${esc(p.name || "—")} • Flat ${esc(p.flatNo || "—")}</small></td>
+        <td>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <label class="comm-rights-pill" style="border-color:${rSet.has("Head") ? "#4338ca;background:#eef2ff;color:#312e81" : "#cbd5e1"};">
+              <input type="checkbox" class="cmr-chk" data-pos="${esc(p.position)}" value="Head" ${rSet.has("Head") ? "checked" : ""} /> Head
+            </label>
+            <label class="comm-rights-pill" style="border-color:${rSet.has("Account") ? "#15803d;background:#dcfce7;color:#166534" : "#cbd5e1"};">
+              <input type="checkbox" class="cmr-chk" data-pos="${esc(p.position)}" value="Account" ${rSet.has("Account") ? "checked" : ""} /> Account
+            </label>
+            <label class="comm-rights-pill" style="border-color:${rSet.has("Ment") ? "#b45309;background:#fef3c7;color:#92400e" : "#cbd5e1"};">
+              <input type="checkbox" class="cmr-chk" data-pos="${esc(p.position)}" value="Ment" ${rSet.has("Ment") ? "checked" : ""} /> Ment
+            </label>
+          </div>
+        </td>
+      </tr>`;
+  }).join("");
+
+  return `
+    <div class="card" style="border-top:4px solid #4338ca;margin-top:1.1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.55rem;align-items:center;">
+        <div>
+          <h3 style="margin:0;color:#1e1b4b;">🏛️ Committee Member Rights Control (Head / Account / Ment)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.82rem;">Define which Committee Member users have rights to maintain <b>Head</b> (Notices/Events/Polls/KYSM/Staff Approvals), <b>Account</b> (Ledger/Receipts/Expenses/Salary), and <b>Ment</b> (Maintenance Jobs/Proposals/Guidelines). Multiple rights can be combined.</p>
+        </div>
+        <button id="cmrSaveBtn" type="button" class="btn btn-success" onclick="saveCommitteeMemberRightsAction()">✓ Save Committee Rights</button>
+      </div>
+      <div style="overflow-x:auto;margin-top:0.75rem;">
+        <table>
+          <thead><tr><th>Committee Position &amp; Member</th><th>Assigned Field Rights (Head / Account / Ment)</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+async function saveCommitteeMemberRightsAction() {
+  const positions = STATE.dashData?.allPositions || [];
+  const entries = positions.map(p => {
+    const pos = String(p.position || "").trim();
+    const chks = [...document.querySelectorAll(`.cmr-chk[data-pos="${CSS.escape(pos)}"]:checked`)].map(c => c.value);
+    return { position: pos, rights: chks };
+  }).filter(e => e.position);
+
+  const btn = $("cmrSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveCommitteeMemberRights", entries });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Committee Rights"; }
+  }
+}
+
+/* ---------- HEAD & ADMIN ACCOUNT NOTIFICATION STOP-SHARING CONTROL ---------- */
+function buildAccountNotifBlockCardHtml(prefix = "head") {
+  if (!hasRight("Head")) return "";
+  const cfg = STATE.dashData?.accountNotifBlockConfig || { mode: "NONE", blockedUsers: [] };
+  const blockedKeys = new Set((cfg.blockedUsers || []).map(u => `${String(u.role || "").toLowerCase()}::${String(u.loginId || u.name || "").toLowerCase()}`));
+
+  const usersList = [];
+  (STATE.dashData?.allFlats || []).forEach(f => {
+    const fNo = String(f["Flat No."] || f["Flat No"] || "").trim();
+    const nm = String(f["Owner Name"] || "").trim();
+    if (fNo) usersList.push({ role: "Member", loginId: fNo, name: nm || fNo, flatNo: fNo, label: `🏠 Flat ${fNo} — ${nm || "Owner"} (Member)` });
+  });
+  (STATE.dashData?.allTenantsBrief || []).forEach(t => {
+    if (t.tenantName) usersList.push({ role: "Tenant", loginId: t.tenantName, name: t.tenantName, flatNo: t.flatNo, label: `🔑 Flat ${t.flatNo} — ${t.tenantName} (Tenant)` });
+  });
+  (STATE.dashData?.allPositions || []).forEach(p => {
+    if (p.position) usersList.push({ role: "Society", loginId: p.position, name: p.name || p.position, flatNo: p.flatNo, label: `🏛️ ${p.position} — ${p.name || ""} (Committee)` });
+  });
+
+  const modeBadge = cfg.mode === "ALL"
+    ? `<span class="badge" style="background:#fee2e2;color:#991b1b;">🔕 Stopped for EVERY User</span>`
+    : (cfg.mode === "SELECTED"
+      ? `<span class="badge" style="background:#fef3c7;color:#92400e;">🔕 Stopped for ${(cfg.blockedUsers || []).length} Selected User(s)</span>`
+      : `<span class="badge" style="background:#dcfce7;color:#166534;">🔔 Sharing Enabled (All Users)</span>`);
+
+  return `
+    <div class="card" style="border-left:5px solid #dc2626;background:#fffafa;margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;align-items:center;">
+        <div>
+          <h3 style="margin:0;color:#991b1b;">🔕 Account Notification Sharing Control (Head &amp; Admin)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.81rem;">Stop sharing society-wide <b>Account notifications</b> to every user or selected users. <b>All personal Member &amp; Tenant notifications (their own flat receipts, pendency, visitor alerts, personal messages) remain 100% unrestricted.</b></p>
+        </div>
+        ${modeBadge}
+      </div>
+      <div style="display:flex;gap:0.65rem;flex-wrap:wrap;align-items:flex-end;margin-top:0.65rem;">
+        <div style="flex:1;min-width:230px;">
+          <label for="anbMode_${prefix}" style="font-size:0.8rem;">Account Notification Sharing Mode</label>
+          <select id="anbMode_${prefix}" onchange="onAnbModeChange('${prefix}')">
+            <option value="NONE" ${cfg.mode === "NONE" ? "selected" : ""}>🔔 Share Account Notifications Normally (Default)</option>
+            <option value="ALL" ${cfg.mode === "ALL" ? "selected" : ""}>🔕 Stop Sharing Account Notifications to EVERY User</option>
+            <option value="SELECTED" ${cfg.mode === "SELECTED" ? "selected" : ""}>✅ Stop Sharing Account Notifications to SELECTED Users</option>
+          </select>
+        </div>
+        <button id="anbSaveBtn_${prefix}" type="button" class="btn btn-danger" onclick="saveAccountNotifBlockAction('${prefix}')">✓ Save Notification Rule</button>
+      </div>
+      <div id="anbSelWrap_${prefix}" class="${cfg.mode === "SELECTED" ? "" : "hidden"}" style="margin-top:0.65rem;background:#fff;border:1px solid #fecaca;border-radius:10px;padding:0.55rem 0.7rem;">
+        <div class="flex-between" style="gap:0.5rem;flex-wrap:wrap;margin-bottom:0.4rem;">
+          <strong style="font-size:0.8rem;color:#7f1d1d;">Select Users to Stop Receiving General Account Notifications:</strong>
+          <input type="text" placeholder="Filter flat / name..." style="max-width:200px;padding:0.25rem 0.5rem;font-size:0.78rem;margin:0;" oninput="filterAnbList('${prefix}', this.value)" />
+        </div>
+        <div id="anbList_${prefix}" style="max-height:175px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0.25rem 0.65rem;">
+          ${usersList.map(u => {
+            const k = `${u.role.toLowerCase()}::${String(u.loginId || u.name).toLowerCase()}`;
+            return `
+              <label class="anb-row-${prefix}" data-lbl="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.77rem;font-weight:600;cursor:pointer;">
+                <input type="checkbox" class="anb-chk-${prefix}" data-role="${esc(u.role)}" data-login="${esc(u.loginId)}" data-name="${esc(u.name)}" data-flat="${esc(u.flatNo)}" ${blockedKeys.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                <span>${esc(u.label)}</span>
+              </label>`;
+          }).join("")}
+        </div>
+      </div>
+    </div>`;
+}
+
+function onAnbModeChange(prefix) {
+  const mode = $(`anbMode_${prefix}`)?.value || "NONE";
+  $(`anbSelWrap_${prefix}`)?.classList.toggle("hidden", mode !== "SELECTED");
+}
+
+function filterAnbList(prefix, q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll(`.anb-row-${prefix}`).forEach(el => {
+    const lbl = el.getAttribute("data-lbl") || "";
+    el.style.display = (!ql || lbl.includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function saveAccountNotifBlockAction(prefix) {
+  const mode = $(`anbMode_${prefix}`)?.value || "NONE";
+  const blockedUsers = mode === "SELECTED"
+    ? [...document.querySelectorAll(`.anb-chk-${prefix}:checked`)].map(c => ({
+        role: c.getAttribute("data-role") || "",
+        loginId: c.getAttribute("data-login") || "",
+        name: c.getAttribute("data-name") || "",
+        flatNo: c.getAttribute("data-flat") || ""
+      }))
+    : [];
+  if (mode === "SELECTED" && !blockedUsers.length) {
+    return alert("Please select at least one user, or switch mode to Stop for EVERY User / Normal.");
+  }
+  const btn = $(`anbSaveBtn_${prefix}`);
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveAccountNotifBlockRules", mode, blockedUsers });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Notification Rule"; }
+  }
+}
+
+/* ---------- EVERY-DOWNLOAD APPROVAL FOR STAFF & SECURITIES ATTENDANCE PDF ---------- */
+function updateSarAttPdfButtonUI() {
+  const wrap = $("sarAttPdfBtnWrap");
+  if (!wrap) return;
+  if (hasRight(["Head", "Sub-Head", "Account"])) {
+    wrap.innerHTML = `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;" onclick="exportIndividualStaffAttPdf(true)">📄 Highlighted PDF Report</button>`;
+    return;
+  }
+  const myProf = STATE.dashData?.staffModule?.myStaffProfile;
+  const staffId = SAR_MODAL_STAFF_ID || myProf?.staffId || "";
+  const reqs = STATE.dashData?.staffModule?.myFormRequests || STATE.dashData?.staffModule?.staffFormRequests || [];
+  const mine = reqs.filter(r => r.staffId === staffId && String(r.docType || "STAFF_FORM").toUpperCase() === "ATTENDANCE_PDF");
+  const approved = mine.find(r => r.status === "Approved");
+  const pending = mine.find(r => r.status === "Pending");
+
+  if (approved) {
+    wrap.innerHTML = `<button type="button" class="btn" style="background:#fde047;color:#0f172a;font-weight:900;border:2px solid #ca8a04;" onclick="downloadApprovedMyStaffAttPdf('${esc(approved.reqId)}')">📥 Download Approved Attendance PDF (1-Time)</button>`;
+  } else if (pending) {
+    wrap.innerHTML = `<span class="badge" style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:0.45rem 0.75rem;">⏳ Attendance PDF Approval Pending (Head / Admin)</span>`;
+  } else {
+    wrap.innerHTML = `<button type="button" class="btn" style="background:#1e3a8a;color:#fff;" onclick="requestMyStaffAttPdfAction()">📄 Request Attendance PDF Approval</button>`;
+  }
+}
+
+async function requestMyStaffAttPdfAction() {
+  const reason = prompt("Every Attendance PDF download requires fresh Head or Admin approval.\n\nEnter reason for requesting your Attendance PDF:", "Monthly attendance record copy");
+  if (reason === null) return;
+  const res = await apiCall({ action: "requestStaffFormDownload", docType: "ATTENDANCE_PDF", reason: reason.trim() || "Personal record" });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    await refreshDashboard(true);
+    updateSarAttPdfButtonUI();
+  }
+}
+
+async function downloadApprovedMyStaffAttPdf(reqId) {
+  if (!confirm("This Head/Admin approval is valid for ONE Attendance PDF download only. Generate & download your Attendance PDF now?")) return;
+  const res = await apiCall({ action: "consumeStaffFormDownload", reqId, docType: "ATTENDANCE_PDF" });
+  if (!res.ok) {
+    alert(res.error || "Approval token could not be verified. Please request fresh approval.");
+    await refreshDashboard(true);
+    updateSarAttPdfButtonUI();
+    return;
+  }
+  exportIndividualStaffAttPdf(true);
+  await refreshDashboard(true);
+  updateSarAttPdfButtonUI();
+}
+/* ==================== V16.2: ANTI-COPY (EDITABLE TEXTBOXES ONLY), ANTI-SCREENSHOT & ADMIN SCREENSHOT CONTROL ==================== */
+
+let V162_SECURITY_INIT = false;
+let V162_SHIELD_TIMER = null;
+
+function isEditableTextBoxEl(el) {
+  if (!el) return false;
+  const node = el.nodeType === 1 ? el : el.parentElement;
+  if (!node) return false;
+  if (node.closest && node.closest('[contenteditable="true"]')) return true;
+  const tag = String(node.tagName || "").toUpperCase();
+  if (tag === "TEXTAREA") return !node.readOnly && !node.disabled;
+  if (tag === "INPUT") {
+    const t = String(node.type || "text").toLowerCase();
+    const blocked = new Set(["checkbox", "radio", "button", "submit", "reset", "file", "range", "color", "image", "hidden"]);
+    return !blocked.has(t) && !node.readOnly && !node.disabled;
+  }
+  return false;
+}
+
+function flashScreenshotShieldNotice() {
+  if (STATE.canTakeScreenshot) return;
+  const sh = $("screenshotShieldOverlay");
+  if (!sh) return;
+  sh.classList.remove("hidden");
+  if (V162_SHIELD_TIMER) clearTimeout(V162_SHIELD_TIMER);
+  V162_SHIELD_TIMER = setTimeout(() => {
+    sh.classList.add("hidden");
+  }, 1800);
+}
+
+function applyScreenshotProtectionPolicy(allowed) {
+  // Admin Users are ALWAYS blocked from taking screenshots
+  const effectiveAllowed = Boolean(allowed) && STATE.user?.role !== "Admin";
+  STATE.canTakeScreenshot = effectiveAllowed;
+  document.body?.classList.toggle("no-screenshot-mode", !effectiveAllowed);
+
+  try {
+    if (window.GvhAndroid && typeof window.GvhAndroid.setScreenshotAllowed === "function") {
+      window.GvhAndroid.setScreenshotAllowed(effectiveAllowed);
+    }
+  } catch (e) {}
+
+  try {
+    if (window.GvhIos && typeof window.GvhIos.setScreenshotAllowed === "function") {
+      window.GvhIos.setScreenshotAllowed(effectiveAllowed);
+    } else if (window.webkit?.messageHandlers?.GvhIosBridge) {
+      window.webkit.messageHandlers.GvhIosBridge.postMessage({
+        cmd: "setScreenshotAllowed",
+        allowed: effectiveAllowed
+      });
+    }
+  } catch (e) {}
+}
+
+function initGlobalCopyAndScreenshotProtection() {
+  if (V162_SECURITY_INIT) return;
+  V162_SECURITY_INIT = true;
+  applyScreenshotProtectionPolicy(false);
+
+  // 1. Block text selection, drag, right-click copy menu everywhere EXCEPT editable textboxes
+  document.addEventListener("selectstart", e => {
+    if (!isEditableTextBoxEl(e.target)) {
+      e.preventDefault();
+    }
+  }, true);
+
+  document.addEventListener("dragstart", e => {
+    if (!isEditableTextBoxEl(e.target)) {
+      e.preventDefault();
+    }
+  }, true);
+
+  document.addEventListener("contextmenu", e => {
+    if (!isEditableTextBoxEl(e.target)) {
+      e.preventDefault();
+    }
+  }, true);
+
+  // 2. Block copy & cut everywhere EXCEPT active editable textboxes
+  const blockCopyCut = e => {
+    const activeOk = isEditableTextBoxEl(document.activeElement);
+    const targetOk = isEditableTextBoxEl(e.target);
+    if (!activeOk && !targetOk) {
+      e.preventDefault();
+      e.stopPropagation();
+      try { e.clipboardData?.setData("text/plain", ""); } catch (err) {}
+    }
+  };
+  document.addEventListener("copy", blockCopyCut, true);
+  document.addEventListener("cut", blockCopyCut, true);
+
+  // 3. Block keyboard copy shortcuts outside editable textboxes & screenshot shortcuts when disallowed
+  document.addEventListener("keydown", e => {
+    const k = String(e.key || "");
+    const kl = k.toLowerCase();
+    const ctrlOrMeta = e.ctrlKey || e.metaKey;
+    const inEditable = isEditableTextBoxEl(e.target) || isEditableTextBoxEl(document.activeElement);
+
+    // Block Copy/Cut/SelectAll outside editable textboxes
+    if (ctrlOrMeta && (kl === "c" || kl === "x" || kl === "a") && !inEditable) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    // Block View Source & Save Page for everyone
+    if (ctrlOrMeta && (kl === "u" || kl === "s")) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
+    // Screenshot & Print blocking whenever user is NOT allowed to take screenshots
+    if (!STATE.canTakeScreenshot) {
+      const isPrintScreen = k === "PrintScreen" || e.keyCode === 44;
+      const isMacShot = e.metaKey && e.shiftKey && (kl === "3" || kl === "4" || kl === "5");
+      const isWinSnip = (e.metaKey || e.ctrlKey) && e.shiftKey && kl === "s";
+      const isPrint = ctrlOrMeta && kl === "p";
+      if (isPrintScreen || isMacShot || isWinSnip || isPrint) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText("").catch(() => {}); } catch (err) {}
+        flashScreenshotShieldNotice();
+      }
+    }
+  }, true);
+
+  document.addEventListener("keyup", e => {
+    if (!STATE.canTakeScreenshot && (e.key === "PrintScreen" || e.keyCode === 44)) {
+      try { if (navigator.clipboard?.writeText) navigator.clipboard.writeText("").catch(() => {}); } catch (err) {}
+      flashScreenshotShieldNotice();
+    }
+  }, true);
+
+  window.addEventListener("beforeprint", e => {
+    if (!STATE.canTakeScreenshot) {
+      flashScreenshotShieldNotice();
+    }
+  });
+}
+
+/* ---------- ADMIN SCREENSHOT PERMISSION CONTROL PANEL (ALLOW / DISALLOW SELECTED USERS) ---------- */
+function buildAdminScreenshotPermissionCardHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const allowedList = STATE.dashData?.screenshotAllowedUsers || [];
+  const allowedKeys = new Set(allowedList.map(u => `${String(u.role || "").toLowerCase()}::${String(u.loginId || u.name || "").toLowerCase()}`));
+
+  const allUsers = [];
+  (STATE.dashData?.allFlats || []).forEach(f => {
+    const fNo = String(f["Flat No."] || f["Flat No"] || "").trim();
+    const nm = String(f["Owner Name"] || "").trim();
+    if (fNo) allUsers.push({ role: "Member", loginId: fNo, name: nm || fNo, flatNo: fNo, label: `🏠 Flat ${fNo} — ${nm || "Owner"} (Member)` });
+  });
+  (STATE.dashData?.allTenantsBrief || []).forEach(t => {
+    if (t.tenantName) allUsers.push({ role: "Tenant", loginId: t.tenantName, name: t.tenantName, flatNo: t.flatNo, label: `🔑 Flat ${t.flatNo} — ${t.tenantName} (Tenant)` });
+  });
+  (STATE.dashData?.allPositions || []).forEach(p => {
+    if (p.position) allUsers.push({ role: "Society", loginId: p.position, name: p.name || p.position, flatNo: p.flatNo, label: `🏛️ ${p.position} — ${p.name || ""} (Committee)` });
+  });
+  (STATE.dashData?.staffModule?.staffList || []).forEach(s => {
+    if (s.linkedRole && s.linkedLoginId && String(s.linkedRole).toLowerCase() !== "admin") {
+      allUsers.push({ role: s.linkedRole, loginId: s.linkedLoginId, name: s.name, flatNo: "", label: `👷 ${s.name} (${s.position} • ${s.linkedRole})` });
+    }
+  });
+  (STATE.dashData?.allSecurities || []).forEach(g => {
+    if (g.username) allUsers.push({ role: "Securities", loginId: g.username, name: g.name || g.username, flatNo: "GATE", label: `🛡️ ${g.name || g.username} (Security)` });
+  });
+
+  // Deduplicate by role::loginId
+  const seen = new Set();
+  const uniqueUsers = allUsers.filter(u => {
+    const k = `${u.role.toLowerCase()}::${String(u.loginId || u.name).toLowerCase()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  return `
+    <div class="card" style="border-left:5px solid #0f172a;background:#f8fafc;margin-top:1.1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.55rem;align-items:center;">
+        <div>
+          <h3 style="margin:0;color:#0f172a;">📸 Screenshot Protection &amp; Permission Control (Admin)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.81rem;">Screenshots are <b>disabled for ALL users (including Admin)</b> across Android, iOS &amp; Web. Check users below to <b>Allow</b> screenshots, or uncheck to <b>Disallow</b> them.</p>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+          <span class="badge" style="background:${allowedList.length ? "#fef3c7;color:#92400e" : "#fee2e2;color:#991b1b"};">${allowedList.length ? `✅ ${allowedList.length} Selected User(s) Allowed` : "🔒 Blocked for Everyone (Incl. Admin)"}</span>
+          <button type="button" class="btn btn-outline" style="padding:0.3rem 0.6rem;font-size:0.75rem;border-color:#dc2626;color:#991b1b;" onclick="disallowAllScreenshotsAction()">🚫 Disallow All</button>
+          <button id="sspSaveBtn" type="button" class="btn btn-success" onclick="saveScreenshotPermissionsAction()">✓ Save Screenshot Rules</button>
+        </div>
+      </div>
+      <div style="margin-top:0.65rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem 0.7rem;">
+        <div class="flex-between" style="gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
+          <strong style="font-size:0.8rem;color:#0f172a;">Allow / Disallow Selected Users (Web, Android &amp; iOS):</strong>
+          <input type="text" placeholder="Search flat, name, staff..." style="max-width:220px;padding:0.26rem 0.52rem;font-size:0.78rem;margin:0;" oninput="filterSspList(this.value)" />
+        </div>
+        <div style="max-height:195px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.28rem 0.65rem;">
+          ${uniqueUsers.map(u => {
+            const k = `${u.role.toLowerCase()}::${String(u.loginId || u.name).toLowerCase()}`;
+            return `
+              <label class="ssp-row" data-lbl="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.77rem;font-weight:600;cursor:pointer;">
+                <input type="checkbox" class="ssp-chk" data-role="${esc(u.role)}" data-login="${esc(u.loginId)}" data-name="${esc(u.name)}" data-flat="${esc(u.flatNo)}" ${allowedKeys.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                <span>${esc(u.label)}</span>
+              </label>`;
+          }).join("")}
+        </div>
+      </div>
+    </div>`;
+}
+
+function filterSspList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll(".ssp-row").forEach(el => {
+    const lbl = el.getAttribute("data-lbl") || "";
+    el.style.display = (!ql || lbl.includes(ql)) ? "flex" : "none";
+  });
+}
+
+function disallowAllScreenshotsAction() {
+  document.querySelectorAll(".ssp-chk").forEach(c => { c.checked = false; });
+  saveScreenshotPermissionsAction();
+}
+
+async function saveScreenshotPermissionsAction() {
+  const allowedUsers = [...document.querySelectorAll(".ssp-chk:checked")].map(c => ({
+    role: c.getAttribute("data-role") || "",
+    loginId: c.getAttribute("data-login") || "",
+    name: c.getAttribute("data-name") || "",
+    flatNo: c.getAttribute("data-flat") || ""
+  }));
+  const btn = $("sspSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveScreenshotPermissions", allowedUsers });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Screenshot Rules"; }
+  }
+}
+/* ==================== V16.2: LIVE 1-SECOND SELF-ATTENDANCE WINDOW TICKER (EXACT 10s CHECK-OUT & X/Y SWITCH) ==================== */
+let STAFF_PUNCH_TICK_TIMER = null;
+let LAST_SELF_PUNCH_STATE_KEY = "";
+
+function startStaffPunchLiveTicker() {
+  if (STAFF_PUNCH_TICK_TIMER) return;
+  STAFF_PUNCH_TICK_TIMER = setInterval(() => {
+    const rowEl = $("stfSelfPunchBtnRowLive");
+    const prof = STATE.dashData?.staffModule?.myStaffProfile;
+    if (!rowEl || !prof || document.hidden) return;
+    const sm = STATE.dashData?.staffModule || {};
+    const { today, inRec, outRec } = getMyTodayPunchState(prof, sm.myAttendance || sm.attendanceLogs || []);
+    const myAttReqs = (sm.myAttRequests || sm.staffAttRequests || [])
+      .filter(r => r.staffId === prof.staffId && String(r.date || "").slice(0, 10) === today);
+    const pendLateIn = myAttReqs.find(r => r.punchType === "IN" && r.status === "Pending") || null;
+    const pendEarlyOut = myAttReqs.find(r => r.punchType === "OUT" && r.status === "Pending") || null;
+
+    const inWin = evaluateClientPunchWindow(prof, "IN");
+    const outWin = evaluateClientPunchWindow(prof, "OUT");
+    const stateKey = [
+      Boolean(inRec), Boolean(outRec), Boolean(pendLateIn), Boolean(pendEarlyOut),
+      inWin.requiresApproval, inWin.minutesDiff,
+      outWin.requiresApproval, outWin.tooEarlyForRequest, outWin.minutesDiff
+    ].join("|");
+    if (stateKey === LAST_SELF_PUNCH_STATE_KEY) return;
+    LAST_SELF_PUNCH_STATE_KEY = stateKey;
+
+    let inBtnHtml = "";
+    if (inRec) {
+      inBtnHtml = `<button type="button" class="btn stf-punch-in-btn" disabled>✅ Checked IN at ${esc(inRec.time)}</button>`;
+    } else if (pendLateIn) {
+      inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Late Check-In Approval Pending (${esc(pendLateIn.punchTime)})</button>`;
+    } else if (inWin.requiresApproval) {
+      inBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','LATE_IN')">⏰ Request Late Check-In Approval (${formatMinsAsHM(inWin.minutesDiff)} Late • Face ID + GPS)</button>`;
+    } else {
+      inBtnHtml = `<button type="button" class="btn stf-punch-in-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','IN','NORMAL')">🟢 Punch IN (Face ID + GPS)</button>`;
+    }
+
+    let outBtnHtml = "";
+    if (outRec) {
+      outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>✅ Checked OUT at ${esc(outRec.time)}</button>`;
+    } else if (!inRec) {
+      outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>${pendLateIn ? "⏳ Awaiting Check-In Approval" : "🔒 Check IN First to Check OUT"}</button>`;
+    } else if (pendEarlyOut) {
+      outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" disabled>⏳ Early Check-Out Approval Pending (${esc(pendEarlyOut.punchTime)})</button>`;
+    } else if (outWin.tooEarlyForRequest) {
+      outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" disabled>🔒 Early Leave Request opens ${formatMinsAsHM(outWin.earlyWindowMins)} before ${esc(prof.jobEndTime || "18:00")}</button>`;
+    } else if (outWin.requiresApproval) {
+      outBtnHtml = `<button type="button" class="btn stf-punch-req-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','EARLY_OUT')">🏃 Request Early Check-Out Approval (${formatMinsAsHM(outWin.minutesDiff)} Early • Face ID + GPS)</button>`;
+    } else {
+      outBtnHtml = `<button type="button" class="btn stf-punch-out-btn" onclick="openStaffAttModal('${esc(prof.staffId)}','OUT','NORMAL')">🔴 Punch OUT (Face ID + GPS)</button>`;
+    }
+    rowEl.innerHTML = inBtnHtml + outBtnHtml;
+
+    const hintEl = $("stfSelfPunchHintLive");
+    if (hintEl) {
+      hintEl.innerHTML =
+        ((!inRec && inWin.requiresApproval && !pendLateIn) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ You are ${formatMinsAsHM(inWin.minutesDiff)} late (cutoff: ${formatMinsAsHM(inWin.lateCutoffMins)} after Job Start Time ${esc(prof.jobStartTime || "09:00")}) — direct Check-In is hidden. Submit a Late Check-In Approval request with reason, Face ID &amp; GPS.</div>` : "") +
+        ((inRec && !outRec && outWin.requiresApproval && !pendEarlyOut) ? `<div style="margin-top:0.5rem;font-size:0.76rem;color:#fef08a;">ℹ️ Direct Check-Out appears 10 seconds before Job End Time (${esc(prof.jobEndTime || "18:00")}). ${outWin.tooEarlyForRequest ? `Early Check-Out approval opens ${formatMinsAsHM(outWin.earlyWindowMins)} before shift end.` : `Leaving early (${formatMinsAsHM(outWin.minutesDiff)} before end) requires Early Check-Out Approval with reason, Face ID &amp; GPS.`}</div>` : "");
+    }
+  }, 1000);
 }

@@ -64,18 +64,88 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         if (body.isEmpty() && remoteMessage.getNotification() != null) {
             body = safe(remoteMessage.getNotification().getBody());
         }
-        if (title.isEmpty()) title = "SOCITIES by Dixit";
+        if (title.isEmpty()) title = SessionStore.getAppName(this);
 
         if ("VISITOR_ENTRY".equals(type)) {
             handleIncomingVisitorRing(data, title, body);
         } else if ("INCOMING_VOICE_CALL".equals(type) || "INCOMING_VIDEO_CALL".equals(type)) {
             handleIncomingVoiceCallPush(data, title, body, "INCOMING_VIDEO_CALL".equals(type));
+        } else if ("PENDENCY".equals(type)) {
+            handlePendencyWakeAndNotify(data, notifId, title, body, sender);
         } else {
             String pendencyJson = safe(data.get("pendencyJson"));
             postWhatsAppStyleNotification(this, notifId, title, body, type, sender, pendencyJson);
-            if ("PENDENCY".equals(type) || "SECURE_CHAT".equals(type)) {
+            if ("SECURE_CHAT".equals(type)) {
                 MainActivity.dispatchPushToWebIfAlive(type, pendencyJson);
             }
+        }
+    }
+
+    private void handlePendencyWakeAndNotify(Map<String, String> data, String notifId, String title, String body, String sender) {
+        String pendencyJson = safe(data.get("pendencyJson"));
+        String targetFlat = safe(data.get("flatNo")).replaceFirst("(?i)^flat\\s*", "").trim();
+        String loggedRole = safe(SessionStore.getRole(this));
+        String loggedFlat = safe(SessionStore.getFlatNo(this)).replaceFirst("(?i)^flat\\s*", "").trim();
+        if (!loggedRole.isEmpty() && !"Member".equalsIgnoreCase(loggedRole) && !"Tenant".equalsIgnoreCase(loggedRole)) {
+            return;
+        }
+        if (!targetFlat.isEmpty() && !loggedFlat.isEmpty() && !targetFlat.equalsIgnoreCase(loggedFlat)) {
+            return;
+        }
+
+        SessionStore.savePendingUnlockPendency(this, title, pendencyJson);
+
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+                    "SOCITIES:PendencyWakeLock"
+                );
+                wl.acquire(10000);
+            }
+        } catch (Exception ignored) {}
+
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        openIntent.putExtra("pushType", "PENDENCY");
+        openIntent.putExtra("pendencyJson", pendencyJson);
+
+        int reqCode = ("PEND_" + notifId).hashCode();
+        PendingIntent fullPi = PendingIntent.getActivity(
+            this, reqCode, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationCompat.Builder nb = new NotificationCompat.Builder(this, AppConfig.CHANNEL_ALERTS)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setColor(0xFFDC2626)
+                    .setContentTitle(title.isEmpty() ? "Maintenance Pendency Alert" : title)
+                    .setContentText(body)
+                    .setStyle(new NotificationCompat.BigTextStyle().setBigContentTitle(title).bigText(body))
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setContentIntent(fullPi)
+                    .setFullScreenIntent(fullPi, true);
+                nm.notify(Math.abs(reqCode) + 2000, nb.build());
+            }
+        } catch (Exception ignored) {}
+
+        try {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            boolean isLocked = km != null && km.isKeyguardLocked();
+            if (!isLocked) {
+                startActivity(openIntent);
+                MainActivity.dispatchPushToWebIfAlive("PENDENCY", pendencyJson);
+            }
+        } catch (Exception ignored) {
+            MainActivity.dispatchPushToWebIfAlive("PENDENCY", pendencyJson);
         }
     }
 

@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.view.WindowManager;
 import com.google.android.gms.auth.api.phone.SmsRetriever;
 import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.api.Status;
@@ -80,6 +81,7 @@ public class MainActivity extends AppCompatActivity {
     private String pendingPushType = "";
     private String pendingPushPayload = "";
     private boolean pageLoadedOnce = false;
+    private UserPresentReceiver unlockPendencyReceiver = null;
     private TextToSpeech nativeTts;
     private boolean nativeTtsReady = false;
     private WebView activePrintWebView;
@@ -177,7 +179,26 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeInstance = new WeakReference<>(this);
+        // Hardware-level screenshot & screen-recording protection ON by default for ALL users (including Admin)
+        applyScreenshotProtection(SessionStore.isLoggedIn(this) && SessionStore.isScreenshotAllowed(this));
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                setShowWhenLocked(true);
+                setTurnScreenOn(true);
+            } else {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+            }
+        } catch (Exception ignored) {}
         setContentView(R.layout.activity_main);
+        try {
+            unlockPendencyReceiver = new UserPresentReceiver();
+            IntentFilter uf = new IntentFilter(Intent.ACTION_USER_PRESENT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(unlockPendencyReceiver, uf, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(unlockPendencyReceiver, uf);
+            }
+        } catch (Exception ignored) {}
 
         GvhFirebaseMessagingService.ensureChannels(this);
 
@@ -375,7 +396,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=1.9.9&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.0.2&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -670,6 +691,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (unlockPendencyReceiver != null) {
+            try { unregisterReceiver(unlockPendencyReceiver); } catch (Exception ignored) {}
+            unlockPendencyReceiver = null;
+        }
         unregisterSmsConsentReceiver();
         resetAndroidAudioRouting();
         if (nativeTts != null) {
@@ -691,6 +716,11 @@ public class MainActivity extends AppCompatActivity {
         if (now - lastTokenSyncMs > 30000L) {
             lastTokenSyncMs = now;
             fetchFirebaseToken();
+        }
+        String savedPend = SessionStore.getPendingUnlockPendencyJson(this);
+        if (savedPend != null && !savedPend.isEmpty()) {
+            SessionStore.clearPendingUnlockPendency(this);
+            deliverPushToWeb("PENDENCY", savedPend);
         }
     }
 
@@ -827,6 +857,16 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void applyScreenshotProtection(boolean allowed) {
+        try {
+            if (allowed) {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            } else {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
+        } catch (Exception ignored) {}
+    }
+
     public class NativeBridge {
         @JavascriptInterface
         public boolean isNativeApp() {
@@ -864,9 +904,31 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void saveAppBranding(String appName, String appLogoUrl) {
+            SessionStore.saveAppBranding(MainActivity.this, appName, appLogoUrl);
+            runOnUiThread(() -> {
+                try {
+                    String cleanName = SessionStore.getAppName(MainActivity.this);
+                    setTitle(cleanName);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        setTaskDescription(new android.app.ActivityManager.TaskDescription(cleanName));
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void setScreenshotAllowed(boolean allowed) {
+            SessionStore.setScreenshotAllowed(MainActivity.this, allowed);
+            runOnUiThread(() -> applyScreenshotProtection(allowed));
+        }
+
+        @JavascriptInterface
         public void clearSession() {
+            SessionStore.setScreenshotAllowed(MainActivity.this, false);
             SessionStore.clearSession(MainActivity.this);
             VisitorRingManager.stopRinging();
+            runOnUiThread(() -> applyScreenshotProtection(false));
         }
 
         @JavascriptInterface

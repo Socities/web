@@ -11,8 +11,8 @@ android {
         applicationId "com.gvhrws.societyportal"
         minSdk 24
         targetSdk 34
-        versionCode 20
-        versionName "1.9.9"
+        versionCode 23
+        versionName "2.0.2"
     }
 
     buildTypes {

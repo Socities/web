@@ -10,6 +10,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private let synthesizer = AVSpeechSynthesizer()
     private var savedApnsToken: String = ""
     private var pendingVehQrToken: String = ""
+    private var secureField: UITextField?
+    private var screenshotAllowed: Bool = false
+    private var captureShieldView: UIView?
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         return .lightContent
@@ -90,6 +93,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
           saveBase64File: function(fileName, mimeType, base64Data) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveBase64File', fileName: fileName, mimeType: mimeType, base64: base64Data });
           },
+          saveAppBranding: function(appName, appLogoDataUrl) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'saveAppBranding', appName: String(appName || ''), appLogoDataUrl: String(appLogoDataUrl || '') });
+          },
+          setScreenshotAllowed: function(allowed) {
+            window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'setScreenshotAllowed', allowed: Boolean(allowed) });
+          },
           copyText: function(text) {
             window.webkit.messageHandlers.GvhIosBridge.postMessage({ cmd: 'copyText', text: String(text || '') });
           },
@@ -113,22 +122,101 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.bounces = false
-        view.addSubview(webView)
 
-        NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        ])
+        // Mount WebView inside an iOS secure container (UITextField.isSecureTextEntry) so OS screenshots & screen recordings are blanked when disallowed!
+        let sf = UITextField()
+        sf.isSecureTextEntry = true
+        sf.isUserInteractionEnabled = true
+        sf.translatesAutoresizingMaskIntoConstraints = false
+        self.secureField = sf
+
+        if let secureCanvas = sf.subviews.first {
+            secureCanvas.isUserInteractionEnabled = true
+            secureCanvas.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(secureCanvas)
+            NSLayoutConstraint.activate([
+                secureCanvas.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+                secureCanvas.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                secureCanvas.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                secureCanvas.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+            ])
+            secureCanvas.addSubview(webView)
+            NSLayoutConstraint.activate([
+                webView.topAnchor.constraint(equalTo: secureCanvas.topAnchor),
+                webView.bottomAnchor.constraint(equalTo: secureCanvas.bottomAnchor),
+                webView.leadingAnchor.constraint(equalTo: secureCanvas.leadingAnchor),
+                webView.trailingAnchor.constraint(equalTo: secureCanvas.trailingAnchor)
+            ])
+        } else {
+            view.addSubview(webView)
+            NSLayoutConstraint.activate([
+                webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+                webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+            ])
+        }
+
+        setupIosScreenshotObservers()
+        applyIosScreenshotProtection(allowed: false)
 
         requestNativePermissions()
         loadPortalFresh()
     }
 
+
+    private func setupIosScreenshotObservers() {
+        NotificationCenter.default.addObserver(self, selector: #selector(handleScreenCaptureChanged), name: UIScreen.capturedDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleScreenshotTaken), name: UIApplication.userDidTakeScreenshotNotification, object: nil)
+    }
+
+    private func applyIosScreenshotProtection(allowed: Bool) {
+        self.screenshotAllowed = allowed
+        self.secureField?.isSecureTextEntry = !allowed
+        handleScreenCaptureChanged()
+    }
+
+    @objc private func handleScreenCaptureChanged() {
+        let captured = UIScreen.main.isCaptured
+        if captured && !self.screenshotAllowed {
+            if captureShieldView == nil {
+                let shield = UIView(frame: view.bounds)
+                shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                shield.backgroundColor = UIColor(red: 15/255, green: 23/255, blue: 42/255, alpha: 1.0)
+                let lbl = UILabel()
+                lbl.text = "🛡️ Screen Recording & Screenshots Disabled"
+                lbl.textColor = .white
+                lbl.font = UIFont.boldSystemFont(ofSize: 16)
+                lbl.textAlignment = .center
+                lbl.numberOfLines = 0
+                lbl.translatesAutoresizingMaskIntoConstraints = false
+                shield.addSubview(lbl)
+                NSLayoutConstraint.activate([
+                    lbl.centerXAnchor.constraint(equalTo: shield.centerXAnchor),
+                    lbl.centerYAnchor.constraint(equalTo: shield.centerYAnchor),
+                    lbl.leadingAnchor.constraint(equalTo: shield.leadingAnchor, constant: 24),
+                    lbl.trailingAnchor.constraint(equalTo: shield.trailingAnchor, constant: -24)
+                ])
+                view.addSubview(shield)
+                captureShieldView = shield
+            }
+            captureShieldView?.isHidden = false
+        } else {
+            captureShieldView?.isHidden = true
+        }
+    }
+
+    @objc private func handleScreenshotTaken() {
+        if !self.screenshotAllowed {
+            let alert = UIAlertController(title: "Screenshot Protected", message: "Screenshots are disabled for this account.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            present(alert, animated: true)
+        }
+    }
+
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=1.9.9&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.0.2&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -228,6 +316,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 ud.set(body["role"] as? String ?? "", forKey: "gvh_role")
                 ud.set(body["flatNo"] as? String ?? "", forKey: "gvh_flatNo")
                 ud.set(body["name"] as? String ?? "", forKey: "gvh_name")
+            case "saveAppBranding":
+                let ud = UserDefaults.standard
+                let appName = (body["appName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "SOCITIES by Dixit"
+                let appLogo = (body["appLogoDataUrl"] as? String) ?? ""
+                ud.set(appName.isEmpty ? "SOCITIES by Dixit" : appName, forKey: "gvh_app_name")
+                ud.set(appLogo, forKey: "gvh_app_logo_url")
+                self.title = appName.isEmpty ? "SOCITIES by Dixit" : appName
+            case "setScreenshotAllowed":
+                let allow = body["allowed"] as? Bool ?? false
+                self.applyIosScreenshotProtection(allowed: allow)
             case "saveSessionFull":
                 let ud = UserDefaults.standard
                 ud.set(body["token"] as? String ?? "", forKey: "gvh_token")
@@ -235,6 +333,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 let expMs = body["expiresAtMs"] as? Double ?? (Date().timeIntervalSince1970 * 1000.0 + 90.0 * 86400000.0)
                 ud.set(expMs, forKey: "gvh_expires_at")
             case "clearSession":
+                self.applyIosScreenshotProtection(allowed: false)
                 let ud = UserDefaults.standard
                 ud.removeObject(forKey: "gvh_token")
                 ud.removeObject(forKey: "gvh_user_json")

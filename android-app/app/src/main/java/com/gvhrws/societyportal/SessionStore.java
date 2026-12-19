@@ -14,6 +14,12 @@ public final class SessionStore {
     private static final String K_USER_JSON = "user_json";
     private static final String K_EXPIRES_AT = "expires_at_ms";
     private static final String K_FCM = "fcm_token";
+    private static final String K_UNLOCK_PENDENCY_JSON = "unlock_pendency_json";
+    private static final String K_UNLOCK_PENDENCY_TITLE = "unlock_pendency_title";
+    private static final String K_UNLOCK_PENDENCY_TS = "unlock_pendency_ts";
+    private static final String K_APP_NAME = "custom_app_name";
+    private static final String K_APP_LOGO_URL = "custom_app_logo_url";
+    private static final String K_SCREENSHOT_ALLOWED = "screenshot_allowed";
     private static final long DEFAULT_90D_MS = 90L * 24L * 60L * 60L * 1000L;
 
     private SessionStore() {}
@@ -121,6 +127,54 @@ public final class SessionStore {
 
     public static String getUserName(Context ctx) {
         return prefs(ctx).getString(K_NAME, "");
+    }
+
+    public static void savePendingUnlockPendency(Context ctx, String title, String pendencyJson) {
+        prefs(ctx).edit()
+            .putString(K_UNLOCK_PENDENCY_TITLE, title != null ? title : "Maintenance Pendency Alert")
+            .putString(K_UNLOCK_PENDENCY_JSON, pendencyJson != null ? pendencyJson : "{}")
+            .putLong(K_UNLOCK_PENDENCY_TS, System.currentTimeMillis())
+            .apply();
+    }
+
+    public static String getPendingUnlockPendencyJson(Context ctx) {
+        long ts = prefs(ctx).getLong(K_UNLOCK_PENDENCY_TS, 0L);
+        if (ts == 0L || (System.currentTimeMillis() - ts) > 24L * 60L * 60L * 1000L) {
+            return "";
+        }
+        return prefs(ctx).getString(K_UNLOCK_PENDENCY_JSON, "");
+    }
+
+    public static void clearPendingUnlockPendency(Context ctx) {
+        prefs(ctx).edit()
+            .remove(K_UNLOCK_PENDENCY_JSON)
+            .remove(K_UNLOCK_PENDENCY_TITLE)
+            .remove(K_UNLOCK_PENDENCY_TS)
+            .apply();
+    }
+
+    public static void saveAppBranding(Context ctx, String appName, String appLogoUrl) {
+        prefs(ctx).edit()
+            .putString(K_APP_NAME, appName != null && !appName.trim().isEmpty() ? appName.trim() : "SOCITIES by Dixit")
+            .putString(K_APP_LOGO_URL, appLogoUrl != null ? appLogoUrl.trim() : "")
+            .apply();
+    }
+
+    public static String getAppName(Context ctx) {
+        String n = prefs(ctx).getString(K_APP_NAME, "SOCITIES by Dixit");
+        return (n != null && !n.trim().isEmpty()) ? n.trim() : "SOCITIES by Dixit";
+    }
+
+    public static String getAppLogoUrl(Context ctx) {
+        return prefs(ctx).getString(K_APP_LOGO_URL, "");
+    }
+
+    public static void setScreenshotAllowed(Context ctx, boolean allowed) {
+        prefs(ctx).edit().putBoolean(K_SCREENSHOT_ALLOWED, allowed).apply();
+    }
+
+    public static boolean isScreenshotAllowed(Context ctx) {
+        return prefs(ctx).getBoolean(K_SCREENSHOT_ALLOWED, false);
     }
 
     public static boolean isLoggedIn(Context ctx) {

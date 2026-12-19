@@ -7482,3 +7482,161 @@ tr.geo-alert-row {
   border: 2px solid #f59e0b !important;
   background: #fffbeb !important;
 }
+
+/* ==================== V16.0: WELCOME USER AVATAR, 90S REFRESH INDICATOR & DASHBOARD TIMED CONTENT CARDS ==================== */
+.portal-welcome-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.78rem;
+  min-width: 0;
+}
+
+.portal-user-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid #4338ca;
+  background: linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1.12rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(30, 27, 75, 0.22);
+}
+
+.portal-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#refreshDataBtn.is-auto-syncing {
+  border-color: #16a34a !important;
+  color: #15803d !important;
+  background: #f0fdf4 !important;
+}
+
+.vis-expiry-chip {
+  display: inline-block;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.vis-expiry-chip.is-expired {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.dash-timed-maint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.55rem;
+}
+
+.dash-timed-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-left: 4px solid #4338ca;
+  border-radius: 11px;
+  padding: 0.72rem 0.85rem;
+}
+
+/* ==================== V16.1: COMMITTEE RIGHTS MATRIX & ACCOUNT NOTIF BLOCK PANEL ==================== */
+.comm-rights-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  cursor: pointer;
+}
+.comm-rights-pill input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.app-logo-badge-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+/* ==================== V16.2: GLOBAL ANTI-COPY (EDITABLE TEXTBOXES ONLY) & SCREENSHOT SHIELD ==================== */
+html, body, body * {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="range"]):not([type="color"]):not([readonly]):not([disabled]),
+textarea:not([readonly]):not([disabled]),
+[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+.screenshot-shield-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: rgba(15, 23, 42, 0.98);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.screenshot-shield-overlay.hidden {
+  display: none !important;
+}
+
+.screenshot-shield-box {
+  max-width: 380px;
+  padding: 1.5rem;
+  border-radius: 16px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+@media print {
+  body.no-screenshot-mode * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  body.no-screenshot-mode::before {
+    content: "🛡️ Screenshots & Printing are disabled for this account.";
+    display: block !important;
+    visibility: visible !important;
+    font-size: 18pt;
+    font-weight: 800;
+    color: #991b1b;
+    padding: 40px;
+    text-align: center;
+  }
+}
