@@ -35,8 +35,24 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Configure Persistent Release Keystore
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android-app/app/socities-release.jks
+            echo "Loaded custom release keystore from GitHub Secrets."
+          elif [ -f "android-app/app/socities-release.jks" ]; then
+            echo "Using persistent project release keystore (android-app/app/socities-release.jks)."
+          else
+            echo "::error::Missing android-app/app/socities-release.jks!"
+            exit 1
+          fi
+
       - name: Build Signed GVH-Society.apk
         working-directory: android-app
+        env:
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: gradle assembleRelease --no-daemon
 
       - name: Prepare GVH-Society.apk Output
@@ -54,9 +70,9 @@ jobs:
       - name: Publish GVH-Society.apk to Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.5-android
-          name: "SOCITIES by Dixit v2.0.5 (by Dixit Softwares - Kapil Dixit)"
-          body: "SOCITIES by Dixit v2.0.5 — Privacy-Safe Exact Vehicle Lookup, Individual KYSM Vehicle Parking Sticker QR Codes (Distinct Member vs Tenant Color Formats & Car/Bike/Scooter Passes), Camera QR Deep-Link Opening, and 1-Tap Copy + Dialer."
+          tag_name: v2.0.7-android
+          name: "SOCITIES by Dixit v2.0.7 (by Dixit Softwares - Kapil Dixit)"
+          body: "SOCITIES by Dixit v2.0.7 — Privacy-Safe Exact Vehicle Lookup, Individual KYSM Vehicle Parking Sticker QR Codes (Distinct Member vs Tenant Color Formats & Car/Bike/Scooter Passes), Camera QR Deep-Link Opening, and 1-Tap Copy + Dialer."
           files: |
             SOCITIES-by-Dixit.apk
             GVH-Society.apk
