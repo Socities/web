@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.5: Fixed Dixit Connect 2-min video playback & legacy video rendering, camera-only visitor vehicle image upload, KYSM vehicle photo upload (Camera/Browse) in KYSM Form, Add New Vehicle, KYSM View/PDF & Vehicle Search, un-exited visitor resident Chat/Call/Dialer actions, Staff Approved Leaves auto-sync to Attendance, Admin-only E2EE key visibility, and Admin opening-number Advertisement scheduler."
+  "releaseNotes": "v17.5: 25 MB Dixit Connect video uploads, Back/Close button on all Google Drive links, Visitor Vehicle photo capture, Admin Rules Ref Edit/Delete + Staff & Securities visibility control, fixed single-attempt Security login dropdown, Vehicle Search QR restriction for Securities/Staff + Dixit Connect Chat & Call, KYSM Refill remark modal + fresh KYSM for new buyers/tenants, and Member Unused/Closed/Residing property status control."
 }

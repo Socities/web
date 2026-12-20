@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v89" />
+  <link rel="stylesheet" href="styles.css?v=20261219v87" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v89" defer></script>
+  <script src="app.js?v=20261219v87" defer></script>
 </head>
 <body>
 
@@ -236,27 +236,11 @@
             </button>
           </div>
           <div id="bioLoginFaceScanner" class="bio-face-scanner hidden">
-            <div class="bio-face-ring-wrap face-hud-stage is-login-face">
+            <div class="bio-face-ring-wrap">
               <video id="bioLoginFaceVideo" autoplay playsinline muted></video>
-              <div id="bioLoginFaceOval" class="face-reticle-overlay is-compact">
-                <svg class="face-reticle-svg" viewBox="0 0 220 220" aria-hidden="true">
-            <path class="fr-corner" d="M22 64 V34 Q22 22 34 22 H64" />
-            <path class="fr-corner" d="M156 22 H186 Q198 22 198 34 V64" />
-            <path class="fr-corner" d="M22 156 V186 Q22 198 34 198 H64" />
-            <path class="fr-corner" d="M156 198 H186 Q198 198 198 186 V156" />
-            <circle class="fr-circle" cx="110" cy="110" r="76" />
-            <path class="fr-cheek" d="M62 118 Q62 138 78 144" />
-            <path class="fr-cheek" d="M158 118 Q158 138 142 144" />
-            <line class="fr-scanline" x1="38" y1="110" x2="182" y2="110" />
-          </svg>
-              </div>
-              <div class="face-hud-bottom-bar is-compact">
-                <div class="face-hud-row">
-                  <span id="bioLoginHudDot" class="face-hud-dot is-pending">●</span>
-                  <span id="bioLoginFaceStatus">SCANNING FACE ID...</span>
-                </div>
-              </div>
+              <div id="bioLoginFaceOval" class="bio-face-oval"></div>
             </div>
+            <div id="bioLoginFaceStatus" class="bio-face-status">🔍 Positioning Face ID camera...</div>
             <button type="button" class="btn btn-outline" style="margin-top:0.45rem;padding:0.28rem 0.7rem;font-size:0.76rem;" onclick="stopBiometricFaceScanner()">Cancel Face Scan</button>
           </div>
           <div style="text-align:center;margin-top:0.4rem;">
@@ -1183,30 +1167,9 @@
       <button class="close-btn auth-close" type="button" onclick="closeStaffAttModal()" aria-label="Close">&times;</button>
     </div>
     <div class="rr-review-scroll">
-      <div id="saCamStage" class="staff-cam-stage face-hud-stage">
-        <video id="saVideoEl" autoplay playsinline muted style="width:100%;height:310px;border-radius:14px;background:#0f172a;object-fit:cover;transform:scaleX(-1);display:block;"></video>
-        <div id="saFaceGuide" class="face-reticle-overlay">
-          <svg class="face-reticle-svg" viewBox="0 0 220 220" aria-hidden="true">
-            <path class="fr-corner" d="M22 64 V34 Q22 22 34 22 H64" />
-            <path class="fr-corner" d="M156 22 H186 Q198 22 198 34 V64" />
-            <path class="fr-corner" d="M22 156 V186 Q22 198 34 198 H64" />
-            <path class="fr-corner" d="M156 198 H186 Q198 198 198 186 V156" />
-            <circle class="fr-circle" cx="110" cy="110" r="76" />
-            <path class="fr-cheek" d="M62 118 Q62 138 78 144" />
-            <path class="fr-cheek" d="M158 118 Q158 138 142 144" />
-            <line class="fr-scanline" x1="38" y1="110" x2="182" y2="110" />
-          </svg>
-        </div>
-        <div class="face-hud-bottom-bar">
-          <div id="saHudFaceRow" class="face-hud-row">
-            <span id="saHudFaceIcon" class="face-hud-dot is-pending">●</span>
-            <span id="saHudFaceText">SCANNING REGISTERED FACE ID...</span>
-          </div>
-          <div id="saHudGeoRow" class="face-hud-row">
-            <span id="saHudGeoIcon" class="face-hud-dot is-pending">●</span>
-            <span id="saHudGeoText">VERIFYING GPS GEO-FENCE COORDINATES...</span>
-          </div>
-        </div>
+      <div id="saCamStage" class="staff-cam-stage">
+        <video id="saVideoEl" autoplay playsinline muted style="width:100%;max-height:280px;border-radius:12px;background:#0f172a;object-fit:cover;transform:scaleX(-1);"></video>
+        <div id="saFaceGuide" class="staff-face-box"><span>Align Face Inside Oval</span></div>
         <canvas id="saCanvasEl" class="hidden"></canvas>
       </div>
 
@@ -1338,27 +1301,11 @@
       </div>
 
       <div id="bioSetupFaceScanner" class="bio-face-scanner hidden">
-        <div class="bio-face-ring-wrap face-hud-stage is-login-face">
+        <div class="bio-face-ring-wrap">
           <video id="bioSetupFaceVideo" autoplay playsinline muted></video>
-          <div id="bioSetupFaceOval" class="face-reticle-overlay is-compact">
-            <svg class="face-reticle-svg" viewBox="0 0 220 220" aria-hidden="true">
-            <path class="fr-corner" d="M22 64 V34 Q22 22 34 22 H64" />
-            <path class="fr-corner" d="M156 22 H186 Q198 22 198 34 V64" />
-            <path class="fr-corner" d="M22 156 V186 Q22 198 34 198 H64" />
-            <path class="fr-corner" d="M156 198 H186 Q198 198 198 186 V156" />
-            <circle class="fr-circle" cx="110" cy="110" r="76" />
-            <path class="fr-cheek" d="M62 118 Q62 138 78 144" />
-            <path class="fr-cheek" d="M158 118 Q158 138 142 144" />
-            <line class="fr-scanline" x1="38" y1="110" x2="182" y2="110" />
-          </svg>
-          </div>
-          <div class="face-hud-bottom-bar is-compact">
-            <div class="face-hud-row">
-              <span id="bioSetupHudDot" class="face-hud-dot is-pending">●</span>
-              <span id="bioSetupFaceStatus">ENROLLING FACE ID...</span>
-            </div>
-          </div>
+          <div id="bioSetupFaceOval" class="bio-face-oval"></div>
         </div>
+        <div id="bioSetupFaceStatus" class="bio-face-status">📸 Look straight at the camera — enrolling Face ID...</div>
         <button type="button" class="btn btn-outline" style="margin-top:0.45rem;padding:0.26rem 0.68rem;font-size:0.76rem;" onclick="stopBiometricFaceScanner()">Cancel Scan</button>
       </div>
 
@@ -1567,23 +1514,12 @@
           <div style="flex:1;min-width:190px;">
             <strong style="font-size:0.86rem;color:#0f172a;display:block;">Profile Photo</strong>
             <small id="mpPhotoHint" class="muted-text" style="display:block;margin-bottom:0.45rem;">Upload JPG/PNG/WebP photo (auto-optimized).</small>
-            <div style="display:flex;gap:0.42rem;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.32rem 0.68rem;font-size:0.78rem;" onclick="openMyProfileCamera()">📸 Take Photo (Camera)</button>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
               <label class="btn btn-outline" style="margin:0;padding:0.32rem 0.68rem;font-size:0.78rem;cursor:pointer;">
-                🖼️ Gallery / File
+                📷 Choose / Take Photo
                 <input id="mpPhotoFile" type="file" accept="image/*" style="display:none;" onchange="onMyProfilePhotoPicked(this)" />
               </label>
-              <input id="mpPhotoCamFallback" type="file" accept="image/*" capture="user" style="display:none;" onchange="onMyProfilePhotoPicked(this)" />
-              <button id="mpRemovePhotoBtn" type="button" class="btn btn-outline hidden" style="padding:0.32rem 0.65rem;font-size:0.76rem;border-color:#dc2626;color:#991b1b;" onclick="markRemoveMyProfilePhoto()">🗑️ Reset</button>
-            </div>
-            <div id="mpCameraWrap" class="hidden" style="margin-top:0.55rem;background:#0f172a;border-radius:12px;padding:0.5rem;text-align:center;">
-              <video id="mpCameraVideo" autoplay playsinline muted style="width:100%;max-height:220px;border-radius:8px;object-fit:cover;transform:scaleX(-1);background:#000;"></video>
-              <canvas id="mpCameraCanvas" class="hidden"></canvas>
-              <div style="display:flex;gap:0.45rem;justify-content:center;flex-wrap:wrap;margin-top:0.45rem;">
-                <button type="button" class="btn btn-outline" style="background:#1e293b;color:#fff;border-color:#475569;padding:0.28rem 0.65rem;font-size:0.76rem;" onclick="flipMyProfileCamera()">🔄 Flip</button>
-                <button type="button" class="btn btn-success" style="padding:0.28rem 0.85rem;font-size:0.78rem;" onclick="captureMyProfileCameraPhoto()">✓ Capture Photo</button>
-                <button type="button" class="btn btn-outline" style="background:#1e293b;color:#fca5a5;border-color:#7f1d1d;padding:0.28rem 0.65rem;font-size:0.76rem;" onclick="closeMyProfileCamera()">✕ Cancel</button>
-              </div>
+              <button id="mpRemovePhotoBtn" type="button" class="btn btn-outline hidden" style="padding:0.32rem 0.65rem;font-size:0.76rem;border-color:#dc2626;color:#991b1b;" onclick="markRemoveMyProfilePhoto()">🗑️ Reset Photo</button>
             </div>
           </div>
         </div>
@@ -1782,163 +1718,53 @@
 </div>
 
 
-<!-- V17.4: DIXIT CONNECT 2-MINUTE VIDEO RECORD & CONFIRM-TO-SEND MODAL -->
-<div id="dcVideoRecModal" class="modal-backdrop hidden" style="z-index:1358;">
-  <div class="modal auth-modal-modern" style="max-width:480px;">
-    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e293b 100%);">
-      <div class="auth-brand-badge">🎥</div>
-      <div>
-        <h3 style="margin:0;">Record Video Message</h3>
-        <p class="auth-subtitle">Record up to 2 minutes, preview &amp; confirm to send (E2EE)</p>
+<!-- V17.5: IN-APP GOOGLE DRIVE VIEWER MODAL WITH BACK & CLOSE BUTTON -->
+<div id="driveLinkViewerModal" class="modal-backdrop hidden" style="z-index:1365;padding:0.45rem;">
+  <div class="modal dlv-modal-box" role="dialog" aria-modal="true" aria-labelledby="dlvModalTitle">
+    <div class="dlv-topbar">
+      <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;">
+        <button type="button" class="btn dlv-back-btn" onclick="closeDriveLinkViewerModal()">← Back</button>
+        <div id="dlvModalTitle" style="font-weight:800;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Google Drive Document</div>
       </div>
-      <button class="close-btn auth-close" type="button" onclick="closeDcVideoRecModal()" aria-label="Close">&times;</button>
-    </div>
-    <div class="auth-modal-body" style="padding:0.9rem;">
-      <div id="dcVidLiveWrap" style="position:relative;border-radius:12px;overflow:hidden;background:#0f172a;">
-        <video id="dcVidLiveEl" autoplay playsinline muted style="width:100%;max-height:300px;object-fit:cover;display:block;background:#000;"></video>
-        <div id="dcVidTimerBadge" style="position:absolute;top:10px;right:10px;background:rgba(15,23,42,0.84);color:#ffffff;padding:0.24rem 0.6rem;border-radius:999px;font-size:0.78rem;font-weight:800;">⏱️ 00:00 / 02:00</div>
-      </div>
-
-      <div id="dcVidPreviewWrap" class="hidden" style="border-radius:12px;overflow:hidden;background:#000;">
-        <video id="dcVidPreviewEl" controls playsinline style="width:100%;max-height:300px;display:block;"></video>
-      </div>
-
-      <div id="dcVidStatusTxt" class="muted-text" style="font-size:0.78rem;text-align:center;margin-top:0.5rem;">Ready to record (max 2 minutes).</div>
-
-      <div id="dcVidLiveBtns" style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.75rem;">
-        <button type="button" class="btn btn-outline" onclick="flipDcVideoRecCamera()">🔄 Flip Camera</button>
-        <button id="dcVidStartStopBtn" type="button" class="btn" style="background:#dc2626;color:#fff;font-weight:800;" onclick="toggleDcVideoRecording()">🔴 Start Recording</button>
-        <button type="button" class="btn btn-outline" onclick="closeDcVideoRecModal()">Cancel</button>
-      </div>
-
-      <div id="dcVidConfirmWrap" class="hidden" style="margin-top:0.75rem;">
-        <label for="dcVidCaptionInput" style="font-size:0.78rem;">Optional Caption</label>
-        <input id="dcVidCaptionInput" type="text" placeholder="Add a short message with this video..." style="margin-bottom:0.65rem;" />
-        <div style="display:flex;gap:0.5rem;justify-content:flex-end;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline" onclick="restartDcVideoRecording()">🔄 Re-Record</button>
-          <button type="button" class="btn btn-outline" onclick="closeDcVideoRecModal()">Cancel</button>
-          <button id="dcVidConfirmSendBtn" type="button" class="btn btn-success" onclick="confirmAndSendDcRecordedVideo()">✓ Confirm &amp; Send Video</button>
-        </div>
+      <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
+        <a id="dlvOpenExternalLink" class="btn dlv-ext-btn" data-bypass-drive-viewer="1" href="#" target="_blank" rel="noopener">🌐 Open External</a>
+        <button type="button" class="btn dlv-close-btn" onclick="closeDriveLinkViewerModal()">✕ Close</button>
       </div>
     </div>
+    <div id="dlvBodyWrap" class="dlv-body-wrap"></div>
   </div>
 </div>
 
-<!-- V17.4: ADD NEW VEHICLE ENTRY MODAL (SAVES DIRECTLY TO RESPECTIVE KYSM RECORD) -->
-<div id="addNewVehicleModal" class="modal-backdrop hidden" style="z-index:1357;">
+<!-- V17.5: KYSM REFILL REASON / COMMENT & REMARK MODAL -->
+<div id="kysmRefillModal" class="modal-backdrop hidden" style="z-index:1358;">
   <div class="modal auth-modal-modern" style="max-width:480px;">
-    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#0f766e 100%);">
-      <div class="auth-brand-badge">🚗</div>
-      <div>
-        <h3 style="margin:0;">Add New Vehicle Entry</h3>
-        <p id="anvModalSub" class="auth-subtitle">Saves directly into your KYSM Vehicle Record &amp; generates QR Sticker</p>
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#991b1b 0%,#b45309 100%);">
+      <div class="auth-brand-badge">🔁</div>
+      <div style="min-width:0;">
+        <h3 style="margin:0;">Request KYSM Form Re-Fill</h3>
+        <p id="krModalSub" class="auth-subtitle">Specify why refill is required</p>
       </div>
-      <button class="close-btn auth-close" type="button" onclick="closeAddNewVehicleModal()" aria-label="Close">&times;</button>
+      <button class="close-btn auth-close" type="button" onclick="closeKysmRefillModal()" aria-label="Close">&times;</button>
     </div>
     <div class="auth-modal-body">
-      <form onsubmit="submitAddNewVehicleEntry(event)">
-        <div id="anvAdminTargetWrap" class="grid grid-2 hidden" style="gap:0.6rem;margin-bottom:0.65rem;">
-          <div>
-            <label for="anvFlatNo">Flat No. *</label>
-            <input id="anvFlatNo" placeholder="e.g., 401" />
-          </div>
-          <div>
-            <label for="anvRole">Resident Type</label>
-            <select id="anvRole">
-              <option value="Member">Member (Owner)</option>
-              <option value="Tenant">Tenant</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid grid-2" style="gap:0.65rem;">
-          <div>
-            <label for="anvType">Vehicle Type *</label>
-            <select id="anvType" required>
-              <option value="Car">Car</option>
-              <option value="Bike">Bike</option>
-              <option value="Scooty">Scooty</option>
-              <option value="Scooter">Scooter</option>
-              <option value="EV-Car">EV-Car</option>
-              <option value="EV-Bike">EV-Bike</option>
-              <option value="EV-Scooter">EV-Scooter</option>
-              <option value="E-Riksha">E-Riksha</option>
-              <option value="AUTO">AUTO</option>
-              <option value="MMV-PICKUP">MMV-PICKUP</option>
-              <option value="MMV-Tempo">MMV-Tempo</option>
-              <option value="MMV-Truck">MMV-Truck</option>
-              <option value="MMV">MMV</option>
-              <option value="HMV-Truck">HMV-Truck</option>
-            </select>
-          </div>
-          <div>
-            <label for="anvRegNo">Vehicle Number * (Auto-Trims Spaces)</label>
-            <input id="anvRegNo" required placeholder="e.g., RJ14XC0377" style="text-transform:uppercase;font-weight:800;" />
-          </div>
-          <div>
-            <label for="anvModel">Make / Model / Color *</label>
-            <input id="anvModel" required placeholder="e.g., White Maruti Swift / Honda Activa" />
-          </div>
-          <div>
-            <label for="anvFuel">Fuel Type</label>
-            <select id="anvFuel">
-              <option value="Petrol">Petrol</option>
-              <option value="Diesel">Diesel</option>
-              <option value="CNG">CNG</option>
-              <option value="EV">Electric (EV)</option>
-              <option value="Hybrid">Hybrid</option>
-            </select>
-          </div>
-        </div>
-        <div style="margin-top:0.75rem;padding:0.65rem;border:1.5px dashed #93c5fd;border-radius:10px;background:#f8fafc;">
-          <label style="font-size:0.8rem;font-weight:800;color:#1e3a8a;display:block;margin-bottom:0.4rem;">📷 Vehicle Image (Capture from Camera or Browse)</label>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.32rem 0.68rem;font-size:0.78rem;" onclick="openAnvVehicleCamera()">📸 Capture from Camera</button>
-            <label class="btn btn-outline" style="margin:0;padding:0.32rem 0.68rem;font-size:0.78rem;cursor:pointer;">
-              🖼️ Browse Image
-              <input id="anvPhotoBrowse" type="file" accept="image/*" style="display:none;" onchange="onAnvVehiclePhotoPicked(this)" />
-            </label>
-            <input id="anvPhotoCamFallback" type="file" accept="image/*" capture="environment" style="display:none;" onchange="onAnvVehiclePhotoPicked(this)" />
-            <button id="anvClearPhotoBtn" type="button" class="btn btn-outline hidden" style="padding:0.28rem 0.58rem;font-size:0.74rem;border-color:#dc2626;color:#991b1b;" onclick="clearAnvVehiclePhoto()">✕ Remove</button>
-          </div>
-          <div id="anvCamWrap" class="hidden" style="margin-top:0.5rem;background:#0f172a;border-radius:10px;padding:0.45rem;text-align:center;">
-            <video id="anvCamVideo" autoplay playsinline muted style="width:100%;max-height:200px;border-radius:8px;object-fit:cover;background:#000;"></video>
-            <canvas id="anvCamCanvas" class="hidden"></canvas>
-            <div style="display:flex;gap:0.45rem;justify-content:center;margin-top:0.4rem;">
-              <button type="button" class="btn btn-success" style="padding:0.28rem 0.8rem;font-size:0.78rem;" onclick="captureAnvVehicleCamera()">✓ Capture</button>
-              <button type="button" class="btn btn-outline" style="background:#1e293b;color:#fca5a5;border-color:#7f1d1d;padding:0.28rem 0.6rem;font-size:0.76rem;" onclick="closeAnvVehicleCamera()">Cancel</button>
-            </div>
-          </div>
-          <div id="anvPhotoPreviewWrap" style="margin-top:0.45rem;"></div>
-        </div>
-        <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.85rem;">
-          <button type="button" class="btn btn-outline" onclick="closeAddNewVehicleModal()">Cancel</button>
-          <button id="anvSaveBtn" type="submit" class="btn btn-success">✓ Save Vehicle to KYSM</button>
+      <form onsubmit="submitKysmRefillModalForm(event)">
+        <input type="hidden" id="krRosterIdx" value="" />
+        <label for="krQuickReason">Quick Reason Preset (Optional)</label>
+        <select id="krQuickReason" onchange="applyKysmRefillPreset(this.value)">
+          <option value="">-- Choose a preset or type custom comment below --</option>
+          <option value="Uploaded Aadhaar / ID proof copy is blurry or incomplete. Please upload clear documents.">📄 Blurry / Incomplete ID Proof Document</option>
+          <option value="Vehicle registration details or RC copy missing. Please update Vehicles section.">🚗 Missing Vehicle Details / RC Copy</option>
+          <option value="Family member details or photographs are missing. Please complete all pages.">👨‍👩‍👧 Missing Family Details / Photos</option>
+          <option value="New Owner / New Tenant moved in. Please fill a fresh KYSM form with updated details.">🏠 New Owner / New Tenant Details Required</option>
+          <option value="Emergency contact or mobile number is incorrect. Please correct and re-submit.">📞 Incorrect Mobile / Emergency Contact</option>
+        </select>
+        <label for="krRemarkText" style="margin-top:0.6rem;">Comment / Remark for Resident (Mandatory) *</label>
+        <textarea id="krRemarkText" rows="4" required minlength="3" placeholder="Explain clearly why the resident needs to re-fill their KYSM form..."></textarea>
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.85rem;">
+          <button type="button" class="btn btn-outline" onclick="closeKysmRefillModal()">Cancel</button>
+          <button id="krSubmitBtn" type="submit" class="btn btn-danger">🔁 Send Re-Fill Request</button>
         </div>
       </form>
-    </div>
-  </div>
-</div>
-
-
-<!-- V17.5: LIVE REAR CAMERA CAPTURE MODAL FOR KYSM VEHICLE IMAGES -->
-<div id="kysmVehCamModal" class="modal-backdrop hidden" style="z-index:1360;">
-  <div class="modal auth-modal-modern" style="max-width:440px;">
-    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e1b4b 100%);">
-      <div class="auth-brand-badge">📸</div>
-      <div>
-        <h3 id="kvcTitle" style="margin:0;">Capture Vehicle Image</h3>
-        <p class="auth-subtitle">Live camera photo upload to KYSM record</p>
-      </div>
-      <button class="close-btn auth-close" type="button" onclick="closeKysmVehCamModal()" aria-label="Close">&times;</button>
-    </div>
-    <div class="auth-modal-body" style="padding:0.85rem;text-align:center;">
-      <video id="kvcVideo" autoplay playsinline muted style="width:100%;max-height:270px;border-radius:10px;background:#000;object-fit:cover;"></video>
-      <canvas id="kvcCanvas" class="hidden"></canvas>
-      <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.65rem;">
-        <button type="button" class="btn btn-outline" onclick="flipKysmVehCam()">🔄 Flip</button>
-        <button id="kvcCaptureBtn" type="button" class="btn btn-success" onclick="captureKysmVehCamPhoto()">✓ Capture &amp; Upload</button>
-        <button type="button" class="btn btn-outline" onclick="closeKysmVehCamModal()">Cancel</button>
-      </div>
     </div>
   </div>
 </div>

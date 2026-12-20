@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbz7doadoiXhfnqwW3gjDLvz0IQOMM9oFN9L47sGyHQhcTPZDZwZag40aT-R5oOPRyVc/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzeJIDobnKlbvCYr8aXhFu2MncJ1NNRwk8f6Abh-SCLy29kY4MQqLafKmmyTjdduE37/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -13,6 +13,7 @@ let VISITOR_RING_INTERVAL = null;
 let VISITOR_AUDIO_CTX = null;
 let ACTIVE_VISITOR_MODAL_REQ = null;
 let CAPTURED_VISITOR_PHOTO_B64 = "";
+let CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = "";
 let LAST_GUARD_STATUS_MAP = {};
 let FORCE_PW_STATE = null;
 let VISITOR_BG_NOTIF_TIMER = null;
@@ -955,20 +956,31 @@ function onLoginRoleChange() {
     lbl.textContent = "Select Security Username";
     const list = pub.publicSecurities || [];
     const renderSecOpts = arr => {
+      const prevSelected = sel.value || "";
+      const sig = arr.map(s => `${s.username}|${s.name || ""}|${s.gate || ""}`).join(";;");
+      if (sel.dataset.secRenderedSig === sig && sel.options.length > 1) {
+        if (prevSelected) sel.value = prevSelected;
+        return;
+      }
+      sel.dataset.secRenderedSig = sig;
       sel.innerHTML = arr.length
         ? `<option value="">-- Select Security Username --</option>` +
           arr.map(s => `<option value="${esc(s.username)}">${esc(s.username)}${s.name && s.name !== s.username ? " — " + esc(s.name) : ""}${s.gate ? " (" + esc(s.gate) + ")" : ""}</option>`).join("")
         : `<option value="">-- No Active Securities Configured --</option>`;
+      if (prevSelected && [...sel.options].some(o => o.value === prevSelected)) {
+        sel.value = prevSelected;
+      }
     };
 
     if (list.length) {
       renderSecOpts(list);
       if ($("loginMsg")) $("loginMsg").innerHTML = "";
     } else {
+      sel.dataset.secRenderedSig = "";
       sel.innerHTML = `<option value="">⏳ Loading Security Usernames from Sheet...</option>`;
     }
 
-    // Always pull fresh live Securities list directly from Column A of "Securities" sheet
+    // Refresh live Securities list without ever wiping a username the user already selected!
     if (!sel.dataset.secRefreshing) {
       sel.dataset.secRefreshing = "1";
       apiCall({ action: "getSecuritiesList" }).then(res => {
@@ -976,11 +988,15 @@ function onLoginRoleChange() {
         if ($("loginRole")?.value !== "Securities") return;
 
         if (res && res.ok && Array.isArray(res.publicSecurities)) {
+          const prevPicked = sel.value || "";
           (STATE.publicData ||= {}).securitiesEnabled = res.securitiesEnabled;
           STATE.publicData.publicSecurities = res.publicSecurities;
           localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData));
           syncSecuritiesLoginOption();
           renderSecOpts(res.publicSecurities);
+          if (prevPicked && [...sel.options].some(o => o.value === prevPicked)) {
+            sel.value = prevPicked;
+          }
 
           if ($("loginMsg")) {
             if (!res.securitiesEnabled) {
@@ -1631,7 +1647,6 @@ function buildTabs() {
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
       ...(secVis.showMaint ? [{ id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" }] : []),
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
-      ...(STATE.dashData?.staffModule?.myStaffProfile ? [{ id: "staffHub", label: "👷 My Attendance & Leaves" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
@@ -1643,10 +1658,11 @@ function buildTabs() {
   }
 
   if (u.role === "Staff") {
+    const staffShowRules = STATE.dashData?.staffTabVisibility?.showRules !== false && !STATE.dashData?.rulesHandbookBlocked;
     const staffTabs = [
-      { id: "staffHub", label: "👷 My Attendance, Leaves & Salary" },
+      { id: "staffHub", label: "👷 My Attendance (IN/OUT) & Salary" },
       { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
-      { id: "rulesHandbook", label: "📘 Rules & Handbook" }
+      ...(staffShowRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : [])
     ];
     if (!staffTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "staffHub";
     $("portalTabs").innerHTML = staffTabs.map(renderTabButton).join("");
@@ -2224,6 +2240,7 @@ function viewOverview() {
     ${renderDashboardWelfareNoticesHtml()}
     ${renderDashboardStaffReceiverCardHtml()}
     ${renderCommitteeComplaintsDashHtml()}
+    ${renderMemberPropertyStatusOverviewCardHtml()}
     ${kysmPromptBanner}
     ${ownerKysmFlashBanner}
     ${maintHomeStrip}
@@ -3978,32 +3995,17 @@ function viewTenants() {
   const myFlatObj = isMember
     ? (STATE.dashData?.flats || []).find(f => String(f.flatNo || "").trim().toLowerCase() === String(STATE.user.flatNo || "").trim().toLowerCase())
     : null;
-  const isFlatClosed = Boolean(myFlatObj && String(myFlatObj.flatStatus || "Open").toLowerCase().includes("closed"));
+  const rawMyFlatSt = String(myFlatObj?.flatStatus || "Residing").trim();
+  const normMyFlatSt = rawMyFlatSt.toLowerCase().includes("unused")
+    ? "Unused"
+    : (rawMyFlatSt.toLowerCase().includes("closed") ? "Closed" : "Residing");
+  const isFlatClosed = normMyFlatSt === "Closed" || normMyFlatSt === "Unused";
   const myActiveTenant = isMember
     ? tenantsList.find(t => String(t["Flat No."] || "").trim().toLowerCase() === String(STATE.user.flatNo || "").trim().toLowerCase())
     : null;
   const ed = MEMBER_EDITING_TENANT;
 
-  const occupancyCard = isMember ? `
-    <div class="flat-occupancy-card ${isFlatClosed ? "is-closed" : "is-open"}">
-      <div>
-        <strong style="font-size:0.95rem;color:${isFlatClosed ? "#991b1b" : "#166534"};">
-          ${isFlatClosed ? `🔒 Flat ${esc(STATE.user.flatNo)} Declared CLOSED` : `🏠 Flat ${esc(STATE.user.flatNo)} Status: OPEN ${myActiveTenant ? `(Active Tenant: ${esc(myActiveTenant["Tenant Name"])})` : "(Self-Occupied / Available)"}`}
-        </strong>
-        <div style="font-size:0.8rem;color:#475569;margin-top:3px;">
-          ${isFlatClosed
-            ? "While your flat is declared Closed, tenant registration is blocked. Mark as Open first to assign a tenant."
-            : (myActiveTenant
-              ? "An active tenant is currently registered. You can edit/extend their rent tenure below, or delete/vacate them before declaring the flat Closed or adding a new tenant."
-              : "You can either declare your flat as Closed OR register one active tenant below (both cannot be active at the same time).")}
-        </div>
-      </div>
-      <div>
-        ${isFlatClosed
-          ? `<button type="button" class="btn btn-success" onclick="toggleMyFlatOccupancy('Open')">🔓 Re-Open Flat</button>`
-          : `<button type="button" class="btn btn-danger" ${myActiveTenant ? 'disabled title="Remove active tenant first"' : ""} onclick="toggleMyFlatOccupancy('Closed')">🔒 Declare Flat Closed</button>`}
-      </div>
-    </div>` : "";
+  const occupancyCard = isMember ? buildMemberPropertyStatusCardHtml(normMyFlatSt, myActiveTenant) : "";
 
   const ownerCard = isMember && op.length ? `
     <div class="card" style="background:#fffbeb;border:2px solid #f59e0b;">
@@ -4093,11 +4095,14 @@ function viewTenants() {
 }
 
 async function toggleMyFlatOccupancy(nextStatus) {
-  const msg = nextStatus === "Closed"
-    ? `Declare Flat ${STATE.user.flatNo} as CLOSED? (Tenant assignment will be blocked while closed.)`
-    : `Mark Flat ${STATE.user.flatNo} as OPEN?`;
+  const cleanSt = String(nextStatus || "Residing").trim();
+  const msg = cleanSt === "Unused"
+    ? `Change Flat ${STATE.user.flatNo} property status to UNUSED? (Tenant assignment is disabled while Unused.)`
+    : (cleanSt === "Closed"
+      ? `Change Flat ${STATE.user.flatNo} property status to CLOSED? (Tenant assignment is disabled while Closed.)`
+      : `Change Flat ${STATE.user.flatNo} property status to RESIDING (Open / Active)?`);
   if (!confirm(msg)) return;
-  const r = await apiCall({ action: "memberSetFlatStatus", flatStatus: nextStatus });
+  const r = await apiCall({ action: "memberSetFlatStatus", flatStatus: cleanSt });
   alert(r.ok ? r.message : r.error);
   if (r.ok) await refreshDashboard(true);
 }
@@ -4287,6 +4292,10 @@ function viewAdminCms() {
           <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;font-size:0.82rem;cursor:pointer;">
             <input id="secShowMaintChk" type="checkbox" ${STATE.dashData?.secTabVisibility?.showMaint !== false ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
             <span>🛠️ Maintenance</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;font-size:0.82rem;cursor:pointer;">
+            <input id="staffShowRulesChk" type="checkbox" ${STATE.dashData?.staffTabVisibility?.showRules !== false ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
+            <span>👷 Staff Rules &amp; Handbook</span>
           </label>
         </div>
         <button type="button" class="btn btn-outline" style="padding:0.32rem 0.78rem;font-size:0.78rem;border-color:#0f766e;color:#0f766e;" onclick="saveAdminSecTabVisibility(this)">✓ Save Securities Tabs</button>
@@ -5976,9 +5985,9 @@ function openKysmModal() {
       const filledFam = STATE.kysmDraft.family.filter(f => String(f.name || "").trim()).length;
       if (filledFam > 0) STATE.kysmDraft.totalFamily = filledFam;
     }
-    const filledVehCount = STATE.kysmDraft.vehicles.filter(v => String(v.model || v.regNo || "").trim()).length;
-    if (filledVehCount > Number(STATE.kysmDraft.totalVehicles || 0)) {
-      STATE.kysmDraft.totalVehicles = Math.min(9, filledVehCount);
+    if (STATE.kysmDraft.totalVehicles === "" || STATE.kysmDraft.totalVehicles === undefined || Number(STATE.kysmDraft.totalVehicles) === 0) {
+      const filledVeh = STATE.kysmDraft.vehicles.filter(v => String(v.model || v.regNo || "").trim()).length;
+      if (filledVeh > 0) STATE.kysmDraft.totalVehicles = filledVeh;
     }
     if (STATE.kysmDraft.totalPets === "" || STATE.kysmDraft.totalPets === undefined || Number(STATE.kysmDraft.totalPets) === 0) {
       const filledPets = STATE.kysmDraft.pets.filter(pt => String(pt.type || "").trim()).length;
@@ -6139,12 +6148,9 @@ function collectKysmCurrentPage() {
     const [s, e] = p === 5 ? [0, 7] : [7, 9];
     for (let i = s; i < e; i++) {
       if ($(`kyVehMod_${i}`)) {
-        const prevPhoto = (d.vehicles[i] && d.vehicles[i].photoUrl) || (d.files && d.files[`vehPhoto_${i}`] && (d.files[`vehPhoto_${i}`].url || d.files[`vehPhoto_${i}`].thumbUrl)) || "";
         d.vehicles[i] = {
           model: val(`kyVehMod_${i}`), type: val(`kyVehType_${i}`),
-          fuel: val(`kyVehFuel_${i}`), rtoType: val(`kyVehRto_${i}`),
-          regNo: val(`kyVehReg_${i}`).toUpperCase().replace(/\s+/g, ""),
-          photoUrl: prevPhoto
+          fuel: val(`kyVehFuel_${i}`), rtoType: val(`kyVehRto_${i}`), regNo: val(`kyVehReg_${i}`)
         };
       }
     }
@@ -6423,8 +6429,7 @@ function renderKysmPage() {
             <div><label>Fuel Mode</label><select id="kyVehFuel_${i}"><option value="">-- Select --</option>${["EV", "Petrol", "Diesel", "CNG"].map(x => `<option ${vh.fuel === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
             <div><label>RTO Status</label><select id="kyVehRto_${i}"><option value="">-- Select --</option>${["RTO PASS", "NON-RTO"].map(x => `<option ${vh.rtoType === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
           </div>
-          <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14XC0377" style="max-width:300px;" />
-          ${renderKysmVehiclePhotoFieldHtml(i, vh)}
+          <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14 XX 1234" style="max-width:300px;" />
         </div>`;
     }
     if (showEnd === 0) html += `<div class="kysm-subcard"><p class="muted-text">No vehicles entered. Enter 1–9 above or click <b>Next →</b>.</p></div>`;
@@ -6443,8 +6448,7 @@ function renderKysmPage() {
               <div><label>Fuel Mode</label><select id="kyVehFuel_${i}"><option value="">-- Select --</option>${["EV", "Petrol", "Diesel", "CNG"].map(x => `<option ${vh.fuel === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
               <div><label>RTO Status</label><select id="kyVehRto_${i}"><option value="">-- Select --</option>${["RTO PASS", "NON-RTO"].map(x => `<option ${vh.rtoType === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
             </div>
-            <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14XC0377" style="max-width:300px;" />
-            ${renderKysmVehiclePhotoFieldHtml(i, vh)}
+            <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14 XX 1234" style="max-width:300px;" />
           </div>`;
       }
     }
@@ -6630,17 +6634,46 @@ function renderKysmAdminTable() {
   }).join("") : "<tr><td colspan='7'>No matching records.</td></tr>";
 }
 
-async function triggerKysmRefill(rosterIdx) {
+function triggerKysmRefill(rosterIdx) {
   const r = (STATE.dashData.kysmRoster || [])[rosterIdx];
   if (!r) return;
-  const remark = prompt(`Enter reason for asking ${r.applicantName} (Flat ${r.flatNo}) to re-fill their KYSM Form:`, "Please re-verify details and upload clear copies of required documents.");
-  if (remark === null) return;
-  const res = await apiCall({
-    action: "requestKysmRefill",
-    kysmId: r.kysmId, flatNo: r.flatNo, role: r.role, applicantName: r.applicantName, remark
-  });
-  alert(res.ok ? res.message : res.error);
-  if (res.ok) await refreshDashboard(true);
+  if ($("krRosterIdx")) $("krRosterIdx").value = String(rosterIdx);
+  if ($("krModalSub")) $("krModalSub").textContent = `Flat ${r.flatNo} • ${r.applicantName} (${r.role})`;
+  if ($("krQuickReason")) $("krQuickReason").value = "";
+  if ($("krRemarkText")) $("krRemarkText").value = r.refillRemark || "";
+  $("kysmRefillModal")?.classList.remove("hidden");
+}
+
+function closeKysmRefillModal() {
+  $("kysmRefillModal")?.classList.add("hidden");
+}
+
+function applyKysmRefillPreset(val) {
+  if (val && $("krRemarkText")) $("krRemarkText").value = val;
+}
+
+async function submitKysmRefillModalForm(e) {
+  e.preventDefault();
+  const idx = Number($("krRosterIdx")?.value ?? -1);
+  const r = (STATE.dashData.kysmRoster || [])[idx];
+  if (!r) return;
+  const remark = ($("krRemarkText")?.value || "").trim();
+  if (remark.length < 3) return alert("Please enter a clear Comment / Remark explaining why refill is requested.");
+  const btn = $("krSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Sending..."; }
+  try {
+    const res = await apiCall({
+      action: "requestKysmRefill",
+      kysmId: r.kysmId, flatNo: r.flatNo, role: r.role, applicantName: r.applicantName, remark
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeKysmRefillModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔁 Send Re-Fill Request"; }
+  }
 }
 
 /* ==================== COMPACT KYSM PDF GENERATOR (ONLY FILLED SECTIONS & ROWS) ==================== */
@@ -6789,16 +6822,8 @@ function buildKysmDocumentHtml(rec) {
     sectionsHtml += `
       <div class="k-block">
         <div class="sec-h">VEHICLE DETAILS (${filledVeh.length} Vehicle${filledVeh.length > 1 ? "s" : ""})</div>
-        <table><thead><tr><th style="width:42px;">Sr. No.</th><th style="width:94px;">Vehicle Photo</th><th>Vehicle Model</th><th>Type</th><th>Fuel Mode</th><th>RTO &amp; Registration No.</th></tr></thead><tbody>
-          ${filledVeh.map(({ vh, i }, idx) => {
-            const vf = files[`vehPhoto_${i}`] || null;
-            const rawSrc = vh.photoUrl || (vf && (vf.thumbUrl || vf.imgUrl || vf.url)) || "";
-            const imgSrc = rawSrc ? (rawSrc.startsWith("data:") ? rawSrc : getDrivePreviewImgUrl(rawSrc)) : "";
-            const photoCell = imgSrc
-              ? `<a href="${esc(rawSrc)}" target="_blank" rel="noopener"><img src="${esc(imgSrc)}" style="width:82px;height:58px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;display:block;margin:0 auto;" onerror="this.style.display='none'" alt="Vehicle ${idx + 1}" /></a>`
-              : `<span style="color:#94a3b8;font-size:11px;">No Photo</span>`;
-            return `<tr><td style="text-align:center;"><b>${idx + 1}</b></td><td style="text-align:center;">${photoCell}</td><td>${esc(vh.model || "—")}</td><td>${esc(vh.type || "—")}</td><td>${esc(vh.fuel || "—")}</td><td>${esc(vh.rtoType || "—")} ${vh.regNo ? `• No: <b>${esc(vh.regNo)}</b>` : ""}</td></tr>`;
-          }).join("")}
+        <table><thead><tr><th style="width:42px;">Sr. No.</th><th>Vehicle Model</th><th>Type</th><th>Fuel Mode</th><th>RTO &amp; Registration No.</th></tr></thead><tbody>
+          ${filledVeh.map(({ vh }, idx) => `<tr><td style="text-align:center;"><b>${idx + 1}</b></td><td>${esc(vh.model || "—")}</td><td>${esc(vh.type || "—")}</td><td>${esc(vh.fuel || "—")}</td><td>${esc(vh.rtoType || "—")} ${vh.regNo ? `• No: <b>${esc(vh.regNo)}</b>` : ""}</td></tr>`).join("")}
         </tbody></table>
       </div>`;
   }
@@ -7246,11 +7271,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v89")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v89", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v87")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v87", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v87", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7338,7 +7363,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v87", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7957,7 +7982,7 @@ function viewSecuritiesEntry() {
           </div>
           <div>
             <label for="visCategory">Visitor Category *</label>
-            <select id="visCategory" onchange="onVisCategoryChange()" required>
+            <select id="visCategory" required>
               <option value="Delivery Boy">Delivery Boy (Amazon / Flipkart / Swiggy / Zomato)</option>
               <option value="Courier">Courier / Parcel</option>
               <option value="Electrician">Electrician</option>
@@ -7969,48 +7994,6 @@ function viewSecuritiesEntry() {
               <option value="Guest / Relative">Unknown Guest / Relative</option>
               <option value="Other">Other</option>
             </select>
-          </div>
-          <div id="visDeliveryServiceWrap">
-            <label for="visDeliveryService">Delivery Service Provider (India) *</label>
-            <select id="visDeliveryService" onchange="onVisDeliveryServiceChange()" required>
-              <option value="Amazon">Amazon</option>
-              <option value="Flipkart">Flipkart</option>
-              <option value="Swiggy">Swiggy</option>
-              <option value="Zomato">Zomato</option>
-              <option value="Blinkit">Blinkit</option>
-              <option value="Zepto">Zepto</option>
-              <option value="Swiggy Instamart">Swiggy Instamart</option>
-              <option value="BigBasket">BigBasket</option>
-              <option value="JioMart">JioMart</option>
-              <option value="Myntra">Myntra</option>
-              <option value="Meesho">Meesho</option>
-              <option value="Nykaa">Nykaa</option>
-              <option value="Ajio">Ajio</option>
-              <option value="Delhivery">Delhivery</option>
-              <option value="Blue Dart">Blue Dart</option>
-              <option value="DTDC">DTDC</option>
-              <option value="Ekart Logistics">Ekart Logistics</option>
-              <option value="Shadowfax">Shadowfax</option>
-              <option value="Porter">Porter</option>
-              <option value="Dunzo">Dunzo</option>
-              <option value="Xpressbees">Xpressbees</option>
-              <option value="Ecom Express">Ecom Express</option>
-              <option value="India Post / Speed Post">India Post / Speed Post</option>
-              <option value="Domino's">Domino's</option>
-              <option value="Pizza Hut">Pizza Hut</option>
-              <option value="McDonald's">McDonald's</option>
-              <option value="KFC">KFC</option>
-              <option value="Licious">Licious</option>
-              <option value="Country Delight">Country Delight</option>
-              <option value="Milkbasket">Milkbasket</option>
-              <option value="FirstCry">FirstCry</option>
-              <option value="Tata 1mg">Tata 1mg</option>
-              <option value="PharmEasy">PharmEasy</option>
-              <option value="Netmeds">Netmeds</option>
-              <option value="Urban Company">Urban Company</option>
-              <option value="__OTHER__">✏️ Other / Not Listed (Enter Manually)</option>
-            </select>
-            <input id="visDeliveryServiceManual" class="hidden" placeholder="Enter delivery company / service name manually..." style="margin-top:0.4rem;" />
           </div>
           <div>
             <label for="visName">Visitor Full Name *</label>
@@ -8062,34 +8045,24 @@ function viewSecuritiesEntry() {
           <input id="visPurpose" placeholder="e.g. Amazon parcel delivery, AC repair, plumbing check" />
         </div>
 
-        <div class="sec-camera-box" style="margin-top:0.9rem;">
-          <label for="visPhotoInput" style="display:block;font-weight:800;color:#92400e;margin-bottom:0.45rem;">
-            📷 Capture Visitor Photo from Mobile Camera
-          </label>
-          <input id="visPhotoInput" type="file" accept="image/*" capture="environment" onchange="onVisitorPhotoPicked(this)" />
-          <div id="visPhotoPreviewWrap">
-            ${CAPTURED_VISITOR_PHOTO_B64 ? `<img src="${CAPTURED_VISITOR_PHOTO_B64}" class="sec-camera-preview" alt="Visitor Preview" />` : `<small class="muted-text" style="display:block;margin-top:0.35rem;">Tap above to open rear camera and click visitor's live photo.</small>`}
-          </div>
-        </div>
-
-        <div id="visVehicleCamBox" class="sec-camera-box hidden" style="margin-top:0.75rem;border-color:#0f766e;background:#f0fdfa;">
-          <label style="display:block;font-weight:800;color:#0f766e;margin-bottom:0.45rem;">
-            🚗📸 Capture Visitor Vehicle Image (Live Camera Only — No File Browse)
-          </label>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.36rem 0.8rem;font-size:0.8rem;" onclick="openVisitorVehicleCamera()">📸 Open Rear Camera for Vehicle</button>
-            <button id="visVehClearBtn" type="button" class="btn btn-outline ${CAPTURED_VISITOR_VEHICLE_PHOTO_B64 ? "" : "hidden"}" style="padding:0.32rem 0.65rem;font-size:0.76rem;border-color:#dc2626;color:#991b1b;" onclick="clearVisitorVehiclePhoto()">✕ Retake / Clear</button>
-          </div>
-          <div id="visVehCamLiveWrap" class="hidden" style="margin-top:0.55rem;background:#0f172a;border-radius:10px;padding:0.5rem;text-align:center;">
-            <video id="visVehCamVideo" autoplay playsinline muted style="width:100%;max-height:240px;border-radius:8px;object-fit:cover;background:#000;"></video>
-            <canvas id="visVehCamCanvas" class="hidden"></canvas>
-            <div style="display:flex;gap:0.5rem;justify-content:center;margin-top:0.45rem;">
-              <button type="button" class="btn btn-success" style="padding:0.3rem 0.9rem;font-size:0.8rem;" onclick="captureVisitorVehicleLivePhoto()">✓ Capture Vehicle Photo</button>
-              <button type="button" class="btn btn-outline" style="background:#1e293b;color:#fca5a5;border-color:#7f1d1d;padding:0.3rem 0.65rem;font-size:0.78rem;" onclick="closeVisitorVehicleCamera()">Cancel</button>
+        <div class="grid grid-2" style="gap:0.75rem;margin-top:0.9rem;">
+          <div class="sec-camera-box" style="margin:0;">
+            <label for="visPhotoInput" style="display:block;font-weight:800;color:#92400e;margin-bottom:0.45rem;">
+              📷 Capture Visitor Photo from Camera
+            </label>
+            <input id="visPhotoInput" type="file" accept="image/*" capture="environment" onchange="onVisitorPhotoPicked(this)" />
+            <div id="visPhotoPreviewWrap">
+              ${CAPTURED_VISITOR_PHOTO_B64 ? `<img src="${CAPTURED_VISITOR_PHOTO_B64}" class="sec-camera-preview" alt="Visitor Preview" />` : `<small class="muted-text" style="display:block;margin-top:0.35rem;">Tap above to capture visitor's live face photo.</small>`}
             </div>
           </div>
-          <div id="visVehPhotoPreviewWrap" style="margin-top:0.45rem;">
-            ${CAPTURED_VISITOR_VEHICLE_PHOTO_B64 ? `<img src="${CAPTURED_VISITOR_VEHICLE_PHOTO_B64}" class="sec-camera-preview" alt="Visitor Vehicle Preview" />` : `<small class="muted-text">Click live vehicle + number plate photo using camera only.</small>`}
+          <div class="sec-camera-box" style="margin:0;border-color:#0f766e;background:#f0fdfa;">
+            <label for="visVehiclePhotoInput" style="display:block;font-weight:800;color:#0f766e;margin-bottom:0.45rem;">
+              🚗 Capture Visitor Vehicle Photo (Number Plate)
+            </label>
+            <input id="visVehiclePhotoInput" type="file" accept="image/*" capture="environment" onchange="onVisitorVehiclePhotoPicked(this)" />
+            <div id="visVehiclePhotoPreviewWrap">
+              ${CAPTURED_VISITOR_VEHICLE_PHOTO_B64 ? `<img src="${CAPTURED_VISITOR_VEHICLE_PHOTO_B64}" class="sec-camera-preview" alt="Vehicle Preview" />` : `<small class="muted-text" style="display:block;margin-top:0.35rem;">Tap above to click photo of visitor's vehicle / plate.</small>`}
+            </div>
           </div>
         </div>
 
@@ -8157,20 +8130,14 @@ function onSecFlatChange() {
 function onVisVehicleTypeChange() {
   const vt = ($("visVehicleType")?.value || "Nothing").trim();
   const inp = $("visVehicle");
+  if (!inp) return;
   const isNone = vt.toLowerCase() === "nothing";
-  if (inp) {
-    inp.disabled = isNone;
-    if (isNone) {
-      inp.value = "";
-      inp.placeholder = "No vehicle (On Foot)";
-    } else {
-      inp.placeholder = `e.g. RJ14 AB 1234 (${vt})`;
-    }
-  }
-  const camBox = $("visVehicleCamBox");
-  if (camBox) camBox.classList.toggle("hidden", isNone);
+  inp.disabled = isNone;
   if (isNone) {
-    clearVisitorVehiclePhoto();
+    inp.value = "";
+    inp.placeholder = "No vehicle (On Foot)";
+  } else {
+    inp.placeholder = `e.g. RJ14 AB 1234 (${vt})`;
   }
 }
 
@@ -8193,27 +8160,32 @@ async function submitVisitorGateEntry(e) {
       photoData = await fileToBase64(pickedFile, 720, 0.72);
       CAPTURED_VISITOR_PHOTO_B64 = photoData;
     }
+    let vehiclePhotoData = CAPTURED_VISITOR_VEHICLE_PHOTO_B64 || "";
+    const pickedVehFile = $("visVehiclePhotoInput")?.files?.[0];
+    if (!vehiclePhotoData && pickedVehFile) {
+      vehiclePhotoData = await fileToBase64(pickedVehFile, 720, 0.72);
+      CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = vehiclePhotoData;
+    }
     const res = await apiCall({
       action: "createVisitorRequest",
       flatNo: $("visFlatNo").value,
       targetRole,
       targetResident,
       targetLoginId,
-      category: resolveSubmittedVisitorCategory(),
+      category: $("visCategory").value,
       visitorName: $("visName").value.trim(),
       vehicleType: ($("visVehicleType")?.value || "Nothing").trim(),
-      vehicleNo: ($("visVehicleType")?.value === "Nothing") ? "" : ($("visVehicle")?.value || "").trim().toUpperCase().replace(/\s+/g, ""),
+      vehicleNo: ($("visVehicleType")?.value === "Nothing") ? "" : ($("visVehicle")?.value || "").trim(),
       idType: $("visIdType").value,
       idNumber: $("visIdNo").value.trim(),
       purpose: $("visPurpose").value.trim(),
       photoBase64: photoData,
-      vehiclePhotoBase64: ($("visVehicleType")?.value === "Nothing") ? "" : (CAPTURED_VISITOR_VEHICLE_PHOTO_B64 || "")
+      vehiclePhotoBase64: vehiclePhotoData
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
       CAPTURED_VISITOR_PHOTO_B64 = "";
       CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = "";
-      closeVisitorVehicleCamera();
       STATE.activeTab = "secLog";
       await pollSecurityUpdatesNow();
       buildTabs();
@@ -8271,7 +8243,7 @@ function viewSecuritiesLog() {
     const dt = v.entryTime ? new Date(v.entryTime).toLocaleString("en-IN") : "";
     return `
       <tr>
-        <td>${v.photoUrl ? `<a href="${esc(v.photoUrl)}" target="_blank" rel="noopener"><img src="${esc(v.photoUrl)}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>` : "👤"}</td>
+        <td style="white-space:nowrap;">${v.photoUrl ? `<a href="${esc(v.photoUrl)}" target="_blank" rel="noopener" title="Visitor Photo"><img src="${esc(v.photoUrl)}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" /></a>` : "👤"}${v.vehiclePhotoUrl ? ` <a href="${esc(v.vehiclePhotoUrl)}" target="_blank" rel="noopener" title="Visitor Vehicle Photo"><img src="${esc(v.vehiclePhotoUrl)}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;border:1.5px solid #0f766e;" /></a>` : ""}</td>
         <td><b>Flat ${esc(v.flatNo)}</b>${v.targetRole ? `<br><span class="badge" style="background:${v.targetRole === "Tenant" ? "#dbeafe;color:#1e40af" : "#fef3c7;color:#92400e"};">${esc(v.targetRole)}${v.targetResident ? ": " + esc(v.targetResident) : ""}</span>` : ""}<br><small class="muted-text">${esc(dt)}</small></td>
         <td><b>${esc(v.visitorName)}</b><br><span class="badge">${esc(v.category)}</span></td>
         <td><small>${v.idNumber ? `${esc(v.idType)}: ${esc(v.idNumber)}<br>` : ""}${v.vehicleNo ? `🚗 ${esc(v.vehicleNo)}<br>` : ""}${esc(v.purpose || "")}</small></td>
@@ -8419,7 +8391,7 @@ function renderGpMyVisitorsRowsHtml() {
     const stCls = v.status === "Approved" ? "sec-st-approved" : v.status === "Rejected" ? "sec-st-rejected" : v.status === "Exited" ? "sec-st-exited" : "sec-st-pending";
     return `
       <tr>
-        <td>${v.photoUrl ? `<a href="${esc(v.photoUrl)}" target="_blank" rel="noopener"><img src="${esc(v.photoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;" /></a>` : "👤"}</td>
+        <td style="white-space:nowrap;">${v.photoUrl ? `<a href="${esc(v.photoUrl)}" target="_blank" rel="noopener" title="Visitor Photo"><img src="${esc(v.photoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;" /></a>` : "👤"}${v.vehiclePhotoUrl ? ` <a href="${esc(v.vehiclePhotoUrl)}" target="_blank" rel="noopener" title="Vehicle Photo"><img src="${esc(v.vehiclePhotoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1.5px solid #0f766e;" /></a>` : ""}</td>
         <td><b>${esc(v.visitorName)}</b><br><span class="badge">${esc(v.category)}</span></td>
         <td><small>${v.idNumber ? `${esc(v.idType)}: ${esc(v.idNumber)}<br>` : ""}${v.vehicleNo ? "🚗 " + esc(v.vehicleNo) + "<br>" : ""}${esc(v.purpose || "")}</small></td>
         <td><small>${v.entryTime ? new Date(v.entryTime).toLocaleString("en-IN") : ""}</small></td>
@@ -8708,8 +8680,11 @@ function showIncomingVisitorModal(vis) {
   if (!vis || !vis.requestId) return;
   ACTIVE_VISITOR_MODAL_REQ = vis;
   $("visitorCallSub").textContent = `Flat ${vis.flatNo} • Logged by ${vis.loggedBy || "Security"} — Ringing...`;
-  $("visitorCallPhotoWrap").innerHTML = vis.photoUrl
-    ? `<img src="${esc(vis.photoUrl)}" alt="${esc(vis.visitorName)}" onerror="this.style.display='none'" />`
+  const visPhotos = [];
+  if (vis.photoUrl) visPhotos.push(`<img src="${esc(vis.photoUrl)}" alt="${esc(vis.visitorName)}" style="max-height:165px;border-radius:10px;" onerror="this.style.display='none'" />`);
+  if (vis.vehiclePhotoUrl) visPhotos.push(`<img src="${esc(vis.vehiclePhotoUrl)}" alt="Visitor Vehicle" style="max-height:165px;border-radius:10px;border:2px solid #0f766e;" onerror="this.style.display='none'" />`);
+  $("visitorCallPhotoWrap").innerHTML = visPhotos.length
+    ? `<div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">${visPhotos.join("")}</div>`
     : `<div style="padding:1rem;background:#fff7ed;border-radius:10px;color:#9a3412;font-weight:700;">👤 No photo attached</div>`;
 
   const dt = vis.entryTime ? new Date(vis.entryTime).toLocaleString("en-IN") : "";
@@ -9653,9 +9628,8 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
-    ["kysmVehCamModal", closeKysmVehCamModal],
-    ["dcVideoRecModal", closeDcVideoRecModal],
-    ["addNewVehicleModal", closeAddNewVehicleModal],
+    ["driveLinkViewerModal", closeDriveLinkViewerModal],
+    ["kysmRefillModal", closeKysmRefillModal],
     ["commPeerProfileModal", closeCommPeerProfileModal],
     ["adminEditAttModal", closeAdminEditAttModal],
     ["adminSheetEditorModal", closeAdminSheetEditorPopup],
@@ -9735,9 +9709,6 @@ function getMergedVehicleDirectory() {
     addIfNew({
       source: "Gate Visitor Log",
       regNo,
-      vehiclePhotoUrl: String(v.vehiclePhotoUrl || "").trim(),
-      visitorExited: String(v.status || "").toLowerCase() === "exited" || Boolean(v.exitTime),
-      visitorInside: String(v.status || "").toLowerCase() === "approved" && !v.exitTime,
       model: v.category || "Visitor Vehicle",
       vehicleType: v.category || "Visitor",
       fuel: "",
@@ -9875,7 +9846,6 @@ function viewVehicleSearch() {
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
           <span id="vsResBadge" class="badge" style="background:#dcfce7;color:#166534;">🏠 Resident Vehicles: ${residentCnt}</span>
           <span id="vsGateBadge" class="badge" style="background:#ffedd5;color:#9a3412;">🚧 Visitor / Guest Vehicles: ${gateCnt}</span>
-          <button type="button" class="btn btn-success" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openAddNewVehicleModal()">➕ Add New Vehicle</button>
           <button id="vsRefreshBtn" type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Refresh Vehicles</button>
         </div>
       </div>
@@ -9913,7 +9883,7 @@ function viewVehicleSearch() {
               <th>Flat No.</th>
               <th>Owner / Visitor Name</th>
               <th>Source &amp; Status</th>
-              <th>Contact &amp; Parking QR</th>
+              <th>${(STATE.user?.role === "Securities" || STATE.user?.role === "Staff") ? "Contact &amp; Dixit Connect" : "Contact, Dixit Connect &amp; QR"}</th>
             </tr>
           </thead>
           <tbody id="vsTbody"></tbody>
@@ -9961,7 +9931,7 @@ function viewResidentPrivateVehicleAndQr() {
       <p class="muted-text" style="font-size:0.82rem;margin:0.3rem 0 0.75rem;">
         Register your Car, Bike, or Scooter inside your <b>KYSM Form</b> to generate individual scannable Vehicle Parking Sticker QR Codes.
       </p>
-      <button type="button" class="btn btn-success" onclick="openAddNewVehicleModal()">➕ Add New Vehicle Entry</button>
+      <button type="button" class="btn btn-success" onclick="openKysmModal()">📋 Open KYSM Form &amp; Register Vehicles</button>
     </div>`;
 
   return `
@@ -9996,7 +9966,7 @@ function viewResidentPrivateVehicleAndQr() {
           </p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-success" style="padding:0.34rem 0.78rem;font-size:0.78rem;" onclick="openAddNewVehicleModal()">➕ Add New Vehicle Entry</button>
+          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="openKysmModal()">✏️ Update KYSM Vehicles</button>
           <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Sync My Vehicles</button>
         </div>
       </div>
@@ -10015,13 +9985,9 @@ function renderPrivateLookupResultHtml() {
 }
 
 function renderVehicleOwnerActionCardHtml(v) {
-  const isTenant = String(v.roleLabel || v.visitedRole || "").toLowerCase() === "tenant";
-  const isVisitor = v.source !== "KYSM Resident";
+  const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
   const icon = getVehicleTypeIcon(v.vehicleType);
-  const digits = String(v.contactNo || v.visitedContactNo || "").replace(/\D/g, "");
-  const contactTargetName = isVisitor ? (v.visitedResidentName || `Flat ${v.flatNo} Resident`) : v.ownerName;
-  const rawVehImg = String(v.vehiclePhotoUrl || "").trim();
-  const vehImgUrl = rawVehImg ? (rawVehImg.startsWith("data:") ? rawVehImg : getDrivePreviewImgUrl(rawVehImg)) : "";
+  const digits = String(v.contactNo || "").replace(/\D/g, "");
   return `
     <div class="veh-lookup-result-card ${isTenant ? "is-tenant" : ""}">
       <div class="sv-card-top-badges">
@@ -10031,35 +9997,16 @@ function renderVehicleOwnerActionCardHtml(v) {
         <span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>
       </div>
       <h4 class="sv-card-reg-title">${esc(v.regNo)} — ${esc(v.model)}</h4>
-      ${vehImgUrl ? `
-      <div style="margin:0.5rem 0;text-align:center;">
-        <a href="${esc(rawVehImg)}" target="_blank" rel="noopener" title="Tap to view full vehicle image">
-          <img src="${esc(vehImgUrl)}" alt="Vehicle ${esc(v.regNo)}" style="width:100%;max-width:340px;max-height:200px;object-fit:cover;border-radius:10px;border:1.5px solid #cbd5e1;" onerror="this.parentElement.parentElement.style.display='none'" />
-        </a>
-      </div>` : ""}
 
       <div class="sv-detail-grid">
         <div class="sv-detail-tile">
-          <div class="sv-detail-lbl">${v.source === "KYSM Resident" ? "Registered Owner" : "Visitor / Guest Name"}</div>
+          <div class="sv-detail-lbl">Registered Owner</div>
           <div class="sv-detail-val">${esc(v.ownerName)}</div>
         </div>
         <div class="sv-detail-tile">
           <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
           <div class="sv-detail-val">${icon} ${esc(v.vehicleType || "Vehicle")}${v.fuel ? ` &bull; ${esc(v.fuel)}` : ""}</div>
         </div>
-        ${v.source !== "KYSM Resident" ? `
-        <div class="sv-detail-tile" style="grid-column:1 / -1;background:${v.visitorExited ? "#f0fdf4" : (v.visitorInside ? "#fffbeb" : "#f8fafc")};border-color:${v.visitorExited ? "#86efac" : (v.visitorInside ? "#fcd34d" : "#cbd5e1")};">
-          <div class="sv-detail-lbl">🚪 Visitor Gate Entry &amp; Exit Status</div>
-          <div class="sv-detail-val" style="color:${v.visitorExited ? "#166534" : (v.visitorInside ? "#92400e" : "#334155")};">
-            ${v.visitorExited
-              ? `✅ Visitor Exited${v.exitTime ? " at " + esc(new Date(v.exitTime).toLocaleString("en-IN")) : ""}`
-              : (v.visitorInside
-                ? `🟡 Visitor Still Inside Society (Not Exited Yet)`
-                : `ℹ️ Gate Status: ${esc(v.exitStatusLabel || v.status || "Logged")}`)}
-            ${v.entryTime ? `<br><small style="color:#475569;font-weight:600;">Entry: ${esc(new Date(v.entryTime).toLocaleString("en-IN"))}</small>` : ""}
-            ${v.extraNote ? `<br><small style="color:#64748b;font-weight:600;">${esc(v.extraNote)}</small>` : ""}
-          </div>
-        </div>` : ""}
       </div>
 
       <div class="sv-action-stack">
@@ -10068,21 +10015,19 @@ function renderVehicleOwnerActionCardHtml(v) {
             ${v.canChatWithOwner ? `<button type="button" class="btn sv-comm-btn" style="background:#312e81;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')"><span>💬</span><span>Chat in App</span></button>` : ""}
             ${v.canCallWithOwner ? `<button type="button" class="btn sv-comm-btn" style="background:#d97706;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')"><span>📞</span><span>Call in App</span></button>` : ""}
           </div>` : ""}
-        ${(isVisitor && !v.visitorExited && v.visitedResidentName) ? `<div style="font-size:0.78rem;font-weight:800;color:#1e3a8a;text-align:center;margin-bottom:4px;">🏠 Contact Visited ${esc(v.visitedRole || "Resident")}: ${esc(v.visitedResidentName)} (Flat ${esc(v.flatNo || "—")})</div>` : ""}
         ${digits
-          ? `<button type="button" class="dial-copy-btn sv-dial-full-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(contactTargetName)}')">
+          ? `<button type="button" class="dial-copy-btn sv-dial-full-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">
                <span class="sv-dial-num">📞 ${esc(digits)}</span>
-               <span class="sv-dial-sub">Tap to Copy &amp; Paste into Mobile Dialer (${esc(contactTargetName)})</span>
+               <span class="sv-dial-sub">Tap to Copy &amp; Open Mobile Dialer</span>
              </button>`
-          : `<div class="muted-text" style="font-size:0.8rem;text-align:center;">${isVisitor && v.visitorExited ? "Visitor has already exited the society." : `Mobile number not provided (${esc(v.source)}).`}</div>`}
+          : `<div class="muted-text" style="font-size:0.8rem;text-align:center;">Mobile number not provided (${esc(v.source)}).</div>`}
       </div>
     </div>`;
 }
 
 async function submitPrivateVehicleLookup(e) {
   e.preventDefault();
-  const regNo = ($("vsPrivateRegInput")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
-  if ($("vsPrivateRegInput")) $("vsPrivateRegInput").value = regNo;
+  const regNo = ($("vsPrivateRegInput")?.value || "").trim().toUpperCase();
   if (!regNo) return;
   const btn = $("vsPrivateLookupBtn");
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Searching..."; }
@@ -10114,8 +10059,8 @@ function renderVehicleSearchTable() {
     if (srcFilter === "GATE" && v.source === "KYSM Resident") return false;
     if (typeFilter !== "all" && !String(v.vehicleType || "").toLowerCase().includes(typeFilter)) return false;
     if (qRaw) {
-      const hay = `${v.regNo} ${v.rawVehicleField || ""} ${v.model} ${v.vehicleType} ${v.flatNo} ${v.ownerName} ${v.roleLabel} ${v.source} ${v.exitStatusLabel || ""} ${v.extraNote}`.toLowerCase();
-      const hayCompact = `${v.regNo || ""} ${v.rawVehicleField || ""}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const hay = `${v.regNo} ${v.model} ${v.vehicleType} ${v.flatNo} ${v.ownerName} ${v.roleLabel} ${v.source} ${v.extraNote}`.toLowerCase();
+      const hayCompact = String(v.regNo || "").toLowerCase().replace(/[^a-z0-9]/g, "");
       if (!hay.includes(qRaw) && (!qCompact || !hayCompact.includes(qCompact))) return false;
     }
     return true;
@@ -10127,25 +10072,27 @@ function renderVehicleSearchTable() {
   tbody.innerHTML = filtered.length ? filtered.map((v, idx) => {
     const isKysm = v.source === "KYSM Resident";
     const srcStyle = isKysm ? "background:#dcfce7;color:#166534;" : "background:#ffedd5;color:#9a3412;";
-    const digits = String(v.contactNo || v.visitedContactNo || "").replace(/\D/g, "");
-    const contactLbl = isKysm ? v.ownerName : (v.visitedResidentName || `Flat ${v.flatNo} Resident`);
+    const digits = String(v.contactNo || "").replace(/\D/g, "");
+    const isSecOrStaff = STATE.user?.role === "Securities" || STATE.user?.role === "Staff";
+    const myCommAcc = STATE.dashData?.myCommAccess || {};
     const phoneBtn = digits
-      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(contactLbl)}')">📞 ${esc(digits)}</button>${!isKysm && v.visitedResidentName ? `<br><small class="muted-text">Visited: ${esc(v.visitedResidentName)} (${esc(v.visitedRole || "Resident")})</small>` : ""}`
-      : `<small class="muted-text">${isKysm ? "Not provided" : (v.visitorExited ? "Visitor Exited" : "No contact")}</small>`;
-    const commBtns = (!isKysm && !v.visitorExited && v.ownerCommKey)
-      ? `<div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;"><button type="button" class="btn btn-outline" style="padding:0.18rem 0.45rem;font-size:0.7rem;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')">💬 Chat</button><button type="button" class="btn btn-outline" style="padding:0.18rem 0.45rem;font-size:0.7rem;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')">📞 Call</button></div>`
+      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">📞 ${esc(digits)}</button>`
+      : `<small class="muted-text">${isKysm ? "Not provided" : "Gate Visitor"}</small>`;
+    const canShowQr = !isSecOrStaff && isKysm && v.qrToken;
+    const qrBtn = canShowQr
+      ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openAdminVehicleStickerModal(${idx})">🏷️ QR Sticker</button>`
       : "";
-    const qrBtn = (isKysm && v.qrToken)
-      ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;margin-top:4px;" onclick="openAdminVehicleStickerModal(${idx})">🏷️ QR Sticker</button>`
-      : "";
-    const rawVImg = String(v.vehiclePhotoUrl || "").trim();
-    const thumbVImg = rawVImg ? (rawVImg.startsWith("data:") ? rawVImg : getDrivePreviewImgUrl(rawVImg)) : "";
+    const dcBtns = [];
+    if (v.ownerCommKey && myCommAcc.canChat) {
+      dcBtns.push(`<button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.73rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')">💬 Chat</button>`);
+    }
+    if (v.ownerCommKey && myCommAcc.canCall) {
+      dcBtns.push(`<button type="button" class="btn btn-success" style="padding:0.22rem 0.52rem;font-size:0.73rem;font-weight:800;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')">📞 Call</button>`);
+    }
+    const extraBtnsHtml = [...dcBtns, qrBtn].filter(Boolean).join(" ");
     return `
       <tr>
-        <td>
-          <strong style="font-size:0.95rem;color:#0f172a;letter-spacing:0.03em;">${esc(v.regNo)}</strong>
-          ${thumbVImg ? `<div style="margin-top:4px;"><a href="${esc(rawVImg)}" target="_blank" rel="noopener"><img src="${esc(thumbVImg)}" style="width:74px;height:50px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;" onerror="this.style.display='none'" alt="${esc(v.regNo)}" /></a></div>` : ""}
-        </td>
+        <td><strong style="font-size:0.95rem;color:#0f172a;letter-spacing:0.03em;">${esc(v.regNo)}</strong></td>
         <td>
           <b>${esc(v.model)}</b><br>
           <small class="muted-text">${getVehicleTypeIcon(v.vehicleType)} ${esc(v.vehicleType)}${v.fuel ? " • " + esc(v.fuel) : ""}${v.rtoType ? " • " + esc(v.rtoType) : ""}</small>
@@ -10157,10 +10104,9 @@ function renderVehicleSearchTable() {
         </td>
         <td>
           <span class="badge" style="${srcStyle}">${esc(v.source)}</span><br>
-          ${!isKysm ? `<span class="badge" style="margin-top:3px;background:${v.visitorExited ? "#dcfce7;color:#166534" : (v.visitorInside ? "#fef3c7;color:#92400e" : "#f1f5f9;color:#475569")};">${v.visitorExited ? "✅ Exited" : (v.visitorInside ? "🟡 Still Inside" : esc(v.exitStatusLabel || v.status))}</span><br>` : ""}
-          <small class="muted-text">${v.exitTime ? "Out: " + esc(new Date(v.exitTime).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })) : esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
+          <small class="muted-text">${esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
         </td>
-        <td>${phoneBtn}${commBtns}${qrBtn ? `<br>${qrBtn}` : ""}</td>
+        <td>${phoneBtn}${extraBtnsHtml ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:4px;">${extraBtnsHtml}</div>` : ""}</td>
       </tr>`;
   }).join("") : `<tr><td colspan="6" style="text-align:center;padding:1.5rem;">No vehicles match your search.</td></tr>`;
 }
@@ -10323,6 +10269,7 @@ function drawParkingStickerOnCanvas(canvas, vehicle) {
 }
 
 function openParkingStickerModalForVehicle(v) {
+  if (STATE.user?.role === "Securities" || STATE.user?.role === "Staff") return alert("QR Sticker view and download are restricted for Securities and Staff.");
   if (!v || !v.qrToken) return alert("Vehicle QR token missing. Please refresh your vehicles.");
   ACTIVE_STICKER_VEHICLE = v;
   const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
@@ -10355,6 +10302,7 @@ function closeParkingStickerModal() {
 }
 
 function downloadParkingStickerFromCanvas(canvas, vehicle) {
+  if (STATE.user?.role === "Securities" || STATE.user?.role === "Staff") return alert("QR Sticker download is restricted for Securities and Staff.");
   if (!canvas || !vehicle) return;
   const dataUrl = canvas.toDataURL("image/png");
   const safeReg = String(vehicle.regNo || "Vehicle").replace(/[^A-Za-z0-9_-]+/g, "_");
@@ -11406,9 +11354,39 @@ async function submitRulesHandbook(e) {
 }
 
 function viewRulesHandbook() {
+  const uRole = STATE.user?.role || "";
+  const isBlockedRole = (uRole === "Securities" && STATE.dashData?.secTabVisibility?.showRules === false)
+    || (uRole === "Staff" && STATE.dashData?.staffTabVisibility?.showRules === false)
+    || Boolean(STATE.dashData?.rulesHandbookBlocked);
+  if (isBlockedRole) {
+    return `<div class="card" style="text-align:center;padding:2.2rem;"><h3>🔒 Restricted</h3><p class="muted-text">Admin has disabled Rules &amp; Handbook viewing for your portal.</p></div>`;
+  }
   const hb = STATE.dashData?.rulesHandbook || null;
   const canManage = hasRight("Head");
+  const isAdmin = uRole === "Admin";
   const brand = getSocietyBrand();
+  const secVis = STATE.dashData?.secTabVisibility || { showRules: true, showMaint: true };
+  const staffVis = STATE.dashData?.staffTabVisibility || { showRules: true };
+  const adminAccessCard = isAdmin ? `
+    <div class="card" style="border-left:5px solid #0f766e;background:#f0fdfa;margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;align-items:center;">
+        <div>
+          <strong style="font-size:0.9rem;color:#0f766e;">🔐 Rules &amp; Handbook Access Control (Admin)</strong>
+          <div class="muted-text" style="font-size:0.78rem;">Allow or disallow Staff and Securities from viewing the Rules &amp; Handbook page.</div>
+        </div>
+        <div style="display:flex;gap:0.85rem;flex-wrap:wrap;align-items:center;">
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;font-size:0.82rem;font-weight:700;cursor:pointer;">
+            <input id="hbAllowSecChk" type="checkbox" ${secVis.showRules !== false ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
+            <span>🛡️ Allow Securities</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;font-size:0.82rem;font-weight:700;cursor:pointer;">
+            <input id="hbAllowStaffChk" type="checkbox" ${staffVis.showRules !== false ? "checked" : ""} style="width:16px;height:16px;margin:0;" />
+            <span>👷 Allow Staff</span>
+          </label>
+          <button type="button" class="btn btn-success" style="padding:0.34rem 0.78rem;font-size:0.78rem;" onclick="saveHandbookPortalAccessAction(this)">✓ Save Access</button>
+        </div>
+      </div>
+    </div>` : "";
 
   const summaryRaw = hb ? (hb.summaryText || buildSmartHandbookSummary(hb.fullText || "")) : "";
   const fullRaw = hb ? (hb.fullText || "") : "";
@@ -11466,6 +11444,7 @@ function viewRulesHandbook() {
 
   if (!hb) {
     return `
+      ${adminAccessCard}
       ${uploadCard}
       <div class="card" style="text-align:center;padding:2.2rem;">
         <h3>📘 Society Rules &amp; Regulations Handbook</h3>
@@ -11474,14 +11453,16 @@ function viewRulesHandbook() {
   }
 
   return `
+    ${adminAccessCard}
     ${uploadCard}
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.75rem;margin-bottom:0.9rem;">
         <div>
           <h3 style="margin:0;">📘 ${esc(hb.title)}</h3>
-          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
-            ${hb.versionRef ? `Ref: <b>${esc(hb.versionRef)}</b> • ` : ""}
-            File: <b>${esc(hb.fileName)}</b> • Updated: <b>${esc(String(hb.uploadedAt || "").slice(0, 10))}</b> by ${esc(hb.uploadedBy || "Admin")}
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem;">
+            ${hb.versionRef ? `<span>Ref: <b>${esc(hb.versionRef)}</b></span>` : (isAdmin ? `<span>Ref: <i>Not set</i></span>` : "")}
+            ${isAdmin ? `<button type="button" class="btn btn-outline" style="padding:0.12rem 0.45rem;font-size:0.72rem;" onclick="adminEditHandbookRefAction()">✏️ Edit Ref</button>${hb.versionRef ? `<button type="button" class="btn btn-outline" style="padding:0.12rem 0.45rem;font-size:0.72rem;border-color:#dc2626;color:#991b1b;" onclick="adminDeleteHandbookRefAction()">🗑️ Del Ref</button>` : ""}` : ""}
+            <span>• File: <b>${esc(hb.fileName)}</b> • Updated: <b>${esc(String(hb.uploadedAt || "").slice(0, 10))}</b> by ${esc(hb.uploadedBy || "Admin")}</span>
           </p>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
@@ -12474,7 +12455,7 @@ function viewSecureComm() {
             <button type="button" class="dc-my-avatar is-clickable" title="Tap to view or edit My Profile" onclick="openMyProfileModal()">${renderMyOwnProfileAvatarInnerHtml(myAv.initials)}</button>
             <div style="min-width:0;">
               <div class="dc-side-title">Dixit Connect</div>
-              <div id="commMyFpBadge" class="dc-side-sub">🔒 ${esc(modeTag)}${STATE.user?.role === "Admin" && COMM_STATE.myFingerprint ? " • " + esc(COMM_STATE.myFingerprint) : " • Private &amp; Encrypted"}</div>
+              <div id="commMyFpBadge" class="dc-side-sub">🔒 ${esc(modeTag)} • ${esc(COMM_STATE.myFingerprint || "E2EE Active")}</div>
             </div>
           </div>
           <div style="display:flex;gap:0.3rem;align-items:center;">
@@ -12566,12 +12547,10 @@ function closeMobileCommChat() {
 
 async function initSecureCommTab() {
   await ensureMyE2eeKeyPair();
-  if ($("commMyFpBadge")) {
+  if ($("commMyFpBadge") && COMM_STATE.myFingerprint) {
     const acc = STATE.dashData?.myCommAccess || {};
     const modeTag = acc.canVideo ? "Video + Call + Chat" : (acc.canChat && acc.canCall ? "Call + Chat" : (acc.canCall ? "Call Only" : "Chat Only"));
-    $("commMyFpBadge").textContent = (STATE.user?.role === "Admin" && COMM_STATE.myFingerprint)
-      ? `🔒 ${modeTag} • ${COMM_STATE.myFingerprint}`
-      : `🔒 ${modeTag} • Private & Encrypted`;
+    $("commMyFpBadge").textContent = `🔒 ${modeTag} • ${COMM_STATE.myFingerprint}`;
   }
   renderCommPeerList();
   if (COMM_STATE.sideTab === "calls") {
@@ -12629,12 +12608,11 @@ async function hydrateLastMessagePreviews() {
       COMM_STATE.decryptedPreviewCache[cacheKey] = "🎤 Voice Message";
     } else if (pt.startsWith('{"t":"sticker_pack"')) {
       COMM_STATE.decryptedPreviewCache[cacheKey] = "✨ Sticker";
-    } else if (pt.startsWith('{"t":"media"') || (/^\{"t":"(?:video|image|audio|document|sticker)"/.test(pt) && pt.includes('"fileId"'))) {
+    } else if (pt.startsWith('{"t":"media"')) {
       try {
         const mo = JSON.parse(pt);
-        const k = mo.t === "media" ? mo.k : mo.t;
         const labels = { document: "📄 Document", image: "🖼️ Photo", video: "🎬 Video", audio: "🎧 Audio", sticker: "✨ Sticker" };
-        COMM_STATE.decryptedPreviewCache[cacheKey] = `${labels[k] || "📎 Attachment"}${mo.name ? ": " + mo.name.slice(0, 32) : ""}`;
+        COMM_STATE.decryptedPreviewCache[cacheKey] = `${labels[mo.k] || "📎 Attachment"}${mo.name ? ": " + mo.name.slice(0, 32) : ""}`;
       } catch (e) { COMM_STATE.decryptedPreviewCache[cacheKey] = "📎 Attachment"; }
     } else {
       COMM_STATE.decryptedPreviewCache[cacheKey] = pt.slice(0, 65);
@@ -12806,25 +12784,18 @@ function renderSelectedPeerChatPanel() {
         <button type="button" class="dc-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
         <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};" title="Tap to view Profile" onclick="openCommUserProfileModal('${esc(peer.userKey)}')">${renderCommPeerAvatarInnerHtml(peer, av.initials)}</button>
         <div style="min-width:0;">
-          <div class="dc-hdr-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            <span>${esc(peer.displayName)}</span>
-            <span title="End-to-End Encrypted" style="font-size:0.84rem;cursor:pointer;" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</span>
-          </div>
-          <div class="dc-hdr-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""} • ${esc(getSocietyBrand().siteTitle)}
+          <div style="font-weight:800;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer.displayName)}</div>
+          <div style="font-size:0.73rem;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.e2eeReady ? " • 🔒 E2EE Verified" : " • Key Pending"}
           </div>
         </div>
       </div>
       <div class="dc-chat-actions">
-        ${allowCall ? `<button type="button" class="dc-hdr-svg-btn" title="Encrypted Voice Call" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
-        ${allowVideo ? `<button type="button" class="dc-hdr-svg-btn" title="Encrypted HD Video Call" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>` : ""}
-        ${allowChat ? `<button type="button" class="dc-hdr-svg-btn" title="Search Messages in Chat" onclick="toggleDcInChatSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>` : ""}
+        ${allowVideo ? `<button type="button" class="dc-video-cta" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')">📹 <span class="dc-call-cta-txt">Video</span></button>` : ""}
+        ${allowCall ? `<button type="button" class="dc-call-cta" title="Secure Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 <span class="dc-call-cta-txt">Call</span></button>` : ""}
+        <button type="button" class="dc-icon-btn" title="Chat Info" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</button>
         ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
-    </div>
-    <div id="dcInChatSearchBar" class="dc-inchat-search-bar hidden">
-      <input id="dcInChatSearchInput" type="text" placeholder="Search messages in this chat..." oninput="filterDcInChatMessages(this.value)" />
-      <button type="button" class="btn btn-outline" style="padding:0.2rem 0.55rem;font-size:0.74rem;" onclick="toggleDcInChatSearch(false)">✕</button>
     </div>
 
     ${allowChat ? `
@@ -12879,10 +12850,9 @@ function renderSelectedPeerChatPanel() {
         </div>
         <form class="dc-composer" onsubmit="submitSecureChatMessage(event)">
           <div class="dc-composer-pill">
+            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos & Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
             <button type="button" class="dc-composer-icon" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">😊</button>
-            <input id="commMsgInput" placeholder="Type a message" autocomplete="off" oninput="onCommInputChange()" />
-            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos &amp; Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
-            <button id="dcVideoRecBtn" type="button" class="dc-composer-icon" title="Record Video Message (Up to 2 Minutes — Confirm Before Sending)" onclick="openDcVideoRecModal()">🎥</button>
+            <input id="commMsgInput" placeholder="Type a secure message..." autocomplete="off" oninput="onCommInputChange()" />
           </div>
           <button id="commSendBtn" type="button" class="dc-send-circle" title="Record Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
           <input id="dcFileDoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" style="display:none;" onchange="handleChatAttachmentSelected(this,'document')" />
@@ -12915,22 +12885,14 @@ function renderSelectedPeerChatPanel() {
 function showPeerSecurityInfo(peerUserKey) {
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === peerUserKey);
   if (!peer) return;
-  if (STATE.user?.role === "Admin") {
-    alert(
-      `🔒 End-to-End Encryption Security Details (Admin View)\n\n` +
-      `Your Key Fingerprint: ${COMM_STATE.myFingerprint || "N/A"}\n` +
-      `${peer.displayName}'s Fingerprint: ${peer.fingerprint || "Pending Login"}\n\n` +
-      `• Chat Cipher: ECDH P-256 + HKDF-SHA256 + AES-256-GCM\n` +
-      `• Voice Call: WebRTC Peer-to-Peer DTLS-SRTP\n` +
-      `• Ticks: ✓ Sent | ✓✓ Delivered | Orange ✓✓ Seen`
-    );
-  } else {
-    alert(
-      `🔒 End-to-End Encrypted Chat\n\n` +
-      `Messages and calls with ${peer.displayName} are privately encrypted.\n` +
-      `No third party can read or listen to them.`
-    );
-  }
+  alert(
+    `🔒 End-to-End Encryption Security Details\n\n` +
+    `Your Key Fingerprint: ${COMM_STATE.myFingerprint || "N/A"}\n` +
+    `${peer.displayName}'s Fingerprint: ${peer.fingerprint || "Pending Login"}\n\n` +
+    `• Chat Cipher: ECDH P-256 + HKDF-SHA256 + AES-256-GCM\n` +
+    `• Voice Call: WebRTC Peer-to-Peer DTLS-SRTP\n` +
+    `• Ticks: ✓ Sent | ✓✓ Delivered | Orange ✓✓ Seen`
+  );
 }
 
 function toggleCommEmojiDrawer() {
@@ -13101,9 +13063,12 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
   if (pickKind === "camera") finalKind = "image";
   else if (pickKind === "media") finalKind = /^video\//i.test(file.type || "") ? "video" : "image";
 
-  const maxBytes = finalKind === "image" || finalKind === "sticker" ? 12 * 1024 * 1024 : 6 * 1024 * 1024;
+  const maxBytes = finalKind === "video"
+    ? 25 * 1024 * 1024
+    : (finalKind === "image" || finalKind === "sticker" ? 12 * 1024 * 1024 : 10 * 1024 * 1024);
   if (file.size > maxBytes) {
-    return alert(`File is too large. Please choose a ${finalKind === "video" || finalKind === "audio" || finalKind === "document" ? "file under 6 MB" : "photo under 12 MB"}.`);
+    const limLbl = finalKind === "video" ? "video under 25 MB" : (finalKind === "image" || finalKind === "sticker" ? "photo under 12 MB" : "file under 10 MB");
+    return alert(`File is too large. Please choose a ${limLbl}.`);
   }
 
   const btn = $("commSendBtn");
@@ -13131,8 +13096,9 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
       rawBytes = new Uint8Array(await file.arrayBuffer());
     }
 
-    if (rawBytes.length > 6 * 1024 * 1024) {
-      return alert("Processed file exceeds 6 MB encrypted upload limit.");
+    const maxUploadBytes = finalKind === "video" ? (25 * 1024 * 1024) : (10 * 1024 * 1024);
+    if (rawBytes.length > maxUploadBytes) {
+      return alert(`Processed ${finalKind} exceeds ${finalKind === "video" ? "25 MB" : "10 MB"} encrypted upload limit.`);
     }
 
     const myKey = STATE.dashData?.myCommKey || "";
@@ -13143,7 +13109,8 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
       action: "uploadSecureChatAttachment",
       recipientKey: peer.userKey,
       kind: finalKind,
-      encryptedBlob
+      encryptedBlob,
+      _timeoutMs: finalKind === "video" ? 150000 : 75000
     });
     if (!upRes || !upRes.ok || !upRes.fileId) {
       return alert(upRes?.error || "Could not upload encrypted attachment.");
@@ -13208,11 +13175,7 @@ async function onChatMediaActionClick(msgId, fileId, kind, mime, name, btnEl) {
     if (kind === "video") {
       const slot = document.getElementById(`dc_media_slot_${fileId}`);
       if (slot) {
-        slot.innerHTML = `
-          <video class="dc-media-video" controls autoplay playsinline preload="auto" src="${media.blobUrl}" style="width:100%;max-width:290px;max-height:260px;border-radius:10px;background:#000;display:block;"></video>
-          <div style="margin-top:4px;display:flex;justify-content:flex-end;">
-            <button type="button" class="btn btn-outline" style="padding:0.16rem 0.5rem;font-size:0.7rem;" onclick="onChatMediaActionClick('${esc(msgId)}','${esc(fileId)}','document','${esc(media.mime)}','${esc(media.name)}',this)">📥 Save Video</button>
-          </div>`;
+        slot.innerHTML = `<video class="dc-media-video" controls autoplay playsinline src="${media.blobUrl}"></video>`;
       }
       return;
     }
@@ -13480,7 +13443,7 @@ async function renderDecryptedMessages() {
   if (sig === COMM_STATE.lastRenderSig && box.children.length > 0) return;
   COMM_STATE.lastRenderSig = sig;
 
-  const securityPill = `<div class="dc-e2ee-amber-pill">🔒 End-to-End Encrypted (ECDH P-256)</div><div class="dc-e2ee-note-center">🔒 Messages are end-to-end encrypted.<br>No third party can read them.</div>`;
+  const securityPill = `<div class="dc-sys-pill">💬 Dixit Connect &bull; <span class="comm-tick tick-sent">✓</span> Sent &nbsp;<span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;<span class="comm-tick tick-seen">✓✓</span> Seen</div>`;
 
   if (!msgs.length) {
     box.innerHTML = `${securityPill}<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello or tap 🎤 for a voice note!</p>`;
@@ -13516,11 +13479,10 @@ async function renderDecryptedMessages() {
         isRichText = true;
       } catch (e) {}
     }
-    const isLegacyMediaJson = /^\{"t":"(?:video|image|audio|document|sticker)"/.test(pt) && pt.includes('"fileId"');
-    const isPlainTextMsg = isRichText || (!pt.startsWith('{"t":"voice"') && !pt.startsWith('{"t":"sticker_pack"') && !pt.startsWith('{"t":"media"') && !isLegacyMediaJson);
+    const isPlainTextMsg = isRichText || (!pt.startsWith('{"t":"voice"') && !pt.startsWith('{"t":"sticker_pack"') && !pt.startsWith('{"t":"media"'));
     const replyPreviewTxt = isPlainTextMsg
       ? displayText
-      : (pt.startsWith('{"t":"voice"') ? "🎤 Voice Note" : (pt.startsWith('{"t":"sticker_pack"') ? "✨ Sticker" : (pt.includes('"video"') ? "🎬 Video" : "📎 Attachment")));
+      : (pt.startsWith('{"t":"voice"') ? "🎤 Voice Note" : (pt.startsWith('{"t":"sticker_pack"') ? "✨ Sticker" : "📎 Attachment"));
     COMM_STATE.parsedByMsgId[m.msgId] = {
       msgId: m.msgId,
       isMine,
@@ -13556,12 +13518,9 @@ async function renderDecryptedMessages() {
         const st = JSON.parse(pt);
         contentHtml = `<div class="dc-sticker-sent-card" style="background:${esc(st.bg || "#eef2ff")};"><span class="st-big">${esc(st.icon || "✨")}</span><span class="st-txt">${esc(st.label || "")}</span></div>`;
       } catch (e) {}
-    } else if (pt.startsWith('{"t":"media"') || isLegacyMediaJson) {
+    } else if (pt.startsWith('{"t":"media"')) {
       try {
-        const rawMo = JSON.parse(pt);
-        const mo = rawMo.t === "media"
-          ? rawMo
-          : { t: "media", k: rawMo.t || "video", fileId: rawMo.fileId, name: rawMo.name || "Video", mime: rawMo.mime || "video/webm", size: rawMo.size || 0, cap: rawMo.caption || rawMo.cap || "" };
+        const mo = JSON.parse(pt);
         const cached = COMM_STATE.decryptedMediaCache[mo.fileId];
         const capHtml = mo.cap ? `<div style="margin-top:5px;">${esc(mo.cap)}</div>` : "";
         if (mo.k === "image" || mo.k === "sticker") {
@@ -13578,12 +13537,8 @@ async function renderDecryptedMessages() {
           contentHtml = `
             <div id="dc_media_slot_${esc(mo.fileId)}">
               ${cached
-                ? `<video class="dc-media-video" controls playsinline preload="metadata" src="${cached.blobUrl}" style="width:100%;max-width:290px;max-height:260px;border-radius:10px;background:#000;display:block;"></video>
-                   <div style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                     <small style="color:#475569;font-size:0.7rem;">🎬 ${esc(formatChatFileSize(mo.size))}</small>
-                     <button type="button" class="btn btn-outline" style="padding:0.16rem 0.5rem;font-size:0.7rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','document','${esc(mo.mime)}','${esc(mo.name)}',this)">📥 Save</button>
-                   </div>`
-                : `<div class="dc-media-doc-box"><span style="font-size:1.5rem;">🎬</span><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mo.name || "Video Message")}</div><small class="muted-text">${esc(formatChatFileSize(mo.size))} • Video</small></div><button type="button" class="btn btn-success" style="padding:0.28rem 0.65rem;font-size:0.74rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','video','${esc(mo.mime)}','${esc(mo.name)}',this)">▶ Play</button></div>`}
+                ? `<video class="dc-media-video" controls playsinline src="${cached.blobUrl}"></video>`
+                : `<div class="dc-media-doc-box"><span style="font-size:1.5rem;">🎬</span><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mo.name || "Video")}</div><small class="muted-text">${esc(formatChatFileSize(mo.size))} • Video</small></div><button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.74rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','video','${esc(mo.mime)}','${esc(mo.name)}',this)">▶ Play</button></div>`}
             </div>${capHtml}`;
         } else if (mo.k === "audio") {
           contentHtml = `
@@ -20227,7 +20182,8 @@ async function saveAdminSecTabVisibility(btnEl) {
     const res = await apiCall({
       action: "saveSecuritiesTabVisibility",
       showRules: Boolean($("secShowRulesChk")?.checked),
-      showMaint: Boolean($("secShowMaintChk")?.checked)
+      showMaint: Boolean($("secShowMaintChk")?.checked),
+      staffShowRules: $("staffShowRulesChk") ? Boolean($("staffShowRulesChk").checked) : undefined
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
@@ -23236,8 +23192,8 @@ async function startStaffFaceCamera() {
           STAFF_ATT_CTX.faceMatchPct = 0;
           STAFF_ATT_CTX.liveFaceVector = null;
           guide?.classList.remove("is-detected");
-          updateStaffAttFaceHudUI(false, 0, "ALIGN FACE INSIDE GREEN FRAME");
-          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the green frame..."; }
+          if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
+          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
           updateStaffAttSubmitLock();
           return;
         }
@@ -23259,7 +23215,7 @@ async function startStaffFaceCamera() {
         const showPct = effectiveMatch ? STAFF_ATT_CTX.faceMatchPct : pct;
 
         guide?.classList.toggle("is-detected", effectiveMatch);
-        updateStaffAttFaceHudUI(effectiveMatch, showPct, effectiveMatch ? `FACE ID MATCHED (${showPct}%)` : `MATCHING FACE ID (${showPct}%)...`);
+        if (guide) guide.innerHTML = `<span>${effectiveMatch ? `✅ Face ID Matched (${showPct}%)` : `🔍 Matching (${showPct}%)`}</span>`;
         if (facePill) {
           facePill.classList.toggle("is-ok", effectiveMatch);
           facePill.textContent = effectiveMatch ? `✅ Registered Face ID Matched (${showPct}%)` : `🔍 Matching Face ID (${showPct}%) — Look straight at camera`;
@@ -23278,7 +23234,6 @@ async function captureStaffGeoTag(force = false) {
   const geoPill = $("saGeoPill");
   const distBox = $("saDistAlertBox");
   if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
-  updateStaffAttGeoHudUI(false, null, "VERIFYING GPS GEO-FENCE COORDINATES...");
 
   const res = await acquireBestGeoLocation(force, true);
   if (!res || !res.ok) {
@@ -23309,7 +23264,6 @@ async function captureStaffGeoTag(force = false) {
     geoPill.classList.add("is-ok");
     geoPill.textContent = `📍 ${res.lat}, ${res.lng}${res.source === "NETWORK" ? " (Network)" : ` (±${res.acc}m)`}`;
   }
-  updateStaffAttGeoHudUI(true, distM);
   if (distBox && distM !== null) {
     distBox.classList.remove("hidden");
     if (distM > 200) {
@@ -23523,18 +23477,8 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
   const halfThresh = Math.max(15, Number(staff?.halfDayMins ?? 120));
   const halfOnBoth = staff?.halfDayOnBothLateEarly !== false;
 
-  const stRoleLow = String(staff?.linkedRole || "").trim().toLowerCase();
-  const stLoginLow = String(staff?.linkedLoginId || "").trim().toLowerCase();
-  const stNameLow = String(staff?.name || "").trim().toLowerCase();
   const staffAtt = (allAttLogs || []).filter(a => a.staffId === stId);
-  const approvedLeaves = (allLeaves || []).filter(l => {
-    const stOk = String(l.status || "").trim().toLowerCase() === "approved";
-    if (!stOk) return false;
-    if (l.staffId && stId && String(l.staffId).trim() === stId) return true;
-    if (stLoginLow && String(l.loginId || "").trim().toLowerCase() === stLoginLow && (!stRoleLow || String(l.userRole || "").trim().toLowerCase() === stRoleLow)) return true;
-    if (stNameLow && String(l.staffName || "").trim().toLowerCase() === stNameLow) return true;
-    return false;
-  });
+  const approvedLeaves = (allLeaves || []).filter(l => l.staffId === stId && l.status === "Approved");
   const staffHolidays = (allHolidays || []).filter(h => (h.targetStaffId === "ALL" || h.targetStaffId === stId) && h.status !== "Deleted");
 
   const attByDate = {};
@@ -23547,11 +23491,9 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
 
   const leaveByDate = {};
   approvedLeaves.forEach(lv => {
-    const fClean = String(lv.fromDate || "").replace(/^'/, "").slice(0, 10);
-    const tClean = String(lv.toDate || fClean).replace(/^'/, "").slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fClean) || !/^\d{4}-\d{2}-\d{2}$/.test(tClean)) return;
-    let cur = new Date(fClean + "T00:00:00");
-    const end = new Date(tClean + "T00:00:00");
+    if (!lv.fromDate || !lv.toDate) return;
+    let cur = new Date(lv.fromDate + "T00:00:00");
+    const end = new Date(lv.toDate + "T00:00:00");
     let guard = 0;
     while (cur <= end && guard < 90) {
       const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
@@ -23740,20 +23682,12 @@ function computeStaffAutoAttendanceReport(staff, allAttLogs, allLeaves, allHolid
         dayStatus = "Present";
       }
       statusNote = `Admin Override (${dayStatus})`;
-    } else if (lv && !/half/i.test(String(lv.dayMode || "")) && !inPunch && !outPunch) {
-      dayStatus = "Leave";
-      isLeave = true;
-      statusNote = `${lv.leaveType || "Approved Leave"}: ${lv.reason || "Approved"}`;
     } else if (manualPunch && (manualPunch.status === "Absent" || manualPunch.status === "Leave" || manualPunch.status === "Half-Day")) {
       dayStatus = manualPunch.status === "Half-Day" ? "Half Day" : manualPunch.status;
       isAbsent = dayStatus === "Absent";
-      isLeave = dayStatus === "Leave" || Boolean(lv);
+      isLeave = dayStatus === "Leave";
       isHalfDay = dayStatus === "Half Day";
-      statusNote = manualPunch.remarks || (lv ? `${lv.leaveType}: ${lv.reason}` : "Admin Manual");
-    } else if (lv && !/half/i.test(String(lv.dayMode || ""))) {
-      dayStatus = "Leave";
-      isLeave = true;
-      statusNote = `${lv.leaveType || "Approved Leave"}: ${lv.reason || "Approved"}`;
+      statusNote = manualPunch.remarks || "Admin Manual";
     } else if (punches.length > 0) {
       // Exact 50% / 80% Actual Working Hour vs Expected Total Working Hour Flag Rule:
       // - Actual Working Hour < 50% of Expected Total Working Hour -> Absent
@@ -23880,10 +23814,7 @@ function getFilteredIndividualStaffAtt() {
   const mode = $("sarFilterMode")?.value || "monthly";
   const dayVal = $("sarFilterDate")?.value || getLocalTodayIso();
   const monVal = $("sarFilterMonth")?.value || getLocalTodayIso().slice(0, 7);
-  const attList = (sm.attendanceLogs && sm.attendanceLogs.length) ? sm.attendanceLogs : (sm.myAttendance || []);
-  const lvList = (sm.staffLeaves && sm.staffLeaves.length) ? sm.staffLeaves : (sm.myLeaves || []);
-  const holList = (sm.staffHolidays && sm.staffHolidays.length) ? sm.staffHolidays : (sm.myHolidays || []);
-  return computeStaffAutoAttendanceReport(s, attList, lvList, holList, mode, dayVal, monVal, sm.courtesyOverrides || sm.myCourtesyOverrides || []);
+  return computeStaffAutoAttendanceReport(s, sm.attendanceLogs || [], sm.staffLeaves || [], sm.staffHolidays || [], mode, dayVal, monVal, sm.courtesyOverrides || sm.myCourtesyOverrides || []);
 }
 
 function onSarFilterChange() {
@@ -24760,128 +24691,61 @@ function isNowWithinAdWindow(startHHMM, endHHMM) {
   return en > st ? (cur >= st && cur <= en) : (cur >= st || cur <= en);
 }
 
-let SOC_AD_QUEUE = [];
-let SOC_AD_VISIBILITY_WIRED = false;
-let SOC_AD_LAST_OPEN_TS = 0;
-
-function shouldTriggerAdsOnOpeningNumber(cfg, openCount) {
-  const n = Number(openCount || 0);
-  if (n < 1) return false;
-  if (cfg.openTriggerMode === "specific") {
-    const nums = String(cfg.openNumbers || "1")
-      .split(/[^0-9]+/)
-      .map(x => parseInt(x, 10))
-      .filter(x => !isNaN(x) && x >= 1);
-    return nums.includes(n);
-  }
-  const step = Math.max(1, Number(cfg.everyNOpenings || 1));
-  return ((n - 1) % step) === 0;
-}
-
-function buildAdQueueForCurrentOpening(cfg, st) {
-  const activeAds = (cfg.ads || []).filter(a => a && a.active !== false);
-  const videos = activeAds.filter(a => a.type === "video");
-  const images = activeAds.filter(a => a.type !== "video");
-  const vNeed = Math.max(0, Math.min(5, Number(cfg.videosPerOpen !== undefined ? cfg.videosPerOpen : 1)));
-  const iNeed = Math.max(0, Math.min(5, Number(cfg.imagesPerOpen !== undefined ? cfg.imagesPerOpen : 1)));
-  const queue = [];
-
-  for (let i = 0; i < vNeed && videos.length; i++) {
-    queue.push(videos[(Number(st.vidCursor || 0) + i) % videos.length]);
-  }
-  st.vidCursor = videos.length ? ((Number(st.vidCursor || 0) + Math.min(vNeed, videos.length)) % videos.length) : 0;
-
-  for (let i = 0; i < iNeed && images.length; i++) {
-    queue.push(images[(Number(st.imgCursor || 0) + i) % images.length]);
-  }
-  st.imgCursor = images.length ? ((Number(st.imgCursor || 0) + Math.min(iNeed, images.length)) % images.length) : 0;
-
-  return queue;
-}
-
-function playNextQueuedSocietyAd(delayMs = 600) {
+function initSocietyAdsEngine(isFollowUpCycle = false) {
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
-  if (!SOC_AD_QUEUE.length) return;
-
-  const tryRun = () => {
-    SOC_AD_SCHED_TIMER = null;
-    if (!STATE.token || !STATE.user || !SOC_AD_QUEUE.length) return;
-    if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
-      SOC_AD_SCHED_TIMER = setTimeout(tryRun, 2500);
-      return;
-    }
-    const nextAd = SOC_AD_QUEUE.shift();
-    if (nextAd) showSocietyAdItem(nextAd);
-  };
-  SOC_AD_SCHED_TIMER = setTimeout(tryRun, delayMs);
-}
-
-function wireSocietyAdScreenActiveListener() {
-  if (SOC_AD_VISIBILITY_WIRED) return;
-  SOC_AD_VISIBILITY_WIRED = true;
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && STATE.token && STATE.user && STATE.dashData?.societyAdsConfig?.shouldRunForMe) {
-      initSocietyAdsEngine(false, true);
-    }
-  });
-  window.addEventListener("pageshow", ev => {
-    if (ev && ev.persisted && STATE.token && STATE.user && STATE.dashData?.societyAdsConfig?.shouldRunForMe) {
-      initSocietyAdsEngine(false, true);
-    }
-  });
-}
-
-function initSocietyAdsEngine(isFollowUpCycle = false, isScreenReopen = false) {
-  wireSocietyAdScreenActiveListener();
-  if (isFollowUpCycle) {
-    if (SOC_AD_QUEUE.length) playNextQueuedSocietyAd(450);
-    return;
-  }
-
   const cfg = STATE.dashData?.societyAdsConfig;
   if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
   if (!isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
 
-  const nowMs = Date.now();
-  if (isScreenReopen && (nowMs - SOC_AD_LAST_OPEN_TS) < 8000) return;
-  SOC_AD_LAST_OPEN_TS = nowMs;
-
   const today = getLocalTodayIso();
-  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.openTriggerMode || ""}|${cfg.openNumbers || ""}|${cfg.everyNOpenings || ""}|${cfg.videosPerOpen}|${cfg.imagesPerOpen}|${(cfg.ads || []).length}`;
-  const sKey = `socities_ads_open_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
-  let st = { date: today, cfgStamp, openCount: 0, shown: 0, vidCursor: 0, imgCursor: 0, lastAt: 0 };
+  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.dailyCount}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
+  const sKey = `socities_ads_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
+  let st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
   try {
     const parsed = JSON.parse(localStorage.getItem(sKey) || "null");
     if (parsed && parsed.date === today) {
       if (parsed.cfgStamp && parsed.cfgStamp !== cfgStamp) {
-        st = { date: today, cfgStamp, openCount: 0, shown: 0, vidCursor: 0, imgCursor: 0, lastAt: 0 };
+        // Admin updated the ad settings — reset cooldown so new ad prompts promptly!
+        st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
       } else {
         st = Object.assign(st, parsed, { cfgStamp });
       }
     }
   } catch (e) {}
 
-  st.openCount = Number(st.openCount || 0) + 1;
-  const maxDaily = Math.max(1, Number(cfg.dailyCount || 10));
-  if (st.shown >= maxDaily || !shouldTriggerAdsOnOpeningNumber(cfg, st.openCount)) {
-    try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
-    return;
+  if (st.shown >= Number(cfg.dailyCount || 4)) return;
+
+  // Smart spacing: first ad prompts quickly (~3.5s after login), subsequent ads space smoothly across active day
+  let waitMs = 3500;
+  if (st.lastAt > 0) {
+    const gapMin = isFollowUpCycle ? Math.max(2, Math.min(10, Math.round(30 / Math.max(1, Number(cfg.dailyCount || 4))))) : 2;
+    const elapsedMs = Date.now() - Number(st.lastAt || 0);
+    const targetMs = gapMin * 60 * 1000;
+    waitMs = Math.max(3500, targetMs - elapsedMs);
   }
 
-  const q = buildAdQueueForCurrentOpening(cfg, st);
-  const remainingDaily = Math.max(0, maxDaily - st.shown);
-  const trimmedQ = q.slice(0, remainingDaily);
-  if (!trimmedQ.length) {
+  const tryShowAd = () => {
+    SOC_AD_SCHED_TIMER = null;
+    if (!STATE.token || !STATE.user) return;
+    if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
+      // A modal or splash is currently open — retry automatically in 3.5 seconds instead of giving up!
+      SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, 3500);
+      return;
+    }
+    const freshCfg = STATE.dashData?.societyAdsConfig;
+    if (!freshCfg || !freshCfg.shouldRunForMe || !(freshCfg.ads || []).length) return;
+    if (!isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
+    if (st.shown >= Number(freshCfg.dailyCount || 4)) return;
+
+    const ad = freshCfg.ads[st.cursor % freshCfg.ads.length];
+    st.shown += 1;
+    st.cursor = (st.cursor + 1) % freshCfg.ads.length;
+    st.lastAt = Date.now();
     try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
-    return;
-  }
+    showSocietyAdItem(ad);
+  };
 
-  st.shown += trimmedQ.length;
-  st.lastAt = nowMs;
-  try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
-
-  SOC_AD_QUEUE = trimmedQ;
-  playNextQueuedSocietyAd(isScreenReopen ? 900 : 2200);
+  SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, waitMs);
 }
 
 function parseYouTubeVideoId(rawUrl) {
@@ -25129,49 +24993,17 @@ function buildAdminV15ControlPanelsHtml() {
             <span class="fancy-slider"></span>
           </label>
         </div>
-        ${renderSocietyAdsTargetPickerHtml(adCfg.targetScope || "All_Residents", adCfg.targetRoles || [], adCfg.targetUsers || [], adCfg.excludedUsers || [])}
-
-        <div style="background:#ffffff;border:1px solid #86efac;border-radius:10px;padding:0.65rem 0.75rem;margin-top:0.6rem;">
-          <strong style="font-size:0.82rem;color:#166534;display:block;margin-bottom:0.45rem;">📲 App Opening / Screen-Active Schedule (Web, Android &amp; iOS)</strong>
-          <div class="grid grid-4" style="gap:0.55rem;">
-            <div>
-              <label for="admAdsOpenMode">When to Run Ads *</label>
-              <select id="admAdsOpenMode" onchange="onAdmAdsOpenModeChange()" style="margin:0;">
-                <option value="every_n" ${(adCfg.openTriggerMode || "every_n") === "every_n" ? "selected" : ""}>🔁 Every Nth App Opening</option>
-                <option value="specific" ${adCfg.openTriggerMode === "specific" ? "selected" : ""}>🔢 Specific Opening Numbers</option>
-              </select>
-            </div>
-            <div id="admAdsEveryNWrap" class="${adCfg.openTriggerMode === "specific" ? "hidden" : ""}">
-              <label for="admAdsEveryN">Run Every N Openings</label>
-              <input id="admAdsEveryN" type="number" min="1" max="20" value="${Number(adCfg.everyNOpenings || 1)}" style="margin:0;" />
-              <small class="muted-text" style="font-size:0.7rem;">1 = every opening, 2 = 1st, 3rd, 5th...</small>
-            </div>
-            <div id="admAdsOpenNumsWrap" class="${adCfg.openTriggerMode === "specific" ? "" : "hidden"}">
-              <label for="admAdsOpenNums">Exact Opening No(s).</label>
-              <input id="admAdsOpenNums" type="text" value="${esc(adCfg.openNumbers || "1,2,3")}" placeholder="e.g., 1, 3, 5" style="margin:0;" />
-              <small class="muted-text" style="font-size:0.7rem;">Comma-separated (e.g., 1,3,5)</small>
-            </div>
-            <div>
-              <label for="admAdsVideosPerOpen">🎬 Videos / Opening</label>
-              <input id="admAdsVideosPerOpen" type="number" min="0" max="5" value="${Number(adCfg.videosPerOpen !== undefined ? adCfg.videosPerOpen : 1)}" style="margin:0;" />
-            </div>
-            <div>
-              <label for="admAdsImagesPerOpen">🖼️ Images / Opening</label>
-              <input id="admAdsImagesPerOpen" type="number" min="0" max="5" value="${Number(adCfg.imagesPerOpen !== undefined ? adCfg.imagesPerOpen : 1)}" style="margin:0;" />
-            </div>
-          </div>
-        </div>
-
+        ${renderSocietyAdsTargetPickerHtml(adCfg.targetScope || "All_Residents", adCfg.targetUsers || [])}
         <div class="grid grid-4" style="gap:0.6rem;margin-top:0.65rem;margin-bottom:0.75rem;">
           <div>
-            <label for="admAdsSlotCount">No. of Ad Slots</label>
+            <label for="admAdsSlotCount">No. of Advertisements</label>
             <select id="admAdsSlotCount" onchange="renderAdminAdSlotRows()">
               ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${n === adSlotsCount ? "selected" : ""}>${n} Ad${n > 1 ? "s" : ""}</option>`).join("")}
             </select>
           </div>
-          <div><label for="admAdsDaily">Max Total Ads / Day</label><input id="admAdsDaily" type="number" min="1" max="50" value="${Number(adCfg.dailyCount || 10)}" /></div>
-          <div><label for="admAdsStart">Active From Time</label><input id="admAdsStart" type="time" value="${esc(adCfg.startTime || "00:00")}" /></div>
-          <div><label for="admAdsEnd">Active To Time</label><input id="admAdsEnd" type="time" value="${esc(adCfg.endTime || "23:59")}" /></div>
+          <div><label for="admAdsDaily">Times / Day (Per User)</label><input id="admAdsDaily" type="number" min="1" max="30" value="${Number(adCfg.dailyCount || 4)}" /></div>
+          <div><label for="admAdsStart">Active From Time</label><input id="admAdsStart" type="time" value="${esc(adCfg.startTime || "08:00")}" /></div>
+          <div><label for="admAdsEnd">Active To Time</label><input id="admAdsEnd" type="time" value="${esc(adCfg.endTime || "21:00")}" /></div>
         </div>
         <div id="admAdsSlotsWrap">${buildAdminAdSlotsHtml(adSlotsCount, adCfg.ads || [])}</div>
         <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.75rem;">
@@ -25190,12 +25022,7 @@ function buildAdminAdSlotsHtml(count, existingAds = []) {
     const dur = ad.durationSec || (type === "video" ? 15 : 4);
     html += `
       <div class="adm-ad-slot-row" style="background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;padding:0.65rem;margin-bottom:0.55rem;">
-        <div class="flex-between" style="gap:0.5rem;">
-          <strong style="font-size:0.8rem;color:#166534;">Advertisement #${i + 1}</strong>
-          <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.76rem;font-weight:800;color:#0f766e;margin:0;cursor:pointer;">
-            <input type="checkbox" class="ad-active" ${ad.active !== false ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> Active
-          </label>
-        </div>
+        <strong style="font-size:0.8rem;color:#166534;">Advertisement #${i + 1}</strong>
         <div class="grid grid-4" style="gap:0.5rem;margin-top:0.35rem;">
           <div><label>Sponsor / Title</label><input class="ad-title" value="${esc(ad.title || "")}" placeholder="e.g., Local Mart Offer" style="margin:0;" /></div>
           <div>
@@ -25294,7 +25121,6 @@ async function saveAdminSocietyAdsForm(e) {
       ads.push({
         title: (r.querySelector(".ad-title")?.value || "").trim() || `Sponsored Ad #${i + 1}`,
         type: r.querySelector(".ad-type")?.value || "image",
-        active: Boolean(r.querySelector(".ad-active") ? r.querySelector(".ad-active").checked : true),
         durationSec: Number(r.querySelector(".ad-dur")?.value || 4),
         mediaUrl: (r.querySelector(".ad-media-url")?.value || "").trim(),
         linkUrl: (r.querySelector(".ad-link")?.value || "").trim(),
@@ -25302,29 +25128,18 @@ async function saveAdminSocietyAdsForm(e) {
       });
     }
     const adTarget = collectSocietyAdsTargetValues();
-    if (adTarget.targetScope === "Selected_Roles" && !adTarget.targetRoles.length) {
-      alert("Please check at least one Portal Role to publish advertisements to.");
-      return;
-    }
     if ((adTarget.targetScope === "Selected_Residents" || adTarget.targetScope === "Individual") && !adTarget.targetUsers.length) {
-      alert("Please select at least one Member, Tenant, or Individual user to publish advertisements to.");
+      alert("Please select at least one Member, Tenant, or Individual user to publish the advertisement to.");
       return;
     }
     const res = await apiCall({
       action: "saveSocietyAdsConfig",
       enabled: Boolean($("admAdsEnabled")?.checked),
-      dailyCount: Number($("admAdsDaily")?.value || 10),
-      startTime: $("admAdsStart")?.value || "00:00",
-      endTime: $("admAdsEnd")?.value || "23:59",
-      openTriggerMode: $("admAdsOpenMode")?.value || "every_n",
-      everyNOpenings: Number($("admAdsEveryN")?.value || 1),
-      openNumbers: ($("admAdsOpenNums")?.value || "1,2,3").trim(),
-      videosPerOpen: Number($("admAdsVideosPerOpen")?.value ?? 1),
-      imagesPerOpen: Number($("admAdsImagesPerOpen")?.value ?? 1),
+      dailyCount: Number($("admAdsDaily")?.value || 4),
+      startTime: $("admAdsStart")?.value || "08:00",
+      endTime: $("admAdsEnd")?.value || "21:00",
       targetScope: adTarget.targetScope,
-      targetRoles: adTarget.targetRoles,
       targetUsers: adTarget.targetUsers,
-      excludedUsers: adTarget.excludedUsers,
       ads
     });
     alert(res.ok ? res.message : res.error);
@@ -28147,7 +27962,7 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.3" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.5" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
@@ -28267,7 +28082,6 @@ function openMyProfileModal() {
 }
 
 function closeMyProfileModal() {
-  closeMyProfileCamera();
   $("myProfileModal")?.classList.add("hidden");
 }
 
@@ -29538,13 +29352,12 @@ async function executeDcRestoreFromFiles(files, includeMedia) {
           });
           if (upRes && upRes.ok && upRes.fileId) {
             plainObj = {
-              t: "media",
-              k: m.attType || "document",
+              t: m.attType || "document",
               fileId: upRes.fileId,
               name: m.attName || fObj.name,
               mime: m.attMime || fObj.type || "application/octet-stream",
               size: bytes.length,
-              cap: m.text || ""
+              caption: m.text || ""
             };
           }
         } catch (e) {}
@@ -29589,25 +29402,15 @@ async function executeDcRestoreFromFiles(files, includeMedia) {
   }
 }
 /* ==================== V17.2: ADVERTISEMENT AUDIENCE TARGETING (INDIVIDUALS + SELECTED MEMBERS & TENANTS) ==================== */
-function renderSocietyAdsTargetPickerHtml(currentScope = "All_Residents", currentRoles = [], currentUsers = [], excludedUsers = []) {
+function renderSocietyAdsTargetPickerHtml(currentScope = "All_Residents", currentUsers = []) {
   const sc = String(currentScope || "All_Residents");
   const allUsers = getAllPortalTargetUsersV15();
-  const roleSet = new Set((currentRoles || []).map(x => String(x || "").toLowerCase()));
   const selKeys = new Set((currentUsers || []).map(u => `${u.role || ""}|${u.loginId || ""}|${u.name || ""}`.toLowerCase()));
-  const exKeys = new Set((excludedUsers || []).map(u => `${u.role || ""}|${u.loginId || ""}|${u.name || ""}`.toLowerCase()));
-  const showRolePicker = sc === "Selected_Roles";
   const showUserPicker = sc === "Selected_Residents" || sc === "Individual";
   const isSingle = sc === "Individual";
 
   const memCnt = allUsers.filter(u => u.role === "Member").length;
   const tenCnt = allUsers.filter(u => u.role === "Tenant").length;
-  const roleOpts = [
-    { v: "Member", l: "🏠 Members (Flat Owners)" },
-    { v: "Tenant", l: "🔑 Tenants" },
-    { v: "Society", l: "🏛️ Committee Members" },
-    { v: "Staff", l: "👷 Staff" },
-    { v: "Securities", l: "🛡️ Securities" }
-  ];
 
   return `
     <div style="background:#ffffff;border:1px solid #86efac;border-radius:10px;padding:0.65rem 0.75rem;margin-top:0.55rem;">
@@ -29615,25 +29418,17 @@ function renderSocietyAdsTargetPickerHtml(currentScope = "All_Residents", curren
         <div style="flex:1;min-width:220px;">
           <label for="admAdsTargetScope" style="color:#166534;">🎯 Publish Advertisement To *</label>
           <select id="admAdsTargetScope" onchange="onAdmAdsTargetScopeChange()" style="margin:0;">
-            <option value="All_Users" ${sc === "All_Users" ? "selected" : ""}>🌐 All Users (Everyone)</option>
-            <option value="Selected_Roles" ${sc === "Selected_Roles" ? "selected" : ""}>🎭 Selected Portal Role(s)</option>
             <option value="All_Residents" ${sc === "All_Residents" ? "selected" : ""}>🏠🔑 All Members &amp; Tenants</option>
-            <option value="All_Members" ${sc === "All_Members" ? "selected" : ""}>🏠 All Members Only</option>
+            <option value="All_Members" ${sc === "All_Members" ? "selected" : ""}>🏠 All Members Only (Flat Owners)</option>
             <option value="All_Tenants" ${sc === "All_Tenants" ? "selected" : ""}>🔑 All Tenants Only</option>
-            <option value="Selected_Residents" ${sc === "Selected_Residents" ? "selected" : ""}>👥 Selected Multiple Users</option>
+            <option value="Selected_Residents" ${sc === "Selected_Residents" ? "selected" : ""}>👥 Selected Members, Tenants &amp; Users (Multiple)</option>
             <option value="Individual" ${sc === "Individual" ? "selected" : ""}>👤 Specific Individual User</option>
+            <option value="All_Users" ${sc === "All_Users" ? "selected" : ""}>🌐 Everyone (Members, Tenants, Committee, Staff &amp; Securities)</option>
           </select>
         </div>
         <span id="admAdsTargetCountBadge" class="badge" style="background:#dcfce7;color:#166534;margin-top:0.8rem;">
-          ${showUserPicker ? `✅ ${selKeys.size} Selected` : (showRolePicker ? `🎭 ${roleSet.size} Role(s)` : "🌐 Active")}
+          ${showUserPicker ? `✅ ${selKeys.size} Selected` : "🌐 Role-Wide"}
         </span>
-      </div>
-
-      <div id="admAdsRolesPickerBox" class="${showRolePicker ? "" : "hidden"}" style="margin-top:0.55rem;padding:0.5rem 0.65rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
-        <strong style="font-size:0.76rem;color:#1e293b;display:block;margin-bottom:0.35rem;">Check Portal Role(s) to Publish Ads To:</strong>
-        <div style="display:flex;flex-wrap:wrap;gap:0.7rem;">
-          ${roleOpts.map(r => `<label style="display:inline-flex;align-items:center;gap:0.32rem;font-size:0.78rem;font-weight:700;cursor:pointer;margin:0;"><input type="checkbox" class="adm-ads-role-chk" value="${r.v}" ${roleSet.has(r.v.toLowerCase()) ? "checked" : ""} onchange="updateAdmAdsTargetBadge()" style="width:15px;height:15px;margin:0;" /> ${r.l}</label>`).join("")}
-        </div>
       </div>
 
       <div id="admAdsUsersPickerBox" class="${showUserPicker ? "" : "hidden"}" style="margin-top:0.6rem;padding-top:0.55rem;border-top:1px dashed #86efac;">
@@ -29666,48 +29461,16 @@ function renderSocietyAdsTargetPickerHtml(currentScope = "All_Residents", curren
           }).join("")}
         </div>
       </div>
-
-      <details style="margin-top:0.55rem;">
-        <summary style="cursor:pointer;font-size:0.76rem;font-weight:800;color:#991b1b;">🚫 Deactivate / Do NOT Publish Ads to Specific User(s) (${exKeys.size} excluded)</summary>
-        <div style="margin-top:0.4rem;">
-          <input id="admAdsExclSearch" type="text" placeholder="Search user to exclude from ads..." oninput="filterAdmAdsExcludedUsers(this.value)" style="max-width:250px;padding:0.24rem 0.5rem;font-size:0.76rem;margin-bottom:0.35rem;" />
-          <div style="max-height:150px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0.24rem 0.55rem;padding:0.35rem;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;">
-            ${allUsers.map(u => {
-              const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
-              const valJson = JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name });
-              return `
-                <label class="adm-ads-excl-row" data-search="${esc(u.label.toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;font-size:0.75rem;font-weight:600;cursor:pointer;">
-                  <input type="checkbox" class="adm-ads-excl-chk" value="${esc(valJson)}" ${exKeys.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;flex-shrink:0;" />
-                  <span>${esc(u.label)}</span>
-                </label>`;
-            }).join("")}
-          </div>
-        </div>
-      </details>
     </div>`;
-}
-
-function onAdmAdsOpenModeChange() {
-  const mode = $("admAdsOpenMode")?.value || "every_n";
-  $("admAdsEveryNWrap")?.classList.toggle("hidden", mode === "specific");
-  $("admAdsOpenNumsWrap")?.classList.toggle("hidden", mode !== "specific");
-}
-
-function filterAdmAdsExcludedUsers(q) {
-  const ql = String(q || "").trim().toLowerCase();
-  document.querySelectorAll(".adm-ads-excl-row").forEach(el => {
-    el.style.display = (!ql || (el.getAttribute("data-search") || "").includes(ql)) ? "flex" : "none";
-  });
 }
 
 function onAdmAdsTargetScopeChange() {
   const sc = $("admAdsTargetScope")?.value || "All_Residents";
-  const showRole = sc === "Selected_Roles";
   const showPicker = sc === "Selected_Residents" || sc === "Individual";
-  $("admAdsRolesPickerBox")?.classList.toggle("hidden", !showRole);
   $("admAdsUsersPickerBox")?.classList.toggle("hidden", !showPicker);
   $("admAdsSelAllBtn")?.classList.toggle("hidden", sc === "Individual");
   if (sc === "Individual") {
+    // Keep only first checked item if switching from multi to individual
     const chks = [...document.querySelectorAll(".adm-ads-user-chk:checked")];
     chks.slice(1).forEach(c => { c.checked = false; });
   }
@@ -29758,14 +29521,10 @@ function updateAdmAdsTargetBadge() {
 
 function collectSocietyAdsTargetValues() {
   const targetScope = $("admAdsTargetScope")?.value || "All_Residents";
-  const targetRoles = [...document.querySelectorAll(".adm-ads-role-chk:checked")].map(c => c.value);
   const targetUsers = [...document.querySelectorAll(".adm-ads-user-chk:checked")].map(c => {
     try { return JSON.parse(c.value); } catch (e) { return null; }
   }).filter(Boolean);
-  const excludedUsers = [...document.querySelectorAll(".adm-ads-excl-chk:checked")].map(c => {
-    try { return JSON.parse(c.value); } catch (e) { return null; }
-  }).filter(Boolean);
-  return { targetScope, targetRoles, targetUsers, excludedUsers };
+  return { targetScope, targetUsers };
 }
 /* ==================== V17.3: DIXIT CONNECT & CALL PROFILE PHOTO AVATARS + CLICKABLE PROFILE POPUP ==================== */
 
@@ -29869,7 +29628,7 @@ function openCommUserProfileModal(peerUserKey) {
   if (peer.dob) detailRows.push(["🎂 Date of Birth", esc(peer.dob)]);
   if (peer.emergencyContact) detailRows.push(["🚨 Emergency", esc(peer.emergencyContact)]);
   if (peer.bioAddress) detailRows.push(["📝 About / Note", esc(peer.bioAddress)]);
-  if (STATE.user?.role === "Admin" && peer.fingerprint) detailRows.push(["🔒 E2EE Key", `<code>${esc(peer.fingerprint)}</code>`]);
+  if (peer.fingerprint) detailRows.push(["🔒 E2EE Key", `<code>${esc(peer.fingerprint)}</code>`]);
 
   const body = $("cppBody");
   if (body) {
@@ -29898,743 +29657,140 @@ function openCommUserProfileModal(peerUserKey) {
 function closeCommPeerProfileModal() {
   $("commPeerProfileModal")?.classList.add("hidden");
 }
-/* ==================== V17.4: DELIVERY SERVICES, ADD VEHICLE TO KYSM, PROFILE CAMERA, 2-MIN VIDEO REC & FACE HUD ==================== */
+/* ==================== V17.5: IN-APP GOOGLE DRIVE VIEWER (BACK/CLOSE), VISITOR VEHICLE PHOTO, HANDBOOK REF & PROPERTY STATUS ==================== */
 
-/* ---------- 1. DELIVERY BOY INDIAN SERVICES DROPDOWN + MANUAL FALLBACK ---------- */
-function onVisCategoryChange() {
-  const cat = ($("visCategory")?.value || "").trim();
-  const isDelivery = cat === "Delivery Boy";
-  const wrap = $("visDeliveryServiceWrap");
-  const sel = $("visDeliveryService");
-  const man = $("visDeliveryServiceManual");
-  if (wrap) wrap.classList.toggle("hidden", !isDelivery);
-  if (sel) sel.required = isDelivery;
-  if (!isDelivery && man) {
-    man.classList.add("hidden");
-    man.required = false;
-    man.value = "";
-  } else if (isDelivery) {
-    onVisDeliveryServiceChange();
+function toGoogleDriveEmbedPreviewUrl(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  // Folder link -> embedded folder view
+  const folderM = /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([a-zA-Z0-9_-]+)/i.exec(u);
+  if (folderM && folderM[1]) {
+    return `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(folderM[1])}#list`;
   }
+  const fid = extractDriveFileIdClient(u);
+  if (fid) {
+    return `https://drive.google.com/file/d/${encodeURIComponent(fid)}/preview`;
+  }
+  return u;
 }
 
-function onVisDeliveryServiceChange() {
-  const selVal = ($("visDeliveryService")?.value || "").trim();
-  const man = $("visDeliveryServiceManual");
-  if (!man) return;
-  const isManual = selVal === "__OTHER__";
-  man.classList.toggle("hidden", !isManual);
-  man.required = isManual;
-  if (isManual) man.focus();
+function openDriveLinkViewerModal(rawUrl, titleText = "Google Drive Document") {
+  const u = String(rawUrl || "").trim();
+  if (!u) return;
+  const embedUrl = toGoogleDriveEmbedPreviewUrl(u);
+  if ($("dlvModalTitle")) $("dlvModalTitle").textContent = titleText || "Google Drive Document";
+  if ($("dlvOpenExternalLink")) $("dlvOpenExternalLink").href = u;
+  const body = $("dlvBodyWrap");
+  if (body) {
+    body.innerHTML = `<iframe src="${esc(embedUrl)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  }
+  $("driveLinkViewerModal")?.classList.remove("hidden");
 }
 
-function resolveSubmittedVisitorCategory() {
-  const baseCat = ($("visCategory")?.value || "Visitor").trim();
-  if (baseCat !== "Delivery Boy") return baseCat;
-  const svc = ($("visDeliveryService")?.value || "").trim();
-  if (svc === "__OTHER__") {
-    const manual = ($("visDeliveryServiceManual")?.value || "").trim();
-    return manual ? `Delivery Boy (${manual})` : "Delivery Boy";
-  }
-  return svc ? `Delivery Boy (${svc})` : "Delivery Boy";
+function closeDriveLinkViewerModal() {
+  const body = $("dlvBodyWrap");
+  if (body) body.innerHTML = "";
+  $("driveLinkViewerModal")?.classList.add("hidden");
 }
 
-/* ---------- 2. ADD NEW VEHICLE ENTRY (DIRECT TO KYSM RECORD) ---------- */
-function openAddNewVehicleModal() {
-  if (!STATE.user) return;
-  const isAdmin = STATE.user.role === "Admin";
-  $("anvAdminTargetWrap")?.classList.toggle("hidden", !isAdmin);
-  if ($("anvFlatNo")) {
-    $("anvFlatNo").value = isAdmin ? "" : (STATE.user.flatNo || "");
-    $("anvFlatNo").required = isAdmin;
-  }
-  if ($("anvModalSub")) {
-    $("anvModalSub").textContent = isAdmin
-      ? "Add a vehicle directly into any flat's KYSM Vehicle Record"
-      : `Saves directly into Flat ${STATE.user.flatNo || ""} (${STATE.user.role}) KYSM Record & creates QR Sticker`;
-  }
-  if ($("anvType")) $("anvType").value = "Car";
-  if ($("anvRegNo")) $("anvRegNo").value = "";
-  if ($("anvModel")) $("anvModel").value = "";
-  if ($("anvFuel")) $("anvFuel").value = "Petrol";
-  $("addNewVehicleModal")?.classList.remove("hidden");
-}
+// Global click interceptor: ANY Google Drive / Docs link clicked anywhere in the app opens inside #driveLinkViewerModal with Back & Close buttons!
+document.addEventListener("click", ev => {
+  const a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+  if (!a) return;
+  if (a.getAttribute("data-bypass-drive-viewer") === "1") return;
+  const href = String(a.getAttribute("href") || "").trim();
+  if (!href || !/^https?:\/\/(?:drive|docs)\.google\.com\//i.test(href)) return;
+  // Let direct export=download links download directly without trapping in preview
+  if (/[?&]export=download\b/i.test(href)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const lbl = (a.getAttribute("title") || a.textContent || "Google Drive File").trim().slice(0, 60);
+  openDriveLinkViewerModal(href, lbl || "Google Drive File");
+}, true);
 
-function closeAddNewVehicleModal() {
-  closeAnvVehicleCamera();
-  clearAnvVehiclePhoto();
-  $("addNewVehicleModal")?.classList.add("hidden");
-}
-
-async function submitAddNewVehicleEntry(e) {
-  e.preventDefault();
-  const regNo = ($("anvRegNo")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
-  const model = ($("anvModel")?.value || "").trim();
-  const vehicleType = ($("anvType")?.value || "Car").trim();
-  const fuel = ($("anvFuel")?.value || "Petrol").trim();
-  if (!regNo || regNo.length < 4) {
-    return alert("Please enter a valid Vehicle Registration Number.");
+async function onVisitorVehiclePhotoPicked(inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const wrap = $("visVehiclePhotoPreviewWrap");
+  if (wrap) {
+    wrap.innerHTML = `<div style="font-size:0.82rem;color:#0f766e;font-weight:700;margin-top:0.35rem;">⏳ Preparing vehicle photo...</div>`;
   }
-
-  const btn = $("anvSaveBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving to KYSM..."; }
   try {
-    const payload = {
-      action: "addVehicleToKysmRecord",
-      vehicleType,
-      regNo,
-      model,
-      fuel,
-      rtoType: "Private",
-      vehiclePhotoBase64: ANV_PENDING_PHOTO_B64 || ""
-    };
-    if (STATE.user?.role === "Admin") {
-      payload.flatNo = ($("anvFlatNo")?.value || "").trim();
-      payload.role = ($("anvRole")?.value || "Member").trim();
-      if (!payload.flatNo) return alert("Please enter Flat No.");
+    CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = await fileToBase64(file, 720, 0.72);
+    if (wrap) {
+      wrap.innerHTML = `<img src="${CAPTURED_VISITOR_VEHICLE_PHOTO_B64}" class="sec-camera-preview" alt="Captured Vehicle" /><div style="font-size:0.78rem;color:#0f766e;font-weight:700;margin-top:0.35rem;">✓ Vehicle photo captured and ready</div>`;
     }
-    const res = await apiCall(payload);
+  } catch (err) {
+    CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = "";
+    if (wrap) wrap.innerHTML = `<div style="font-size:0.8rem;color:#dc2626;margin-top:0.35rem;">❌ Could not read vehicle photo: ${esc(err.message)}</div>`;
+  }
+}
+
+async function adminEditHandbookRefAction() {
+  if (STATE.user?.role !== "Admin") return;
+  const curRef = STATE.dashData?.rulesHandbook?.versionRef || "";
+  const nextRef = prompt("Edit Rules & Handbook Reference Number (Ref:):", curRef);
+  if (nextRef === null) return;
+  const res = await apiCall({ action: "updateRulesHandbookRef", versionRef: nextRef.trim(), deleteRef: false });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function adminDeleteHandbookRefAction() {
+  if (STATE.user?.role !== "Admin") return;
+  if (!confirm("Delete the Reference Number (Ref:) from the Rules & Handbook?")) return;
+  const res = await apiCall({ action: "updateRulesHandbookRef", deleteRef: true });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function saveHandbookPortalAccessAction(btnEl) {
+  if (STATE.user?.role !== "Admin") return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveSecuritiesTabVisibility",
+      showRules: Boolean($("hbAllowSecChk")?.checked),
+      staffShowRules: Boolean($("hbAllowStaffChk")?.checked)
+    });
     alert(res.ok ? res.message : res.error);
-    if (res.ok) {
-      if (STATE.dashData && Array.isArray(res.myRegisteredVehicles)) {
-        STATE.dashData.myRegisteredVehicles = res.myRegisteredVehicles;
-      }
-      closeAddNewVehicleModal();
-      await refreshDashboard(true);
-    }
+    if (res.ok) await refreshDashboard(true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Vehicle to KYSM"; }
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = "✓ Save Access"; }
   }
 }
 
-/* ---------- 3. MY PROFILE LIVE CAMERA PHOTO CAPTURE ---------- */
-let MP_CAMERA_STREAM = null;
-let MP_CAMERA_FACING = "user";
-
-async function openMyProfileCamera() {
-  const wrap = $("mpCameraWrap");
-  const vid = $("mpCameraVideo");
-  if (!wrap || !vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    const fb = $("mpPhotoCamFallback");
-    if (fb) { fb.value = ""; fb.click(); }
-    return;
-  }
-  closeMyProfileCamera();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: MP_CAMERA_FACING, width: { ideal: 640 }, height: { ideal: 640 } },
-      audio: false
-    });
-    MP_CAMERA_STREAM = stream;
-    vid.srcObject = stream;
-    vid.style.transform = MP_CAMERA_FACING === "user" ? "scaleX(-1)" : "none";
-    await vid.play().catch(() => {});
-    wrap.classList.remove("hidden");
-  } catch (err) {
-    const fb = $("mpPhotoCamFallback");
-    if (fb) { fb.value = ""; fb.click(); }
-    else alert("Camera permission denied. Please allow camera access or choose a photo from Gallery.");
-  }
-}
-
-function closeMyProfileCamera() {
-  if (MP_CAMERA_STREAM) {
-    try { MP_CAMERA_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
-    MP_CAMERA_STREAM = null;
-  }
-  const vid = $("mpCameraVideo");
-  if (vid) vid.srcObject = null;
-  $("mpCameraWrap")?.classList.add("hidden");
-}
-
-function flipMyProfileCamera() {
-  MP_CAMERA_FACING = MP_CAMERA_FACING === "user" ? "environment" : "user";
-  openMyProfileCamera();
-}
-
-function captureMyProfileCameraPhoto() {
-  const vid = $("mpCameraVideo");
-  const canvas = $("mpCameraCanvas");
-  if (!vid || !canvas || !vid.videoWidth) return alert("Camera is still starting. Please wait 1 second.");
-  const size = Math.min(vid.videoWidth, vid.videoHeight, 480);
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  const sx = (vid.videoWidth - size) / 2;
-  const sy = (vid.videoHeight - size) / 2;
-  ctx.save();
-  if (MP_CAMERA_FACING === "user") {
-    ctx.translate(size, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.drawImage(vid, sx, sy, size, size, 0, 0, size, size);
-  ctx.restore();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
-  MY_PROFILE_PENDING_PHOTO = {
-    base64: dataUrl,
-    mimeType: "image/jpeg",
-    fileName: `profile_cam_${Date.now()}.jpg`
-  };
-  MY_PROFILE_REMOVE_PHOTO = false;
-  if ($("mpPhotoPreview")) {
-    $("mpPhotoPreview").innerHTML = `<img src="${esc(dataUrl)}" alt="Captured Profile" />`;
-  }
-  $("mpRemovePhotoBtn")?.classList.remove("hidden");
-  closeMyProfileCamera();
-}
-
-/* ---------- 4. DIXIT CONNECT 2-MINUTE VIDEO RECORDER + CONFIRM-TO-SEND & IN-CHAT SEARCH ---------- */
-const DC_VID_REC = {
-  stream: null,
-  recorder: null,
-  chunks: [],
-  recordedBytes: 0,
-  stoppedBySizeLimit: false,
-  blob: null,
-  blobUrl: "",
-  timer: null,
-  startedAt: 0,
-  facingMode: "user",
-  recording: false
-};
-const MAX_DC_VIDEO_REC_SEC = 120; // 2 Minutes
-const MAX_DC_VIDEO_SAFE_BYTES = Math.floor(5.6 * 1024 * 1024); // Auto-stop safely under 6 MB cap
-
-function toggleDcInChatSearch(forceOpen) {
-  const bar = $("dcInChatSearchBar");
-  const inp = $("dcInChatSearchInput");
-  if (!bar) return;
-  const open = typeof forceOpen === "boolean" ? forceOpen : bar.classList.contains("hidden");
-  bar.classList.toggle("hidden", !open);
-  if (open && inp) {
-    inp.focus();
-  } else if (!open && inp) {
-    inp.value = "";
-    filterDcInChatMessages("");
-  }
-}
-
-function filterDcInChatMessages(q) {
-  const ql = String(q || "").trim().toLowerCase();
-  document.querySelectorAll("#commMessagesScroll .dc-msg-row").forEach(row => {
-    const txt = (row.textContent || "").toLowerCase();
-    row.style.display = (!ql || txt.includes(ql)) ? "" : "none";
-  });
-}
-
-async function openDcVideoRecModal() {
-  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
-  if (!peer || !peer.publicKeyJwk) {
-    return alert("Select a contact with active Dixit Connect E2EE first.");
-  }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
-    return alert("Direct video recording is not supported in this browser. You can attach a video via the 📎 Attachment icon.");
-  }
-  cleanupDcVideoRec(false);
-  $("dcVideoRecModal")?.classList.remove("hidden");
-  $("dcVidLiveWrap")?.classList.remove("hidden");
-  $("dcVidLiveBtns")?.classList.remove("hidden");
-  $("dcVidPreviewWrap")?.classList.add("hidden");
-  $("dcVidConfirmWrap")?.classList.add("hidden");
-  if ($("dcVidCaptionInput")) $("dcVidCaptionInput").value = "";
-  if ($("dcVidTimerBadge")) $("dcVidTimerBadge").textContent = "⏱️ 00:00 / 02:00";
-  if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "Opening camera & microphone...";
-  await startDcVideoPreviewStream();
-}
-
-async function startDcVideoPreviewStream() {
-  if (DC_VID_REC.stream) {
-    try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-    DC_VID_REC.stream = null;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: DC_VID_REC.facingMode, width: { ideal: 320, max: 360 }, height: { ideal: 240, max: 270 }, frameRate: { ideal: 15, max: 15 } },
-      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, sampleRate: 16000 }
-    });
-    DC_VID_REC.stream = stream;
-    const vid = $("dcVidLiveEl");
-    if (vid) {
-      vid.srcObject = stream;
-      vid.style.transform = DC_VID_REC.facingMode === "user" ? "scaleX(-1)" : "none";
-      await vid.play().catch(() => {});
-    }
-    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "Ready! Tap 🔴 Start Recording (up to 2 minutes).";
-  } catch (err) {
-    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "⚠️ Camera/Microphone permission denied.";
-  }
-}
-
-function flipDcVideoRecCamera() {
-  if (DC_VID_REC.recording) return;
-  DC_VID_REC.facingMode = DC_VID_REC.facingMode === "user" ? "environment" : "user";
-  startDcVideoPreviewStream();
-}
-
-function toggleDcVideoRecording() {
-  if (DC_VID_REC.recording) {
-    stopDcVideoRecordingNow();
-    return;
-  }
-  if (!DC_VID_REC.stream) return alert("Camera is not ready yet.");
-  DC_VID_REC.chunks = [];
-  DC_VID_REC.recordedBytes = 0;
-  DC_VID_REC.stoppedBySizeLimit = false;
-  DC_VID_REC.blob = null;
-  const mimeCandidates = [
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4",
-    "video/webm"
-  ];
-  const mime = mimeCandidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || "";
-  const opts = mime
-    ? { mimeType: mime, videoBitsPerSecond: 140000, audioBitsPerSecond: 24000 }
-    : { videoBitsPerSecond: 140000, audioBitsPerSecond: 24000 };
-  try {
-    const rec = new MediaRecorder(DC_VID_REC.stream, opts);
-    DC_VID_REC.recorder = rec;
-    DC_VID_REC.recording = true;
-    DC_VID_REC.startedAt = Date.now();
-
-    rec.ondataavailable = ev => {
-      if (ev.data && ev.data.size > 0) {
-        DC_VID_REC.chunks.push(ev.data);
-        DC_VID_REC.recordedBytes += ev.data.size;
-        if (DC_VID_REC.recordedBytes >= MAX_DC_VIDEO_SAFE_BYTES && DC_VID_REC.recording) {
-          DC_VID_REC.stoppedBySizeLimit = true;
-          stopDcVideoRecordingNow();
-        }
-      }
-    };
-    rec.onstop = () => {
-      DC_VID_REC.recording = false;
-      if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
-      const finalMime = (rec.mimeType || mime || "video/webm").split(";")[0];
-      DC_VID_REC.blob = new Blob(DC_VID_REC.chunks, { type: finalMime });
-      if (DC_VID_REC.blobUrl) { try { URL.revokeObjectURL(DC_VID_REC.blobUrl); } catch (e) {} }
-      DC_VID_REC.blobUrl = URL.createObjectURL(DC_VID_REC.blob);
-
-      if (DC_VID_REC.stream) {
-        try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-        DC_VID_REC.stream = null;
-      }
-      const prevEl = $("dcVidPreviewEl");
-      if (prevEl) { prevEl.src = DC_VID_REC.blobUrl; }
-      $("dcVidLiveWrap")?.classList.add("hidden");
-      $("dcVidLiveBtns")?.classList.add("hidden");
-      $("dcVidPreviewWrap")?.classList.remove("hidden");
-      $("dcVidConfirmWrap")?.classList.remove("hidden");
-      const mb = (DC_VID_REC.blob.size / (1024 * 1024)).toFixed(2);
-      if ($("dcVidStatusTxt")) {
-        $("dcVidStatusTxt").textContent = DC_VID_REC.stoppedBySizeLimit
-          ? `✅ Auto-stopped at ${mb} MB (under 6 MB limit). Preview above and click Confirm & Send Video.`
-          : `✅ Recorded (${mb} MB). Preview above and click Confirm & Send Video.`;
-      }
-    };
-
-    rec.start(500);
-    const btn = $("dcVidStartStopBtn");
-    if (btn) { btn.textContent = "⏹️ Stop Recording"; btn.style.background = "#0f172a"; }
-    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "🔴 Recording low-data video (140 kbps)... Auto-stops at 2:00 or 5.6 MB.";
-
-    DC_VID_REC.timer = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - DC_VID_REC.startedAt) / 1000);
-      const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
-      const ss = String(elapsed % 60).padStart(2, "0");
-      const curMb = (DC_VID_REC.recordedBytes / (1024 * 1024)).toFixed(1);
-      if ($("dcVidTimerBadge")) $("dcVidTimerBadge").textContent = `🔴 ${mm}:${ss} / 02:00 • ${curMb} MB`;
-      if (elapsed >= MAX_DC_VIDEO_REC_SEC) {
-        stopDcVideoRecordingNow();
-      }
-    }, 300);
-  } catch (err) {
-    alert("Could not start video recorder: " + (err?.message || err));
-  }
-}
-
-function stopDcVideoRecordingNow() {
-  if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
-  if (DC_VID_REC.recorder && DC_VID_REC.recorder.state !== "inactive") {
-    try { DC_VID_REC.recorder.stop(); } catch (e) {}
-  }
-}
-
-function restartDcVideoRecording() {
-  const btn = $("dcVidStartStopBtn");
-  if (btn) { btn.textContent = "🔴 Start Recording"; btn.style.background = "#dc2626"; }
-  openDcVideoRecModal();
-}
-
-function cleanupDcVideoRec(closeModal = true) {
-  if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
-  if (DC_VID_REC.recorder && DC_VID_REC.recorder.state !== "inactive") {
-    try { DC_VID_REC.recorder.onstop = null; DC_VID_REC.recorder.stop(); } catch (e) {}
-  }
-  DC_VID_REC.recorder = null;
-  DC_VID_REC.recording = false;
-  if (DC_VID_REC.stream) {
-    try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
-    DC_VID_REC.stream = null;
-  }
-  if (DC_VID_REC.blobUrl) {
-    try { URL.revokeObjectURL(DC_VID_REC.blobUrl); } catch (e) {}
-    DC_VID_REC.blobUrl = "";
-  }
-  DC_VID_REC.blob = null;
-  DC_VID_REC.chunks = [];
-  DC_VID_REC.recordedBytes = 0;
-  DC_VID_REC.stoppedBySizeLimit = false;
-  const btn = $("dcVidStartStopBtn");
-  if (btn) { btn.textContent = "🔴 Start Recording"; btn.style.background = "#dc2626"; }
-  if (closeModal) $("dcVideoRecModal")?.classList.add("hidden");
-}
-
-function closeDcVideoRecModal() {
-  cleanupDcVideoRec(true);
-}
-
-async function confirmAndSendDcRecordedVideo() {
-  if (!DC_VID_REC.blob) return alert("No recorded video found.");
-  if (DC_VID_REC.blob.size > 6 * 1024 * 1024) {
-    return alert("Recorded video exceeds 6 MB limit. Please record a slightly shorter clip.");
-  }
-  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
-  if (!peer || !peer.publicKeyJwk) return alert("Recipient chat profile is not ready.");
-
-  const sendBtn = $("dcVidConfirmSendBtn");
-  if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "🔒 Encrypting & Sending..."; }
-  try {
-    const myKey = STATE.dashData?.myCommKey || "";
-    const threadKey = [myKey.toLowerCase(), peer.userKey.toLowerCase()].sort().join("<->");
-    const rawBytes = new Uint8Array(await DC_VID_REC.blob.arrayBuffer());
-    const mime = DC_VID_REC.blob.type || "video/webm";
-    const ext = mime.includes("mp4") ? "mp4" : "webm";
-    const fileName = `video_msg_${Date.now()}.${ext}`;
-    const caption = ($("dcVidCaptionInput")?.value || "").trim();
-
-    const encryptedBlob = await encryptBinaryForThread(rawBytes, peer.publicKeyJwk, threadKey);
-    const up = await apiCall({
-      action: "uploadSecureChatAttachment",
-      recipientKey: peer.userKey,
-      encryptedBlob,
-      kind: "video",
-      fileName
-    });
-    if (!up || !up.ok || !up.fileId) {
-      return alert(up?.error || "Failed to upload encrypted video.");
-    }
-    const localBlobUrl = URL.createObjectURL(new Blob([rawBytes], { type: mime }));
-    COMM_STATE.decryptedMediaCache[up.fileId] = { blobUrl: localBlobUrl, bytes: rawBytes, mime, name: fileName };
-
-    const payloadObj = {
-      t: "media",
-      k: "video",
-      name: fileName,
-      mime,
-      size: rawBytes.length,
-      fileId: up.fileId,
-      cap: caption
-    };
-    closeDcVideoRecModal();
-    await sendEncryptedCommPayload(JSON.stringify(payloadObj));
-  } catch (err) {
-    alert("Video send error: " + (err?.message || err));
-  } finally {
-    if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "✓ Confirm & Send Video"; }
-  }
-}
-
-/* ---------- 5. FUTURISTIC FACE ID HUD HELPERS (ATTENDANCE = FACE + GPS | LOGIN = FACE ONLY) ---------- */
-function updateStaffAttFaceHudUI(matched, pct = 0, labelText = "") {
-  const icon = $("saHudFaceIcon");
-  const txt = $("saHudFaceText");
-  if (icon) {
-    icon.className = `face-hud-dot ${matched ? "is-ok" : "is-pending"}`;
-    icon.textContent = matched ? "✓" : "●";
-  }
-  if (txt) {
-    txt.textContent = labelText || (matched ? `FACE ID MATCHED (${pct}%)` : "SCANNING REGISTERED FACE ID...");
-  }
-}
-
-function updateStaffAttGeoHudUI(locked, distM = null, customText = "") {
-  const icon = $("saHudGeoIcon");
-  const txt = $("saHudGeoText");
-  if (icon) {
-    const isErr = locked && distM !== null && distM > 200;
-    icon.className = `face-hud-dot ${!locked ? "is-pending" : (isErr ? "is-err" : "is-ok")}`;
-    icon.textContent = !locked ? "●" : (isErr ? "!" : "✓");
-  }
-  if (txt) {
-    if (customText) {
-      txt.textContent = customText;
-    } else if (locked) {
-      txt.textContent = distM !== null
-        ? (distM <= 200 ? `GPS GEO-FENCE VERIFIED (Within ${distM}m Range)` : `GPS RECORDED (${distM}m — Outside 200m Geo-Fence)`)
-        : "GPS GEO-TAG VERIFIED";
-    } else {
-      txt.textContent = "VERIFYING GPS GEO-FENCE COORDINATES...";
-    }
-  }
-}
-/* ==================== V17.5: CAMERA-ONLY VISITOR VEHICLE PHOTO + KYSM VEHICLE PHOTO (CAMERA & BROWSE) ==================== */
-
-let CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = "";
-let VIS_VEH_CAM_STREAM = null;
-
-async function openVisitorVehicleCamera() {
-  const wrap = $("visVehCamLiveWrap");
-  const vid = $("visVehCamVideo");
-  if (!wrap || !vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert("Live rear camera is required to capture visitor vehicle image (file browsing is disabled for security). Please allow Camera permission.");
-    return;
-  }
-  closeVisitorVehicleCamera();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 960 }, height: { ideal: 720 } },
-      audio: false
-    });
-    VIS_VEH_CAM_STREAM = stream;
-    vid.srcObject = stream;
-    await vid.play().catch(() => {});
-    wrap.classList.remove("hidden");
-  } catch (err) {
-    alert("Unable to open camera. Please grant Camera permission to capture the visitor's vehicle photo.");
-  }
-}
-
-function closeVisitorVehicleCamera() {
-  if (VIS_VEH_CAM_STREAM) {
-    try { VIS_VEH_CAM_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
-    VIS_VEH_CAM_STREAM = null;
-  }
-  const vid = $("visVehCamVideo");
-  if (vid) vid.srcObject = null;
-  $("visVehCamLiveWrap")?.classList.add("hidden");
-}
-
-function captureVisitorVehicleLivePhoto() {
-  const vid = $("visVehCamVideo");
-  const canvas = $("visVehCamCanvas");
-  if (!vid || !canvas || !vid.videoWidth) return alert("Camera is starting... wait 1 second and tap Capture again.");
-  const maxW = 800;
-  const scale = Math.min(1, maxW / vid.videoWidth);
-  canvas.width = Math.round(vid.videoWidth * scale);
-  canvas.height = Math.round(vid.videoHeight * scale);
-  canvas.getContext("2d").drawImage(vid, 0, 0, canvas.width, canvas.height);
-  CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = canvas.toDataURL("image/jpeg", 0.78);
-  const prev = $("visVehPhotoPreviewWrap");
-  if (prev) {
-    prev.innerHTML = `<img src="${CAPTURED_VISITOR_VEHICLE_PHOTO_B64}" class="sec-camera-preview" alt="Visitor Vehicle Photo" /><div style="font-size:0.75rem;color:#0f766e;font-weight:800;margin-top:3px;">✅ Live vehicle photo captured!</div>`;
-  }
-  $("visVehClearBtn")?.classList.remove("hidden");
-  closeVisitorVehicleCamera();
-}
-
-function clearVisitorVehiclePhoto() {
-  closeVisitorVehicleCamera();
-  CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = "";
-  const prev = $("visVehPhotoPreviewWrap");
-  if (prev) prev.innerHTML = `<small class="muted-text">Click live vehicle + number plate photo using camera only.</small>`;
-  $("visVehClearBtn")?.classList.add("hidden");
-}
-
-/* ---------- ADD NEW VEHICLE MODAL CAMERA + BROWSE ---------- */
-let ANV_PENDING_PHOTO_B64 = "";
-let ANV_CAM_STREAM = null;
-
-async function openAnvVehicleCamera() {
-  const wrap = $("anvCamWrap");
-  const vid = $("anvCamVideo");
-  if (!wrap || !vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    const fb = $("anvPhotoCamFallback");
-    if (fb) { fb.value = ""; fb.click(); }
-    return;
-  }
-  closeAnvVehicleCamera();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 960 }, height: { ideal: 720 } },
-      audio: false
-    });
-    ANV_CAM_STREAM = stream;
-    vid.srcObject = stream;
-    await vid.play().catch(() => {});
-    wrap.classList.remove("hidden");
-  } catch (err) {
-    const fb = $("anvPhotoCamFallback");
-    if (fb) { fb.value = ""; fb.click(); }
-  }
-}
-
-function closeAnvVehicleCamera() {
-  if (ANV_CAM_STREAM) {
-    try { ANV_CAM_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
-    ANV_CAM_STREAM = null;
-  }
-  const vid = $("anvCamVideo");
-  if (vid) vid.srcObject = null;
-  $("anvCamWrap")?.classList.add("hidden");
-}
-
-function captureAnvVehicleCamera() {
-  const vid = $("anvCamVideo");
-  const canvas = $("anvCamCanvas");
-  if (!vid || !canvas || !vid.videoWidth) return alert("Camera is starting... wait 1 second.");
-  const scale = Math.min(1, 800 / vid.videoWidth);
-  canvas.width = Math.round(vid.videoWidth * scale);
-  canvas.height = Math.round(vid.videoHeight * scale);
-  canvas.getContext("2d").drawImage(vid, 0, 0, canvas.width, canvas.height);
-  ANV_PENDING_PHOTO_B64 = canvas.toDataURL("image/jpeg", 0.78);
-  renderAnvPhotoPreview();
-  closeAnvVehicleCamera();
-}
-
-async function onAnvVehiclePhotoPicked(inputEl) {
-  const f = inputEl?.files?.[0];
-  if (!f) return;
-  ANV_PENDING_PHOTO_B64 = await fileToBase64(f, 800, 0.78);
-  renderAnvPhotoPreview();
-}
-
-function renderAnvPhotoPreview() {
-  const box = $("anvPhotoPreviewWrap");
-  if (box) {
-    box.innerHTML = ANV_PENDING_PHOTO_B64
-      ? `<img src="${ANV_PENDING_PHOTO_B64}" style="width:100%;max-height:170px;object-fit:cover;border-radius:8px;border:1.5px solid #0f766e;" alt="Vehicle Preview" />`
-      : "";
-  }
-  $("anvClearPhotoBtn")?.classList.toggle("hidden", !ANV_PENDING_PHOTO_B64);
-}
-
-function clearAnvVehiclePhoto() {
-  ANV_PENDING_PHOTO_B64 = "";
-  renderAnvPhotoPreview();
-}
-
-/* ---------- KYSM FORM VEHICLE PHOTO UPLOADER (BOTH CAMERA & BROWSE) ---------- */
-function renderKysmVehiclePhotoFieldHtml(idx, vh) {
-  const fk = `vehPhoto_${idx}`;
-  const f = STATE.kysmDraft?.files?.[fk];
-  const rawSrc = (f && (f.thumbUrl || f.imgUrl || f.url)) || (vh && vh.photoUrl) || "";
-  const dispSrc = rawSrc ? (rawSrc.startsWith("data:") ? rawSrc : getDrivePreviewImgUrl(rawSrc)) : "";
+function buildMemberPropertyStatusCardHtml(normStatus, activeTenant) {
+  const flatNo = STATE.user?.flatNo || "";
+  const stColor = normStatus === "Unused" ? "#991b1b" : (normStatus === "Closed" ? "#92400e" : "#166534");
+  const stLabel = normStatus === "Unused" ? "🚫 UNUSED" : (normStatus === "Closed" ? "🔒 CLOSED" : "🏠 RESIDING");
+  const disClosedUnused = Boolean(activeTenant);
   return `
-    <div class="kysm-upload-box" style="margin-top:0.55rem;">
-      <label style="margin:0 0 0.35rem;font-size:0.78rem;font-weight:800;color:#0f766e;display:block;">🚗 Vehicle #${idx + 1} Photo (Capture from Camera or Browse)</label>
-      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-        <button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.28rem 0.65rem;font-size:0.76rem;" onclick="openKysmVehCamModal(${idx})">📸 Capture from Camera</button>
-        <label class="btn btn-outline" style="margin:0;padding:0.28rem 0.65rem;font-size:0.76rem;cursor:pointer;">
-          🖼️ Browse Photo
-          <input type="file" accept="image/*" style="display:none;" onchange="uploadKysmFile('${fk}','Vehicle_${idx + 1}_Photo',this)" />
-        </label>
+    <div class="flat-occupancy-card ${normStatus === "Residing" ? "is-open" : "is-closed"}" style="margin-bottom:0.85rem;">
+      <div style="flex:1;min-width:220px;">
+        <strong style="font-size:0.95rem;color:${stColor};">
+          Flat ${esc(flatNo)} Property Status: ${stLabel}${activeTenant ? ` (Active Tenant: ${esc(activeTenant["Tenant Name"])})` : ""}
+        </strong>
+        <div style="font-size:0.8rem;color:#475569;margin-top:3px;">
+          ${disClosedUnused
+            ? "An active tenant is registered. Vacate/remove the tenant first to change status to Closed or Unused."
+            : "Update your property occupancy status anytime between Residing, Closed, or Unused."}
+        </div>
       </div>
-      <div id="kf_${fk}" style="margin-top:0.4rem;">
-        ${dispSrc ? `<span class="kysm-file-pill"><img src="${esc(dispSrc)}" onerror="this.style.display='none'" style="width:44px;height:32px;object-fit:cover;border-radius:4px;" /> ✓ Vehicle #${idx + 1} Photo Uploaded</span>` : `<small class="muted-text">No vehicle image uploaded yet.</small>`}
+      <div class="prop-status-pill-row">
+        <button type="button" class="prop-st-btn ${normStatus === "Residing" ? "is-active-residing" : ""}" onclick="toggleMyFlatOccupancy('Residing')">🏠 Residing</button>
+        <button type="button" class="prop-st-btn ${normStatus === "Closed" ? "is-active-closed" : ""}" ${disClosedUnused ? 'disabled title="Vacate active tenant first"' : ""} onclick="toggleMyFlatOccupancy('Closed')">🔒 Closed</button>
+        <button type="button" class="prop-st-btn ${normStatus === "Unused" ? "is-active-unused" : ""}" ${disClosedUnused ? 'disabled title="Vacate active tenant first"' : ""} onclick="toggleMyFlatOccupancy('Unused')">🚫 Unused</button>
       </div>
     </div>`;
 }
 
-let KVC_TARGET_IDX = -1;
-let KVC_STREAM = null;
-let KVC_FACING = "environment";
-
-async function openKysmVehCamModal(vehIdx) {
-  KVC_TARGET_IDX = vehIdx;
-  if ($("kvcTitle")) $("kvcTitle").textContent = `Capture Vehicle #${vehIdx + 1} Photo`;
-  $("kysmVehCamModal")?.classList.remove("hidden");
-  await startKysmVehCamStream();
-}
-
-async function startKysmVehCamStream() {
-  if (KVC_STREAM) {
-    try { KVC_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
-    KVC_STREAM = null;
-  }
-  const vid = $("kvcVideo");
-  if (!vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert("Camera unavailable in this browser. Please use Browse Photo instead.");
-    closeKysmVehCamModal();
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: KVC_FACING }, width: { ideal: 960 }, height: { ideal: 720 } },
-      audio: false
-    });
-    KVC_STREAM = stream;
-    vid.srcObject = stream;
-    await vid.play().catch(() => {});
-  } catch (err) {
-    alert("Camera permission denied. Please allow camera access or use Browse Photo.");
-    closeKysmVehCamModal();
-  }
-}
-
-function flipKysmVehCam() {
-  KVC_FACING = KVC_FACING === "environment" ? "user" : "environment";
-  startKysmVehCamStream();
-}
-
-function closeKysmVehCamModal() {
-  if (KVC_STREAM) {
-    try { KVC_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
-    KVC_STREAM = null;
-  }
-  const vid = $("kvcVideo");
-  if (vid) vid.srcObject = null;
-  $("kysmVehCamModal")?.classList.add("hidden");
-}
-
-async function captureKysmVehCamPhoto() {
-  const vid = $("kvcVideo");
-  const canvas = $("kvcCanvas");
-  const idx = KVC_TARGET_IDX;
-  if (idx < 0 || !vid || !canvas || !vid.videoWidth) return alert("Camera not ready yet.");
-  const btn = $("kvcCaptureBtn");
-  if (btn) { btn.disabled = true; btn.textContent = "⏳ Uploading..."; }
-  try {
-    const scale = Math.min(1, 900 / vid.videoWidth);
-    canvas.width = Math.round(vid.videoWidth * scale);
-    canvas.height = Math.round(vid.videoHeight * scale);
-    canvas.getContext("2d").drawImage(vid, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
-    collectKysmCurrentPage();
-    const d = STATE.kysmDraft;
-    const fk = `vehPhoto_${idx}`;
-    const res = await apiCall({
-      action: "uploadKysmAttachment",
-      flatNo: d.flatNo || STATE.user.flatNo,
-      applicantName: d.headName || STATE.user.name,
-      existenceType: d.existenceType || (STATE.user.role === "Tenant" ? "Tenant" : "Owner"),
-      fileKey: fk,
-      docLabel: `Vehicle_${idx + 1}_Photo`,
-      fileName: `Vehicle_${idx + 1}_${Date.now()}.jpg`,
-      mimeType: "image/jpeg",
-      base64: dataUrl
-    });
-    if (!res || !res.ok) {
-      return alert(res?.error || "Failed to upload vehicle photo.");
-    }
-    if (!d.files) d.files = {};
-    d.files[fk] = {
-      name: res.savedName || `Vehicle_${idx + 1}.jpg`,
-      savedName: res.savedName || `Vehicle_${idx + 1}.jpg`,
-      url: res.url,
-      imgUrl: res.url,
-      thumbUrl: dataUrl,
-      fileId: res.fileId || "",
-      isImage: true
-    };
-    if (d.vehicles && d.vehicles[idx]) d.vehicles[idx].photoUrl = res.url;
-    const stEl = $("kf_" + fk);
-    if (stEl) {
-      stEl.innerHTML = `<span class="kysm-file-pill"><img src="${esc(dataUrl)}" style="width:44px;height:32px;object-fit:cover;border-radius:4px;" /> ✓ ${esc(res.savedName || "Vehicle Photo")} <a href="${esc(res.url)}" target="_blank" rel="noopener" style="color:#166534;text-decoration:underline;">View</a></span>`;
-    }
-    closeKysmVehCamModal();
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Capture & Upload"; }
-  }
+function renderMemberPropertyStatusOverviewCardHtml() {
+  if (STATE.user?.role !== "Member") return "";
+  const myFlatKey = String(STATE.user.flatNo || "").trim().toLowerCase();
+  const myFlatObj = (STATE.dashData?.flats || []).find(f => String(f.flatNo || "").trim().toLowerCase() === myFlatKey);
+  const myActiveTenant = (STATE.dashData?.tenants || []).find(t => String(t["Flat No."] || "").trim().toLowerCase() === myFlatKey) || null;
+  const rawSt = String(myFlatObj?.flatStatus || "Residing").trim().toLowerCase();
+  const normSt = rawSt.includes("unused") ? "Unused" : (rawSt.includes("closed") ? "Closed" : "Residing");
+  return buildMemberPropertyStatusCardHtml(normSt, myActiveTenant);
 }
