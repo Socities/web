@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbw0_PqxGYj7JumtcAMxxcwc_qjevoh3iw7p4wqvsX2bJoQeiT0W9tA4vhjuvg6NtLho/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycby22SNvsT2gFOk8ImO8sYQ5IkI2qJbRchIX0EUUmAckWu_DvWwMrP77SYiynkzWyI4t/exec/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -23,7 +23,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.3";
+const CLIENT_WEB_VERSION = "17.4.1";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.0";
 const CLIENT_NATIVE_FALLBACK_CODE = 31;
 let BOOT_URL_APP_VER = "";
@@ -1222,7 +1222,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v173_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v1741_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1493,7 +1493,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v1741_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -1631,6 +1631,7 @@ function buildTabs() {
       { id: "secLog", label: `📋 Gate Log & Prior Guests (${pendingVis} Pending / ${expectedGuests} Expected)` },
       ...(secVis.showMaint ? [{ id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" }] : []),
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
+      ...(STATE.dashData?.staffModule?.myStaffProfile ? [{ id: "staffHub", label: "👷 My Attendance & Leaves" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
@@ -1643,7 +1644,7 @@ function buildTabs() {
 
   if (u.role === "Staff") {
     const staffTabs = [
-      { id: "staffHub", label: "👷 My Attendance (IN/OUT) & Salary" },
+      { id: "staffHub", label: "👷 My Attendance, Leaves & Salary" },
       { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
       { id: "rulesHandbook", label: "📘 Rules & Handbook" }
     ];
@@ -7232,11 +7233,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v86")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v86", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v88")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v88", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v86", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7324,7 +7325,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v86", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7574,7 +7575,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v173_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v1741_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7943,7 +7944,7 @@ function viewSecuritiesEntry() {
           </div>
           <div>
             <label for="visCategory">Visitor Category *</label>
-            <select id="visCategory" required>
+            <select id="visCategory" onchange="onVisCategoryChange()" required>
               <option value="Delivery Boy">Delivery Boy (Amazon / Flipkart / Swiggy / Zomato)</option>
               <option value="Courier">Courier / Parcel</option>
               <option value="Electrician">Electrician</option>
@@ -7955,6 +7956,48 @@ function viewSecuritiesEntry() {
               <option value="Guest / Relative">Unknown Guest / Relative</option>
               <option value="Other">Other</option>
             </select>
+          </div>
+          <div id="visDeliveryServiceWrap">
+            <label for="visDeliveryService">Delivery Service Provider (India) *</label>
+            <select id="visDeliveryService" onchange="onVisDeliveryServiceChange()" required>
+              <option value="Amazon">Amazon</option>
+              <option value="Flipkart">Flipkart</option>
+              <option value="Swiggy">Swiggy</option>
+              <option value="Zomato">Zomato</option>
+              <option value="Blinkit">Blinkit</option>
+              <option value="Zepto">Zepto</option>
+              <option value="Swiggy Instamart">Swiggy Instamart</option>
+              <option value="BigBasket">BigBasket</option>
+              <option value="JioMart">JioMart</option>
+              <option value="Myntra">Myntra</option>
+              <option value="Meesho">Meesho</option>
+              <option value="Nykaa">Nykaa</option>
+              <option value="Ajio">Ajio</option>
+              <option value="Delhivery">Delhivery</option>
+              <option value="Blue Dart">Blue Dart</option>
+              <option value="DTDC">DTDC</option>
+              <option value="Ekart Logistics">Ekart Logistics</option>
+              <option value="Shadowfax">Shadowfax</option>
+              <option value="Porter">Porter</option>
+              <option value="Dunzo">Dunzo</option>
+              <option value="Xpressbees">Xpressbees</option>
+              <option value="Ecom Express">Ecom Express</option>
+              <option value="India Post / Speed Post">India Post / Speed Post</option>
+              <option value="Domino's">Domino's</option>
+              <option value="Pizza Hut">Pizza Hut</option>
+              <option value="McDonald's">McDonald's</option>
+              <option value="KFC">KFC</option>
+              <option value="Licious">Licious</option>
+              <option value="Country Delight">Country Delight</option>
+              <option value="Milkbasket">Milkbasket</option>
+              <option value="FirstCry">FirstCry</option>
+              <option value="Tata 1mg">Tata 1mg</option>
+              <option value="PharmEasy">PharmEasy</option>
+              <option value="Netmeds">Netmeds</option>
+              <option value="Urban Company">Urban Company</option>
+              <option value="__OTHER__">✏️ Other / Not Listed (Enter Manually)</option>
+            </select>
+            <input id="visDeliveryServiceManual" class="hidden" placeholder="Enter delivery company / service name manually..." style="margin-top:0.4rem;" />
           </div>
           <div>
             <label for="visName">Visitor Full Name *</label>
@@ -8116,10 +8159,10 @@ async function submitVisitorGateEntry(e) {
       targetRole,
       targetResident,
       targetLoginId,
-      category: $("visCategory").value,
+      category: resolveSubmittedVisitorCategory(),
       visitorName: $("visName").value.trim(),
       vehicleType: ($("visVehicleType")?.value || "Nothing").trim(),
-      vehicleNo: ($("visVehicleType")?.value === "Nothing") ? "" : ($("visVehicle")?.value || "").trim(),
+      vehicleNo: ($("visVehicleType")?.value === "Nothing") ? "" : ($("visVehicle")?.value || "").trim().toUpperCase().replace(/\s+/g, ""),
       idType: $("visIdType").value,
       idNumber: $("visIdNo").value.trim(),
       purpose: $("visPurpose").value.trim(),
@@ -9213,7 +9256,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v1741_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9567,6 +9610,8 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["dcVideoRecModal", closeDcVideoRecModal],
+    ["addNewVehicleModal", closeAddNewVehicleModal],
     ["commPeerProfileModal", closeCommPeerProfileModal],
     ["adminEditAttModal", closeAdminEditAttModal],
     ["adminSheetEditorModal", closeAdminSheetEditorPopup],
@@ -9783,6 +9828,7 @@ function viewVehicleSearch() {
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
           <span id="vsResBadge" class="badge" style="background:#dcfce7;color:#166534;">🏠 Resident Vehicles: ${residentCnt}</span>
           <span id="vsGateBadge" class="badge" style="background:#ffedd5;color:#9a3412;">🚧 Visitor / Guest Vehicles: ${gateCnt}</span>
+          <button type="button" class="btn btn-success" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="openAddNewVehicleModal()">➕ Add New Vehicle</button>
           <button id="vsRefreshBtn" type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Refresh Vehicles</button>
         </div>
       </div>
@@ -9868,7 +9914,7 @@ function viewResidentPrivateVehicleAndQr() {
       <p class="muted-text" style="font-size:0.82rem;margin:0.3rem 0 0.75rem;">
         Register your Car, Bike, or Scooter inside your <b>KYSM Form</b> to generate individual scannable Vehicle Parking Sticker QR Codes.
       </p>
-      <button type="button" class="btn btn-success" onclick="openKysmModal()">📋 Open KYSM Form &amp; Register Vehicles</button>
+      <button type="button" class="btn btn-success" onclick="openAddNewVehicleModal()">➕ Add New Vehicle Entry</button>
     </div>`;
 
   return `
@@ -9903,7 +9949,7 @@ function viewResidentPrivateVehicleAndQr() {
           </p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="openKysmModal()">✏️ Update KYSM Vehicles</button>
+          <button type="button" class="btn btn-success" style="padding:0.34rem 0.78rem;font-size:0.78rem;" onclick="openAddNewVehicleModal()">➕ Add New Vehicle Entry</button>
           <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Sync My Vehicles</button>
         </div>
       </div>
@@ -9937,13 +9983,26 @@ function renderVehicleOwnerActionCardHtml(v) {
 
       <div class="sv-detail-grid">
         <div class="sv-detail-tile">
-          <div class="sv-detail-lbl">Registered Owner</div>
+          <div class="sv-detail-lbl">${v.source === "KYSM Resident" ? "Registered Owner" : "Visitor / Guest Name"}</div>
           <div class="sv-detail-val">${esc(v.ownerName)}</div>
         </div>
         <div class="sv-detail-tile">
           <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
           <div class="sv-detail-val">${icon} ${esc(v.vehicleType || "Vehicle")}${v.fuel ? ` &bull; ${esc(v.fuel)}` : ""}</div>
         </div>
+        ${v.source !== "KYSM Resident" ? `
+        <div class="sv-detail-tile" style="grid-column:1 / -1;background:${v.visitorExited ? "#f0fdf4" : (v.visitorInside ? "#fffbeb" : "#f8fafc")};border-color:${v.visitorExited ? "#86efac" : (v.visitorInside ? "#fcd34d" : "#cbd5e1")};">
+          <div class="sv-detail-lbl">🚪 Visitor Gate Entry &amp; Exit Status</div>
+          <div class="sv-detail-val" style="color:${v.visitorExited ? "#166534" : (v.visitorInside ? "#92400e" : "#334155")};">
+            ${v.visitorExited
+              ? `✅ Visitor Exited${v.exitTime ? " at " + esc(new Date(v.exitTime).toLocaleString("en-IN")) : ""}`
+              : (v.visitorInside
+                ? `🟡 Visitor Still Inside Society (Not Exited Yet)`
+                : `ℹ️ Gate Status: ${esc(v.exitStatusLabel || v.status || "Logged")}`)}
+            ${v.entryTime ? `<br><small style="color:#475569;font-weight:600;">Entry: ${esc(new Date(v.entryTime).toLocaleString("en-IN"))}</small>` : ""}
+            ${v.extraNote ? `<br><small style="color:#64748b;font-weight:600;">${esc(v.extraNote)}</small>` : ""}
+          </div>
+        </div>` : ""}
       </div>
 
       <div class="sv-action-stack">
@@ -9964,7 +10023,8 @@ function renderVehicleOwnerActionCardHtml(v) {
 
 async function submitPrivateVehicleLookup(e) {
   e.preventDefault();
-  const regNo = ($("vsPrivateRegInput")?.value || "").trim().toUpperCase();
+  const regNo = ($("vsPrivateRegInput")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
+  if ($("vsPrivateRegInput")) $("vsPrivateRegInput").value = regNo;
   if (!regNo) return;
   const btn = $("vsPrivateLookupBtn");
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Searching..."; }
@@ -9996,8 +10056,8 @@ function renderVehicleSearchTable() {
     if (srcFilter === "GATE" && v.source === "KYSM Resident") return false;
     if (typeFilter !== "all" && !String(v.vehicleType || "").toLowerCase().includes(typeFilter)) return false;
     if (qRaw) {
-      const hay = `${v.regNo} ${v.model} ${v.vehicleType} ${v.flatNo} ${v.ownerName} ${v.roleLabel} ${v.source} ${v.extraNote}`.toLowerCase();
-      const hayCompact = String(v.regNo || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const hay = `${v.regNo} ${v.rawVehicleField || ""} ${v.model} ${v.vehicleType} ${v.flatNo} ${v.ownerName} ${v.roleLabel} ${v.source} ${v.exitStatusLabel || ""} ${v.extraNote}`.toLowerCase();
+      const hayCompact = `${v.regNo || ""} ${v.rawVehicleField || ""}`.toLowerCase().replace(/[^a-z0-9]/g, "");
       if (!hay.includes(qRaw) && (!qCompact || !hayCompact.includes(qCompact))) return false;
     }
     return true;
@@ -10030,7 +10090,8 @@ function renderVehicleSearchTable() {
         </td>
         <td>
           <span class="badge" style="${srcStyle}">${esc(v.source)}</span><br>
-          <small class="muted-text">${esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
+          ${!isKysm ? `<span class="badge" style="margin-top:3px;background:${v.visitorExited ? "#dcfce7;color:#166534" : (v.visitorInside ? "#fef3c7;color:#92400e" : "#f1f5f9;color:#475569")};">${v.visitorExited ? "✅ Exited" : (v.visitorInside ? "🟡 Still Inside" : esc(v.exitStatusLabel || v.status))}</span><br>` : ""}
+          <small class="muted-text">${v.exitTime ? "Out: " + esc(new Date(v.exitTime).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })) : esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
         </td>
         <td>${phoneBtn}${qrBtn ? `<br>${qrBtn}` : ""}</td>
       </tr>`;
@@ -10418,7 +10479,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1741_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12320,7 +12381,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.3</b> yet.
+        Your web portal is on <b>v2.1.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12675,18 +12736,25 @@ function renderSelectedPeerChatPanel() {
         <button type="button" class="dc-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
         <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};" title="Tap to view Profile" onclick="openCommUserProfileModal('${esc(peer.userKey)}')">${renderCommPeerAvatarInnerHtml(peer, av.initials)}</button>
         <div style="min-width:0;">
-          <div style="font-weight:800;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer.displayName)}</div>
-          <div style="font-size:0.73rem;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.e2eeReady ? " • 🔒 E2EE Verified" : " • Key Pending"}
+          <div class="dc-hdr-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            <span>${esc(peer.displayName)}</span>
+            <span title="End-to-End Encrypted" style="font-size:0.84rem;cursor:pointer;" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</span>
+          </div>
+          <div class="dc-hdr-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""} • ${esc(getSocietyBrand().siteTitle)}
           </div>
         </div>
       </div>
       <div class="dc-chat-actions">
-        ${allowVideo ? `<button type="button" class="dc-video-cta" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')">📹 <span class="dc-call-cta-txt">Video</span></button>` : ""}
-        ${allowCall ? `<button type="button" class="dc-call-cta" title="Secure Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 <span class="dc-call-cta-txt">Call</span></button>` : ""}
-        <button type="button" class="dc-icon-btn" title="Chat Info" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</button>
+        ${allowCall ? `<button type="button" class="dc-hdr-svg-btn" title="Encrypted Voice Call" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
+        ${allowVideo ? `<button type="button" class="dc-hdr-svg-btn" title="Encrypted HD Video Call" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg></button>` : ""}
+        ${allowChat ? `<button type="button" class="dc-hdr-svg-btn" title="Search Messages in Chat" onclick="toggleDcInChatSearch()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>` : ""}
         ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
+    </div>
+    <div id="dcInChatSearchBar" class="dc-inchat-search-bar hidden">
+      <input id="dcInChatSearchInput" type="text" placeholder="Search messages in this chat..." oninput="filterDcInChatMessages(this.value)" />
+      <button type="button" class="btn btn-outline" style="padding:0.2rem 0.55rem;font-size:0.74rem;" onclick="toggleDcInChatSearch(false)">✕</button>
     </div>
 
     ${allowChat ? `
@@ -12741,9 +12809,10 @@ function renderSelectedPeerChatPanel() {
         </div>
         <form class="dc-composer" onsubmit="submitSecureChatMessage(event)">
           <div class="dc-composer-pill">
-            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos & Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
             <button type="button" class="dc-composer-icon" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">😊</button>
-            <input id="commMsgInput" placeholder="Type a secure message..." autocomplete="off" oninput="onCommInputChange()" />
+            <input id="commMsgInput" placeholder="Type a message" autocomplete="off" oninput="onCommInputChange()" />
+            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos &amp; Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
+            <button id="dcVideoRecBtn" type="button" class="dc-composer-icon" title="Record Video Message (Up to 2 Minutes — Confirm Before Sending)" onclick="openDcVideoRecModal()">🎥</button>
           </div>
           <button id="commSendBtn" type="button" class="dc-send-circle" title="Record Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
           <input id="dcFileDoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" style="display:none;" onchange="handleChatAttachmentSelected(this,'document')" />
@@ -13329,7 +13398,7 @@ async function renderDecryptedMessages() {
   if (sig === COMM_STATE.lastRenderSig && box.children.length > 0) return;
   COMM_STATE.lastRenderSig = sig;
 
-  const securityPill = `<div class="dc-sys-pill">💬 Dixit Connect &bull; <span class="comm-tick tick-sent">✓</span> Sent &nbsp;<span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;<span class="comm-tick tick-seen">✓✓</span> Seen</div>`;
+  const securityPill = `<div class="dc-e2ee-amber-pill">🔒 End-to-End Encrypted (ECDH P-256)</div><div class="dc-e2ee-note-center">🔒 Messages are end-to-end encrypted.<br>No third party can read them.</div>`;
 
   if (!msgs.length) {
     box.innerHTML = `${securityPill}<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello or tap 🎤 for a voice note!</p>`;
@@ -19064,7 +19133,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v173_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v1741_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -23077,8 +23146,8 @@ async function startStaffFaceCamera() {
           STAFF_ATT_CTX.faceMatchPct = 0;
           STAFF_ATT_CTX.liveFaceVector = null;
           guide?.classList.remove("is-detected");
-          if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
-          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
+          updateStaffAttFaceHudUI(false, 0, "ALIGN FACE INSIDE GREEN FRAME");
+          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the green frame..."; }
           updateStaffAttSubmitLock();
           return;
         }
@@ -23100,7 +23169,7 @@ async function startStaffFaceCamera() {
         const showPct = effectiveMatch ? STAFF_ATT_CTX.faceMatchPct : pct;
 
         guide?.classList.toggle("is-detected", effectiveMatch);
-        if (guide) guide.innerHTML = `<span>${effectiveMatch ? `✅ Face ID Matched (${showPct}%)` : `🔍 Matching (${showPct}%)`}</span>`;
+        updateStaffAttFaceHudUI(effectiveMatch, showPct, effectiveMatch ? `FACE ID MATCHED (${showPct}%)` : `MATCHING FACE ID (${showPct}%)...`);
         if (facePill) {
           facePill.classList.toggle("is-ok", effectiveMatch);
           facePill.textContent = effectiveMatch ? `✅ Registered Face ID Matched (${showPct}%)` : `🔍 Matching Face ID (${showPct}%) — Look straight at camera`;
@@ -23119,6 +23188,7 @@ async function captureStaffGeoTag(force = false) {
   const geoPill = $("saGeoPill");
   const distBox = $("saDistAlertBox");
   if (geoPill) { geoPill.classList.remove("is-ok"); geoPill.textContent = "📍 Locking GPS coordinates..."; }
+  updateStaffAttGeoHudUI(false, null, "VERIFYING GPS GEO-FENCE COORDINATES...");
 
   const res = await acquireBestGeoLocation(force, true);
   if (!res || !res.ok) {
@@ -23149,6 +23219,7 @@ async function captureStaffGeoTag(force = false) {
     geoPill.classList.add("is-ok");
     geoPill.textContent = `📍 ${res.lat}, ${res.lng}${res.source === "NETWORK" ? " (Network)" : ` (±${res.acc}m)`}`;
   }
+  updateStaffAttGeoHudUI(true, distM);
   if (distBox && distM !== null) {
     distBox.classList.remove("hidden");
     if (distM > 200) {
@@ -27511,7 +27582,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.3)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.4)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27967,6 +28038,7 @@ function openMyProfileModal() {
 }
 
 function closeMyProfileModal() {
+  closeMyProfileCamera();
   $("myProfileModal")?.classList.add("hidden");
 }
 
@@ -29541,4 +29613,478 @@ function openCommUserProfileModal(peerUserKey) {
 
 function closeCommPeerProfileModal() {
   $("commPeerProfileModal")?.classList.add("hidden");
+}
+/* ==================== V17.4: DELIVERY SERVICES, ADD VEHICLE TO KYSM, PROFILE CAMERA, 2-MIN VIDEO REC & FACE HUD ==================== */
+
+/* ---------- 1. DELIVERY BOY INDIAN SERVICES DROPDOWN + MANUAL FALLBACK ---------- */
+function onVisCategoryChange() {
+  const cat = ($("visCategory")?.value || "").trim();
+  const isDelivery = cat === "Delivery Boy";
+  const wrap = $("visDeliveryServiceWrap");
+  const sel = $("visDeliveryService");
+  const man = $("visDeliveryServiceManual");
+  if (wrap) wrap.classList.toggle("hidden", !isDelivery);
+  if (sel) sel.required = isDelivery;
+  if (!isDelivery && man) {
+    man.classList.add("hidden");
+    man.required = false;
+    man.value = "";
+  } else if (isDelivery) {
+    onVisDeliveryServiceChange();
+  }
+}
+
+function onVisDeliveryServiceChange() {
+  const selVal = ($("visDeliveryService")?.value || "").trim();
+  const man = $("visDeliveryServiceManual");
+  if (!man) return;
+  const isManual = selVal === "__OTHER__";
+  man.classList.toggle("hidden", !isManual);
+  man.required = isManual;
+  if (isManual) man.focus();
+}
+
+function resolveSubmittedVisitorCategory() {
+  const baseCat = ($("visCategory")?.value || "Visitor").trim();
+  if (baseCat !== "Delivery Boy") return baseCat;
+  const svc = ($("visDeliveryService")?.value || "").trim();
+  if (svc === "__OTHER__") {
+    const manual = ($("visDeliveryServiceManual")?.value || "").trim();
+    return manual ? `Delivery Boy (${manual})` : "Delivery Boy";
+  }
+  return svc ? `Delivery Boy (${svc})` : "Delivery Boy";
+}
+
+/* ---------- 2. ADD NEW VEHICLE ENTRY (DIRECT TO KYSM RECORD) ---------- */
+function openAddNewVehicleModal() {
+  if (!STATE.user) return;
+  const isAdmin = STATE.user.role === "Admin";
+  $("anvAdminTargetWrap")?.classList.toggle("hidden", !isAdmin);
+  if ($("anvFlatNo")) {
+    $("anvFlatNo").value = isAdmin ? "" : (STATE.user.flatNo || "");
+    $("anvFlatNo").required = isAdmin;
+  }
+  if ($("anvModalSub")) {
+    $("anvModalSub").textContent = isAdmin
+      ? "Add a vehicle directly into any flat's KYSM Vehicle Record"
+      : `Saves directly into Flat ${STATE.user.flatNo || ""} (${STATE.user.role}) KYSM Record & creates QR Sticker`;
+  }
+  if ($("anvType")) $("anvType").value = "Car";
+  if ($("anvRegNo")) $("anvRegNo").value = "";
+  if ($("anvModel")) $("anvModel").value = "";
+  if ($("anvFuel")) $("anvFuel").value = "Petrol";
+  $("addNewVehicleModal")?.classList.remove("hidden");
+}
+
+function closeAddNewVehicleModal() {
+  $("addNewVehicleModal")?.classList.add("hidden");
+}
+
+async function submitAddNewVehicleEntry(e) {
+  e.preventDefault();
+  const regNo = ($("anvRegNo")?.value || "").trim().toUpperCase().replace(/\s+/g, "");
+  const model = ($("anvModel")?.value || "").trim();
+  const vehicleType = ($("anvType")?.value || "Car").trim();
+  const fuel = ($("anvFuel")?.value || "Petrol").trim();
+  if (!regNo || regNo.length < 4) {
+    return alert("Please enter a valid Vehicle Registration Number.");
+  }
+
+  const btn = $("anvSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving to KYSM..."; }
+  try {
+    const payload = {
+      action: "addVehicleToKysmRecord",
+      vehicleType,
+      regNo,
+      model,
+      fuel,
+      rtoType: "Private"
+    };
+    if (STATE.user?.role === "Admin") {
+      payload.flatNo = ($("anvFlatNo")?.value || "").trim();
+      payload.role = ($("anvRole")?.value || "Member").trim();
+      if (!payload.flatNo) return alert("Please enter Flat No.");
+    }
+    const res = await apiCall(payload);
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      if (STATE.dashData && Array.isArray(res.myRegisteredVehicles)) {
+        STATE.dashData.myRegisteredVehicles = res.myRegisteredVehicles;
+      }
+      closeAddNewVehicleModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Vehicle to KYSM"; }
+  }
+}
+
+/* ---------- 3. MY PROFILE LIVE CAMERA PHOTO CAPTURE ---------- */
+let MP_CAMERA_STREAM = null;
+let MP_CAMERA_FACING = "user";
+
+async function openMyProfileCamera() {
+  const wrap = $("mpCameraWrap");
+  const vid = $("mpCameraVideo");
+  if (!wrap || !vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const fb = $("mpPhotoCamFallback");
+    if (fb) { fb.value = ""; fb.click(); }
+    return;
+  }
+  closeMyProfileCamera();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: MP_CAMERA_FACING, width: { ideal: 640 }, height: { ideal: 640 } },
+      audio: false
+    });
+    MP_CAMERA_STREAM = stream;
+    vid.srcObject = stream;
+    vid.style.transform = MP_CAMERA_FACING === "user" ? "scaleX(-1)" : "none";
+    await vid.play().catch(() => {});
+    wrap.classList.remove("hidden");
+  } catch (err) {
+    const fb = $("mpPhotoCamFallback");
+    if (fb) { fb.value = ""; fb.click(); }
+    else alert("Camera permission denied. Please allow camera access or choose a photo from Gallery.");
+  }
+}
+
+function closeMyProfileCamera() {
+  if (MP_CAMERA_STREAM) {
+    try { MP_CAMERA_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
+    MP_CAMERA_STREAM = null;
+  }
+  const vid = $("mpCameraVideo");
+  if (vid) vid.srcObject = null;
+  $("mpCameraWrap")?.classList.add("hidden");
+}
+
+function flipMyProfileCamera() {
+  MP_CAMERA_FACING = MP_CAMERA_FACING === "user" ? "environment" : "user";
+  openMyProfileCamera();
+}
+
+function captureMyProfileCameraPhoto() {
+  const vid = $("mpCameraVideo");
+  const canvas = $("mpCameraCanvas");
+  if (!vid || !canvas || !vid.videoWidth) return alert("Camera is still starting. Please wait 1 second.");
+  const size = Math.min(vid.videoWidth, vid.videoHeight, 480);
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const sx = (vid.videoWidth - size) / 2;
+  const sy = (vid.videoHeight - size) / 2;
+  ctx.save();
+  if (MP_CAMERA_FACING === "user") {
+    ctx.translate(size, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(vid, sx, sy, size, size, 0, 0, size, size);
+  ctx.restore();
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.84);
+  MY_PROFILE_PENDING_PHOTO = {
+    base64: dataUrl,
+    mimeType: "image/jpeg",
+    fileName: `profile_cam_${Date.now()}.jpg`
+  };
+  MY_PROFILE_REMOVE_PHOTO = false;
+  if ($("mpPhotoPreview")) {
+    $("mpPhotoPreview").innerHTML = `<img src="${esc(dataUrl)}" alt="Captured Profile" />`;
+  }
+  $("mpRemovePhotoBtn")?.classList.remove("hidden");
+  closeMyProfileCamera();
+}
+
+/* ---------- 4. DIXIT CONNECT 2-MINUTE VIDEO RECORDER + CONFIRM-TO-SEND & IN-CHAT SEARCH ---------- */
+const DC_VID_REC = {
+  stream: null,
+  recorder: null,
+  chunks: [],
+  recordedBytes: 0,
+  stoppedBySizeLimit: false,
+  blob: null,
+  blobUrl: "",
+  timer: null,
+  startedAt: 0,
+  facingMode: "user",
+  recording: false
+};
+const MAX_DC_VIDEO_REC_SEC = 120; // 2 Minutes
+const MAX_DC_VIDEO_SAFE_BYTES = Math.floor(5.6 * 1024 * 1024); // Auto-stop safely under 6 MB cap
+
+function toggleDcInChatSearch(forceOpen) {
+  const bar = $("dcInChatSearchBar");
+  const inp = $("dcInChatSearchInput");
+  if (!bar) return;
+  const open = typeof forceOpen === "boolean" ? forceOpen : bar.classList.contains("hidden");
+  bar.classList.toggle("hidden", !open);
+  if (open && inp) {
+    inp.focus();
+  } else if (!open && inp) {
+    inp.value = "";
+    filterDcInChatMessages("");
+  }
+}
+
+function filterDcInChatMessages(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#commMessagesScroll .dc-msg-row").forEach(row => {
+    const txt = (row.textContent || "").toLowerCase();
+    row.style.display = (!ql || txt.includes(ql)) ? "" : "none";
+  });
+}
+
+async function openDcVideoRecModal() {
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
+  if (!peer || !peer.publicKeyJwk) {
+    return alert("Select a contact with active Dixit Connect E2EE first.");
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+    return alert("Direct video recording is not supported in this browser. You can attach a video via the 📎 Attachment icon.");
+  }
+  cleanupDcVideoRec(false);
+  $("dcVideoRecModal")?.classList.remove("hidden");
+  $("dcVidLiveWrap")?.classList.remove("hidden");
+  $("dcVidLiveBtns")?.classList.remove("hidden");
+  $("dcVidPreviewWrap")?.classList.add("hidden");
+  $("dcVidConfirmWrap")?.classList.add("hidden");
+  if ($("dcVidCaptionInput")) $("dcVidCaptionInput").value = "";
+  if ($("dcVidTimerBadge")) $("dcVidTimerBadge").textContent = "⏱️ 00:00 / 02:00";
+  if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "Opening camera & microphone...";
+  await startDcVideoPreviewStream();
+}
+
+async function startDcVideoPreviewStream() {
+  if (DC_VID_REC.stream) {
+    try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    DC_VID_REC.stream = null;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: DC_VID_REC.facingMode, width: { ideal: 320, max: 360 }, height: { ideal: 240, max: 270 }, frameRate: { ideal: 15, max: 15 } },
+      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, sampleRate: 16000 }
+    });
+    DC_VID_REC.stream = stream;
+    const vid = $("dcVidLiveEl");
+    if (vid) {
+      vid.srcObject = stream;
+      vid.style.transform = DC_VID_REC.facingMode === "user" ? "scaleX(-1)" : "none";
+      await vid.play().catch(() => {});
+    }
+    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "Ready! Tap 🔴 Start Recording (up to 2 minutes).";
+  } catch (err) {
+    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "⚠️ Camera/Microphone permission denied.";
+  }
+}
+
+function flipDcVideoRecCamera() {
+  if (DC_VID_REC.recording) return;
+  DC_VID_REC.facingMode = DC_VID_REC.facingMode === "user" ? "environment" : "user";
+  startDcVideoPreviewStream();
+}
+
+function toggleDcVideoRecording() {
+  if (DC_VID_REC.recording) {
+    stopDcVideoRecordingNow();
+    return;
+  }
+  if (!DC_VID_REC.stream) return alert("Camera is not ready yet.");
+  DC_VID_REC.chunks = [];
+  DC_VID_REC.recordedBytes = 0;
+  DC_VID_REC.stoppedBySizeLimit = false;
+  DC_VID_REC.blob = null;
+  const mimeCandidates = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
+    "video/webm"
+  ];
+  const mime = mimeCandidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || "";
+  const opts = mime
+    ? { mimeType: mime, videoBitsPerSecond: 140000, audioBitsPerSecond: 24000 }
+    : { videoBitsPerSecond: 140000, audioBitsPerSecond: 24000 };
+  try {
+    const rec = new MediaRecorder(DC_VID_REC.stream, opts);
+    DC_VID_REC.recorder = rec;
+    DC_VID_REC.recording = true;
+    DC_VID_REC.startedAt = Date.now();
+
+    rec.ondataavailable = ev => {
+      if (ev.data && ev.data.size > 0) {
+        DC_VID_REC.chunks.push(ev.data);
+        DC_VID_REC.recordedBytes += ev.data.size;
+        if (DC_VID_REC.recordedBytes >= MAX_DC_VIDEO_SAFE_BYTES && DC_VID_REC.recording) {
+          DC_VID_REC.stoppedBySizeLimit = true;
+          stopDcVideoRecordingNow();
+        }
+      }
+    };
+    rec.onstop = () => {
+      DC_VID_REC.recording = false;
+      if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
+      const finalMime = (rec.mimeType || mime || "video/webm").split(";")[0];
+      DC_VID_REC.blob = new Blob(DC_VID_REC.chunks, { type: finalMime });
+      if (DC_VID_REC.blobUrl) { try { URL.revokeObjectURL(DC_VID_REC.blobUrl); } catch (e) {} }
+      DC_VID_REC.blobUrl = URL.createObjectURL(DC_VID_REC.blob);
+
+      if (DC_VID_REC.stream) {
+        try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        DC_VID_REC.stream = null;
+      }
+      const prevEl = $("dcVidPreviewEl");
+      if (prevEl) { prevEl.src = DC_VID_REC.blobUrl; }
+      $("dcVidLiveWrap")?.classList.add("hidden");
+      $("dcVidLiveBtns")?.classList.add("hidden");
+      $("dcVidPreviewWrap")?.classList.remove("hidden");
+      $("dcVidConfirmWrap")?.classList.remove("hidden");
+      const mb = (DC_VID_REC.blob.size / (1024 * 1024)).toFixed(2);
+      if ($("dcVidStatusTxt")) {
+        $("dcVidStatusTxt").textContent = DC_VID_REC.stoppedBySizeLimit
+          ? `✅ Auto-stopped at ${mb} MB (under 6 MB limit). Preview above and click Confirm & Send Video.`
+          : `✅ Recorded (${mb} MB). Preview above and click Confirm & Send Video.`;
+      }
+    };
+
+    rec.start(500);
+    const btn = $("dcVidStartStopBtn");
+    if (btn) { btn.textContent = "⏹️ Stop Recording"; btn.style.background = "#0f172a"; }
+    if ($("dcVidStatusTxt")) $("dcVidStatusTxt").textContent = "🔴 Recording low-data video (140 kbps)... Auto-stops at 2:00 or 5.6 MB.";
+
+    DC_VID_REC.timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - DC_VID_REC.startedAt) / 1000);
+      const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
+      const ss = String(elapsed % 60).padStart(2, "0");
+      const curMb = (DC_VID_REC.recordedBytes / (1024 * 1024)).toFixed(1);
+      if ($("dcVidTimerBadge")) $("dcVidTimerBadge").textContent = `🔴 ${mm}:${ss} / 02:00 • ${curMb} MB`;
+      if (elapsed >= MAX_DC_VIDEO_REC_SEC) {
+        stopDcVideoRecordingNow();
+      }
+    }, 300);
+  } catch (err) {
+    alert("Could not start video recorder: " + (err?.message || err));
+  }
+}
+
+function stopDcVideoRecordingNow() {
+  if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
+  if (DC_VID_REC.recorder && DC_VID_REC.recorder.state !== "inactive") {
+    try { DC_VID_REC.recorder.stop(); } catch (e) {}
+  }
+}
+
+function restartDcVideoRecording() {
+  const btn = $("dcVidStartStopBtn");
+  if (btn) { btn.textContent = "🔴 Start Recording"; btn.style.background = "#dc2626"; }
+  openDcVideoRecModal();
+}
+
+function cleanupDcVideoRec(closeModal = true) {
+  if (DC_VID_REC.timer) { clearInterval(DC_VID_REC.timer); DC_VID_REC.timer = null; }
+  if (DC_VID_REC.recorder && DC_VID_REC.recorder.state !== "inactive") {
+    try { DC_VID_REC.recorder.onstop = null; DC_VID_REC.recorder.stop(); } catch (e) {}
+  }
+  DC_VID_REC.recorder = null;
+  DC_VID_REC.recording = false;
+  if (DC_VID_REC.stream) {
+    try { DC_VID_REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    DC_VID_REC.stream = null;
+  }
+  if (DC_VID_REC.blobUrl) {
+    try { URL.revokeObjectURL(DC_VID_REC.blobUrl); } catch (e) {}
+    DC_VID_REC.blobUrl = "";
+  }
+  DC_VID_REC.blob = null;
+  DC_VID_REC.chunks = [];
+  DC_VID_REC.recordedBytes = 0;
+  DC_VID_REC.stoppedBySizeLimit = false;
+  const btn = $("dcVidStartStopBtn");
+  if (btn) { btn.textContent = "🔴 Start Recording"; btn.style.background = "#dc2626"; }
+  if (closeModal) $("dcVideoRecModal")?.classList.add("hidden");
+}
+
+function closeDcVideoRecModal() {
+  cleanupDcVideoRec(true);
+}
+
+async function confirmAndSendDcRecordedVideo() {
+  if (!DC_VID_REC.blob) return alert("No recorded video found.");
+  if (DC_VID_REC.blob.size > 6 * 1024 * 1024) {
+    return alert("Recorded video exceeds 6 MB limit. Please record a slightly shorter clip.");
+  }
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
+  if (!peer || !peer.publicKeyJwk) return alert("Recipient chat profile is not ready.");
+
+  const sendBtn = $("dcVidConfirmSendBtn");
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "🔒 Encrypting & Sending..."; }
+  try {
+    const myKey = STATE.dashData?.myCommKey || "";
+    const threadKey = [myKey.toLowerCase(), peer.userKey.toLowerCase()].sort().join("<->");
+    const rawBytes = new Uint8Array(await DC_VID_REC.blob.arrayBuffer());
+    const mime = DC_VID_REC.blob.type || "video/webm";
+    const ext = mime.includes("mp4") ? "mp4" : "webm";
+    const fileName = `video_msg_${Date.now()}.${ext}`;
+    const caption = ($("dcVidCaptionInput")?.value || "").trim();
+
+    const encryptedBlob = await encryptBinaryForThread(rawBytes, peer.publicKeyJwk, threadKey);
+    const up = await apiCall({
+      action: "uploadSecureChatAttachment",
+      recipientKey: peer.userKey,
+      encryptedBlob,
+      kind: "video",
+      fileName
+    });
+    if (!up || !up.ok || !up.fileId) {
+      return alert(up?.error || "Failed to upload encrypted video.");
+    }
+    const payloadObj = {
+      t: "video",
+      fileId: up.fileId,
+      name: fileName,
+      mime,
+      size: rawBytes.length,
+      caption
+    };
+    closeDcVideoRecModal();
+    await sendEncryptedCommPayload(JSON.stringify(payloadObj));
+  } catch (err) {
+    alert("Video send error: " + (err?.message || err));
+  } finally {
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "✓ Confirm & Send Video"; }
+  }
+}
+
+/* ---------- 5. FUTURISTIC FACE ID HUD HELPERS (ATTENDANCE = FACE + GPS | LOGIN = FACE ONLY) ---------- */
+function updateStaffAttFaceHudUI(matched, pct = 0, labelText = "") {
+  const icon = $("saHudFaceIcon");
+  const txt = $("saHudFaceText");
+  if (icon) {
+    icon.className = `face-hud-dot ${matched ? "is-ok" : "is-pending"}`;
+    icon.textContent = matched ? "✓" : "●";
+  }
+  if (txt) {
+    txt.textContent = labelText || (matched ? `FACE ID MATCHED (${pct}%)` : "SCANNING REGISTERED FACE ID...");
+  }
+}
+
+function updateStaffAttGeoHudUI(locked, distM = null, customText = "") {
+  const icon = $("saHudGeoIcon");
+  const txt = $("saHudGeoText");
+  if (icon) {
+    const isErr = locked && distM !== null && distM > 200;
+    icon.className = `face-hud-dot ${!locked ? "is-pending" : (isErr ? "is-err" : "is-ok")}`;
+    icon.textContent = !locked ? "●" : (isErr ? "!" : "✓");
+  }
+  if (txt) {
+    if (customText) {
+      txt.textContent = customText;
+    } else if (locked) {
+      txt.textContent = distM !== null
+        ? (distM <= 200 ? `GPS GEO-FENCE VERIFIED (Within ${distM}m Range)` : `GPS RECORDED (${distM}m — Outside 200m Geo-Fence)`)
+        : "GPS GEO-TAG VERIFIED";
+    } else {
+      txt.textContent = "VERIFYING GPS GEO-FENCE COORDINATES...";
+    }
+  }
 }
