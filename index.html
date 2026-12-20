@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v88" />
+  <link rel="stylesheet" href="styles.css?v=20261219v89" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v88" defer></script>
+  <script src="app.js?v=20261219v89" defer></script>
 </head>
 <body>
 
@@ -1889,11 +1889,56 @@
             </select>
           </div>
         </div>
+        <div style="margin-top:0.75rem;padding:0.65rem;border:1.5px dashed #93c5fd;border-radius:10px;background:#f8fafc;">
+          <label style="font-size:0.8rem;font-weight:800;color:#1e3a8a;display:block;margin-bottom:0.4rem;">📷 Vehicle Image (Capture from Camera or Browse)</label>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.32rem 0.68rem;font-size:0.78rem;" onclick="openAnvVehicleCamera()">📸 Capture from Camera</button>
+            <label class="btn btn-outline" style="margin:0;padding:0.32rem 0.68rem;font-size:0.78rem;cursor:pointer;">
+              🖼️ Browse Image
+              <input id="anvPhotoBrowse" type="file" accept="image/*" style="display:none;" onchange="onAnvVehiclePhotoPicked(this)" />
+            </label>
+            <input id="anvPhotoCamFallback" type="file" accept="image/*" capture="environment" style="display:none;" onchange="onAnvVehiclePhotoPicked(this)" />
+            <button id="anvClearPhotoBtn" type="button" class="btn btn-outline hidden" style="padding:0.28rem 0.58rem;font-size:0.74rem;border-color:#dc2626;color:#991b1b;" onclick="clearAnvVehiclePhoto()">✕ Remove</button>
+          </div>
+          <div id="anvCamWrap" class="hidden" style="margin-top:0.5rem;background:#0f172a;border-radius:10px;padding:0.45rem;text-align:center;">
+            <video id="anvCamVideo" autoplay playsinline muted style="width:100%;max-height:200px;border-radius:8px;object-fit:cover;background:#000;"></video>
+            <canvas id="anvCamCanvas" class="hidden"></canvas>
+            <div style="display:flex;gap:0.45rem;justify-content:center;margin-top:0.4rem;">
+              <button type="button" class="btn btn-success" style="padding:0.28rem 0.8rem;font-size:0.78rem;" onclick="captureAnvVehicleCamera()">✓ Capture</button>
+              <button type="button" class="btn btn-outline" style="background:#1e293b;color:#fca5a5;border-color:#7f1d1d;padding:0.28rem 0.6rem;font-size:0.76rem;" onclick="closeAnvVehicleCamera()">Cancel</button>
+            </div>
+          </div>
+          <div id="anvPhotoPreviewWrap" style="margin-top:0.45rem;"></div>
+        </div>
         <div style="display:flex;gap:0.55rem;justify-content:flex-end;margin-top:0.85rem;">
           <button type="button" class="btn btn-outline" onclick="closeAddNewVehicleModal()">Cancel</button>
           <button id="anvSaveBtn" type="submit" class="btn btn-success">✓ Save Vehicle to KYSM</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- V17.5: LIVE REAR CAMERA CAPTURE MODAL FOR KYSM VEHICLE IMAGES -->
+<div id="kysmVehCamModal" class="modal-backdrop hidden" style="z-index:1360;">
+  <div class="modal auth-modal-modern" style="max-width:440px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e1b4b 100%);">
+      <div class="auth-brand-badge">📸</div>
+      <div>
+        <h3 id="kvcTitle" style="margin:0;">Capture Vehicle Image</h3>
+        <p class="auth-subtitle">Live camera photo upload to KYSM record</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeKysmVehCamModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="padding:0.85rem;text-align:center;">
+      <video id="kvcVideo" autoplay playsinline muted style="width:100%;max-height:270px;border-radius:10px;background:#000;object-fit:cover;"></video>
+      <canvas id="kvcCanvas" class="hidden"></canvas>
+      <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;margin-top:0.65rem;">
+        <button type="button" class="btn btn-outline" onclick="flipKysmVehCam()">🔄 Flip</button>
+        <button id="kvcCaptureBtn" type="button" class="btn btn-success" onclick="captureKysmVehCamPhoto()">✓ Capture &amp; Upload</button>
+        <button type="button" class="btn btn-outline" onclick="closeKysmVehCamModal()">Cancel</button>
+      </div>
     </div>
   </div>
 </div>

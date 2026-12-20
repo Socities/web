@@ -1,5 +1,5 @@
 {
-  "webVersion": "17.4.1",
+  "webVersion": "17.5",
   "androidVersion": "2.1.0",
   "androidVersionCode": 31,
   "iosVersion": "2.1.0",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.4.1: Lowered Dixit Connect video recording bitrate (140 kbps video + 24 kbps mono audio at 320x240 @ 15fps), added live MB meter, and auto-stop safely at 5.6 MB so 2-minute phone recordings stay under the 6 MB limit."
+  "releaseNotes": "v17.5: Fixed Dixit Connect 2-min video playback & legacy video rendering, camera-only visitor vehicle image upload, KYSM vehicle photo upload (Camera/Browse) in KYSM Form, Add New Vehicle, KYSM View/PDF & Vehicle Search, un-exited visitor resident Chat/Call/Dialer actions, Staff Approved Leaves auto-sync to Attendance, Admin-only E2EE key visibility, and Admin opening-number Advertisement scheduler."
 }
