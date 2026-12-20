@@ -1,11 +1,11 @@
 {
-  "webVersion": "17.5",
-  "androidVersion": "2.1.0",
-  "androidVersionCode": 31,
-  "iosVersion": "2.1.0",
-  "iosBuild": 31,
+  "webVersion": "17.6",
+  "androidVersion": "2.1.1",
+  "androidVersionCode": 32,
+  "iosVersion": "2.1.1",
+  "iosBuild": 32,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.5: 25 MB Dixit Connect video uploads, Back/Close button on all Google Drive links, Visitor Vehicle photo capture, Admin Rules Ref Edit/Delete + Staff & Securities visibility control, fixed single-attempt Security login dropdown, Vehicle Search QR restriction for Securities/Staff + Dixit Connect Chat & Call, KYSM Refill remark modal + fresh KYSM for new buyers/tenants, and Member Unused/Closed/Residing property status control."
+  "releaseNotes": "v17.6 / v2.1.1: Locked submitted KYSM view/edit until Head/Admin refill request while enabling standalone Add New Vehicle (with upload/camera photo), added per-vehicle photo capture in KYSM form, fixed Android external/Drive window Back button & native Back bar, accelerated image/video loading (LH3 CDN + IndexedDB cache), added Vehicle Photos + Dixit Connect Chat & Call in searched vehicle cards, and enabled live character-by-character Member/Tenant vehicle search."
 }

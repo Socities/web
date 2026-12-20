@@ -8593,3 +8593,53 @@ textarea:not([readonly]):not([disabled]),
   color: #ffffff !important;
   border-color: #b91c1c !important;
 }
+
+/* ==================== V17.6: VEHICLE PHOTO THUMBS, KYSM PHOTO PICKER & FAST IMAGE RENDERING ==================== */
+.veh-card-photo-banner {
+  margin: 0.55rem 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  text-align: center;
+  cursor: pointer;
+}
+
+.veh-card-photo-banner img {
+  width: 100%;
+  max-height: 175px;
+  object-fit: cover;
+  display: block;
+}
+
+.veh-tbl-thumb {
+  width: 56px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1.5px solid #cbd5e1;
+  cursor: pointer;
+  display: block;
+}
+
+.kysm-veh-photo-row {
+  margin-top: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 9px;
+  background: #f0fdfa;
+  border: 1px dashed #0f766e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.kysm-veh-thumb-sm {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1.5px solid #0f766e;
+  cursor: pointer;
+}

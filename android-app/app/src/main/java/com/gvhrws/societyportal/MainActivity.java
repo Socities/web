@@ -98,6 +98,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView activePrintWebView;
     private long lastTokenSyncMs = 0L;
     private ProgressBar loadingBar;
+    private View externalBackBar;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraImageUri;
 
@@ -230,6 +231,17 @@ public class MainActivity extends AppCompatActivity {
         webView = findViewById(R.id.portalWebView);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         loadingBar = findViewById(R.id.webLoadingBar);
+        externalBackBar = findViewById(R.id.externalBackBar);
+        View btnBackPortal = findViewById(R.id.btnNativeBackToPortal);
+        if (btnBackPortal != null) {
+            btnBackPortal.setOnClickListener(v -> {
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else if (webView != null) {
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis());
+                }
+            });
+        }
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -308,6 +320,10 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 loadingBar.setVisibility(View.GONE);
                 pageLoadedOnce = true;
+                if (externalBackBar != null) {
+                    boolean isExternal = url != null && !url.isEmpty() && !url.startsWith("https://socities.github.io") && !url.startsWith("about:");
+                    externalBackBar.setVisibility(isExternal ? View.VISIBLE : View.GONE);
+                }
                 pushFcmTokenToWeb();
                 flushPendingPushToWeb();
             }
@@ -427,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.0&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -903,6 +919,16 @@ public class MainActivity extends AppCompatActivity {
             super.onBackPressed();
             return;
         }
+        String curUrl = webView.getUrl();
+        boolean isExternal = curUrl != null && !curUrl.isEmpty() && !curUrl.startsWith("https://socities.github.io");
+        if (isExternal) {
+            if (webView.canGoBack()) {
+                webView.goBack();
+            } else {
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis());
+            }
+            return;
+        }
         webView.evaluateJavascript(
             "(function(){ return (typeof window.handleGvhBackPress === 'function' && window.handleGvhBackPress()) ? 'handled' : 'exit'; })()",
             result -> {
@@ -1192,7 +1218,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.0";
+                return "2.1.1";
             }
         }
 
@@ -1205,7 +1231,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 31;
+                return 32;
             }
         }
 

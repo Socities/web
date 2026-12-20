@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v87" />
+  <link rel="stylesheet" href="styles.css?v=20261219v88" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v87" defer></script>
+  <script src="app.js?v=20261219v88" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.1.0</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.1.1</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -154,7 +154,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.0
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.1
     </div>
   </div>
 </footer>
@@ -543,7 +543,7 @@
 <!-- IN-APP RECEIPT / KYSM PDF PREVIEW OVERLAY (WITH INSTANT BACK BUTTON) -->
 <div id="docPreviewModal" class="doc-preview-backdrop hidden">
   <div class="doc-preview-topbar">
-    <button type="button" class="doc-back-btn" onclick="closeDocPreviewModal()" aria-label="Close Document">✕ Close</button>
+    <button type="button" class="doc-back-btn" style="background:#fde047;color:#0f172a;font-weight:900;" onclick="closeDocPreviewModal()" aria-label="Go Back">← Back / Close</button>
     <div id="docPreviewTitle" class="doc-preview-title">Document Preview</div>
     <div class="doc-preview-actions">
       <button type="button" class="doc-pdf-btn" onclick="printActiveDocPreview()">📥 Save PDF</button>
@@ -1765,6 +1765,95 @@
           <button id="krSubmitBtn" type="submit" class="btn btn-danger">🔁 Send Re-Fill Request</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+
+<!-- V17.6: STANDALONE ADD NEW VEHICLE MODAL (MEMBERS & TENANTS — WORKS EVEN WHEN KYSM IS SUBMITTED & LOCKED) -->
+<div id="residentAddVehicleModal" class="modal-backdrop hidden" style="z-index:1360;">
+  <div class="modal auth-modal-modern" style="max-width:500px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e1b4b 100%);">
+      <div class="auth-brand-badge">🚗</div>
+      <div style="min-width:0;">
+        <h3 style="margin:0;">Add New Vehicle</h3>
+        <p class="auth-subtitle">Attach or Capture Vehicle Photo from Mobile Camera</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeResidentAddVehicleModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="max-height:78vh;overflow-y:auto;">
+      <form onsubmit="submitResidentAddVehicleForm(event)">
+        <div class="grid grid-2" style="gap:0.65rem;">
+          <div>
+            <label for="ravRegNo">Vehicle Registration No. *</label>
+            <input id="ravRegNo" required placeholder="e.g., RJ14 XX 1234" style="text-transform:uppercase;font-weight:800;" />
+          </div>
+          <div>
+            <label for="ravModel">Vehicle Model *</label>
+            <input id="ravModel" required placeholder="e.g., Activa / Swift / Creta" />
+          </div>
+          <div>
+            <label for="ravType">Vehicle Type *</label>
+            <select id="ravType" required>
+              <option value="Car">🚗 Car</option>
+              <option value="Bike">🏍️ Bike</option>
+              <option value="Scooter">🛵 Scooter / Scooty</option>
+            </select>
+          </div>
+          <div>
+            <label for="ravFuel">Fuel Mode *</label>
+            <select id="ravFuel" required>
+              <option value="Petrol">Petrol</option>
+              <option value="Diesel">Diesel</option>
+              <option value="EV">EV (Electric)</option>
+              <option value="CNG">CNG</option>
+            </select>
+          </div>
+          <div style="grid-column:1/-1;">
+            <label for="ravRto">RTO Status</label>
+            <select id="ravRto">
+              <option value="RTO PASS">RTO PASS</option>
+              <option value="NON-RTO">NON-RTO</option>
+            </select>
+          </div>
+          <div style="grid-column:1/-1;">
+            <label>📷 Vehicle Photo (Upload from Gallery OR Capture from Mobile Camera)</label>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.25rem;">
+              <label class="btn btn-outline" style="flex:1;text-align:center;cursor:pointer;margin:0;padding:0.48rem 0.6rem;font-size:0.8rem;border-color:#0f766e;color:#0f766e;font-weight:800;">
+                📸 Capture Camera
+                <input id="ravPhotoCamInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="onResidentAddVehPhotoPicked(this)" />
+              </label>
+              <label class="btn btn-outline" style="flex:1;text-align:center;cursor:pointer;margin:0;padding:0.48rem 0.6rem;font-size:0.8rem;border-color:#2563eb;color:#1d4ed8;font-weight:800;">
+                📁 Upload Photo
+                <input id="ravPhotoFileInput" type="file" accept="image/*" style="display:none;" onchange="onResidentAddVehPhotoPicked(this)" />
+              </label>
+            </div>
+            <div id="ravPhotoPreviewWrap" style="margin-top:0.55rem;text-align:center;">
+              <small class="muted-text">Optional: Add a clear photo of your vehicle &amp; number plate.</small>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.9rem;">
+          <button type="button" class="btn btn-outline" onclick="closeResidentAddVehicleModal()">Cancel</button>
+          <button id="ravSaveBtn" type="submit" class="btn btn-success">✓ Save New Vehicle &amp; Generate QR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- V17.6: FAST IMAGE LIGHTBOX MODAL WITH BACK & CLOSE BUTTON -->
+<div id="imageLightboxModal" class="modal-backdrop hidden" style="z-index:1370;padding:0.5rem;" onclick="closeImageLightboxModal()">
+  <div class="modal dlv-modal-box" style="max-width:860px !important;height:auto !important;max-height:90vh !important;" onclick="event.stopPropagation()">
+    <div class="dlv-topbar">
+      <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;">
+        <button type="button" class="btn dlv-back-btn" onclick="closeImageLightboxModal()">← Back</button>
+        <div id="imgLbTitle" style="font-weight:800;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Vehicle Photo</div>
+      </div>
+      <button type="button" class="btn dlv-close-btn" onclick="closeImageLightboxModal()">✕ Close</button>
+    </div>
+    <div style="background:#0f172a;padding:0.75rem;text-align:center;max-height:76vh;overflow:auto;">
+      <img id="imgLbImg" src="" alt="Preview" style="max-width:100%;max-height:72vh;border-radius:10px;object-fit:contain;" />
     </div>
   </div>
 </div>

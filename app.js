@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzeJIDobnKlbvCYr8aXhFu2MncJ1NNRwk8f6Abh-SCLy29kY4MQqLafKmmyTjdduE37/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbza5beCjWT8KRYGbZfO4CKHWrYAMQ1dzMD5-hskYLt3OJSYPngPr04f9GLeyNl1vFFD/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.5";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.0";
-const CLIENT_NATIVE_FALLBACK_CODE = 31;
+const CLIENT_WEB_VERSION = "17.6";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.1";
+const CLIENT_NATIVE_FALLBACK_CODE = 32;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1238,7 +1238,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v175_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v176_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1509,7 +1509,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v175_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -5957,7 +5957,7 @@ function createEmptyKysmDraft() {
     family: Array.from({ length: 10 }, () => ({ name: "", gender: "", dob: "", relation: "" })),
     support: KYSM_SUPPORT_SERVICES.map(s => ({ service: s, name: "", contactNo: "" })),
     totalVehicles: 0,
-    vehicles: Array.from({ length: 9 }, () => ({ model: "", type: "", fuel: "", rtoType: "", regNo: "" })),
+    vehicles: Array.from({ length: 9 }, () => ({ model: "", type: "", fuel: "", rtoType: "", regNo: "", photoUrl: "", photoFileId: "" })),
     totalPets: 0,
     pets: Array.from({ length: 4 }, () => ({ type: "", otherBreed: "", vaccinated: "" })),
     declAccepted: false,
@@ -5970,7 +5970,16 @@ function createEmptyKysmDraft() {
   };
 }
 
+function isMyKysmLockedForResident() {
+  if (STATE.user?.role !== "Member" && STATE.user?.role !== "Tenant") return false;
+  const st = String(STATE.dashData?.myKysm?.status || "").trim().toLowerCase();
+  return st === "submitted" || st === "pending owner approval";
+}
+
 function openKysmModal() {
+  if (isMyKysmLockedForResident()) {
+    return alert("Your KYSM Form has been submitted and is locked. You can view or edit it again only if Society Head or Admin raises a Re-Fill request.\n\nTo add a new vehicle with photo, use the '➕ Add New Vehicle' button.");
+  }
   const mk = STATE.dashData?.myKysm;
   const base = createEmptyKysmDraft();
   if (mk && mk.formData) {
@@ -6148,9 +6157,12 @@ function collectKysmCurrentPage() {
     const [s, e] = p === 5 ? [0, 7] : [7, 9];
     for (let i = s; i < e; i++) {
       if ($(`kyVehMod_${i}`)) {
+        const prevV = d.vehicles[i] || {};
         d.vehicles[i] = {
           model: val(`kyVehMod_${i}`), type: val(`kyVehType_${i}`),
-          fuel: val(`kyVehFuel_${i}`), rtoType: val(`kyVehRto_${i}`), regNo: val(`kyVehReg_${i}`)
+          fuel: val(`kyVehFuel_${i}`), rtoType: val(`kyVehRto_${i}`), regNo: val(`kyVehReg_${i}`),
+          photoUrl: prevV.photoUrl || "",
+          photoFileId: prevV.photoFileId || ""
         };
       }
     }
@@ -6430,6 +6442,7 @@ function renderKysmPage() {
             <div><label>RTO Status</label><select id="kyVehRto_${i}"><option value="">-- Select --</option>${["RTO PASS", "NON-RTO"].map(x => `<option ${vh.rtoType === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
           </div>
           <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14 XX 1234" style="max-width:300px;" />
+          ${renderKysmVehiclePhotoPickerHtml(i, vh)}
         </div>`;
     }
     if (showEnd === 0) html += `<div class="kysm-subcard"><p class="muted-text">No vehicles entered. Enter 1–9 above or click <b>Next →</b>.</p></div>`;
@@ -6449,6 +6462,7 @@ function renderKysmPage() {
               <div><label>RTO Status</label><select id="kyVehRto_${i}"><option value="">-- Select --</option>${["RTO PASS", "NON-RTO"].map(x => `<option ${vh.rtoType === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
             </div>
             <label>Registration No.</label><input id="kyVehReg_${i}" value="${esc(vh.regNo)}" placeholder="e.g., RJ14 XX 1234" style="max-width:300px;" />
+            ${renderKysmVehiclePhotoPickerHtml(i, vh)}
           </div>`;
       }
     }
@@ -7271,11 +7285,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v87")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v87", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v88")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v88", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v87", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7363,7 +7377,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v87", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7613,7 +7627,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v175_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v176_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9274,7 +9288,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v175_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9628,6 +9642,8 @@ window.handleGvhBackPress = function() {
   const openModals = [
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
+    ["imageLightboxModal", closeImageLightboxModal],
+    ["residentAddVehicleModal", closeResidentAddVehicleModal],
     ["driveLinkViewerModal", closeDriveLinkViewerModal],
     ["kysmRefillModal", closeKysmRefillModal],
     ["commPeerProfileModal", closeCommPeerProfileModal],
@@ -9878,6 +9894,7 @@ function viewVehicleSearch() {
         <table>
           <thead>
             <tr>
+              <th>Photo</th>
               <th>Vehicle Reg. No.</th>
               <th>Model &amp; Type</th>
               <th>Flat No.</th>
@@ -9910,6 +9927,7 @@ function viewResidentPrivateVehicleAndQr() {
               <span class="vsc-type-pill">${icon} ${esc(v.vehicleType || "Vehicle")}</span>
             </div>
             <div class="vsc-body">
+              ${v.photoUrl ? `<div class="veh-card-photo-banner" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')"><img loading="lazy" decoding="async" src="${esc(getDrivePreviewImgUrl(v.photoUrl, 480))}" alt="${esc(v.regNo)}" /></div>` : ""}
               <div class="vsc-reg-plate">${esc(v.regNo)}</div>
               <div style="font-size:0.84rem;font-weight:800;color:#1e293b;">${esc(v.model)}${v.fuel ? ` • ${esc(v.fuel)}` : ""}</div>
               <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">Flat ${esc(v.flatNo)} • ${esc(v.ownerName)}</div>
@@ -9931,16 +9949,19 @@ function viewResidentPrivateVehicleAndQr() {
       <p class="muted-text" style="font-size:0.82rem;margin:0.3rem 0 0.75rem;">
         Register your Car, Bike, or Scooter inside your <b>KYSM Form</b> to generate individual scannable Vehicle Parking Sticker QR Codes.
       </p>
-      <button type="button" class="btn btn-success" onclick="openKysmModal()">📋 Open KYSM Form &amp; Register Vehicles</button>
+      <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-success" onclick="openResidentAddVehicleModal()">➕ Add New Vehicle (With Photo)</button>
+        ${!isMyKysmLockedForResident() ? `<button type="button" class="btn btn-outline" onclick="openKysmModal()">📋 Open KYSM Form</button>` : ""}
+      </div>
     </div>`;
 
   return `
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.75rem;">
         <div>
-          <h3 style="margin:0;color:#1e1b4b;">🔍 Stuck by a Parked Vehicle? Exact Vehicle Number Lookup</h3>
+          <h3 style="margin:0;color:#1e1b4b;">🔍 Live Vehicle Search (Instant Character-by-Character Results)</h3>
           <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.84rem;">
-            🔒 To protect resident privacy, the society's full vehicle directory is hidden. Enter the <b>exact Vehicle Registration Number</b> blocking you to find that individual vehicle owner's contact details.
+            Start typing any Vehicle Registration Number, Model, or Flat No. — matching vehicles appear live with vehicle photo, contact details &amp; Dixit Connect Chat / Call.
           </p>
         </div>
       </div>
@@ -9948,10 +9969,10 @@ function viewResidentPrivateVehicleAndQr() {
       <div class="veh-privacy-search-box">
         <form onsubmit="submitPrivateVehicleLookup(event)" style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:flex-end;">
           <div style="flex:1;min-width:220px;">
-            <label for="vsPrivateRegInput" style="font-weight:800;color:#1e1b4b;">Enter Exact Vehicle Registration Number</label>
-            <input id="vsPrivateRegInput" value="${esc(LAST_VEHICLE_LOOKUP_QUERY)}" placeholder="e.g., RJ14 XC 0377 (spaces optional)" required autocomplete="off" style="margin:0;text-transform:uppercase;font-weight:800;letter-spacing:0.05em;" />
+            <label for="vsPrivateRegInput" style="font-weight:800;color:#1e1b4b;">Search Vehicle Number / Model / Flat</label>
+            <input id="vsPrivateRegInput" value="${esc(LAST_VEHICLE_LOOKUP_QUERY)}" oninput="onPrivateVehicleLiveSearchInput(this.value)" placeholder="Type any character (e.g., R, RJ14, 0377, Swift)..." autocomplete="off" style="margin:0;text-transform:uppercase;font-weight:800;letter-spacing:0.05em;" />
           </div>
-          <button id="vsPrivateLookupBtn" type="submit" class="btn" style="background:#312e81;color:#fff;padding:0.6rem 1.2rem;">🔍 Find Vehicle Owner</button>
+          <button id="vsPrivateLookupBtn" type="submit" class="btn" style="background:#312e81;color:#fff;padding:0.6rem 1.2rem;">🔍 Search</button>
         </form>
         <div id="vsPrivateResultSlot">${renderPrivateLookupResultHtml()}</div>
       </div>
@@ -9962,11 +9983,12 @@ function viewResidentPrivateVehicleAndQr() {
         <div>
           <h3 style="margin:0;color:${isTenant ? "#0f766e" : "#1e1b4b"};">🏷️ My Vehicle Parking Sticker QR Codes (${myVehicles.length})</h3>
           <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
-            Each vehicle registered in your KYSM gets its own unique QR pass (${isTenant ? "<b>Emerald Teal — Tenant Format</b>" : "<b>Royal Indigo & Gold — Member/Owner Format</b>"}). Scanning with any Android or iPhone camera shows your vehicle card only to logged-in society users.
+            Each vehicle gets its own unique QR pass (${isTenant ? "<b>Emerald Teal — Tenant Format</b>" : "<b>Royal Indigo & Gold — Member/Owner Format</b>"}). You can add a new vehicle with photo anytime even after KYSM submission.
           </p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="openKysmModal()">✏️ Update KYSM Vehicles</button>
+          <button type="button" class="btn btn-success" style="padding:0.36rem 0.78rem;font-size:0.78rem;font-weight:800;" onclick="openResidentAddVehicleModal()">➕ Add New Vehicle (With Photo)</button>
+          ${!isMyKysmLockedForResident() ? `<button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="openKysmModal()">✏️ Edit KYSM Form</button>` : ""}
           <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Sync My Vehicles</button>
         </div>
       </div>
@@ -9988,6 +10010,12 @@ function renderVehicleOwnerActionCardHtml(v) {
   const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
   const icon = getVehicleTypeIcon(v.vehicleType);
   const digits = String(v.contactNo || "").replace(/\D/g, "");
+  const myComm = STATE.dashData?.myCommAccess || {};
+  const ownerKey = String(v.ownerCommKey || (v.flatNo ? (isTenant ? `Tenant::${v.ownerName || "Tenant"}::${v.flatNo}` : `Member::${v.flatNo}`) : "")).trim();
+  const isSelf = Boolean(v.isSelfVehicle) || (ownerKey && ownerKey.toLowerCase() === String(STATE.dashData?.myCommKey || "").toLowerCase());
+  const showChat = !isSelf && Boolean(ownerKey) && (Boolean(v.canChatWithOwner) || Boolean(myComm.canChat));
+  const showCall = !isSelf && Boolean(ownerKey) && (Boolean(v.canCallWithOwner) || Boolean(myComm.canCall));
+  const vehImgSrc = v.photoUrl ? getDrivePreviewImgUrl(v.photoUrl, 520) : "";
   return `
     <div class="veh-lookup-result-card ${isTenant ? "is-tenant" : ""}">
       <div class="sv-card-top-badges">
@@ -9995,7 +10023,9 @@ function renderVehicleOwnerActionCardHtml(v) {
           ${icon} ${esc(v.vehicleType || "Vehicle")} &bull; ${esc(v.roleLabel || v.source)}
         </span>
         <span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>
+        ${isSelf ? `<span class="badge" style="background:#dcfce7;color:#166534;">✓ Your Vehicle</span>` : ""}
       </div>
+      ${vehImgSrc ? `<div class="veh-card-photo-banner" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')"><img loading="lazy" decoding="async" src="${esc(vehImgSrc)}" alt="${esc(v.regNo)}" /></div>` : ""}
       <h4 class="sv-card-reg-title">${esc(v.regNo)} — ${esc(v.model)}</h4>
 
       <div class="sv-detail-grid">
@@ -10010,10 +10040,10 @@ function renderVehicleOwnerActionCardHtml(v) {
       </div>
 
       <div class="sv-action-stack">
-        ${(v.canChatWithOwner || v.canCallWithOwner) ? `
+        ${(showChat || showCall) ? `
           <div class="sv-comm-row">
-            ${v.canChatWithOwner ? `<button type="button" class="btn sv-comm-btn" style="background:#312e81;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')"><span>💬</span><span>Chat in App</span></button>` : ""}
-            ${v.canCallWithOwner ? `<button type="button" class="btn sv-comm-btn" style="background:#d97706;color:#fff;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')"><span>📞</span><span>Call in App</span></button>` : ""}
+            ${showChat ? `<button type="button" class="btn sv-comm-btn" style="background:#312e81;color:#fff;" onclick="startCommFromVehicleCard('${esc(ownerKey)}','chat')"><span>💬</span><span>Dixit Connect Chat</span></button>` : ""}
+            ${showCall ? `<button type="button" class="btn sv-comm-btn" style="background:#d97706;color:#fff;" onclick="startCommFromVehicleCard('${esc(ownerKey)}','call')"><span>📞</span><span>Dixit Connect Call</span></button>` : ""}
           </div>` : ""}
         ${digits
           ? `<button type="button" class="dial-copy-btn sv-dial-full-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">
@@ -10090,8 +10120,12 @@ function renderVehicleSearchTable() {
       dcBtns.push(`<button type="button" class="btn btn-success" style="padding:0.22rem 0.52rem;font-size:0.73rem;font-weight:800;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')">📞 Call</button>`);
     }
     const extraBtnsHtml = [...dcBtns, qrBtn].filter(Boolean).join(" ");
+    const vehThumbHtml = v.photoUrl
+      ? `<img class="veh-tbl-thumb" loading="lazy" decoding="async" src="${esc(getDrivePreviewImgUrl(v.photoUrl, 320))}" alt="${esc(v.regNo)}" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')" />`
+      : `<span style="font-size:1.35rem;">${getVehicleTypeIcon(v.vehicleType)}</span>`;
     return `
       <tr>
+        <td>${vehThumbHtml}</td>
         <td><strong style="font-size:0.95rem;color:#0f172a;letter-spacing:0.03em;">${esc(v.regNo)}</strong></td>
         <td>
           <b>${esc(v.model)}</b><br>
@@ -10108,7 +10142,7 @@ function renderVehicleSearchTable() {
         </td>
         <td>${phoneBtn}${extraBtnsHtml ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:4px;">${extraBtnsHtml}</div>` : ""}</td>
       </tr>`;
-  }).join("") : `<tr><td colspan="6" style="text-align:center;padding:1.5rem;">No vehicles match your search.</td></tr>`;
+  }).join("") : `<tr><td colspan="7" style="text-align:center;padding:1.5rem;">No vehicles match your search.</td></tr>`;
 }
 
 /* ==================== PARKING STICKER HIGH-RES CANVAS & PRINT ENGINE ==================== */
@@ -10494,7 +10528,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v175_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12429,7 +12463,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.0</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.5</b> yet.
+        Your web portal is on <b>v2.1.1</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.6</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -13142,7 +13176,19 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
 
 async function fetchAndDecryptChatMedia(msgId, fileId, mime, name, threadKey, pubKeys) {
   if (COMM_STATE.decryptedMediaCache[fileId]) return COMM_STATE.decryptedMediaCache[fileId];
-  const res = await apiCall({ action: "getSecureChatAttachment", msgId, fileId });
+  // 1. Try instant local IndexedDB cache first (loads cached images & videos in <30ms!)
+  try {
+    const idbHit = await idbGetCachedChatMedia(fileId);
+    if (idbHit && idbHit.bytes && idbHit.bytes.byteLength) {
+      const u8 = idbHit.bytes instanceof Uint8Array ? idbHit.bytes : new Uint8Array(idbHit.bytes);
+      const blobUrl = URL.createObjectURL(new Blob([u8], { type: idbHit.mime || mime || "application/octet-stream" }));
+      const entry = { blobUrl, bytes: u8, mime: idbHit.mime || mime || "application/octet-stream", name: idbHit.name || name || "Attachment" };
+      COMM_STATE.decryptedMediaCache[fileId] = entry;
+      return entry;
+    }
+  } catch (e) {}
+
+  const res = await apiCall({ action: "getSecureChatAttachment", msgId, fileId, _timeoutMs: 120000 });
   if (!res || !res.ok || !res.encryptedBlob) {
     throw new Error(res?.error || "Could not fetch encrypted attachment.");
   }
@@ -13153,9 +13199,12 @@ async function fetchAndDecryptChatMedia(msgId, fileId, mime, name, threadKey, pu
     if (plainBytes) break;
   }
   if (!plainBytes) throw new Error("Could not decrypt attachment with active device key.");
-  const blobUrl = URL.createObjectURL(new Blob([plainBytes], { type: mime || "application/octet-stream" }));
-  const entry = { blobUrl, bytes: plainBytes, mime: mime || "application/octet-stream", name: name || "Attachment" };
+  const finalMime = mime || "application/octet-stream";
+  const blobUrl = URL.createObjectURL(new Blob([plainBytes], { type: finalMime }));
+  const entry = { blobUrl, bytes: plainBytes, mime: finalMime, name: name || "Attachment" };
   COMM_STATE.decryptedMediaCache[fileId] = entry;
+  // Save asynchronously into IndexedDB so next open is instant
+  idbPutCachedChatMedia(fileId, plainBytes, finalMime, name || "Attachment").catch(() => {});
   return entry;
 }
 
@@ -19178,7 +19227,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v175_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -20236,6 +20285,9 @@ async function adminRestoreUiEntry(recordType, recordKey) {
 /* ==================== V13.0: FORMATTED FILLED KYSM POP-UP WINDOW ==================== */
 
 function openMyFormattedKysmPopup() {
+  if (isMyKysmLockedForResident()) {
+    return alert("Your submitted KYSM Form is locked and cannot be viewed or edited unless Society Head or Admin raises a Re-Fill request.");
+  }
   const mk = STATE.dashData?.myKysm;
   if (!mk || !mk.formData) return alert("No filled KYSM form data available yet.");
   renderFormattedKysmPopupWindow(mk);
@@ -20741,13 +20793,15 @@ async function goToPayMaintenanceNow() {
   }, 120);
 }
 
-function getDrivePreviewImgUrl(rawUrl) {
+function getDrivePreviewImgUrl(rawUrl, sizePx = 600) {
   const u = String(rawUrl || "").trim();
   if (!u) return "";
-  const m1 = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (m1 && m1[1]) return `https://drive.google.com/thumbnail?id=${m1[1]}&sz=w1000`;
-  const m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (m2 && m2[1] && /drive\.google\.com/i.test(u)) return `https://drive.google.com/thumbnail?id=${m2[1]}&sz=w1000`;
+  if (u.startsWith("data:") || u.startsWith("blob:")) return u;
+  const fid = extractDriveFileIdClient(u);
+  if (fid && /drive\.google\.com/i.test(u)) {
+    // Google LH3 image CDN serves resized WebP/JPEG thumbnails 4-6x faster than full Drive redirects
+    return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=w${Number(sizePx || 600)}`;
+  }
   return u;
 }
 
@@ -27626,7 +27680,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.5)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.6)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -27962,11 +28016,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.5" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.6" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.0" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.1" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -27974,7 +28028,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.0" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.1" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -28015,9 +28069,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 31),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 32),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 31),
+      minIosBuild: Number($("avMinIosBuild")?.value || 32),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -29793,4 +29847,246 @@ function renderMemberPropertyStatusOverviewCardHtml() {
   const rawSt = String(myFlatObj?.flatStatus || "Residing").trim().toLowerCase();
   const normSt = rawSt.includes("unused") ? "Unused" : (rawSt.includes("closed") ? "Closed" : "Residing");
   return buildMemberPropertyStatusCardHtml(normSt, myActiveTenant);
+}
+/* ==================== V17.6: INDEXEDDB FAST MEDIA CACHE, KYSM VEHICLE PHOTO, STANDALONE ADD VEHICLE & LIVE SEARCH ==================== */
+
+let SOC_MEDIA_IDB_PROMISE = null;
+function openSocitiesMediaIdb() {
+  if (SOC_MEDIA_IDB_PROMISE) return SOC_MEDIA_IDB_PROMISE;
+  SOC_MEDIA_IDB_PROMISE = new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return resolve(null);
+    const req = indexedDB.open("socities_media_cache_v1", 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("media")) {
+        db.createObjectStore("media", { keyPath: "id" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+  return SOC_MEDIA_IDB_PROMISE;
+}
+
+async function idbGetCachedChatMedia(fileId) {
+  const db = await openSocitiesMediaIdb();
+  if (!db || !fileId) return null;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction("media", "readonly");
+      const req = tx.objectStore("media").get(String(fileId));
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+async function idbPutCachedChatMedia(fileId, bytes, mime, name) {
+  const db = await openSocitiesMediaIdb();
+  if (!db || !fileId || !bytes) return;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction("media", "readwrite");
+      tx.objectStore("media").put({ id: String(fileId), bytes, mime: mime || "", name: name || "", savedAt: Date.now() });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+function openImageLightboxModal(imgUrl, titleText = "Photo Preview") {
+  if (!imgUrl) return;
+  if ($("imgLbTitle")) $("imgLbTitle").textContent = titleText || "Photo Preview";
+  if ($("imgLbImg")) $("imgLbImg").src = imgUrl;
+  $("imageLightboxModal")?.classList.remove("hidden");
+}
+
+function closeImageLightboxModal() {
+  if ($("imgLbImg")) $("imgLbImg").src = "";
+  $("imageLightboxModal")?.classList.add("hidden");
+}
+
+/* ---------- KYSM PER-VEHICLE PHOTO UPLOAD / MOBILE CAMERA CAPTURE ---------- */
+function renderKysmVehiclePhotoPickerHtml(idx, vh) {
+  const fKey = `veh_${idx + 1}`;
+  const fileObj = STATE.kysmDraft?.files?.[fKey] || null;
+  const rawPhoto = String(vh?.photoUrl || fileObj?.thumbUrl || fileObj?.imgUrl || fileObj?.url || "").trim();
+  const previewSrc = rawPhoto ? getDrivePreviewImgUrl(rawPhoto, 360) : "";
+  return `
+    <div class="kysm-veh-photo-row">
+      <div style="display:flex;align-items:center;gap:0.55rem;flex:1;min-width:190px;">
+        <div id="kyVehPhotoPrev_${idx}">
+          ${previewSrc
+            ? `<img class="kysm-veh-thumb-sm" src="${esc(previewSrc)}" alt="Vehicle #${idx + 1}" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(rawPhoto, 1000))}','Vehicle #${idx + 1} Photo')" />`
+            : `<span style="font-size:1.35rem;">🚗</span>`}
+        </div>
+        <div style="font-size:0.76rem;">
+          <b style="color:#0f766e;">Vehicle #${idx + 1} Photo</b>
+          <div id="kyVehPhotoStatus_${idx}" class="muted-text">${previewSrc ? "✅ Photo attached (tap to zoom)" : "Upload or capture from mobile camera"}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+        <label class="btn btn-outline" style="margin:0;padding:0.28rem 0.58rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;font-weight:800;cursor:pointer;">
+          📸 Capture
+          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadKysmVehiclePhoto(${idx}, this)" />
+        </label>
+        <label class="btn btn-outline" style="margin:0;padding:0.28rem 0.58rem;font-size:0.74rem;border-color:#2563eb;color:#1d4ed8;font-weight:800;cursor:pointer;">
+          📁 Upload
+          <input type="file" accept="image/*" style="display:none;" onchange="uploadKysmVehiclePhoto(${idx}, this)" />
+        </label>
+      </div>
+    </div>`;
+}
+
+async function uploadKysmVehiclePhoto(idx, inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  inputEl.value = "";
+  const stEl = $(`kyVehPhotoStatus_${idx}`);
+  if (stEl) stEl.innerHTML = `<span style="color:#b45309;font-weight:700;">⏳ Uploading photo...</span>`;
+  try {
+    const d = STATE.kysmDraft || createEmptyKysmDraft();
+    const b64 = await fileToBase64(file, 900, 0.72);
+    const fKey = `veh_${idx + 1}`;
+    const regClean = String($(`kyVehReg_${idx}`)?.value || d.vehicles?.[idx]?.regNo || ("Veh" + (idx + 1))).replace(/[^A-Za-z0-9]/g, "");
+    const res = await apiCall({
+      action: "uploadKysmAttachment",
+      flatNo: d.flatNo || STATE.user?.flatNo || "",
+      applicantName: d.headName || STATE.user?.name || "Resident",
+      existenceType: d.existenceType || (STATE.user?.role === "Tenant" ? "Tenant" : "Owner"),
+      fileKey: fKey,
+      docLabel: `Vehicle_${idx + 1}_${regClean}`,
+      fileName: file.name || `Vehicle_${idx + 1}.jpg`,
+      mimeType: "image/jpeg",
+      base64: b64
+    });
+    if (!res || !res.ok) {
+      if (stEl) stEl.innerHTML = `<span class="error-text">⚠️ ${esc(res?.error || "Upload failed")}</span>`;
+      return;
+    }
+    const finalUrl = res.thumbUrl || res.imgUrl || res.url || "";
+    if (!d.vehicles[idx]) d.vehicles[idx] = { model: "", type: "", fuel: "", rtoType: "", regNo: "" };
+    d.vehicles[idx].photoUrl = finalUrl;
+    d.vehicles[idx].photoFileId = res.fileId || "";
+    d.files[fKey] = {
+      fileId: res.fileId || "",
+      name: res.name || file.name,
+      isImage: true,
+      thumbUrl: finalUrl,
+      imgUrl: finalUrl,
+      url: finalUrl
+    };
+    const prevEl = $(`kyVehPhotoPrev_${idx}`);
+    if (prevEl) {
+      prevEl.innerHTML = `<img class="kysm-veh-thumb-sm" src="${esc(b64)}" alt="Vehicle #${idx + 1}" onclick="openImageLightboxModal('${esc(b64)}','Vehicle #${idx + 1} Photo')" />`;
+    }
+    if (stEl) stEl.innerHTML = `<span style="color:#15803d;font-weight:800;">✅ Photo saved to KYSM!</span>`;
+  } catch (err) {
+    if (stEl) stEl.innerHTML = `<span class="error-text">❌ ${esc(err?.message || "Failed")}</span>`;
+  }
+}
+
+/* ---------- STANDALONE ADD NEW VEHICLE MODAL (MEMBERS & TENANTS EVEN WHEN KYSM LOCKED) ---------- */
+let RAV_PHOTO_B64 = "";
+let RAV_PHOTO_NAME = "";
+
+function openResidentAddVehicleModal() {
+  if (STATE.user?.role !== "Member" && STATE.user?.role !== "Tenant") {
+    return alert("Only Flat Owners (Members) and Tenants can add their vehicles here.");
+  }
+  RAV_PHOTO_B64 = "";
+  RAV_PHOTO_NAME = "";
+  if ($("ravRegNo")) $("ravRegNo").value = "";
+  if ($("ravModel")) $("ravModel").value = "";
+  if ($("ravType")) $("ravType").value = "Car";
+  if ($("ravFuel")) $("ravFuel").value = "Petrol";
+  if ($("ravRto")) $("ravRto").value = "RTO PASS";
+  if ($("ravPhotoPreviewWrap")) {
+    $("ravPhotoPreviewWrap").innerHTML = `<small class="muted-text">Optional: Add a clear photo of your vehicle &amp; number plate.</small>`;
+  }
+  $("residentAddVehicleModal")?.classList.remove("hidden");
+}
+
+function closeResidentAddVehicleModal() {
+  $("residentAddVehicleModal")?.classList.add("hidden");
+}
+
+async function onResidentAddVehPhotoPicked(inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  inputEl.value = "";
+  const wrap = $("ravPhotoPreviewWrap");
+  if (wrap) wrap.innerHTML = `<small style="color:#b45309;font-weight:700;">⏳ Optimizing vehicle photo...</small>`;
+  try {
+    RAV_PHOTO_B64 = await fileToBase64(file, 900, 0.72);
+    RAV_PHOTO_NAME = file.name || "vehicle.jpg";
+    if (wrap) {
+      wrap.innerHTML = `<img src="${RAV_PHOTO_B64}" style="max-width:100%;max-height:155px;border-radius:10px;border:2px solid #0f766e;" alt="Vehicle Preview" /><div style="font-size:0.75rem;color:#15803d;font-weight:800;margin-top:3px;">✓ Vehicle photo ready to upload</div>`;
+    }
+  } catch (err) {
+    RAV_PHOTO_B64 = "";
+    if (wrap) wrap.innerHTML = `<small class="error-text">❌ Could not load image: ${esc(err?.message || err)}</small>`;
+  }
+}
+
+async function submitResidentAddVehicleForm(e) {
+  e.preventDefault();
+  const regNo = ($("ravRegNo")?.value || "").trim().toUpperCase();
+  const model = ($("ravModel")?.value || "").trim();
+  if (!regNo || !model) return alert("Vehicle Registration Number and Model are required.");
+  const btn = $("ravSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving Vehicle..."; }
+  try {
+    const res = await apiCall({
+      action: "addResidentVehicle",
+      regNo,
+      model,
+      type: $("ravType")?.value || "Car",
+      fuel: $("ravFuel")?.value || "Petrol",
+      rtoType: $("ravRto")?.value || "RTO PASS",
+      photoBase64: RAV_PHOTO_B64,
+      photoFileName: RAV_PHOTO_NAME
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closeResidentAddVehicleModal();
+      await refreshDashboard(true);
+      if (STATE.activeTab === "vehicleSearch") renderActiveTab();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save New Vehicle & Generate QR"; }
+  }
+}
+
+/* ---------- LIVE CHARACTER-BY-CHARACTER VEHICLE SEARCH FOR MEMBERS & TENANTS ---------- */
+let VEH_LIVE_TIMER = null;
+let VEH_LIVE_SEQ = 0;
+
+function onPrivateVehicleLiveSearchInput(rawVal) {
+  const q = String(rawVal || "").trim().toUpperCase();
+  LAST_VEHICLE_LOOKUP_QUERY = q;
+  if (VEH_LIVE_TIMER) clearTimeout(VEH_LIVE_TIMER);
+  const slot = $("vsPrivateResultSlot");
+  if (!q) {
+    LAST_VEHICLE_LOOKUP_MATCHES = null;
+    if (slot) slot.innerHTML = "";
+    return;
+  }
+  if (slot) {
+    slot.innerHTML = `<div style="margin-top:0.6rem;font-size:0.82rem;color:#475569;font-weight:700;">⏳ Searching live for "<b>${esc(q)}</b>"...</div>`;
+  }
+  VEH_LIVE_TIMER = setTimeout(async () => {
+    const seq = ++VEH_LIVE_SEQ;
+    try {
+      const res = await apiCall({ action: "lookupVehicleByRegNo", regNo: q, _bgSilent: true });
+      if (seq !== VEH_LIVE_SEQ) return;
+      if (!res || !res.ok) {
+        if (slot) slot.innerHTML = `<p class="error-text" style="margin-top:0.5rem;">${esc(res?.error || "Search error")}</p>`;
+        return;
+      }
+      LAST_VEHICLE_LOOKUP_QUERY = q;
+      LAST_VEHICLE_LOOKUP_MATCHES = res.matches || [];
+      if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
+    } catch (e) {}
+  }, 220);
 }

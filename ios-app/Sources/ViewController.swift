@@ -58,8 +58,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.0"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "31") ?? 31
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.1"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "32") ?? 32
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -245,7 +245,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.1.0&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.1.1&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
