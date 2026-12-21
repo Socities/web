@@ -9,7 +9,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.graphics.Bitmap;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -121,7 +123,21 @@ public class IncomingCallActivity extends AppCompatActivity {
             tvBadge.setText(isVideo ? "📹 INCOMING HD VIDEO CALL • DIXIT CONNECT" : "📞 INCOMING VOICE CALL • DIXIT CONNECT");
         }
         if (btnReceive != null) {
-            btnReceive.setText(isVideo ? "📹 Receive Video" : "✅ Receive Call");
+            btnReceive.setText(isVideo ? "📹" : "📞");
+        }
+        String callerPhotoUrl = safe(intent.getStringExtra("callerPhotoUrl"));
+        ImageView ivFull = findViewById(R.id.ivCallerFullPhoto);
+        if (ivFull != null && !callerPhotoUrl.isEmpty()) {
+            new Thread(() -> {
+                Bitmap bmp = ApiHelper.downloadBitmap(callerPhotoUrl);
+                if (bmp != null) {
+                    runOnUiThread(() -> {
+                        ivFull.setImageBitmap(bmp);
+                        ivFull.setVisibility(View.VISIBLE);
+                        if (tvAvatar != null) tvAvatar.setVisibility(View.GONE);
+                    });
+                }
+            }).start();
         }
         if (tvName != null) {
             tvName.setText(callerName.isEmpty() ? "Society Member" : callerName);

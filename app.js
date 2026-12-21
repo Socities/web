@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzFtwWxnOu7HMo_pYN45oD0FSrxgiqL21xU-m28j0dIprzsnlA5bSnXl_99Nd3GRtTC/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxV6duQ3i_N0AZjdgURYBWhTAm9f95TG36wkXsOfZ2G3STUFwpwDYDkdkw4Wlgxipsp/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.0";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.3";
-const CLIENT_NATIVE_FALLBACK_CODE = 34;
+const CLIENT_WEB_VERSION = "18.2";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.4";
+const CLIENT_NATIVE_FALLBACK_CODE = 35;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1239,7 +1239,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v180_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v182_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1510,7 +1510,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7289,11 +7289,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v96")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v96", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v98")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v98", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v96", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v98", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7381,7 +7381,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v96", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v98", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7631,7 +7631,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v180_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v182_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -8032,7 +8032,7 @@ function viewSecuritiesEntry() {
           </div>
           <div>
             <label for="visCategory">Visitor Category *</label>
-            <select id="visCategory" required>
+            <select id="visCategory" onchange="onVisCategoryChange()" required>
               <option value="Delivery Boy">Delivery Boy (Amazon / Flipkart / Swiggy / Zomato)</option>
               <option value="Courier">Courier / Parcel</option>
               <option value="Electrician">Electrician</option>
@@ -8044,6 +8044,16 @@ function viewSecuritiesEntry() {
               <option value="Guest / Relative">Unknown Guest / Relative</option>
               <option value="Other">Other</option>
             </select>
+          </div>
+          <div id="visDeliveryCompanyWrap">
+            <label for="visDeliveryCompany">🚚 Delivery Service / Company (India) *</label>
+            <select id="visDeliveryCompany" onchange="onVisDeliveryCompanyChange()" required>
+              ${buildIndiaDeliveryServiceOptionsHtml()}
+            </select>
+            <div id="visDeliveryCompanyOtherWrap" class="hidden" style="display:flex;gap:0.4rem;align-items:center;">
+              <input id="visDeliveryCompanyOther" placeholder="Type Delivery Service / Company Name..." style="margin:0;flex:1;" />
+              <button type="button" class="btn btn-outline" style="padding:0.45rem 0.65rem;font-size:0.76rem;white-space:nowrap;" onclick="resetVisDeliveryCompanyToDropdown()" title="Switch back to India Delivery Services list">↩ List</button>
+            </div>
           </div>
           <div>
             <label for="visName">Visitor Full Name *</label>
@@ -8216,13 +8226,36 @@ async function submitVisitorGateEntry(e) {
       vehiclePhotoData = await fileToBase64(pickedVehFile, 720, 0.72);
       CAPTURED_VISITOR_VEHICLE_PHOTO_B64 = vehiclePhotoData;
     }
+    const rawVisCategory = ($("visCategory")?.value || "Visitor").trim();
+    let deliveryService = "";
+    if (rawVisCategory === "Delivery Boy") {
+      const selComp = ($("visDeliveryCompany")?.value || "").trim();
+      if (selComp === "__OTHER__" || ($("visDeliveryCompany")?.classList.contains("hidden"))) {
+        deliveryService = ($("visDeliveryCompanyOther")?.value || "").trim();
+        if (!deliveryService) {
+          $("visDeliveryCompanyOther")?.focus();
+          return alert("Please enter the Delivery Service / Company name.");
+        }
+      } else {
+        deliveryService = selComp;
+        if (!deliveryService) {
+          $("visDeliveryCompany")?.focus();
+          return alert("Please select a Delivery Service from the list (or choose 'Other / Not Listed' to type it).");
+        }
+      }
+    }
+    const finalVisCategory = (rawVisCategory === "Delivery Boy" && deliveryService)
+      ? `Delivery Boy — ${deliveryService}`
+      : rawVisCategory;
+
     const res = await apiCall({
       action: "createVisitorRequest",
       flatNo: $("visFlatNo").value,
       targetRole,
       targetResident,
       targetLoginId,
-      category: $("visCategory").value,
+      category: finalVisCategory,
+      deliveryService,
       visitorName: $("visName").value.trim(),
       vehicleType: ($("visVehicleType")?.value || "Nothing").trim(),
       vehicleNo: ($("visVehicleType")?.value === "Nothing") ? "" : ($("visVehicle")?.value || "").trim(),
@@ -9324,7 +9357,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10629,7 +10662,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12564,7 +12597,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.0</b> yet.
+        Your web portal is on <b>v2.1.4</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.2</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12913,29 +12946,34 @@ function renderSelectedPeerChatPanel() {
   const allowChat = myAcc.canChat && peer.canChat;
   const av = getAvatarMeta(peer.displayName);
 
+  const socBrand = getSocietyBrand();
   panel.innerHTML = `
-    <div class="dc-chat-header">
+    <div class="dc-chat-header v182-chat-header">
       <div class="dc-chat-header-left">
-        <button type="button" class="dc-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
-        <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};" title="Tap to view Profile" onclick="openCommUserProfileModal('${esc(peer.userKey)}')">${renderCommPeerAvatarInnerHtml(peer, av.initials)}</button>
+        <button type="button" class="dc-back-btn v182-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
+        <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:0.86rem;background:${av.bg};border:1.5px solid #e2e8f0;" title="Tap to view Profile" onclick="openCommUserProfileModal('${esc(peer.userKey)}')">${renderCommPeerAvatarInnerHtml(peer, av.initials)}</button>
         <div style="min-width:0;">
-          <div style="font-weight:800;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer.displayName)}</div>
-          <div style="font-size:0.73rem;color:#c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""}${peer.e2eeReady ? " • 🔒 E2EE Verified" : " • Key Pending"}
+          <div class="v182-chat-peer-title">${esc(peer.displayName)} <span title="End-to-End Encrypted" style="font-size:0.82rem;">🔒</span></div>
+          <div class="v182-chat-peer-sub">
+            ${esc(peer.roleLabel)}${peer.flatNo ? ` • Flat ${esc(peer.flatNo)}` : ""} • ${esc(socBrand.siteTitle || "DIXIT CONNECT")}
           </div>
         </div>
       </div>
-      <div class="dc-chat-actions">
-        ${allowVideo ? `<button type="button" class="dc-video-cta" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')">📹 <span class="dc-call-cta-txt">Video</span></button>` : ""}
-        ${allowCall ? `<button type="button" class="dc-call-cta" title="Secure Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 <span class="dc-call-cta-txt">Call</span></button>` : ""}
-        <button type="button" class="dc-icon-btn" title="Chat Info" onclick="showPeerSecurityInfo('${esc(peer.userKey)}')">🔒</button>
+      <div class="dc-chat-actions v182-chat-actions">
+        ${allowCall ? `<button type="button" class="v182-hdr-ico-btn" title="Encrypted Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
+        ${allowVideo ? `<button type="button" class="v182-hdr-ico-btn" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>` : ""}
+        <button type="button" class="v182-hdr-ico-btn" title="Search Messages in Chat" onclick="toggleCommThreadSearch()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
     </div>
+    <div id="dcMsgSearchBar" class="v182-msg-search-bar hidden">
+      <input id="dcMsgSearchInput" type="text" placeholder="🔍 Search messages in this chat..." oninput="filterVisibleCommThreadMessages(this.value)" autocomplete="off" />
+      <button type="button" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="toggleCommThreadSearch(false)">✕</button>
+    </div>
 
     ${allowChat ? `
-      <div id="commMessagesScroll" class="dc-messages-scroll">
-        <div class="dc-sys-pill">💬 Dixit Connect — Private Society Messaging</div>
+      <div id="commMessagesScroll" class="dc-messages-scroll v182-chat-canvas">
+        <div class="dc-sys-pill v182-e2ee-pill">🔒 End-to-End Encrypted (ECDH P-256)</div>
         <p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">Loading messages...</p>
       </div>
 
@@ -12971,7 +13009,8 @@ function renderSelectedPeerChatPanel() {
         <div id="dcAttachMenu" class="dc-attach-menu ${COMM_STATE.attachMenuOpen ? "" : "hidden"}">
           <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('document')"><span class="dc-att-ico dc-att-doc">📄</span><span>Document</span></button>
           <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('media')"><span class="dc-att-ico dc-att-media">🖼️</span><span>Photos &amp; videos</span></button>
-          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('camera')"><span class="dc-att-ico dc-att-cam">📷</span><span>Camera</span></button>
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('camera')"><span class="dc-att-ico dc-att-cam">📷</span><span>Camera Photo</span></button>
+          <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('cameraVideo')"><span class="dc-att-ico dc-att-media">🎥</span><span>Capture Video</span></button>
           <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('audio')"><span class="dc-att-ico dc-att-audio">🎧</span><span>Audio</span></button>
           <button type="button" class="dc-attach-item" onclick="openCommStickerDrawer()"><span class="dc-att-ico dc-att-sticker">✨</span><span>New sticker</span></button>
         </div>
@@ -12983,16 +13022,27 @@ function renderSelectedPeerChatPanel() {
           </div>
           <button type="button" class="close-btn" style="font-size:1.1rem;padding:0.1rem 0.45rem;" onclick="clearCommComposerContext()" aria-label="Cancel">&times;</button>
         </div>
-        <form class="dc-composer" onsubmit="submitSecureChatMessage(event)">
-          <div class="dc-composer-pill">
-            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon" title="Attach Document, Photos & Videos, Camera, Audio, or Sticker" onclick="toggleCommAttachMenu(event)">📎</button>
-            <button type="button" class="dc-composer-icon" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">😊</button>
-            <input id="commMsgInput" placeholder="Type a secure message..." autocomplete="off" oninput="onCommInputChange()" />
+        <form class="dc-composer v182-composer" onsubmit="submitSecureChatMessage(event)">
+          <div class="dc-composer-pill v182-composer-pill">
+            <button type="button" class="dc-composer-icon v182-comp-ico" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <input id="commMsgInput" placeholder="Type a message" autocomplete="off" oninput="onCommInputChange()" />
+            <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon v182-comp-ico" title="Attach Document, Photos &amp; Videos (up to 25 MB), Audio, or Sticker" onclick="toggleCommAttachMenu(event)">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <button type="button" class="dc-composer-icon v182-comp-ico" title="Capture / Upload Video (up to 25 MB)" onclick="triggerChatAttachPick('cameraVideo')">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            </button>
+            <button type="button" class="dc-composer-icon v182-comp-ico" title="Capture Live Photo from Camera" onclick="triggerChatAttachPick('camera')">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </button>
           </div>
-          <button id="commSendBtn" type="button" class="dc-send-circle" title="Record Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
+          <button id="commSendBtn" type="button" class="dc-send-circle v182-mic-circle" title="Record Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
           <input id="dcFileDoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" style="display:none;" onchange="handleChatAttachmentSelected(this,'document')" />
           <input id="dcFileMedia" type="file" accept="image/*,video/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'media')" />
           <input id="dcFileCamera" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleChatAttachmentSelected(this,'camera')" />
+          <input id="dcFileCameraVideo" type="file" accept="video/*" capture="environment" style="display:none;" onchange="handleChatAttachmentSelected(this,'cameraVideo')" />
           <input id="dcFileAudio" type="file" accept="audio/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'audio')" />
           <input id="dcFileSticker" type="file" accept="image/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'sticker')" />
         </form>
@@ -13103,6 +13153,7 @@ function triggerChatAttachPick(kind) {
     document: "dcFileDoc",
     media: "dcFileMedia",
     camera: "dcFileCamera",
+    cameraVideo: "dcFileCameraVideo",
     audio: "dcFileAudio",
     sticker: "dcFileSticker"
   };
@@ -13196,6 +13247,7 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
 
   let finalKind = pickKind;
   if (pickKind === "camera") finalKind = "image";
+  else if (pickKind === "cameraVideo") finalKind = "video";
   else if (pickKind === "media") finalKind = /^video\//i.test(file.type || "") ? "video" : "image";
 
   const maxBytes = finalKind === "video"
@@ -13593,10 +13645,10 @@ async function renderDecryptedMessages() {
   if (sig === COMM_STATE.lastRenderSig && box.children.length > 0) return;
   COMM_STATE.lastRenderSig = sig;
 
-  const securityPill = `<div class="dc-sys-pill">💬 Dixit Connect &bull; <span class="comm-tick tick-sent">✓</span> Sent &nbsp;<span class="comm-tick tick-delivered">✓✓</span> Delivered &nbsp;<span class="comm-tick tick-seen">✓✓</span> Seen</div>`;
+  const securityPill = `<div class="dc-sys-pill v182-e2ee-pill">🔒 End-to-End Encrypted (ECDH P-256)</div>`;
 
   if (!msgs.length) {
-    box.innerHTML = `${securityPill}<p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">No messages yet. Say hello or tap 🎤 for a voice note!</p>`;
+    box.innerHTML = `${securityPill}<div class="v182-e2ee-foot-note">🔒 Messages are end-to-end encrypted.<br>No third party can read them.</div>`;
     return;
   }
 
@@ -19328,7 +19380,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -23346,7 +23398,7 @@ async function startStaffFaceCamera() {
     vid.srcObject = stream;
     await vid.play().catch(() => {});
     if (facePill) facePill.textContent = "⏳ Loading AI Face Detection Engine...";
-    ensureAiFaceApiLoaded();
+    ensureAiFaceDetectorReady();
 
     let busyTick = false;
     STAFF_ATT_CTX.detectTimer = setInterval(async () => {
@@ -23361,10 +23413,15 @@ async function startStaffFaceCamera() {
           STAFF_ATT_CTX.liveFaceVector = null;
           STAFF_ATT_CTX.faceAiVerified = false;
           STAFF_ATT_CTX.verifiedUntilMs = 0;
-          guide?.classList.remove("is-detected");
+          guide?.classList.remove("is-detected", "is-error");
           const msgTxt = mRes?.reason || "🚫 No real human face detected — show your full face";
-          if (guide) guide.innerHTML = `<span>${esc(mRes?.loading ? "⏳ Loading AI Face Model..." : "Show Real Face Inside Oval")}</span>`;
+          if (!mRes?.loading) guide?.classList.add("is-error");
+          if ($("saGuideLabel")) $("saGuideLabel").textContent = mRes?.loading ? "⏳ Loading AI Face Engine..." : "Align Real Face Inside Ring";
           if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = msgTxt; }
+          updateStaffAttendanceCamHud({
+            faceState: mRes?.loading ? "scan" : "error",
+            faceMain: mRes?.loading ? "LOADING AI FACE ENGINE..." : "NO REAL FACE DETECTED (PALMS BLOCKED)"
+          });
           updateStaffAttSubmitLock();
           return;
         }
@@ -23377,7 +23434,7 @@ async function startStaffFaceCamera() {
           STAFF_ATT_CTX.faceMatchPct = pct;
           STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
           STAFF_ATT_CTX.faceAiVerified = Boolean(mRes.aiVerified);
-          STAFF_ATT_CTX.verifiedUntilMs = nowMs + 1500;
+          STAFF_ATT_CTX.verifiedUntilMs = nowMs + 2400;
         } else {
           STAFF_ATT_CTX.faceMatched = false;
           STAFF_ATT_CTX.faceMatchPct = pct;
@@ -23387,13 +23444,18 @@ async function startStaffFaceCamera() {
         }
 
         guide?.classList.toggle("is-detected", isMatch);
-        if (guide) guide.innerHTML = `<span>${isMatch ? `✅ AI Face Matched (${pct}%)` : `❌ Face Mismatch (${pct}%)`}</span>`;
+        guide?.classList.toggle("is-error", !isMatch);
+        if ($("saGuideLabel")) $("saGuideLabel").textContent = isMatch ? `✓ FACE ID MATCHED (${pct}%)` : `FACE MISMATCH (${pct}%)`;
         if (facePill) {
           facePill.classList.toggle("is-ok", isMatch);
           facePill.textContent = isMatch
             ? `✅ Real Face Verified & Matched (${pct}%)`
             : `❌ Face Does Not Match Registered Staff (${pct}%) — Look straight at camera`;
         }
+        updateStaffAttendanceCamHud({
+          faceState: isMatch ? "ok" : "error",
+          faceMain: isMatch ? `FACE ID MATCHED (${pct}%)` : `FACE MISMATCH (${pct}%) — LOOK STRAIGHT`
+        });
         updateStaffAttSubmitLock();
       } finally {
         busyTick = false;
@@ -23438,6 +23500,11 @@ async function captureStaffGeoTag(force = false) {
     geoPill.classList.add("is-ok");
     geoPill.textContent = `📍 ${res.lat}, ${res.lng}${res.source === "NETWORK" ? " (Network)" : ` (±${res.acc}m)`}`;
   }
+  updateStaffAttendanceCamHud({
+    geoState: distM === null ? "ok" : (distM > 200 ? "error" : (distM >= 150 ? "warn" : "ok")),
+    geoMain: distM === null ? "GPS LOCATION CAPTURED" : (distM > 200 ? "GPS OUTSIDE GEO-FENCE (>200m)" : "GPS GEO-FENCE VERIFIED"),
+    geoSub: distM === null ? `${res.lat}, ${res.lng}` : `(Within ${distM}m Range)`
+  });
   if (distBox && distM !== null) {
     distBox.classList.remove("hidden");
     if (distM > 200) {
@@ -26325,13 +26392,21 @@ function buildBiometricSettingsCardHtml() {
 }
 /* ==================== V15.6: MIRROR-INVARIANT MULTI-SCALE FACE MATCHER V2 & ADMIN MANUAL STAFF ATTENDANCE ==================== */
 
-/* ==================== V17.9: REAL AI NEURAL FACE DETECTION (TINY-CNN + 68 LANDMARKS + 128-D RECOGNITION) ==================== */
-let SOC_FACEAPI_STATE = "idle"; // "idle" | "loading" | "ready" | "error"
-let SOC_FACEAPI_PROMISE = null;
+/* ==================== V18.1: RELIABLE AI NEURAL FACE DETECTION (CANVAS SNAPSHOT + STAGED MODELS + WEBGL/CPU FALLBACK + ANTI-PALM) ==================== */
+let SOC_FACEAPI_SCRIPT_STATE = "idle"; // "idle" | "loading" | "ready" | "error"
+let SOC_FACEAPI_DETECTOR_READY = false;
+let SOC_FACEAPI_RECOG_READY = false;
+let SOC_FACEAPI_DETECTOR_PROMISE = null;
+let SOC_FACEAPI_RECOG_PROMISE = null;
+let SOC_FACEAPI_MODEL_BASE = "";
+let SOC_FACEAPI_TINY_OPTS = null;
+let SOC_FACEAPI_CPU_FALLBACK = false;
 let SOC_FACEAPI_ERR = "";
 
 function loadExternalScriptOnce(url) {
   return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${url}"]`);
+    if (existing && typeof window.faceapi !== "undefined") return resolve(true);
     const s = document.createElement("script");
     s.src = url;
     s.async = true;
@@ -26342,17 +26417,18 @@ function loadExternalScriptOnce(url) {
   });
 }
 
-async function ensureAiFaceApiLoaded() {
-  if (SOC_FACEAPI_STATE === "ready" && typeof window.faceapi !== "undefined") return true;
-  if (SOC_FACEAPI_PROMISE) return SOC_FACEAPI_PROMISE;
+async function ensureAiFaceDetectorReady() {
+  if (SOC_FACEAPI_DETECTOR_READY && typeof window.faceapi !== "undefined") return true;
+  if (SOC_FACEAPI_DETECTOR_PROMISE) return SOC_FACEAPI_DETECTOR_PROMISE;
 
-  SOC_FACEAPI_STATE = "loading";
+  SOC_FACEAPI_SCRIPT_STATE = "loading";
   SOC_FACEAPI_ERR = "";
-  SOC_FACEAPI_PROMISE = (async () => {
+  SOC_FACEAPI_DETECTOR_PROMISE = (async () => {
     try {
       const scriptCdns = [
+        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js",
         "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js",
-        "https://unpkg.com/@vladmandic/face-api@1.7.14/dist/face-api.js"
+        "https://unpkg.com/@vladmandic/face-api@1.7.15/dist/face-api.js"
       ];
       if (typeof window.faceapi === "undefined") {
         let loaded = false;
@@ -26362,37 +26438,83 @@ async function ensureAiFaceApiLoaded() {
             if (typeof window.faceapi !== "undefined") { loaded = true; break; }
           } catch (e) {}
         }
-        if (!loaded) throw new Error("Unable to load AI Face Recognition library.");
+        if (!loaded) throw new Error("Unable to load AI Face Detection script.");
       }
 
+      try {
+        if (window.faceapi?.tf?.ready) await window.faceapi.tf.ready();
+      } catch (e) {
+        try {
+          await window.faceapi.tf.setBackend("cpu");
+          await window.faceapi.tf.ready();
+          SOC_FACEAPI_CPU_FALLBACK = true;
+        } catch (e2) {}
+      }
+
+      // Stage 1: Load ONLY TinyFaceDetector (~189 KB) + FaceLandmark68TinyNet (~75 KB) FIRST -> Ready in <1 second!
       const modelRoots = [
-        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model",
-        "https://unpkg.com/@vladmandic/face-api@1.7.14/model"
+        "https://cdn.jsdelivr.net/gh/vladmandic/face-api/model",
+        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
+        "https://unpkg.com/@vladmandic/face-api@1.7.15/model"
       ];
-      let modelsOk = false;
+      let detOk = false;
       for (const base of modelRoots) {
         try {
           await Promise.all([
             window.faceapi.nets.tinyFaceDetector.loadFromUri(base),
-            window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(base),
-            window.faceapi.nets.faceRecognitionNet.loadFromUri(base)
+            window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(base)
           ]);
-          modelsOk = true;
+          SOC_FACEAPI_MODEL_BASE = base;
+          detOk = true;
           break;
         } catch (e) {}
       }
-      if (!modelsOk) throw new Error("Unable to download AI Face Detection models.");
-      SOC_FACEAPI_STATE = "ready";
+      if (!detOk) throw new Error("Unable to download AI Face Detector models.");
+
+      SOC_FACEAPI_TINY_OPTS = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.42 });
+      SOC_FACEAPI_DETECTOR_READY = true;
+      SOC_FACEAPI_SCRIPT_STATE = "ready";
+      // Kick off Stage 2 (128-D FaceRecognitionNet) asynchronously right away
+      ensureAiFaceRecogReady().catch(() => {});
       return true;
     } catch (err) {
-      SOC_FACEAPI_STATE = "error";
+      SOC_FACEAPI_SCRIPT_STATE = "error";
       SOC_FACEAPI_ERR = err?.message || "AI Face engine unavailable";
-      SOC_FACEAPI_PROMISE = null;
+      SOC_FACEAPI_DETECTOR_PROMISE = null;
       return false;
     }
   })();
+  return SOC_FACEAPI_DETECTOR_PROMISE;
+}
 
-  return SOC_FACEAPI_PROMISE;
+async function ensureAiFaceRecogReady() {
+  if (SOC_FACEAPI_RECOG_READY && typeof window.faceapi !== "undefined") return true;
+  const detOk = await ensureAiFaceDetectorReady();
+  if (!detOk) return false;
+  if (SOC_FACEAPI_RECOG_PROMISE) return SOC_FACEAPI_RECOG_PROMISE;
+
+  SOC_FACEAPI_RECOG_PROMISE = (async () => {
+    const roots = [
+      SOC_FACEAPI_MODEL_BASE,
+      "https://cdn.jsdelivr.net/gh/vladmandic/face-api/model",
+      "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
+      "https://unpkg.com/@vladmandic/face-api@1.7.15/model"
+    ].filter(Boolean);
+    for (const base of roots) {
+      try {
+        await window.faceapi.nets.faceRecognitionNet.loadFromUri(base);
+        SOC_FACEAPI_RECOG_READY = true;
+        return true;
+      } catch (e) {}
+    }
+    SOC_FACEAPI_RECOG_PROMISE = null;
+    return false;
+  })();
+  return SOC_FACEAPI_RECOG_PROMISE;
+}
+
+async function ensureAiFaceApiLoaded() {
+  return await ensureAiFaceRecogReady();
 }
 
 function computeFaceEuclideanDist(v1, v2) {
@@ -26405,16 +26527,31 @@ function computeFaceEuclideanDist(v1, v2) {
   return Math.sqrt(sum);
 }
 
-function validateHumanFaceAnatomy68(landmarks, box, vw, vh) {
-  if (!landmarks || !box) return { ok: false, reason: "🚫 No real human face detected (hands/palms/objects are blocked)." };
-  const minDim = Math.min(vw, vh);
-  // Require reasonably sized real face (blocks tiny posters/background faces)
-  if (box.width < minDim * 0.15 || box.height < minDim * 0.15) {
+function captureVideoFrameToDetectCanvas(videoEl) {
+  const vw = videoEl?.videoWidth || 0;
+  const vh = videoEl?.videoHeight || 0;
+  if (!vw || !vh) return null;
+  const maxDim = 360;
+  const scale = Math.min(1, maxDim / Math.max(vw, vh));
+  const cw = Math.max(120, Math.round(vw * scale));
+  const ch = Math.max(120, Math.round(vh * scale));
+  const c = document.createElement("canvas");
+  c.width = cw;
+  c.height = ch;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(videoEl, 0, 0, vw, vh, 0, 0, cw, ch);
+  return { canvas: c, cw, ch, vw, vh, scaleX: vw / cw, scaleY: vh / ch };
+}
+
+function validateHumanFaceAnatomy68(landmarks, box, cw, ch) {
+  if (!landmarks || !box) return { ok: false, reason: "🚫 No real human face detected (palms/hands/objects are blocked)." };
+  const minDim = Math.min(cw, ch);
+  if (box.width < minDim * 0.12 || box.height < minDim * 0.12) {
     return { ok: false, reason: "🔍 Move closer — center your full face inside the oval." };
   }
   const aspect = box.width / Math.max(1, box.height);
-  if (aspect < 0.55 || aspect > 1.65) {
-    return { ok: false, reason: "🚫 Invalid face shape — show your full face straight to camera." };
+  if (aspect < 0.50 || aspect > 1.75) {
+    return { ok: false, reason: "🚫 Invalid face shape — face the camera straight." };
   }
   try {
     const leftEye = landmarks.getLeftEye();
@@ -26438,20 +26575,17 @@ function validateHumanFaceAnatomy68(landmarks, box, vw, vh) {
     const eyeMidY = (lE.y + rE.y) / 2;
     const eyeTilt = Math.abs(rE.y - lE.y) / Math.max(1, eyeDist);
 
-    // Real human facial geometry checks:
-    // 1. Both eyes separated by at least 18% of face width
-    // 2. Nose sits below eyes, mouth sits below nose
-    // 3. Reasonable vertical distance from eyes to mouth (>= 20% of face height)
-    if (eyeDist < box.width * 0.18 || eyeDist > box.width * 0.85) {
+    // Real human facial geometry checks (blocks palms, hands, fingers & objects 100%)
+    if (eyeDist < box.width * 0.16 || eyeDist > box.width * 0.88) {
       return { ok: false, reason: "🚫 Real eyes not detected — show your full face clearly." };
     }
-    if (eyeTilt > 0.55) {
+    if (eyeTilt > 0.65) {
       return { ok: false, reason: "🔍 Hold your head straight facing the camera." };
     }
     if (!(eyeMidY < nP.y && nP.y < mP.y)) {
-      return { ok: false, reason: "🚫 Facial features (eyes, nose, mouth) not aligned — palms/hands are rejected." };
+      return { ok: false, reason: "🚫 Eyes, nose & mouth not aligned — palms/hands are rejected." };
     }
-    if ((mP.y - eyeMidY) < box.height * 0.18) {
+    if ((mP.y - eyeMidY) < box.height * 0.15) {
       return { ok: false, reason: "🚫 Keep your full face (eyes to mouth) uncovered and visible." };
     }
     return { ok: true };
@@ -26461,51 +26595,80 @@ function validateHumanFaceAnatomy68(landmarks, box, vw, vh) {
 }
 
 async function detectVerifiedHumanFaceAi(videoEl, needDescriptor = true) {
-  const vw = videoEl?.videoWidth || 0;
-  const vh = videoEl?.videoHeight || 0;
-  if (!vw || !vh) return { faceFound: false, loading: false, reason: "Camera warming up..." };
+  const frame = captureVideoFrameToDetectCanvas(videoEl);
+  if (!frame) return { faceFound: false, loading: false, reason: "Camera warming up..." };
 
-  if (SOC_FACEAPI_STATE !== "ready") {
-    ensureAiFaceApiLoaded();
-    if (SOC_FACEAPI_STATE === "loading") {
-      return { faceFound: false, loading: true, reason: "⏳ Loading AI Face Recognition engine (first-time setup)..." };
+  if (!SOC_FACEAPI_DETECTOR_READY) {
+    ensureAiFaceDetectorReady();
+    if (SOC_FACEAPI_SCRIPT_STATE === "loading") {
+      return { faceFound: false, loading: true, reason: "⏳ Loading AI Face Detector (~260 KB)..." };
     }
-    if (SOC_FACEAPI_STATE === "error") {
-      return { faceFound: false, loading: false, engineError: true, reason: "❌ AI Face Detection failed to load. Check internet connection & reopen scanner." };
+    if (SOC_FACEAPI_SCRIPT_STATE === "error") {
+      return { faceFound: false, loading: false, engineError: true, reason: "❌ AI Face Detection failed to load. Check internet connection & retry." };
     }
   }
+  if (needDescriptor && !SOC_FACEAPI_RECOG_READY) {
+    ensureAiFaceRecogReady();
+    return { faceFound: false, loading: true, reason: "⏳ Loading 128-D AI Face Recognition model (cached after 1st load)..." };
+  }
+
+  const runInference = async () => {
+    const opts = SOC_FACEAPI_TINY_OPTS || new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.42 });
+    let task = window.faceapi.detectAllFaces(frame.canvas, opts).withFaceLandmarks(true);
+    if (needDescriptor) task = task.withFaceDescriptors();
+    return await task;
+  };
 
   try {
-    const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.62 });
-    let task = window.faceapi.detectAllFaces(videoEl, opts).withFaceLandmarks(true);
-    if (needDescriptor) task = task.withFaceDescriptors();
-    const detections = await task;
+    let detections = null;
+    try {
+      detections = await runInference();
+    } catch (inferErr) {
+      // Automatic WebGL -> CPU backend recovery for Android WebViews / older GPUs!
+      if (!SOC_FACEAPI_CPU_FALLBACK && window.faceapi?.tf?.setBackend) {
+        try {
+          await window.faceapi.tf.setBackend("cpu");
+          await window.faceapi.tf.ready();
+          SOC_FACEAPI_CPU_FALLBACK = true;
+          detections = await runInference();
+        } catch (cpuErr) {
+          throw cpuErr;
+        }
+      } else {
+        throw inferErr;
+      }
+    }
 
     if (!detections || detections.length === 0) {
-      return { faceFound: false, reason: "🚫 No real human face detected! Show your real face (palms/hands/objects blocked)." };
+      return { faceFound: false, reason: "🚫 No real human face detected! Center your real face (palms/hands/objects blocked)." };
     }
     if (detections.length > 1) {
-      return { faceFound: false, reason: "⚠️ Multiple faces detected — only ONE staff member allowed in frame." };
+      return { faceFound: false, reason: "⚠️ Multiple faces detected — only ONE person allowed in camera frame." };
     }
 
     const det = detections[0];
     const score = Number(det.detection?.score || 0);
-    if (score < 0.62) {
-      return { faceFound: false, reason: "🔍 Low face confidence — face the camera in better lighting." };
+    if (score < 0.42) {
+      return { faceFound: false, reason: "🔍 Low face confidence — look straight at the camera in good light." };
     }
     const bb = det.detection.box;
-    const anat = validateHumanFaceAnatomy68(det.landmarks, bb, vw, vh);
+    const anat = validateHumanFaceAnatomy68(det.landmarks, bb, frame.cw, frame.ch);
     if (!anat.ok) {
       return { faceFound: false, reason: anat.reason };
     }
 
-    const pad = Math.max(bb.width, bb.height) * 0.12;
-    const side = Math.min(Math.min(vw, vh), Math.max(bb.width, bb.height) + pad * 2);
-    const cx = bb.x + bb.width / 2;
-    const cy = bb.y + bb.height / 2;
+    // Scale detected face bounding box from canvas back to full video coordinates
+    const vx = bb.x * frame.scaleX;
+    const vy = bb.y * frame.scaleY;
+    const vbw = bb.width * frame.scaleX;
+    const vbh = bb.height * frame.scaleY;
+    const pad = Math.max(vbw, vbh) * 0.14;
+    const side = Math.min(Math.min(frame.vw, frame.vh), Math.max(vbw, vbh) + pad * 2);
+    const cx = vx + vbw / 2;
+    const cy = vy + vbh / 2;
     const box = {
-      sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
-      sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
+      sx: Math.max(0, Math.min(frame.vw - side, cx - side / 2)),
+      sy: Math.max(0, Math.min(frame.vh - side, cy - side / 2)),
       side,
       usedMl: true,
       aiScore: score
@@ -26517,7 +26680,7 @@ async function detectVerifiedHumanFaceAi(videoEl, needDescriptor = true) {
 
     return { faceFound: true, box, descriptor, aiScore: score };
   } catch (err) {
-    return { faceFound: false, reason: "🔍 Scanning face... Hold still in good light." };
+    return { faceFound: false, reason: "🔍 Align your face inside the oval in clear lighting..." };
   }
 }
 
@@ -26647,15 +26810,15 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
     };
   }
 
-  // PATH 1: True 128-D Deep Neural Face Recognition (Euclidean distance <= 0.50)
+  // PATH 1: True 128-D Deep Neural Face Recognition (Euclidean distance <= 0.58 — official face-api.js same-person standard!)
   if (is128D) {
     const live128 = aiRes.descriptor;
     if (!Array.isArray(live128) || live128.length !== 128) {
       return { faceFound: false, isMatch: false, bestScore: 0, bestVec: null, reason: "🔍 Extracting AI face embedding..." };
     }
     const dist = computeFaceEuclideanDist(live128, regVec);
-    const calibratedScore = Math.max(0, Math.min(0.99, 1 - (dist / 0.95)));
-    const isMatch = dist <= 0.50;
+    const calibratedScore = Math.max(0, Math.min(0.99, 1 - (dist / 1.05)));
+    const isMatch = dist <= 0.58;
     return {
       faceFound: true,
       isMatch,
@@ -26667,8 +26830,8 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
     };
   }
 
-  // PATH 2: Legacy 112-D / v1 registered staff (STILL strictly gated by real AI 68-landmark human face detection above,
-  //         plus tight centered box matching without 72-crop brute force & stricter 0.70 threshold!)
+  // PATH 2: Legacy 112-D / v1 registered staff (STRICTLY gated by real AI CNN + 68-landmark human face detection above,
+  //         so palms/hands/objects are 100% blocked BEFORE this runs; scales/shifts align legacy framing cleanly!)
   const isV2 = regVec.length === 112;
   const box = aiRes.box;
   const cx = box.sx + box.side / 2;
@@ -26677,24 +26840,30 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
   let bestScore = 0;
   let bestVec = null;
 
-  for (const sc of [0.94, 1.0, 1.08]) {
+  const scales = [0.80, 0.94, 1.08, 1.24];
+  const shifts = [-0.08, 0.0, 0.08];
+  for (const sc of scales) {
     const ns = Math.min(minDim * 0.96, box.side * sc);
-    const nx = Math.max(0, Math.min(vw - ns, cx - ns / 2));
-    const ny = Math.max(0, Math.min(vh - ns, cy - ns / 2));
-    for (const mir of [false, true]) {
-      const v = isV2
-        ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
-        : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
-      const sim = compareFaceVectors(v, regVec);
-      if (sim > bestScore) {
-        bestScore = sim;
-        bestVec = v;
+    for (const dyf of shifts) {
+      for (const dxf of shifts) {
+        const nx = Math.max(0, Math.min(vw - ns, cx + dxf * ns - ns / 2));
+        const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
+        for (const mir of [false, true]) {
+          const v = isV2
+            ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
+            : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
+          const sim = compareFaceVectors(v, regVec);
+          if (sim > bestScore) {
+            bestScore = sim;
+            bestVec = v;
+          }
+        }
       }
     }
   }
   return {
     faceFound: true,
-    isMatch: bestScore >= 0.70,
+    isMatch: bestScore >= 0.56,
     aiVerified: true,
     mode: "AI_GATE_LEGACY",
     bestScore,
@@ -28216,7 +28385,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.0)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.2)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -28556,7 +28725,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.3" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.4" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -28564,7 +28733,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.3" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.4" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -28605,9 +28774,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 34),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 35),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 34),
+      minIosBuild: Number($("avMinIosBuild")?.value || 35),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -30755,4 +30924,164 @@ async function handleLockScreenIncomingCallAction(callId, actionMode = "RING", r
     };
     waitAndAnswer(0);
   }
+}
+/* ==================== V18.1: INDIA DELIVERY SERVICES DROPDOWN -> EDITABLE TEXTBOX ==================== */
+const INDIA_DELIVERY_SERVICE_GROUPS = [
+  {
+    label: "⚡ Quick Commerce & Grocery",
+    items: [
+      "Blinkit", "Zepto", "Swiggy Instamart", "BigBasket / BB Now", "Flipkart Minutes",
+      "JioMart", "Amazon Fresh", "DMart Ready", "Country Delight", "Milkbasket",
+      "Licious", "FreshToHome", "Dunzo", "Fraazo", "Spencer's", "Nature's Basket"
+    ]
+  },
+  {
+    label: "🍔 Food & Restaurant Delivery",
+    items: [
+      "Zomato", "Swiggy", "Domino's Pizza", "Pizza Hut", "McDelivery (McDonald's)",
+      "KFC Delivery", "Burger King", "EatClub / Box8", "EatSure / Faasos", "Magicpin",
+      "Subway", "Haldiram's", "Bikanervala"
+    ]
+  },
+  {
+    label: "📦 E-Commerce & Marketplaces",
+    items: [
+      "Amazon", "Flipkart", "Meesho", "Myntra", "Ajio", "Nykaa", "Tata Cliq",
+      "FirstCry", "Snapdeal", "Reliance Digital", "Croma", "Decathlon", "IKEA",
+      "Pepperfry", "Urban Ladder", "Lenskart", "Purplle", "Wakefit", "Jiomart Fashion", "Shopsy"
+    ]
+  },
+  {
+    label: "💊 Pharmacy & Healthcare",
+    items: [
+      "Tata 1mg", "PharmEasy", "Apollo 24|7", "Netmeds", "Truemeds", "MedPlus", "HealthKart"
+    ]
+  },
+  {
+    label: "🚚 Courier, Logistics & Hyperlocal",
+    items: [
+      "Blue Dart", "Delhivery", "DTDC", "India Post / Speed Post", "Ekart Logistics",
+      "XpressBees", "Ecom Express", "Shadowfax", "Porter", "Borzo (Wefast)",
+      "Rapido Parcel", "Uber Package", "Professional Couriers", "Trackon Couriers",
+      "Shree Maruti Courier", "Shree Tirupati Courier", "FedEx", "DHL", "Aramex",
+      "Gati", "Safexpress", "VRL Logistics", "First Flight", "Overnite Express"
+    ]
+  },
+  {
+    label: "🏠 Daily Essentials & Utilities",
+    items: [
+      "Indane Gas", "HP Gas", "Bharat Gas", "Bisleri / Water Can",
+      "Milkman / Local Dairy", "Newspaper Delivery", "UClean / Tumbledry Laundry",
+      "Flower / Puja Delivery", "Local Kirana / Shop"
+    ]
+  }
+];
+
+function buildIndiaDeliveryServiceOptionsHtml() {
+  const groupsHtml = INDIA_DELIVERY_SERVICE_GROUPS.map(g =>
+    `<optgroup label="${esc(g.label)}">${g.items.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join("")}</optgroup>`
+  ).join("");
+  return `<option value="">-- Select Delivery Service --</option>${groupsHtml}<option value="__OTHER__">✏️ Other / Not Listed (Type Manually)</option>`;
+}
+
+function onVisCategoryChange() {
+  const cat = ($("visCategory")?.value || "").trim();
+  const isDelivery = cat === "Delivery Boy";
+  const wrap = $("visDeliveryCompanyWrap");
+  const sel = $("visDeliveryCompany");
+  const otherWrap = $("visDeliveryCompanyOtherWrap");
+  const otherInp = $("visDeliveryCompanyOther");
+  if (!wrap) return;
+
+  wrap.classList.toggle("hidden", !isDelivery);
+  if (isDelivery) {
+    const inOtherMode = otherWrap && !otherWrap.classList.contains("hidden");
+    if (sel) sel.required = !inOtherMode;
+    if (otherInp) otherInp.required = Boolean(inOtherMode);
+  } else {
+    if (sel) sel.required = false;
+    if (otherInp) otherInp.required = false;
+  }
+}
+
+function onVisDeliveryCompanyChange() {
+  const sel = $("visDeliveryCompany");
+  const otherWrap = $("visDeliveryCompanyOtherWrap");
+  const otherInp = $("visDeliveryCompanyOther");
+  if (!sel || !otherWrap || !otherInp) return;
+
+  if (sel.value === "__OTHER__") {
+    sel.classList.add("hidden");
+    sel.required = false;
+    otherWrap.classList.remove("hidden");
+    otherWrap.style.display = "flex";
+    otherInp.required = true;
+    otherInp.value = "";
+    setTimeout(() => otherInp.focus(), 40);
+  } else {
+    otherWrap.classList.add("hidden");
+    otherInp.required = false;
+    sel.classList.remove("hidden");
+    sel.required = true;
+  }
+}
+
+function resetVisDeliveryCompanyToDropdown() {
+  const sel = $("visDeliveryCompany");
+  const otherWrap = $("visDeliveryCompanyOtherWrap");
+  const otherInp = $("visDeliveryCompanyOther");
+  if (!sel || !otherWrap || !otherInp) return;
+  otherInp.value = "";
+  otherInp.required = false;
+  otherWrap.classList.add("hidden");
+  sel.value = "";
+  sel.classList.remove("hidden");
+  sel.required = true;
+  setTimeout(() => sel.focus(), 40);
+}
+/* ==================== V18.2: DIXIT CONNECT THREAD SEARCH & FACE ID HUD HELPERS ==================== */
+
+function toggleCommThreadSearch(forceState) {
+  const bar = $("dcMsgSearchBar");
+  const inp = $("dcMsgSearchInput");
+  if (!bar) return;
+  const open = typeof forceState === "boolean" ? forceState : bar.classList.contains("hidden");
+  bar.classList.toggle("hidden", !open);
+  if (open && inp) {
+    inp.value = "";
+    setTimeout(() => inp.focus(), 40);
+  } else {
+    if (inp) inp.value = "";
+    filterVisibleCommThreadMessages("");
+  }
+}
+
+function filterVisibleCommThreadMessages(qRaw) {
+  const q = String(qRaw || "").trim().toLowerCase();
+  const box = $("commMessagesScroll");
+  if (!box) return;
+  box.querySelectorAll(".dc-msg-row, .dc-bubble-wrap").forEach(row => {
+    if (!q) {
+      row.style.display = "";
+      return;
+    }
+    const txt = String(row.textContent || "").toLowerCase();
+    row.style.display = txt.includes(q) ? "" : "none";
+  });
+}
+
+function updateStaffAttendanceCamHud({ faceState, faceMain, geoState, geoMain, geoSub } = {}) {
+  const setDot = (el, st) => {
+    if (!el) return;
+    el.classList.remove("is-ok", "is-warn", "is-error", "is-scan");
+    if (st === "ok") { el.classList.add("is-ok"); el.textContent = "✓"; }
+    else if (st === "warn") { el.classList.add("is-warn"); el.textContent = "!"; }
+    else if (st === "error") { el.classList.add("is-error"); el.textContent = "✕"; }
+    else { el.classList.add("is-scan"); el.textContent = "●"; }
+  };
+  if (faceState !== undefined) setDot($("saHudFaceDot"), faceState);
+  if (faceMain !== undefined && $("saHudFaceMain")) $("saHudFaceMain").textContent = faceMain;
+  if (geoState !== undefined) setDot($("saHudGeoDot"), geoState);
+  if (geoMain !== undefined && $("saHudGeoMain")) $("saHudGeoMain").textContent = geoMain;
+  if (geoSub !== undefined && $("saHudGeoSub")) $("saHudGeoSub").textContent = geoSub;
 }

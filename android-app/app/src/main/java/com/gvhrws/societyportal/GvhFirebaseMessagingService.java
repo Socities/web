@@ -307,6 +307,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         String callerName = safe(data.get("callerName"));
         String callerRole = safe(data.get("callerRole"));
         String callerFlat = safe(data.get("callerFlat"));
+        String callerPhotoUrl = safe(data.get("callerPhotoUrl"));
         String callType = isVideo ? "video" : "voice";
         String pushKind = isVideo ? "INCOMING_VIDEO_CALL" : "INCOMING_VOICE_CALL";
 
@@ -330,6 +331,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         callIntent.putExtra("callerName", callerName);
         callIntent.putExtra("callerRole", callerRole);
         callIntent.putExtra("callerFlat", callerFlat);
+        callIntent.putExtra("callerPhotoUrl", callerPhotoUrl);
 
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent fullScreenPi = PendingIntent.getActivity(this, 2001, callIntent, piFlags);

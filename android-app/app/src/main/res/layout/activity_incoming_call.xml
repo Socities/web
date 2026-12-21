@@ -1,128 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
     android:background="#0F172A">
 
-    <LinearLayout
+    <!-- FULL-BLEED CALLER PORTRAIT PHOTO (IMAGE-1 AESTHETIC) -->
+    <ImageView
+        android:id="@+id/ivCallerFullPhoto"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <!-- SUBTLE DARK SCRIM FOR TEXT & BUTTON READABILITY -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#550F172A" />
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:padding="22dp">
 
-        <TextView
-            android:id="@+id/tvCallTypeBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="#1E293B"
-            android:paddingLeft="16dp"
-            android:paddingTop="6dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="6dp"
-            android:text="📞 INCOMING VOICE CALL • DIXIT CONNECT"
-            android:textColor="#FDE047"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvCallAvatarInitials"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:layout_marginTop="24dp"
-            android:background="@drawable/bg_approve_btn"
-            android:gravity="center"
-            android:text="📞"
-            android:textColor="#FFFFFF"
-            android:textSize="34sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvCallerName"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center"
-            android:text="Society Member"
-            android:textColor="#FFFFFF"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvCallerRoleFlat"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:text="Dixit Connect Encrypted Call"
-            android:textColor="#CBD5E1"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/tvCallStatusHint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:text="🔔 Ringing on Lock Screen..."
-            android:textColor="#86EFAC"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
+        <!-- TOP CALLER IDENTITY OVERLAY -->
         <LinearLayout
+            android:id="@+id/layoutCallTopInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
-            android:orientation="horizontal">
+            android:layout_alignParentTop="true"
+            android:layout_marginTop="24dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-            <Button
-                android:id="@+id/btnCallHangup"
-                android:layout_width="0dp"
-                android:layout_height="58dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="#DC2626"
-                android:text="📵 Hang Up"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
+            <TextView
+                android:id="@+id/tvCallTypeBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="#990F172A"
+                android:paddingLeft="14dp"
+                android:paddingTop="5dp"
+                android:paddingRight="14dp"
+                android:paddingBottom="5dp"
+                android:text="📞 DIXIT CONNECT • INCOMING CALL"
+                android:textColor="#FDE047"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/btnCallReceive"
-                android:layout_width="0dp"
-                android:layout_height="58dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="#16A34A"
-                android:text="✅ Receive"
-                android:textAllCaps="false"
+            <TextView
+                android:id="@+id/tvCallAvatarInitials"
+                android:layout_width="98dp"
+                android:layout_height="98dp"
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_call_circle_green"
+                android:gravity="center"
+                android:text="📞"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="34sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvCallerName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:shadowColor="#CC000000"
+                android:shadowDy="2"
+                android:shadowRadius="6"
+                android:text="Society Member"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvCallerRoleFlat"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:text="Dixit Connect Encrypted Call"
+                android:textColor="#E2E8F0"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/tvCallStatusHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="🔔 Ringing on Lock Screen..."
+                android:textColor="#86EFAC"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnCallHangupMsgToggle"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="#334155"
-            android:text="💬 Hang Up with Message"
-            android:textAllCaps="false"
-            android:textColor="#F8FAFC"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
+        <!-- QUICK MESSAGE DRAWER (OPENS ABOVE FLOATING 3-CIRCLE BAR) -->
         <LinearLayout
             android:id="@+id/layoutQuickReplyBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="#1E293B"
+            android:layout_above="@id/layoutFloatingCallControls"
+            android:layout_marginBottom="16dp"
+            android:background="#E61E293B"
             android:orientation="vertical"
             android:padding="14dp"
             android:visibility="gone">
@@ -130,7 +110,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Choose Quick Reply or Type Message:"
+                android:text="💬 Hang Up with Message:"
                 android:textColor="#FDE047"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -187,7 +167,7 @@
             <Button
                 android:id="@+id/btnSendCustomDeclineMsg"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="44dp"
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#D97706"
                 android:text="📤 Send Message &amp; Hang Up"
@@ -196,5 +176,88 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+
+        <!-- IMAGE-1 STYLE FLOATING 3-CIRCLE BOTTOM CALL BAR (RECEIVE / CORAL HANG UP / FROSTED MSG) -->
+        <LinearLayout
+            android:id="@+id/layoutFloatingCallControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:layout_marginBottom="20dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <Button
+                    android:id="@+id/btnCallReceive"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:background="@drawable/bg_call_circle_green"
+                    android:text="📞"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Receive"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <Button
+                    android:id="@+id/btnCallHangup"
+                    android:layout_width="74dp"
+                    android:layout_height="74dp"
+                    android:background="@drawable/bg_call_circle_coral"
+                    android:text="📵"
+                    android:textColor="#FFFFFF"
+                    android:textSize="26sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Hang Up"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <Button
+                    android:id="@+id/btnCallHangupMsgToggle"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:background="@drawable/bg_call_circle_frost"
+                    android:text="💬"
+                    android:textColor="#1E3A8A"
+                    android:textSize="24sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Message"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </RelativeLayout>
+</FrameLayout>

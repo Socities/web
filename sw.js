@@ -1,9 +1,10 @@
 /* SOCITIES by Dixit — PWA & Persistent WhatsApp-Style Push Notification Service Worker */
-const CACHE_NAME = "socities-by-dixit-v96";
+const CACHE_NAME = "socities-by-dixit-v98";
+const AI_MODEL_CACHE = "socities-ai-models-v1";
 const APP_SHELL = [
   "./index.html",
-  "./styles.css?v=20261219v96",
-  "./app.js?v=20261219v96",
+  "./styles.css?v=20261219v98",
+  "./app.js?v=20261219v98",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -18,7 +19,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME && k !== AI_MODEL_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,6 +44,22 @@ self.addEventListener("fetch", event => {
           return resp;
         })
         .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  const isAiModelAsset = /vladmandic[\/@]face-api/i.test(reqUrl.href);
+  if (isAiModelAsset) {
+    event.respondWith(
+      caches.open(AI_MODEL_CACHE).then(cache =>
+        cache.match(event.request).then(hit => {
+          if (hit) return hit;
+          return fetch(event.request).then(resp => {
+            if (resp && resp.ok) cache.put(event.request, resp.clone()).catch(() => {});
+            return resp;
+          });
+        })
+      )
     );
     return;
   }
