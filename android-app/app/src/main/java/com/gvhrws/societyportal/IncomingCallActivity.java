@@ -4,12 +4,12 @@ import android.app.KeyguardManager;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.graphics.Bitmap;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -20,7 +20,13 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 public class IncomingCallActivity extends AppCompatActivity {
+    private static WeakReference<IncomingCallActivity> activeRef = null;
+    private static String activeCallIdStatic = "";
+
     private String callId = "";
     private String callType = "voice";
     private String callerKey = "";
@@ -28,10 +34,19 @@ public class IncomingCallActivity extends AppCompatActivity {
     private String callerRole = "";
     private String callerFlat = "";
 
+    private final AtomicBoolean callClosed = new AtomicBoolean(false);
     private Button btnReceive, btnHangup, btnHangupMsgToggle, btnSendCustom;
     private LinearLayout layoutQuickReplyBox;
     private EditText etCustomDeclineMsg;
     private TextView tvCallStatusHint;
+
+    public static void dismissIfActive(String targetCallId) {
+        IncomingCallActivity act = activeRef != null ? activeRef.get() : null;
+        if (act == null || act.isFinishing() || act.isDestroyed()) return;
+        if (targetCallId == null || targetCallId.isEmpty() || targetCallId.equals(activeCallIdStatic)) {
+            act.runOnUiThread(() -> act.forceCloseFromRemoteHangup());
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +67,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         );
 
         setContentView(R.layout.activity_incoming_call);
+        activeRef = new WeakReference<>(this);
 
         btnReceive = findViewById(R.id.btnCallReceive);
         btnHangup = findViewById(R.id.btnCallHangup);
@@ -100,7 +116,9 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     private void populateFromIntent(Intent intent) {
         if (intent == null) return;
+        callClosed.set(false);
         callId = safe(intent.getStringExtra("callId"));
+        activeCallIdStatic = callId;
         callType = safe(intent.getStringExtra("callType"));
         if (callType.isEmpty()) callType = "voice";
         callerKey = safe(intent.getStringExtra("callerKey"));
@@ -130,7 +148,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         if (ivFull != null && !callerPhotoUrl.isEmpty()) {
             new Thread(() -> {
                 Bitmap bmp = ApiHelper.downloadBitmap(callerPhotoUrl);
-                if (bmp != null) {
+                if (bmp != null && !callClosed.get()) {
                     runOnUiThread(() -> {
                         ivFull.setImageBitmap(bmp);
                         ivFull.setVisibility(View.VISIBLE);
@@ -153,10 +171,49 @@ public class IncomingCallActivity extends AppCompatActivity {
             }
             tvSub.setText(sub.isEmpty() ? "Dixit Connect Encrypted Call" : sub);
         }
+
+        // Start fast 1.2s backup watcher so if caller hangs up (even if FCM CALL_ENDED is delayed), ring stops immediately!
+        startCallerHangupWatcher(callId);
+    }
+
+    private void startCallerHangupWatcher(final String watchedCallId) {
+        if (watchedCallId == null || watchedCallId.isEmpty()) return;
+        final Context appCtx = getApplicationContext();
+        new Thread(() -> {
+            int checks = 0;
+            while (!callClosed.get() && watchedCallId.equals(callId) && checks < 45) {
+                try { Thread.sleep(1100); } catch (InterruptedException ignored) { break; }
+                if (callClosed.get() || !watchedCallId.equals(callId)) break;
+                checks++;
+                try {
+                    JSONObject res = ApiHelper.pollCallStatus(appCtx, watchedCallId);
+                    if (res != null && res.optBoolean("ok", false)) {
+                        JSONObject c = res.optJSONObject("call");
+                        if (c != null) {
+                            String st = c.optString("status", "");
+                            if ("Ended".equalsIgnoreCase(st) || "Missed".equalsIgnoreCase(st) || "Rejected".equalsIgnoreCase(st) || "Answered".equalsIgnoreCase(st)) {
+                                runOnUiThread(this::forceCloseFromRemoteHangup);
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        }).start();
+    }
+
+    private void forceCloseFromRemoteHangup() {
+        if (!callClosed.compareAndSet(false, true)) return;
+        VisitorRingManager.stopAllRingingAndNotification(this);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
+        MainActivity.dispatchPushToWebIfAlive("CALL_ENDED", callId);
+        finishAndRemoveTask();
     }
 
     private void answerCallAndOpenApp() {
-        VisitorRingManager.stopRinging();
+        if (!callClosed.compareAndSet(false, true)) return;
+        VisitorRingManager.stopAllRingingAndNotification(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
 
@@ -191,32 +248,35 @@ public class IncomingCallActivity extends AppCompatActivity {
     }
 
     private void declineCallNow(String declineMessage) {
-        VisitorRingManager.stopRinging();
+        if (!callClosed.compareAndSet(false, true)) return;
+        // 1. Cut off ringtone, vibration & notification IMMEDIATELY on tap!
+        VisitorRingManager.stopAllRingingAndNotification(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
 
-        if (btnReceive != null) btnReceive.setEnabled(false);
-        if (btnHangup != null) btnHangup.setEnabled(false);
-        if (btnHangupMsgToggle != null) btnHangupMsgToggle.setEnabled(false);
-        if (tvCallStatusHint != null) {
-            tvCallStatusHint.setText(declineMessage.isEmpty() ? "📵 Hanging up call..." : "💬 Sending message & hanging up...");
-        }
+        // 2. Tell WebView immediately so no second caller screen ever appears!
+        final String cidNow = callId;
+        final String msgNow = declineMessage == null ? "" : declineMessage.trim();
+        MainActivity.dispatchPushToWebIfAlive("CALL_ENDED", cidNow);
 
+        // 3. Fire server rejection in background and close screen IMMEDIATELY!
+        final Context appCtx = getApplicationContext();
         new Thread(() -> {
-            JSONObject res = ApiHelper.respondVoiceCall(this, callId, "Rejected", declineMessage);
-            String toastMsg = declineMessage.isEmpty()
-                ? "📵 Call declined"
-                : (res.optBoolean("ok", false) ? ("💬 Sent: " + declineMessage) : res.optString("error", "Call declined"));
-            runOnUiThread(() -> {
-                Toast.makeText(getApplicationContext(), toastMsg, Toast.LENGTH_LONG).show();
-                finishAndRemoveTask();
-            });
+            ApiHelper.respondVoiceCall(appCtx, cidNow, "Rejected", msgNow);
         }).start();
+
+        Toast.makeText(appCtx, msgNow.isEmpty() ? "📵 Call disconnected" : ("💬 Sent & Hung Up: " + msgNow), Toast.LENGTH_SHORT).show();
+        finishAndRemoveTask();
     }
 
     @Override
     protected void onDestroy() {
+        callClosed.set(true);
         VisitorRingManager.stopRinging();
+        if (activeRef != null && activeRef.get() == this) {
+            activeRef = null;
+            activeCallIdStatic = "";
+        }
         super.onDestroy();
     }
 

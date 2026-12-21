@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=14" />
   <link rel="manifest" href="manifest.json?v=14" />
   <title>SOCITIES by Dixit</title>
-  <link rel="stylesheet" href="styles.css?v=20261219v98" />
+  <link rel="stylesheet" href="styles.css?v=20261219v99" />
   <script src="https://www.gstatic.com/charts/loader.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
@@ -26,7 +26,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v98" defer></script>
+  <script src="app.js?v=20261219v99" defer></script>
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.1.4</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.1.5</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -154,7 +154,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.4
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.5
     </div>
   </div>
 </footer>
@@ -715,35 +715,34 @@
 <div id="voiceCallModal" class="call-overlay hidden">
   <div id="vcBox" class="call-screen">
 
-    <!-- SCREEN 1: INCOMING CALL / VIDEO CALL RINGING SCREEN (IMAGE 1 & 3 LAYOUT) -->
-    <div id="vcIncomingScreen" class="call-view call-incoming-view hidden">
-      <div class="ci-top-panel">
-        <div class="ci-enc-label">📞 Dixit Connect</div>
-        <div class="ci-avatar-ring">
+    <!-- SCREEN 1: V18.3 UNIFIED IMAGE-1 FULL-BLEED INCOMING CALL SCREEN (NO SLIDE TRACK — SINGLE CONSISTENT UI!) -->
+    <div id="vcIncomingScreen" class="call-view call-incoming-view v183-incoming-full hidden">
+      <img id="ciFullPhoto" class="v183-ci-full-photo hidden" src="" alt="Caller" />
+      <div class="v183-ci-scrim"></div>
+
+      <div class="v183-ci-top">
+        <div id="ciEncLabel" class="v183-ci-badge">📞 INCOMING VOICE CALL • DIXIT CONNECT</div>
+        <div id="ciAvatarWrap" class="ci-avatar-ring" style="margin-top:1.1rem;">
           <div id="ciAvatar" class="ci-avatar">📞</div>
         </div>
-        <div id="ciCallerName" class="ci-name">Incoming Call</div>
-        <div id="ciCallSubtitle" class="ci-sub">Incoming Audio Call</div>
+        <div id="ciCallerName" class="v183-ci-name">Incoming Call</div>
+        <div id="ciCallSubtitle" class="v183-ci-sub">Dixit Connect Encrypted Call</div>
+        <div id="ciAnswerHint" class="v183-ci-ring-hint">🔔 Ringing...</div>
       </div>
-      <div class="ci-bottom-panel">
-        <div id="ciHintWrap" class="ci-hint-wrap">
-          <div id="ciAnswerHint" class="ci-hint-text">⬆️ Slide Up to Answer</div>
-        </div>
-        <div class="ci-action-bar">
-          <div class="ci-btn-col">
-            <button type="button" class="call-circle-btn cc-red" onclick="rejectIncomingVoiceCall()" title="Decline Call">📵</button>
-            <span class="ci-btn-lbl">Decline</span>
+
+      <div class="v183-ci-bottom">
+        <div class="v183-ci-tri-row">
+          <div class="v183-ci-col">
+            <button id="ciAnswerBtn" type="button" class="v183-ci-btn v183-ci-green" onclick="acceptIncomingVoiceCall()" title="Receive Call">📞</button>
+            <span id="ciAnswerLbl" class="v183-ci-lbl">Receive</span>
           </div>
-          <div class="ci-btn-col ci-slide-col">
-            <div id="ciSlideTrack" class="ci-slide-track" aria-label="Slide up to answer call">
-              <div class="ci-chevrons ci-track-chevrons"><span>⌃</span><span>⌃</span><span>⌃</span></div>
-              <button id="ciAnswerBtn" type="button" class="call-circle-btn cc-green ci-answer-pulse ci-slide-knob" title="Slide Up to Answer">📞</button>
-            </div>
-            <span id="ciAnswerLbl" class="ci-btn-lbl">Slide Up</span>
+          <div class="v183-ci-col">
+            <button type="button" class="v183-ci-btn v183-ci-coral" onclick="rejectIncomingVoiceCall()" title="Hang Up Immediately">📵</button>
+            <span class="v183-ci-lbl">Hang Up</span>
           </div>
-          <div class="ci-btn-col">
-            <button type="button" class="call-circle-btn cc-dark" onclick="openDeclineWithMessageSheet()" title="Hang Up & Send Quick Message">💬</button>
-            <span class="ci-btn-lbl">Decline + Msg</span>
+          <div class="v183-ci-col">
+            <button type="button" class="v183-ci-btn v183-ci-frost" onclick="openDeclineWithMessageSheet()" title="Hang Up with Message">💬</button>
+            <span class="v183-ci-lbl">Message</span>
           </div>
         </div>
 

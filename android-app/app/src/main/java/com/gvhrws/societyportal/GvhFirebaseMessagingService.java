@@ -68,6 +68,24 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
 
         if ("VISITOR_ENTRY".equals(type)) {
             handleIncomingVisitorRing(data, title, body);
+        } else if ("CALL_ENDED".equals(type)) {
+            String endedCallId = safe(data.get("callId"));
+            String decMsg = safe(data.get("declineMessage"));
+            VisitorRingManager.stopAllRingingAndNotification(this);
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
+            IncomingCallActivity.dismissIfActive(endedCallId);
+            String endPayload = endedCallId;
+            try {
+                org.json.JSONObject obj = new org.json.JSONObject();
+                obj.put("callId", endedCallId);
+                obj.put("declineMessage", decMsg);
+                endPayload = obj.toString();
+            } catch (Exception ignored) {}
+            MainActivity.dispatchPushToWebIfAlive("CALL_ENDED", endPayload);
+            if (!decMsg.isEmpty()) {
+                postWhatsAppStyleNotification(this, "DECL_" + endedCallId, title, decMsg, "SECURE_CHAT", sender, "");
+            }
         } else if ("INCOMING_VOICE_CALL".equals(type) || "INCOMING_VIDEO_CALL".equals(type)) {
             handleIncomingVoiceCallPush(data, title, body, "INCOMING_VIDEO_CALL".equals(type));
         } else if ("PENDENCY".equals(type)) {
@@ -320,6 +338,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
             obj.put("callerName", callerName);
             obj.put("callerRole", callerRole);
             obj.put("callerFlat", callerFlat);
+            obj.put("callAction", "SUPPRESS_RING");
             payloadJson = obj.toString();
         } catch (Exception ignored) {}
 

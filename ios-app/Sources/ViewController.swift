@@ -58,8 +58,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.4"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "35") ?? 35
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.5"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "36") ?? 36
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -245,7 +245,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.1.4&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.1.5&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -284,6 +284,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         savedApnsToken = token
         DispatchQueue.main.async {
             self.webView?.evaluateJavaScript("window.onGvhNativeFcmToken && window.onGvhNativeFcmToken('\(token)');", completionHandler: nil)
+        }
+    }
+
+    func deliverCallEndedToWeb(callId: String, declineMessage: String) {
+        let obj: [String: String] = ["callId": callId, "declineMessage": declineMessage]
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: obj, options: []),
+              let jsonStr = String(data: jsonData, encoding: .utf8) else { return }
+        let escPayload = jsonStr.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript("window.onGvhNativePushEvent && window.onGvhNativePushEvent('CALL_ENDED', '\(escPayload)');", completionHandler: nil)
         }
     }
 

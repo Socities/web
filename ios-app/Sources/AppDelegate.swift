@@ -81,6 +81,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     ) {
         let userInfo = notification.request.content.userInfo
         let pushType = (userInfo["type"] as? String ?? "").uppercased()
+        if pushType == "CALL_ENDED" {
+            let callId = userInfo["callId"] as? String ?? ""
+            let decMsg = userInfo["declineMessage"] as? String ?? ""
+            center.removeAllDeliveredNotifications()
+            mainVC?.deliverCallEndedToWeb(callId: callId, declineMessage: decMsg)
+            completionHandler(decMsg.isEmpty ? [] : [.banner, .sound])
+            return
+        }
         if pushType == "INCOMING_VOICE_CALL" || pushType == "INCOMING_VIDEO_CALL" {
             let callId = userInfo["callId"] as? String ?? ""
             let callType = userInfo["callType"] as? String ?? (pushType == "INCOMING_VIDEO_CALL" ? "video" : "voice")

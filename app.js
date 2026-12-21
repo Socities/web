@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxV6duQ3i_N0AZjdgURYBWhTAm9f95TG36wkXsOfZ2G3STUFwpwDYDkdkw4Wlgxipsp/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzI5FTfpd0jfSq6Rk9lfjoqL2sGsRJWI-y4HgMJHtfdo24VDhQ_uQWfx0wVTnNL6KPZ/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.2";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.4";
-const CLIENT_NATIVE_FALLBACK_CODE = 35;
+const CLIENT_WEB_VERSION = "18.3";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.5";
+const CLIENT_NATIVE_FALLBACK_CODE = 36;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1239,7 +1239,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v182_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v183_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1510,7 +1510,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7289,11 +7289,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v98")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v98", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v99")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v99", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v98", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v99", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7381,7 +7381,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v98", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v99", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7631,7 +7631,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v182_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v183_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7793,10 +7793,24 @@ async function handleIncomingPushData(data = {}, quickAction = "") {
     await handleLockScreenIncomingCallAction(String(data.callId || ""), quickAction || "RING", String(data.declineMessage || ""));
     return;
   }
+  if (t === "CALL_ENDED") {
+    const cid = String(data.callId || "").trim();
+    if (cid) VC_ENDED_CALL_IDS.add(cid);
+    if (!cid || VC_STATE.activeCallId === cid || VC_STATE.pendingOffer?.callId === cid) {
+      stopMelodyRingtone();
+      stopOutgoingRingbackTone();
+      cleanupVoiceCallResources(false);
+    }
+    return;
+  }
   if (t === "SECURE_CHAT") {
-    showLiveFlashToast("💬 New Message", "Open Dixit Connect to view.", "SECURE_CHAT", "Dixit Connect");
-    dispatchPersistentMobileNotification({ id: "CHAT-" + Date.now(), title: "💬 New Message — Dixit Connect", body: "Tap to read your new message in SOCITIES by Dixit.", type: "SECURE_CHAT", sender: "Dixit Connect" });
-    if (STATE.activeTab === "secureComm") pollSecureChatNow();
+    COMM_STATE.lastChatVer = "";
+    if (STATE.activeTab === "secureComm") {
+      pollSecureChatNow(false);
+    } else {
+      showLiveFlashToast("💬 New Message", "Open Dixit Connect to view.", "SECURE_CHAT", "Dixit Connect");
+      pollIncomingVoiceCallNow(false, false);
+    }
     return;
   }
   if (t === "PENDENCY" && (STATE.user.role === "Member" || STATE.user.role === "Tenant")) {
@@ -9357,7 +9371,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9581,11 +9595,27 @@ window.onGvhNativePushEvent = function(pushType, payloadJson) {
   if (payloadJson) {
     try { parsed = typeof payloadJson === "string" ? JSON.parse(payloadJson) : payloadJson; } catch (e) {}
   }
+  if (t === "CALL_ENDED") {
+    const cid = (parsed && parsed.callId) ? String(parsed.callId) : (typeof payloadJson === "string" ? payloadJson.trim() : "");
+    const dMsg = (parsed && parsed.declineMessage) ? String(parsed.declineMessage) : "";
+    if (cid) {
+      VC_ENDED_CALL_IDS.add(cid);
+      VC_NATIVE_SUPPRESSED_CALL_IDS.delete(cid);
+    }
+    if (!cid || VC_STATE.activeCallId === cid || VC_STATE.pendingOffer?.callId === cid) {
+      stopMelodyRingtone();
+      stopOutgoingRingbackTone();
+      cleanupVoiceCallResources(false);
+      playCallStatusTone("ended");
+      if (dMsg) showLiveFlashToast("💬 Call Declined with Message", dMsg);
+    }
+    return;
+  }
   if (t === "INCOMING_VOICE_CALL" || t === "INCOMING_VIDEO_CALL") {
     const cid = (parsed && parsed.callId) ? String(parsed.callId) : (typeof payloadJson === "string" ? payloadJson.trim() : "");
     const cAct = (parsed && parsed.callAction) ? String(parsed.callAction) : "RING";
     const cMsg = (parsed && parsed.declineMessage) ? String(parsed.declineMessage) : "";
-    handleLockScreenIncomingCallAction(cid, cAct, cMsg);
+    handleLockScreenIncomingCallAction(cid, cAct, cMsg, parsed || null);
     return;
   }
   handleIncomingPushData({ type: t, pendencyJson: parsed || "" });
@@ -10662,7 +10692,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12557,12 +12587,12 @@ function initE2eeKeyAndCommWatch() {
       tickCount++;
       const curAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false };
       if (curAcc.canCall || curAcc.canChat) {
-        pollIncomingVoiceCallNow();
-      } else if (tickCount % 3 === 0) {
-        // Lightweight live permission check every ~16.5s so newly granted Call & Chat tabs appear automatically
-        pollIncomingVoiceCallNow(true);
+        // Fast RAM poll every 1.6s; full badge/permission sync every 6th tick (~9.6s)
+        pollIncomingVoiceCallNow(false, tickCount % 6 !== 0);
+      } else if (tickCount % 6 === 0) {
+        pollIncomingVoiceCallNow(true, false);
       }
-    }, 5500);
+    }, 1600);
   }
 }
 
@@ -12597,7 +12627,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.4</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.2</b> yet.
+        Your web portal is on <b>v2.1.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12730,9 +12760,9 @@ async function initSecureCommTab() {
   if (!COMM_STATE.chatPollTimer) {
     COMM_STATE.chatPollTimer = setInterval(() => {
       if (STATE.activeTab === "secureComm" && STATE.token && !document.hidden) {
-        pollSecureChatNow();
+        pollSecureChatNow(false);
       }
-    }, 3500);
+    }, 1200);
   }
   pollSecureChatNow();
 }
@@ -12930,6 +12960,7 @@ function selectCommPeer(userKey) {
   $("dcShell")?.classList.add("mobile-chat-open");
   if (window.innerWidth <= 820) document.body.classList.add("dc-mobile-lock");
   renderCommPeerList();
+  COMM_STATE.lastChatVer = "";
   renderSelectedPeerChatPanel();
   pollSecureChatNow();
 }
@@ -13580,14 +13611,25 @@ async function pollSecureChatNow(forcePeerKeys = false) {
   COMM_STATE.pollInFlight = true;
   try {
     const needKeys = forcePeerKeys || !COMM_STATE.peerKeysSyncedOnce;
+    const curPeerKey = COMM_STATE.selectedPeerKey || "";
+    const peerChanged = COMM_STATE.lastPolledPeerKey !== curPeerKey;
     const res = await apiCall({
       action: "getSecureChatUpdates",
-      peerKey: COMM_STATE.selectedPeerKey || "",
+      peerKey: curPeerKey,
       includeCalls: COMM_STATE.sideTab === "calls",
-      includePeerKeys: needKeys
+      includePeerKeys: needKeys,
+      sinceVer: (!needKeys && !peerChanged && COMM_STATE.sideTab !== "calls") ? (COMM_STATE.lastChatVer || "") : ""
     });
     if (needKeys && res && res.ok) COMM_STATE.peerKeysSyncedOnce = true;
     if (!res || !res.ok) return;
+    if (res.chatVer) COMM_STATE.lastChatVer = String(res.chatVer);
+    COMM_STATE.lastPolledPeerKey = curPeerKey;
+    if (res.unchanged) {
+      if (res.incomingCall && res.incomingCall.callId) {
+        handleIncomingVoiceCallOffer(res.incomingCall);
+      }
+      return;
+    }
     if (res.myCommAccess && syncLiveCommAccess(res.myCommAccess)) {
       return;
     }
@@ -13891,7 +13933,8 @@ async function sendEncryptedCommPayload(plainPayload) {
       COMM_STATE.lastRenderSig = "";
       await renderDecryptedMessages();
     }
-    setTimeout(() => pollSecureChatNow(false), 350);
+    COMM_STATE.lastChatVer = "";
+    setTimeout(() => pollSecureChatNow(false), 180);
   } finally {
     if (btn) { btn.disabled = false; onCommInputChange(); }
   }
@@ -14349,36 +14392,44 @@ function showVoiceCallModal({ peerKey = "", peerName, peerRole, statusText, isIn
     || { userKey: resolvedPeerKey, displayName: peerName || "User", roleLabel: peerRole || "" };
 
   if (isIncoming) {
-    if ($("ciAvatar")) {
-      $("ciAvatar").style.background = isGroup ? "linear-gradient(135deg,#4f46e5,#1e1b4b)" : av.bg;
-      if (isGroup) {
-        $("ciAvatar").textContent = "👥";
-      } else {
-        $("ciAvatar").innerHTML = renderCommPeerAvatarInnerHtml(peerDirObj, av.initials);
+    const rawPhoto = !isGroup ? String(peerDirObj?.photoUrl || "").trim() : "";
+    const fullImg = $("ciFullPhoto");
+    const avWrap = $("ciAvatarWrap");
+    if (fullImg && rawPhoto) {
+      fullImg.src = getDrivePreviewImgUrl(rawPhoto, 800);
+      fullImg.classList.remove("hidden");
+      fullImg.onerror = () => { fullImg.classList.add("hidden"); avWrap?.classList.remove("hidden"); };
+      avWrap?.classList.add("hidden");
+    } else {
+      if (fullImg) { fullImg.src = ""; fullImg.classList.add("hidden"); }
+      avWrap?.classList.remove("hidden");
+      if ($("ciAvatar")) {
+        $("ciAvatar").style.background = isGroup ? "linear-gradient(135deg,#4f46e5,#1e1b4b)" : av.bg;
+        if (isGroup) {
+          $("ciAvatar").textContent = "👥";
+        } else {
+          $("ciAvatar").innerHTML = renderCommPeerAvatarInnerHtml(peerDirObj, av.initials);
+        }
       }
+    }
+    if ($("ciEncLabel")) {
+      $("ciEncLabel").textContent = isGroup
+        ? (isVideo ? "📹 INCOMING GROUP VIDEO • DIXIT CONNECT" : "📞 INCOMING CONFERENCE • DIXIT CONNECT")
+        : (isVideo ? "📹 INCOMING HD VIDEO CALL • DIXIT CONNECT" : "📞 INCOMING VOICE CALL • DIXIT CONNECT");
     }
     if ($("ciCallerName")) $("ciCallerName").textContent = peerName || "Society Caller";
     if ($("ciCallSubtitle")) {
       $("ciCallSubtitle").textContent = isGroup
-        ? (isVideo ? `Incoming Group Video Call (${participantCount} members)` : `Incoming Audio Conference (${participantCount} members)`)
-        : (isVideo ? "Incoming HD Video Call" : "Incoming Audio Call");
+        ? `${participantCount} participants • Dixit Connect`
+        : (peerRole || (isVideo ? "Dixit Connect HD Video Call" : "Dixit Connect Voice Call"));
     }
     if ($("ciAnswerBtn")) {
       $("ciAnswerBtn").textContent = isVideo ? "📹" : "📞";
-      $("ciAnswerBtn").style.transform = "translateY(0px)";
     }
-    $("ciSlideTrack")?.classList.remove("is-dragging", "is-ready");
     $("ciQuickMsgSheet")?.classList.add("hidden");
     if ($("ciCustomDeclineInput")) $("ciCustomDeclineInput").value = "";
-    if ($("ciAnswerLbl")) $("ciAnswerLbl").textContent = isVideo ? "Slide Up Video" : "Slide Up";
-    if ($("ciAnswerHint")) {
-      const hintTxt = isGroup
-        ? "⬆️ Slide Up to Join Conference"
-        : (isVideo ? "⬆️ Slide Up to Accept Video" : "⬆️ Slide Up to Answer");
-      $("ciAnswerHint").textContent = hintTxt;
-      $("ciAnswerHint").dataset.defaultHint = hintTxt;
-    }
-    initIncomingCallSlideGesture();
+    if ($("ciAnswerLbl")) $("ciAnswerLbl").textContent = isVideo ? "Receive" : "Receive";
+    if ($("ciAnswerHint")) $("ciAnswerHint").textContent = "🔔 Ringing...";
     setActiveCallScreen("incoming");
     return;
   }
@@ -14674,7 +14725,7 @@ async function startOutgoingCallInternal(peerUserKey, callType = "voice") {
     await pc.setLocalDescription(offer);
 
     if ($("vcStatusText")) $("vcStatusText").textContent = "Calling...";
-    await waitForInitialIce(pc, 450);
+    await waitForInitialIce(pc, 320);
 
     const res = await apiCall({
       action: "initiateVoiceCall",
@@ -14765,13 +14816,29 @@ async function switchAudioCallToVideo() {
   await startOutgoingVideoCall(peerKey);
 }
 
-async function pollIncomingVoiceCallNow(allowPermSync = false) {
-  if (!STATE.token || !STATE.user || VC_STATE.activeCallId || GC_STATE.activeRoomId) return;
+const VC_ENDED_CALL_IDS = new Set();
+const VC_NATIVE_SUPPRESSED_CALL_IDS = new Set();
+let VC_POLL_IN_FLIGHT = false;
+
+async function pollIncomingVoiceCallNow(allowPermSync = false, fastOnly = false) {
+  if (!STATE.token || !STATE.user || VC_STATE.activeCallId || GC_STATE.activeRoomId || VC_POLL_IN_FLIGHT) return;
   const myAcc = STATE.dashData?.myCommAccess || { canCall: false, canChat: false, canVideo: false };
   if (!allowPermSync && !myAcc.canCall && !myAcc.canChat && !myAcc.canVideo) return;
+  VC_POLL_IN_FLIGHT = true;
   try {
-    const res = await apiCall({ action: "pollVoiceCallSignal" });
+    const res = await apiCall({
+      action: "pollVoiceCallSignal",
+      fastOnly: Boolean(fastOnly && !allowPermSync),
+      lastChatVer: COMM_STATE.lastChatVer || ""
+    });
     if (!res || !res.ok) return;
+    const prevVer = COMM_STATE.lastChatVer || "";
+    if (res.chatVer) COMM_STATE.lastChatVer = String(res.chatVer);
+    if (res.unchanged) return;
+    // If a new chat arrived while on Dixit Connect, trigger immediate thread refresh!
+    if (prevVer && res.chatVer && String(res.chatVer) !== prevVer && STATE.activeTab === "secureComm") {
+      pollSecureChatNow(false);
+    }
     if (res.canTakeScreenshot !== undefined) {
       if (STATE.dashData) STATE.dashData.canTakeScreenshot = Boolean(res.canTakeScreenshot);
       applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
@@ -14783,11 +14850,41 @@ async function pollIncomingVoiceCallNow(allowPermSync = false) {
     } else if (res.incomingGroupCall && res.incomingGroupCall.roomId) {
       handleIncomingGroupCallInvite(res.incomingGroupCall);
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    VC_POLL_IN_FLIGHT = false;
+  }
 }
 
-function handleIncomingVoiceCallOffer(callObj) {
+function startCalleeCallSignalWatcher() {
+  if (COMM_STATE.callPollTimer) { clearInterval(COMM_STATE.callPollTimer); COMM_STATE.callPollTimer = null; }
+  let calleePollBusy = false;
+  COMM_STATE.callPollTimer = setInterval(async () => {
+    if (!VC_STATE.activeCallId || calleePollBusy) return;
+    calleePollBusy = true;
+    try {
+      const pr = await apiCall({ action: "pollVoiceCallSignal", callId: VC_STATE.activeCallId });
+      if (!pr || !pr.ok || !pr.call) return;
+      if (pr.call.status === "Ended" || pr.call.status === "Missed" || pr.call.status === "Rejected") {
+        VC_ENDED_CALL_IDS.add(VC_STATE.activeCallId);
+        stopMelodyRingtone();
+        cleanupVoiceCallResources(false);
+        return;
+      }
+      if (VC_STATE.pc && pr.call.callerIce && pr.call.callerIce.length) {
+        await applyRemoteIceList(VC_STATE.pc, pr.call.callerIce);
+      }
+    } finally {
+      calleePollBusy = false;
+    }
+  }, 650);
+}
+
+function handleIncomingVoiceCallOffer(callObj, skipRingModal = false) {
   if (!callObj || !callObj.callId) return;
+  if (VC_ENDED_CALL_IDS.has(callObj.callId)) return;
+  // If Android native IncomingCallActivity (Image 1) is currently ringing for this exact call, NEVER open a duplicate web ringing screen!
+  if (!skipRingModal && VC_NATIVE_SUPPRESSED_CALL_IDS.has(callObj.callId)) return;
   if (VC_STATE.activeCallId === callObj.callId || VC_STATE.activeCallId || GC_STATE.activeRoomId) return;
 
   const isVideo = String(callObj.callType || "voice").toLowerCase() === "video";
@@ -14800,28 +14897,18 @@ function handleIncomingVoiceCallOffer(callObj) {
   VC_STATE.peerName = callObj.callerName || "Society Caller";
   VC_STATE.peerRole = `${callObj.callerRole || "Resident"}${callObj.callerFlat ? " • Flat " + callObj.callerFlat : ""}`;
 
-  showVoiceCallModal({
-    peerKey: VC_STATE.peerKey,
-    peerName: VC_STATE.peerName,
-    peerRole: VC_STATE.peerRole,
-    isIncoming: true,
-    isVideo,
-    isGroup: false
-  });
-  startMelodyRingtone();
-
-  COMM_STATE.callPollTimer = setInterval(async () => {
-    if (!VC_STATE.activeCallId) return;
-    const pr = await apiCall({ action: "pollVoiceCallSignal", callId: VC_STATE.activeCallId });
-    if (!pr || !pr.ok || !pr.call) return;
-    if (pr.call.status === "Ended" || pr.call.status === "Missed" || pr.call.status === "Rejected") {
-      cleanupVoiceCallResources(false);
-      return;
-    }
-    if (VC_STATE.pc && pr.call.callerIce && pr.call.callerIce.length) {
-      await applyRemoteIceList(VC_STATE.pc, pr.call.callerIce);
-    }
-  }, 1200);
+  if (!skipRingModal) {
+    showVoiceCallModal({
+      peerKey: VC_STATE.peerKey,
+      peerName: VC_STATE.peerName,
+      peerRole: VC_STATE.peerRole,
+      isIncoming: true,
+      isVideo,
+      isGroup: false
+    });
+    startMelodyRingtone();
+  }
+  startCalleeCallSignalWatcher();
 }
 
 function handleIncomingGroupCallInvite(inviteObj) {
@@ -14887,7 +14974,7 @@ async function acceptIncomingVoiceCall() {
 
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-    await waitForInitialIce(pc, 900);
+    await waitForInitialIce(pc, 350);
 
     const res = await apiCall({
       action: "answerVoiceCall",
@@ -14921,9 +15008,11 @@ async function rejectIncomingVoiceCall() {
     return;
   }
   const cid = VC_STATE.activeCallId;
+  if (cid) VC_ENDED_CALL_IDS.add(cid);
   cleanupVoiceCallResources(false);
+  playCallStatusTone("ended");
   if (cid) {
-    await apiCall({ action: "endVoiceCall", callId: cid, status: "Rejected" }).catch(() => {});
+    apiCall({ action: "endVoiceCall", callId: cid, status: "Rejected" }).catch(() => {});
   }
 }
 
@@ -15125,6 +15214,9 @@ async function declineCallWithQuickReply() {
 
 function hangupActiveVoiceCall() {
   const cid = VC_STATE.activeCallId;
+  if (cid) VC_ENDED_CALL_IDS.add(cid);
+  stopMelodyRingtone();
+  stopOutgoingRingbackTone();
   cleanupVoiceCallResources(false);
   playCallStatusTone("ended");
   if (cid) {
@@ -19380,7 +19472,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v182_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -28385,7 +28477,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.2)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.3)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -28725,7 +28817,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.4" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.5" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -28733,7 +28825,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.4" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.5" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -28774,9 +28866,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 35),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 36),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 35),
+      minIosBuild: Number($("avMinIosBuild")?.value || 36),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -30888,21 +30980,37 @@ function syncMyRegisteredVehiclesIntoKysmObj(targetFormObj) {
   });
 }
 
-async function handleLockScreenIncomingCallAction(callId, actionMode = "RING", replyText = "") {
+async function handleLockScreenIncomingCallAction(callId, actionMode = "RING", replyText = "", metaObj = null) {
   const act = String(actionMode || "RING").trim().toUpperCase();
+  const cleanCid = String(callId || "").trim();
+
+  if (act === "SUPPRESS_RING") {
+    // Android native IncomingCallActivity (Image 1) is handling the incoming screen — suppress duplicate web ring screen!
+    if (cleanCid) VC_NATIVE_SUPPRESSED_CALL_IDS.add(cleanCid);
+    stopMelodyRingtone();
+    if (VC_STATE.activeCallId === cleanCid && VC_STATE.role === "callee" && !VC_STATE.pc) {
+      cleanupVoiceCallResources(false);
+    }
+    return;
+  }
+
   if (act === "DECLINE" || act === "DECLINE_MSG") {
+    if (cleanCid) {
+      VC_ENDED_CALL_IDS.add(cleanCid);
+      VC_NATIVE_SUPPRESSED_CALL_IDS.delete(cleanCid);
+    }
     const msg = act === "DECLINE_MSG"
       ? (String(replyText || "").trim() || "Can't talk right now. I'll call you back.")
       : "";
-    if (VC_STATE.activeCallId && (!callId || VC_STATE.activeCallId === callId)) {
+    if (VC_STATE.activeCallId && (!cleanCid || VC_STATE.activeCallId === cleanCid)) {
       if (msg) sendDeclineWithMessage(msg);
       else rejectIncomingVoiceCall();
       return;
     }
-    if (callId) {
-      await apiCall({
+    if (cleanCid) {
+      apiCall({
         action: "endVoiceCall",
-        callId,
+        callId: cleanCid,
         status: "Rejected",
         ...(msg ? { declineMessage: msg } : {})
       }).catch(() => {});
@@ -30911,19 +31019,49 @@ async function handleLockScreenIncomingCallAction(callId, actionMode = "RING", r
     return;
   }
 
-  // RING or ANSWER: fetch live call signal immediately and display incoming call screen
-  await pollIncomingVoiceCallNow(true);
   if (act === "ANSWER") {
-    // Auto-accept the incoming call once pendingOffer is loaded
-    const waitAndAnswer = (tries = 0) => {
-      if (VC_STATE.pendingOffer && VC_STATE.pendingOffer.callId) {
-        acceptIncomingVoiceCall();
-      } else if (tries < 8) {
-        setTimeout(() => waitAndAnswer(tries + 1), 300);
+    // User already tapped Receive on Image 1! Jump STRAIGHT to Active Connecting Call Screen — NEVER show incoming screen again!
+    if (cleanCid) VC_NATIVE_SUPPRESSED_CALL_IDS.delete(cleanCid);
+    stopMelodyRingtone();
+    const isVidMeta = String(metaObj?.callType || "").toLowerCase() === "video";
+    showVoiceCallModal({
+      peerKey: metaObj?.callerKey || "",
+      peerName: metaObj?.callerName || "Connecting...",
+      peerRole: `${metaObj?.callerRole || "Society Member"}${metaObj?.callerFlat ? " • Flat " + metaObj.callerFlat : ""}`,
+      statusText: isVidMeta ? "Connecting HD video..." : "Connecting...",
+      isIncoming: false,
+      isVideo: isVidMeta
+    });
+
+    try {
+      let offerCall = (VC_STATE.pendingOffer && (!cleanCid || VC_STATE.pendingOffer.callId === cleanCid))
+        ? VC_STATE.pendingOffer
+        : null;
+      if (!offerCall && cleanCid) {
+        const pr = await apiCall({ action: "pollVoiceCallSignal", callId: cleanCid });
+        if (pr && pr.ok && pr.call) offerCall = pr.call;
       }
-    };
-    waitAndAnswer(0);
+      if (!offerCall) {
+        const pr2 = await apiCall({ action: "pollVoiceCallSignal" });
+        if (pr2 && pr2.ok && pr2.incomingCall) offerCall = pr2.incomingCall;
+      }
+      if (!offerCall || !offerCall.callId || offerCall.status !== "Ringing") {
+        cleanupVoiceCallResources(false);
+        showLiveFlashToast("📵 Call Ended", "The caller disconnected before you could answer.");
+        return;
+      }
+      // Prepare callee state WITHOUT showing #vcIncomingScreen (skipRingModal = true) and immediately connect!
+      VC_STATE.activeCallId = "";
+      handleIncomingVoiceCallOffer(offerCall, true);
+      await acceptIncomingVoiceCall();
+    } catch (e) {
+      cleanupVoiceCallResources(false);
+    }
+    return;
   }
+
+  // Default RING: fetch incoming offer and show unified Image-1 screen
+  await pollIncomingVoiceCallNow(true, false);
 }
 /* ==================== V18.1: INDIA DELIVERY SERVICES DROPDOWN -> EDITABLE TEXTBOX ==================== */
 const INDIA_DELIVERY_SERVICE_GROUPS = [

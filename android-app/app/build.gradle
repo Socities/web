@@ -11,8 +11,8 @@ android {
         applicationId "com.gvhrws.societyportal"
         minSdk 24
         targetSdk 34
-        versionCode 35
-        versionName "2.1.4"
+        versionCode 36
+        versionName "2.1.5"
     }
 
     signingConfigs {

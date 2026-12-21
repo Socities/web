@@ -90,6 +90,18 @@ public final class ApiHelper {
         return postJson(apiUrl, req);
     }
 
+    public static JSONObject pollCallStatus(Context ctx, String callId) {
+        String token = SessionStore.getToken(ctx);
+        String apiUrl = SessionStore.getApiUrl(ctx);
+        JSONObject req = new JSONObject();
+        try {
+            req.put("action", "pollVoiceCallSignal");
+            req.put("callId", callId);
+            req.put("token", token);
+        } catch (Exception ignored) {}
+        return postJson(apiUrl, req);
+    }
+
     public static JSONObject respondVoiceCall(Context ctx, String callId, String status, String declineMessage) {
         String token = SessionStore.getToken(ctx);
         String apiUrl = SessionStore.getApiUrl(ctx);

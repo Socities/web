@@ -1,11 +1,11 @@
 {
-  "webVersion": "18.2",
-  "androidVersion": "2.1.4",
-  "androidVersionCode": 35,
-  "iosVersion": "2.1.4",
-  "iosBuild": 35,
+  "webVersion": "18.3",
+  "androidVersion": "2.1.5",
+  "androidVersionCode": 36,
+  "iosVersion": "2.1.5",
+  "iosBuild": 36,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.2 / v2.1.4: Full-bleed floating 3-circle Audio & Video Calling UI (in-app & lock screen), clean white Dixit Connect Chat UI with green SVG Call/Video/Search/Menu icons and pill composer with Attachment, Capture Video (25 MB) & Photo Camera icons, and Neon-Green Reticle + Translucent Navy HUD Face ID Attendance UI preserving exact v18.1 AI accuracy."
+  "releaseNotes": "v18.3 / v2.1.5: Ultra-fast RAM signaling bus in Code.gs (~50ms zero-sheet-read polls) + accelerated Dixit Connect chat/call polling, instant CALL_ENDED FCM push + backup hangup watcher so ringing stops immediately when either side hangs up, and unified full-bleed 3-button incoming caller screen (eliminating the duplicate blue Slide-Up screen completely)."
 }
