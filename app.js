@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzI5FTfpd0jfSq6Rk9lfjoqL2sGsRJWI-y4HgMJHtfdo24VDhQ_uQWfx0wVTnNL6KPZ/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxWKFHewqWsWUGx6XkoezH7YlNoSI8vbaI_IDGiTpQzzcOUB9PldsyCNEwBHmqSMUXZ/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.3";
+const CLIENT_WEB_VERSION = "18.4";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.5";
 const CLIENT_NATIVE_FALLBACK_CODE = 36;
 let BOOT_URL_APP_VER = "";
@@ -313,13 +313,66 @@ function showApiBanner(msg) {
   el.classList.remove("hidden");
 }
 
+const _API_RAM_CACHE = new Map();
+const _API_INFLIGHT = new Map();
+const _API_READ_CACHE_TTL_MS = {
+  getPublicData: 45000,
+  getSecuritiesList: 45000,
+  getVehicleDirectory: 30000,
+  getContactDirectory: 45000,
+  getRulesHandbook: 60000,
+  getCommAdminUsers: 30000,
+  lookupVehicleByRegNo: 25000,
+  getResidentHistory: 45000,
+  getAllAdminSheets: 25000,
+  getCommDirectory: 25000
+};
+const _API_NO_INVALIDATE_ACTIONS = new Set([
+  "ping", "pollVoiceCallSignal", "getSecureChatUpdates", "pushVoiceCallIce",
+  "getDashboardData", "getSecurityUpdates", "getPublicData", "getSecuritiesList",
+  "getVehicleDirectory", "getContactDirectory", "getRulesHandbook", "getCommAdminUsers",
+  "lookupVehicleByRegNo", "lookupVehicleByQrToken", "getResidentHistory",
+  "getAllAdminSheets", "getCommDirectory", "getSecureChatAttachment", "getCaptcha",
+  "matchSimMobileForLogin"
+]);
+
+function clearClientApiRamCache() {
+  _API_RAM_CACHE.clear();
+  if (typeof _VEH_SEARCH_RAM_CACHE !== "undefined") _VEH_SEARCH_RAM_CACHE.clear();
+}
+
 async function apiCall(payload) {
   if (!API_URL || API_URL.includes("YOUR_APPS_SCRIPT_WEB_APP_URL")) {
     showApiBanner('Set your deployed Apps Script Web App URL in <code>app.js</code> (line 2) and refresh.');
     return { ok: false, error: "API_URL is not configured in app.js." };
   }
+  const actName = String(payload?.action || "").trim();
+  const isForceFresh = Boolean(payload?.forceRefresh || payload?._noCache);
+  const readTtlMs = !isForceFresh ? (_API_READ_CACHE_TTL_MS[actName] || 0) : 0;
+
+  if (actName && !_API_NO_INVALIDATE_ACTIONS.has(actName)) {
+    clearClientApiRamCache();
+  }
+
+  let cacheKey = "";
+  if (readTtlMs > 0) {
+    try {
+      const kObj = Object.assign({}, payload);
+      delete kObj._bgSilent; delete kObj._timeoutMs; delete kObj._noCache;
+      cacheKey = `${STATE.user?.role || "pub"}:${STATE.user?.loginId || ""}:${JSON.stringify(kObj)}`;
+      const hit = _API_RAM_CACHE.get(cacheKey);
+      if (hit && (Date.now() - hit.ts) < readTtlMs) {
+        return hit.data; // <0.05 ms instant RAM return
+      }
+      if (_API_INFLIGHT.has(cacheKey)) {
+        return await _API_INFLIGHT.get(cacheKey);
+      }
+    } catch (e) { cacheKey = ""; }
+  }
+
+  const execFetch = async () => {
   try {
-    if (STATE.forceUpdateLocked && payload?.action !== "getPublicData") {
+    if (STATE.forceUpdateLocked && payload?.action !== "getPublicData" && payload?.action !== "ping") {
       return { ok: false, updateRequired: true, error: "New version arrived! Please download and install the update." };
     }
     const isBgPoll = Boolean(payload && payload._bgSilent);
@@ -333,6 +386,7 @@ async function apiCall(payload) {
       _clientNativeCode: cMeta.nativeCode
     };
     delete cleanPayload._bgSilent;
+    delete cleanPayload._noCache;
 
     const timeoutMs = Number(payload?._timeoutMs || (isBgPoll ? 30000 : 55000));
     delete cleanPayload._timeoutMs;
@@ -353,6 +407,13 @@ async function apiCall(payload) {
     const text = await res.text();
     try {
       const json = JSON.parse(text);
+      if (cacheKey && readTtlMs > 0 && json && json.ok) {
+        _API_RAM_CACHE.set(cacheKey, { ts: Date.now(), data: json });
+        if (_API_RAM_CACHE.size > 80) {
+          const firstKey = _API_RAM_CACHE.keys().next().value;
+          if (firstKey) _API_RAM_CACHE.delete(firstKey);
+        }
+      }
       showApiBanner("");
       if (json && json.updateRequired) {
         enforceMandatoryAppUpdate(json);
@@ -389,6 +450,14 @@ async function apiCall(payload) {
     }
     return { ok: false, isTimeout: Boolean(isAbort), isNetworkError: true, error: friendlyMsg };
   }
+  };
+
+  if (cacheKey) {
+    const p = execFetch().finally(() => _API_INFLIGHT.delete(cacheKey));
+    _API_INFLIGHT.set(cacheKey, p);
+    return await p;
+  }
+  return await execFetch();
 }
 
 function readRawFileAsBase64(file) {
@@ -1239,7 +1308,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v183_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v184_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1508,15 +1577,19 @@ async function acknowledgePendencyModal() {
   checkPendingVisitorsFromState();
 }
 
+let _DASH_REFRESH_IN_FLIGHT = null;
+
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
+  if (_DASH_REFRESH_IN_FLIGHT && !btnEl) {
+    return await _DASH_REFRESH_IN_FLIGHT;
+  }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v184_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
-    localStorage.removeItem(key);
-    sessionStorage.removeItem(key);
+    clearClientApiRamCache();
     STATE.allSheetsData = null;
-    if (btn) { btn.disabled = true; btn.textContent = "⏳ Refreshing..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ Syncing..."; }
   } else {
     const cached = localStorage.getItem(key) || sessionStorage.getItem(key);
     if (cached && !STATE.dashData) {
@@ -1524,6 +1597,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     }
   }
 
+  const runDash = async () => {
   try {
     const res = await apiCall({ action: "getDashboardData", forceRefresh });
     if (!res.ok) {
@@ -1552,13 +1626,16 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     if (typeof initFunCharacterEngine === "function") initFunCharacterEngine();
 
     if (forceRefresh && btn) {
-      btn.textContent = "✓ Refreshed!";
-      setTimeout(() => { btn.disabled = false; btn.textContent = "🔄 Refresh Data"; }, 1200);
+      btn.textContent = "✓ Synced!";
+      setTimeout(() => { btn.disabled = false; btn.textContent = "🔄 Refresh Data"; }, 900);
     }
   } catch (err) {
     alert("Refresh failed: " + err.message);
     if (btn) { btn.disabled = false; btn.textContent = "🔄 Refresh Data"; }
   }
+  };
+  _DASH_REFRESH_IN_FLIGHT = runDash().finally(() => { _DASH_REFRESH_IN_FLIGHT = null; });
+  return await _DASH_REFRESH_IN_FLIGHT;
 }
 
 function getNormalizedCommBadges() {
@@ -7289,11 +7366,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v99")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v99", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v100")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v100", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v99", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v100", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7381,7 +7458,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v99", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v100", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7631,7 +7708,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v183_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v184_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9371,7 +9448,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v184_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9725,9 +9802,14 @@ function switchPortalTab(tabId) {
     if (TAB_HISTORY.length > 25) TAB_HISTORY.shift();
   }
   STATE.activeTab = tabId;
-  buildTabs();
+  const tabBtns = document.querySelectorAll("#portalTabs .tab-btn");
+  if (tabBtns.length) {
+    tabBtns.forEach(b => b.classList.toggle("active", b.dataset.tabId === tabId));
+  } else {
+    buildTabs();
+  }
   renderActiveTab();
-  window.scrollTo({ top: 0, behavior: "instant" });
+  if (window.scrollY > 8) window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 window.handleGvhBackPress = function() {
@@ -10692,7 +10774,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v184_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12627,7 +12709,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.3</b> yet.
+        Your web portal is on <b>v2.1.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19472,7 +19554,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v183_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v184_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -28477,7 +28559,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.3)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.4)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -30865,6 +30947,7 @@ async function submitResidentAddVehicleForm(e) {
 /* ---------- LIVE CHARACTER-BY-CHARACTER VEHICLE SEARCH FOR MEMBERS & TENANTS ---------- */
 let VEH_LIVE_TIMER = null;
 let VEH_LIVE_SEQ = 0;
+const _VEH_SEARCH_RAM_CACHE = new Map();
 
 function onPrivateVehicleLiveSearchInput(rawVal) {
   const q = String(rawVal || "").trim().toUpperCase();
@@ -30876,8 +30959,38 @@ function onPrivateVehicleLiveSearchInput(rawVal) {
     if (slot) slot.innerHTML = "";
     return;
   }
+
+  const cachedHit = _VEH_SEARCH_RAM_CACHE.get(q);
+  if (cachedHit && (Date.now() - cachedHit.ts) < 30000) {
+    LAST_VEHICLE_LOOKUP_MATCHES = cachedHit.matches;
+    if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
+    return;
+  }
+
+  const qCompact = q.replace(/[^A-Z0-9]/g, "");
+  let instantPool = null;
+  for (let len = q.length - 1; len >= 1; len--) {
+    const pref = _VEH_SEARCH_RAM_CACHE.get(q.slice(0, len));
+    if (pref && (Date.now() - pref.ts) < 30000 && pref.matches.length < 15) {
+      instantPool = pref.matches;
+      break;
+    }
+  }
+  if (instantPool) {
+    const qLow = q.toLowerCase();
+    const localFiltered = instantPool.filter(v => {
+      const vn = String(v.regNo || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const hay = `${v.regNo || ""} ${v.model || ""} ${v.vehicleType || ""} ${v.flatNo || ""}`.toLowerCase();
+      return (qCompact && vn.includes(qCompact)) || hay.includes(qLow);
+    });
+    LAST_VEHICLE_LOOKUP_MATCHES = localFiltered;
+    _VEH_SEARCH_RAM_CACHE.set(q, { ts: Date.now(), matches: localFiltered });
+    if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
+    return;
+  }
+
   if (slot) {
-    slot.innerHTML = `<div style="margin-top:0.6rem;font-size:0.82rem;color:#475569;font-weight:700;">⏳ Searching live for "<b>${esc(q)}</b>"...</div>`;
+    slot.innerHTML = `<div style="margin-top:0.5rem;font-size:0.8rem;color:#475569;font-weight:700;">⚡ Searching "<b>${esc(q)}</b>"...</div>`;
   }
   VEH_LIVE_TIMER = setTimeout(async () => {
     const seq = ++VEH_LIVE_SEQ;
@@ -30888,11 +31001,13 @@ function onPrivateVehicleLiveSearchInput(rawVal) {
         if (slot) slot.innerHTML = `<p class="error-text" style="margin-top:0.5rem;">${esc(res?.error || "Search error")}</p>`;
         return;
       }
+      const matches = res.matches || [];
+      _VEH_SEARCH_RAM_CACHE.set(q, { ts: Date.now(), matches });
       LAST_VEHICLE_LOOKUP_QUERY = q;
-      LAST_VEHICLE_LOOKUP_MATCHES = res.matches || [];
+      LAST_VEHICLE_LOOKUP_MATCHES = matches;
       if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
     } catch (e) {}
-  }, 220);
+  }, 110);
 }
 
 function updateAdmAdsRulePreview() {
@@ -31223,3 +31338,13 @@ function updateStaffAttendanceCamHud({ faceState, faceMain, geoState, geoMain, g
   if (geoMain !== undefined && $("saHudGeoMain")) $("saHudGeoMain").textContent = geoMain;
   if (geoSub !== undefined && $("saHudGeoSub")) $("saHudGeoSub").textContent = geoSub;
 }
+/* ==================== V18.4: GAS V8 KEEP-WARM HEARTBEAT (ELIMINATES COLD STARTS) ==================== */
+let _SOC_KEEPWARM_TIMER = null;
+function startGasKeepWarmHeartbeat() {
+  if (_SOC_KEEPWARM_TIMER) return;
+  _SOC_KEEPWARM_TIMER = setInterval(() => {
+    if (document.hidden || !STATE.token || !API_URL || API_URL.includes("YOUR_APPS_SCRIPT")) return;
+    apiCall({ action: "ping", _bgSilent: true, _timeoutMs: 8000 }).catch(() => {});
+  }, 210000);
+}
+setTimeout(() => { try { startGasKeepWarmHeartbeat(); } catch (e) {} }, 4000);

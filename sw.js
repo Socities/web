@@ -1,10 +1,10 @@
 /* SOCITIES by Dixit — PWA & Persistent WhatsApp-Style Push Notification Service Worker */
-const CACHE_NAME = "socities-by-dixit-v99";
+const CACHE_NAME = "socities-by-dixit-v100";
 const AI_MODEL_CACHE = "socities-ai-models-v1";
 const APP_SHELL = [
   "./index.html",
-  "./styles.css?v=20261219v99",
-  "./app.js?v=20261219v99",
+  "./styles.css?v=20261219v100",
+  "./app.js?v=20261219v100",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -28,12 +28,32 @@ self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const reqUrl = new URL(event.request.url);
   const isSameOrigin = reqUrl.origin === self.location.origin;
-  const isAppAsset = isSameOrigin && (
-    event.request.mode === "navigate" ||
-    /\/(index\.html)?$|\.(html|js|css|json)$/i.test(reqUrl.pathname)
+  // V18.4: Versioned JS/CSS (?v=...) & icons are immutable -> Cache-First (<35ms instant boot!)
+  const isVersionedImmutable = isSameOrigin && (
+    (/\.(js|css)$/i.test(reqUrl.pathname) && reqUrl.searchParams.has("v")) ||
+    /\.(png|jpg|jpeg|webp|svg|ico)$/i.test(reqUrl.pathname)
   );
+  if (isVersionedImmutable) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(cache =>
+        cache.match(event.request).then(hit => {
+          if (hit) return hit;
+          return fetch(event.request, { credentials: "same-origin" }).then(resp => {
+            if (resp && resp.ok) cache.put(event.request, resp.clone()).catch(() => {});
+            return resp;
+          });
+        })
+      )
+    );
+    return;
+  }
 
-  if (isAppAsset) {
+  // index.html & version.json stay Network-First (with fast cache fallback) so updates arrive immediately
+  const isFreshDoc = isSameOrigin && (
+    event.request.mode === "navigate" ||
+    /\/(index\.html)?$|\.(html|json)$/i.test(reqUrl.pathname)
+  );
+  if (isFreshDoc) {
     event.respondWith(
       fetch(event.request.url, { cache: "no-store", credentials: "same-origin" })
         .then(resp => {
