@@ -1,9 +1,9 @@
 /* SOCITIES by Dixit — PWA & Persistent WhatsApp-Style Push Notification Service Worker */
-const CACHE_NAME = "socities-by-dixit-v94";
+const CACHE_NAME = "socities-by-dixit-v96";
 const APP_SHELL = [
   "./index.html",
-  "./styles.css?v=20261219v94",
-  "./app.js?v=20261219v94",
+  "./styles.css?v=20261219v96",
+  "./app.js?v=20261219v96",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -87,11 +87,20 @@ self.addEventListener("push", event => {
     data
   };
 
+  const isIncomingCall = pushType === "INCOMING_VOICE_CALL" || pushType === "INCOMING_VIDEO_CALL";
   if (isVisitor) {
     if (data.photoUrl) options.image = data.photoUrl;
     options.actions = [
       { action: "approve", title: "✅ Approve Entry" },
       { action: "reject", title: "❌ Reject Entry" }
+    ];
+  } else if (isIncomingCall) {
+    options.requireInteraction = true;
+    options.vibrate = [600, 200, 600, 200, 600, 200, 600];
+    options.actions = [
+      { action: "answer_call", title: "✅ Receive" },
+      { action: "decline_call", title: "📵 Hang Up" },
+      { action: "decline_msg", title: "💬 Busy (Msg)" }
     ];
   } else {
     options.actions = [
@@ -116,7 +125,15 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   if (action === "dismiss") return;
 
-  const quickAction = action === "approve" ? "Approved" : (action === "reject" ? "Rejected" : "");
+  const quickAction = action === "approve"
+    ? "Approved"
+    : (action === "reject"
+      ? "Rejected"
+      : (action === "answer_call"
+        ? "ANSWER"
+        : (action === "decline_call"
+          ? "DECLINE"
+          : (action === "decline_msg" ? "DECLINE_MSG" : ""))));
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
@@ -130,6 +147,7 @@ self.addEventListener("notificationclick", event => {
         const params = new URLSearchParams();
         if (data.type) params.set("pushType", data.type);
         if (data.requestId) params.set("reqId", data.requestId);
+        if (data.callId) params.set("callId", data.callId);
         if (quickAction) params.set("quickAction", quickAction);
         const q = params.toString() ? ("?" + params.toString()) : "";
         return clients.openWindow("./index.html" + q);

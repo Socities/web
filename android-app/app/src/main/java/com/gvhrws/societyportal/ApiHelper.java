@@ -90,6 +90,22 @@ public final class ApiHelper {
         return postJson(apiUrl, req);
     }
 
+    public static JSONObject respondVoiceCall(Context ctx, String callId, String status, String declineMessage) {
+        String token = SessionStore.getToken(ctx);
+        String apiUrl = SessionStore.getApiUrl(ctx);
+        JSONObject req = new JSONObject();
+        try {
+            req.put("action", "endVoiceCall");
+            req.put("callId", callId);
+            req.put("status", status);
+            if (declineMessage != null && !declineMessage.trim().isEmpty()) {
+                req.put("declineMessage", declineMessage.trim());
+            }
+            req.put("token", token);
+        } catch (Exception ignored) {}
+        return postJson(apiUrl, req);
+    }
+
     public static void registerPushDeviceAsync(Context ctx, String fcmToken) {
         String token = SessionStore.getToken(ctx);
         if (token.isEmpty() || fcmToken == null || fcmToken.length() < 20) return;

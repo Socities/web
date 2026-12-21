@@ -58,8 +58,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.2"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "33") ?? 33
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.3"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "34") ?? 34
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -245,7 +245,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.1.2&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.1.3&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -284,6 +284,22 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         savedApnsToken = token
         DispatchQueue.main.async {
             self.webView?.evaluateJavaScript("window.onGvhNativeFcmToken && window.onGvhNativeFcmToken('\(token)');", completionHandler: nil)
+        }
+    }
+
+    func deliverIncomingCallActionToWeb(callId: String, callType: String, action: String, replyText: String) {
+        let pushType = callType.lowercased() == "video" ? "INCOMING_VIDEO_CALL" : "INCOMING_VOICE_CALL"
+        let obj: [String: String] = [
+            "callId": callId,
+            "callType": callType,
+            "callAction": action,
+            "declineMessage": replyText
+        ]
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: obj, options: []),
+              let jsonStr = String(data: jsonData, encoding: .utf8) else { return }
+        let escPayload = jsonStr.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript("window.onGvhNativePushEvent && window.onGvhNativePushEvent('\(pushType)', '\(escPayload)');", completionHandler: nil)
         }
     }
 

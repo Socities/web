@@ -303,14 +303,40 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         } catch (Exception ignored) {}
 
         String callId = safe(data.get("callId"));
-        Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        String callerKey = safe(data.get("callerKey"));
+        String callerName = safe(data.get("callerName"));
+        String callerRole = safe(data.get("callerRole"));
+        String callerFlat = safe(data.get("callerFlat"));
+        String callType = isVideo ? "video" : "voice";
         String pushKind = isVideo ? "INCOMING_VIDEO_CALL" : "INCOMING_VOICE_CALL";
-        openIntent.putExtra("pushType", pushKind);
-        openIntent.putExtra("pendencyJson", callId);
+
+        String payloadJson = "";
+        try {
+            org.json.JSONObject obj = new org.json.JSONObject();
+            obj.put("callId", callId);
+            obj.put("callType", callType);
+            obj.put("callerKey", callerKey);
+            obj.put("callerName", callerName);
+            obj.put("callerRole", callerRole);
+            obj.put("callerFlat", callerFlat);
+            payloadJson = obj.toString();
+        } catch (Exception ignored) {}
+
+        Intent callIntent = new Intent(this, IncomingCallActivity.class);
+        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        callIntent.putExtra("callId", callId);
+        callIntent.putExtra("callType", callType);
+        callIntent.putExtra("callerKey", callerKey);
+        callIntent.putExtra("callerName", callerName);
+        callIntent.putExtra("callerRole", callerRole);
+        callIntent.putExtra("callerFlat", callerFlat);
 
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent fullScreenPi = PendingIntent.getActivity(this, 2001, openIntent, piFlags);
+        PendingIntent fullScreenPi = PendingIntent.getActivity(this, 2001, callIntent, piFlags);
+
+        try {
+            startActivity(callIntent);
+        } catch (Exception ignored) {}
 
         NotificationCompat.Builder nb = new NotificationCompat.Builder(this, AppConfig.CHANNEL_GATE_RING)
             .setSmallIcon(R.drawable.ic_notification)
@@ -333,7 +359,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         if (nm != null) {
             nm.notify(AppConfig.NOTIF_ID_VISITOR + 1, notif);
         }
-        MainActivity.dispatchPushToWebIfAlive(pushKind, callId);
+        MainActivity.dispatchPushToWebIfAlive(pushKind, payloadJson);
     }
 
     /**

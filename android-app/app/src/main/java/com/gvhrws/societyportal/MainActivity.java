@@ -238,7 +238,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.3&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -443,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.3&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -925,7 +925,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.3&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1218,7 +1218,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.2";
+                return "2.1.3";
             }
         }
 
@@ -1231,7 +1231,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 33;
+                return 34;
             }
         }
 

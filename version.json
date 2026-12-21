@@ -1,11 +1,11 @@
 {
-  "webVersion": "17.8.1",
-  "androidVersion": "2.1.2",
-  "androidVersionCode": 33,
-  "iosVersion": "2.1.2",
-  "iosBuild": 33,
+  "webVersion": "18.0",
+  "androidVersion": "2.1.3",
+  "androidVersionCode": 34,
+  "iosVersion": "2.1.3",
+  "iosBuild": 34,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.8.1: Skip & Visit Offer buttons now appear strictly after the ad video/image loads on the player/frame, and when 'Run Advertisement Immediately on Login' is enabled, advertisement(s) play before displaying QR-scanned vehicle information."
+  "releaseNotes": "v18.0 / v2.1.3: Guaranteed bi-directional vehicle sync between Add New Vehicle (Vehicle Lookup & QR) and My KYSM Form Data, plus full Lock-Screen Incoming Voice & Video Call Receive, Hang Up, and Hang Up with Message across Android (IncomingCallActivity), iOS (UNNotificationCategory inline reply), and Web PWA."
 }

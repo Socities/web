@@ -62,6 +62,15 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.GvhSociety.IncomingCall" />
 
+        <activity
+            android:name=".IncomingCallActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.GvhSociety.IncomingCall" />
+
         <service
             android:name=".GvhFirebaseMessagingService"
             android:exported="false">

@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxfR65N7rNA5toh0LKnt8EAdgd9TKlfIlDQa_Zw69-W6Ygh1TXvYbuxGIltcQETSIId/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzFtwWxnOu7HMo_pYN45oD0FSrxgiqL21xU-m28j0dIprzsnlA5bSnXl_99Nd3GRtTC/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.8.1";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
-const CLIENT_NATIVE_FALLBACK_CODE = 33;
+const CLIENT_WEB_VERSION = "18.0";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.3";
+const CLIENT_NATIVE_FALLBACK_CODE = 34;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1239,7 +1239,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v178_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v180_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1510,7 +1510,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -5995,10 +5995,8 @@ function openKysmModal() {
       const filledFam = STATE.kysmDraft.family.filter(f => String(f.name || "").trim()).length;
       if (filledFam > 0) STATE.kysmDraft.totalFamily = filledFam;
     }
-    if (STATE.kysmDraft.totalVehicles === "" || STATE.kysmDraft.totalVehicles === undefined || Number(STATE.kysmDraft.totalVehicles) === 0) {
-      const filledVeh = STATE.kysmDraft.vehicles.filter(v => String(v.model || v.regNo || "").trim()).length;
-      if (filledVeh > 0) STATE.kysmDraft.totalVehicles = filledVeh;
-    }
+    // Always sync any vehicles added via "Add New Vehicle" in Vehicle Lookup & QR into KYSM Form Data!
+    syncMyRegisteredVehiclesIntoKysmObj(STATE.kysmDraft);
     if (STATE.kysmDraft.totalPets === "" || STATE.kysmDraft.totalPets === undefined || Number(STATE.kysmDraft.totalPets) === 0) {
       const filledPets = STATE.kysmDraft.pets.filter(pt => String(pt.type || "").trim()).length;
       if (filledPets > 0) STATE.kysmDraft.totalPets = filledPets;
@@ -6006,6 +6004,7 @@ function openKysmModal() {
     STATE.kysmPage = Math.min(8, Math.max(1, Number(mk.currentPage || 1)));
   } else {
     STATE.kysmDraft = base;
+    syncMyRegisteredVehiclesIntoKysmObj(STATE.kysmDraft);
     STATE.kysmPage = 1;
   }
 
@@ -6722,7 +6721,11 @@ function resolveKysmSerialNo(rec) {
 }
 
 function buildKysmDocumentHtml(rec) {
-  const d = rec.formData || {};
+  const d = Object.assign({}, rec.formData || {});
+  if (STATE.user && String(rec.flatNo || "").toLowerCase() === String(STATE.user.flatNo || "").toLowerCase() &&
+      String(rec.role || "").toLowerCase() === String(STATE.user.role || "").toLowerCase()) {
+    syncMyRegisteredVehiclesIntoKysmObj(d);
+  }
   const files = d.files || {};
   const brand = getSocietyBrand();
   const base = window.location.href.replace(/[^/]*$/, "");
@@ -7286,11 +7289,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v94")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v94", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v96")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v96", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v94", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v96", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7381,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v94", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v96", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7628,7 +7631,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v178_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v180_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7722,6 +7725,7 @@ async function handleLaunchPushParams() {
     const params = new URLSearchParams(window.location.search);
     const pushType = String(params.get("pushType") || "").toUpperCase();
     const reqId = String(params.get("reqId") || "").trim();
+    const callIdParam = String(params.get("callId") || "").trim();
     const quickAction = String(params.get("quickAction") || "").trim();
     if ((params.has("appVer") || params.has("t") || pushType) && window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -7737,7 +7741,7 @@ async function handleLaunchPushParams() {
       const mp = STATE.dashData?.accounts?.myPendency;
       if (mp && Number(mp.flatPendingTotal || 0) > 0) showPendencyLoginPopup(mp);
     } else if (pushType === "INCOMING_VOICE_CALL" || pushType === "INCOMING_VIDEO_CALL") {
-      await pollIncomingVoiceCallNow();
+      await handleLockScreenIncomingCallAction(callIdParam, quickAction, "");
     } else if (pushType === "SECURE_CHAT") {
       const myComm = STATE.dashData?.myCommAccess || {};
       if (myComm.canChat) switchPortalTab("secureComm");
@@ -7786,7 +7790,7 @@ async function handleIncomingPushData(data = {}, quickAction = "") {
     return;
   }
   if (t === "INCOMING_VOICE_CALL" || t === "INCOMING_VIDEO_CALL") {
-    pollIncomingVoiceCallNow();
+    await handleLockScreenIncomingCallAction(String(data.callId || ""), quickAction || "RING", String(data.declineMessage || ""));
     return;
   }
   if (t === "SECURE_CHAT") {
@@ -9320,7 +9324,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9543,6 +9547,13 @@ window.onGvhNativePushEvent = function(pushType, payloadJson) {
   let parsed = null;
   if (payloadJson) {
     try { parsed = typeof payloadJson === "string" ? JSON.parse(payloadJson) : payloadJson; } catch (e) {}
+  }
+  if (t === "INCOMING_VOICE_CALL" || t === "INCOMING_VIDEO_CALL") {
+    const cid = (parsed && parsed.callId) ? String(parsed.callId) : (typeof payloadJson === "string" ? payloadJson.trim() : "");
+    const cAct = (parsed && parsed.callAction) ? String(parsed.callAction) : "RING";
+    const cMsg = (parsed && parsed.declineMessage) ? String(parsed.declineMessage) : "";
+    handleLockScreenIncomingCallAction(cid, cAct, cMsg);
+    return;
   }
   handleIncomingPushData({ type: t, pendencyJson: parsed || "" });
 };
@@ -10618,7 +10629,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12553,7 +12564,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.8</b> yet.
+        Your web portal is on <b>v2.1.3</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.0</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19317,7 +19328,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v180_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -22003,7 +22014,7 @@ function renderStaffSelfAttendanceCardHtml(prof, myAttList) {
               User ID: <b>${esc(prof.linkedRole)}:${esc(prof.linkedLoginId)}</b> • Date: <b>${esc(today)}</b> • Job Time: <b>${esc(prof.jobStartTime || "09:00")} – ${esc(prof.jobEndTime || "18:00")}</b>
             </div>
             <div style="font-size:0.78rem;opacity:0.9;margin-top:3px;">
-              ${prof.hasFaceId ? "✅ Registered Face ID Active" : "⚠️ Face ID not registered by Admin"} &nbsp;|&nbsp;
+              ${prof.hasFaceId ? (Array.isArray(prof.faceVector) && prof.faceVector.length === 128 ? "✅ 128-D AI Face ID Active" : "⚠️ Legacy Face ID (Ask Admin to Re-Capture for 128-D AI)") : "⚠️ Face ID not registered by Admin"} &nbsp;|&nbsp;
               ${prof.hasGeoTag ? `📍 Registered Site: ${esc(prof.regGeoAddress || `${prof.regLat}, ${prof.regLng}`)}` : "⚠️ Geo-Tag not registered by Admin"}
             </div>
           </div>
@@ -22210,22 +22221,32 @@ async function captureAdminStaffCameraPhotoAndFace() {
     alert("Camera is still starting. Wait 1 second and tap Capture again.");
     return;
   }
-  if (st) st.textContent = "📸 Scanning 3 frames to build accurate Face ID... Hold still!";
+  if (st) st.textContent = "⏳ Loading AI Face Recognition Engine & scanning real face (3 frames)...";
+  const aiReady = await ensureAiFaceApiLoaded();
+  if (!aiReady) {
+    alert("❌ Could not load AI Face Recognition models. Please check internet connection and try again.");
+    return;
+  }
   const vecSamples = [];
-  for (let k = 0; k < 3; k++) {
+  let lastFailReason = "";
+  for (let k = 0; k < 5 && vecSamples.length < 3; k++) {
     const dTry = await extractFaceDescriptorV2Async(vid);
-    if (dTry && dTry.vec && dTry.vec.length) vecSamples.push(dTry.vec);
-    if (k < 2) await new Promise(r => setTimeout(r, 150));
+    if (dTry && dTry.ok && Array.isArray(dTry.vec) && dTry.vec.length === 128) {
+      vecSamples.push(dTry.vec);
+    } else if (dTry && dTry.reason) {
+      lastFailReason = dTry.reason;
+    }
+    if (vecSamples.length < 3) await new Promise(r => setTimeout(r, 220));
   }
   if (!vecSamples.length) {
-    alert("Could not detect a clear face in the camera frame. Please ensure good lighting and center the staff member's face inside the oval.");
+    alert(lastFailReason || "🚫 No real human face detected in the camera frame! Please center the staff member's real face (hands/objects are rejected) in good lighting.");
     return;
   }
   const vLen = vecSamples[0].length;
   const avgVec = new Array(vLen).fill(0);
   vecSamples.forEach(sv => { for (let i = 0; i < vLen; i++) avgVec[i] += sv[i] / vecSamples.length; });
-  const vNorm = Math.sqrt(avgVec.reduce((s, v) => s + v * v, 0)) || 1;
-  const desc = { vec: avgVec.map(v => Math.round((v / vNorm) * 10000) / 10000) };
+  // Preserve exact L2-scale of 128-D FaceRecognitionNet descriptors (do NOT unit-renormalize 128-D embeddings!)
+  const desc = { vec: avgVec.map(v => Math.round(v * 10000) / 10000) };
 
   const c = document.createElement("canvas");
   c.width = 640;
@@ -23324,6 +23345,8 @@ async function startStaffFaceCamera() {
     STAFF_ATT_CTX.stream = stream;
     vid.srcObject = stream;
     await vid.play().catch(() => {});
+    if (facePill) facePill.textContent = "⏳ Loading AI Face Detection Engine...";
+    ensureAiFaceApiLoaded();
 
     let busyTick = false;
     STAFF_ATT_CTX.detectTimer = setInterval(async () => {
@@ -23332,43 +23355,50 @@ async function startStaffFaceCamera() {
       try {
         const mRes = await matchLiveFaceAgainstRegisteredAsync(vid, STAFF_ATT_CTX.regFaceVector);
         if (!mRes || !mRes.faceFound || !mRes.bestVec) {
+          // Immediately revoke match whenever no real human face is detected (blocks palm/hand swap!)
           STAFF_ATT_CTX.faceMatched = false;
           STAFF_ATT_CTX.faceMatchPct = 0;
           STAFF_ATT_CTX.liveFaceVector = null;
+          STAFF_ATT_CTX.faceAiVerified = false;
+          STAFF_ATT_CTX.verifiedUntilMs = 0;
           guide?.classList.remove("is-detected");
-          if (guide) guide.innerHTML = "<span>Center your face in good light</span>";
-          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = "🔍 Align your face inside the oval..."; }
+          const msgTxt = mRes?.reason || "🚫 No real human face detected — show your full face";
+          if (guide) guide.innerHTML = `<span>${esc(mRes?.loading ? "⏳ Loading AI Face Model..." : "Show Real Face Inside Oval")}</span>`;
+          if (facePill) { facePill.classList.remove("is-ok"); facePill.textContent = msgTxt; }
           updateStaffAttSubmitLock();
           return;
         }
 
         const pct = Math.min(99, Math.max(0, Math.round(mRes.bestScore * 100)));
-        const isMatch = mRes.bestScore >= 0.58;
+        const isMatch = Boolean(mRes.isMatch);
         const nowMs = Date.now();
         if (isMatch) {
           STAFF_ATT_CTX.faceMatched = true;
-          STAFF_ATT_CTX.faceMatchPct = Math.max(pct, STAFF_ATT_CTX.verifiedUntilMs > nowMs ? STAFF_ATT_CTX.faceMatchPct : pct);
-          STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
-          STAFF_ATT_CTX.verifiedUntilMs = nowMs + 4500;
-        } else if (!STAFF_ATT_CTX.verifiedUntilMs || nowMs > STAFF_ATT_CTX.verifiedUntilMs) {
-          STAFF_ATT_CTX.faceMatched = false;
           STAFF_ATT_CTX.faceMatchPct = pct;
           STAFF_ATT_CTX.liveFaceVector = mRes.bestVec;
+          STAFF_ATT_CTX.faceAiVerified = Boolean(mRes.aiVerified);
+          STAFF_ATT_CTX.verifiedUntilMs = nowMs + 1500;
+        } else {
+          STAFF_ATT_CTX.faceMatched = false;
+          STAFF_ATT_CTX.faceMatchPct = pct;
+          STAFF_ATT_CTX.liveFaceVector = null;
+          STAFF_ATT_CTX.faceAiVerified = false;
+          STAFF_ATT_CTX.verifiedUntilMs = 0;
         }
-        const effectiveMatch = Boolean(STAFF_ATT_CTX.faceMatched || (STAFF_ATT_CTX.verifiedUntilMs && nowMs <= STAFF_ATT_CTX.verifiedUntilMs));
-        const showPct = effectiveMatch ? STAFF_ATT_CTX.faceMatchPct : pct;
 
-        guide?.classList.toggle("is-detected", effectiveMatch);
-        if (guide) guide.innerHTML = `<span>${effectiveMatch ? `✅ Face ID Matched (${showPct}%)` : `🔍 Matching (${showPct}%)`}</span>`;
+        guide?.classList.toggle("is-detected", isMatch);
+        if (guide) guide.innerHTML = `<span>${isMatch ? `✅ AI Face Matched (${pct}%)` : `❌ Face Mismatch (${pct}%)`}</span>`;
         if (facePill) {
-          facePill.classList.toggle("is-ok", effectiveMatch);
-          facePill.textContent = effectiveMatch ? `✅ Registered Face ID Matched (${showPct}%)` : `🔍 Matching Face ID (${showPct}%) — Look straight at camera`;
+          facePill.classList.toggle("is-ok", isMatch);
+          facePill.textContent = isMatch
+            ? `✅ Real Face Verified & Matched (${pct}%)`
+            : `❌ Face Does Not Match Registered Staff (${pct}%) — Look straight at camera`;
         }
         updateStaffAttSubmitLock();
       } finally {
         busyTick = false;
       }
-    }, 620);
+    }, 650);
   } catch (err) {
     if (facePill) facePill.textContent = "❌ Camera permission denied";
   }
@@ -23425,9 +23455,9 @@ async function captureStaffGeoTag(force = false) {
 }
 
 async function captureAndSaveStaffAttendance() {
-  const isLockStillValid = Boolean(STAFF_ATT_CTX.verifiedUntilMs && Date.now() <= STAFF_ATT_CTX.verifiedUntilMs && STAFF_ATT_CTX.liveFaceVector);
-  if ((!STAFF_ATT_CTX.faceMatched && !isLockStillValid) || !STAFF_ATT_CTX.liveFaceVector) {
-    return alert("Face detection must match your Registered Face ID before submitting.");
+  const isLockStillValid = Boolean(STAFF_ATT_CTX.verifiedUntilMs && Date.now() <= STAFF_ATT_CTX.verifiedUntilMs && STAFF_ATT_CTX.liveFaceVector && STAFF_ATT_CTX.faceAiVerified);
+  if ((!STAFF_ATT_CTX.faceMatched && !isLockStillValid) || !STAFF_ATT_CTX.liveFaceVector || !STAFF_ATT_CTX.faceAiVerified) {
+    return alert("🚫 Real human face verification must match your Registered Face ID before submitting.");
   }
   if (!STAFF_ATT_CTX.lat || !STAFF_ATT_CTX.lng) {
     return alert("Live GPS coordinates are required to tag daily attendance.");
@@ -23441,10 +23471,26 @@ async function captureAndSaveStaffAttendance() {
       : "Please enter the reason why you are leaving early before submitting for approval.");
   }
   const btn = $("saMarkAttBtn");
-  if (btn) { btn.disabled = true; btn.textContent = isReqMode ? "⏳ Submitting Approval Request..." : "⏳ Recording Verified Attendance..."; }
+  if (btn) { btn.disabled = true; btn.textContent = "🔍 Final AI Face Check on Capture Frame..."; }
   try {
     let snapshot = null;
     const vid = $("saVideoEl");
+    // Anti-bait-and-switch: re-verify the EXACT live camera frame being snapped right now!
+    if (vid && vid.videoWidth > 0) {
+      const finalCheck = await matchLiveFaceAgainstRegisteredAsync(vid, STAFF_ATT_CTX.regFaceVector);
+      if (!finalCheck || !finalCheck.faceFound || !finalCheck.isMatch || !finalCheck.aiVerified || !finalCheck.bestVec) {
+        STAFF_ATT_CTX.faceMatched = false;
+        STAFF_ATT_CTX.faceAiVerified = false;
+        STAFF_ATT_CTX.liveFaceVector = null;
+        STAFF_ATT_CTX.verifiedUntilMs = 0;
+        updateStaffAttSubmitLock();
+        return alert(finalCheck?.reason || "🚫 Final capture-frame Face ID verification failed! Keep your real face centered (hands/palms/objects are rejected) and try again.");
+      }
+      STAFF_ATT_CTX.liveFaceVector = finalCheck.bestVec;
+      STAFF_ATT_CTX.faceMatchPct = Math.min(99, Math.max(0, Math.round(finalCheck.bestScore * 100)));
+      STAFF_ATT_CTX.faceAiVerified = true;
+    }
+    if (btn) btn.textContent = isReqMode ? "⏳ Submitting Approval Request..." : "⏳ Recording Verified Attendance...";
     if (vid && vid.videoWidth > 0) {
       const c = document.createElement("canvas");
       c.width = 640;
@@ -23471,6 +23517,7 @@ async function captureAndSaveStaffAttendance() {
       staffId: STAFF_ATT_CTX.staffId,
       punchType: STAFF_ATT_CTX.punchType,
       liveFaceVector: STAFF_ATT_CTX.liveFaceVector,
+      faceAiVerified: Boolean(STAFF_ATT_CTX.faceAiVerified),
       lat: STAFF_ATT_CTX.lat,
       lng: STAFF_ATT_CTX.lng,
       geoAcc: STAFF_ATT_CTX.geoAcc,
@@ -25737,14 +25784,23 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
     return { ok: false, error: "Camera permission denied. Please allow Camera access for Face ID." };
   }
 
-  const nativeFD = typeof window.FaceDetector === "function" ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }) : null;
+  if (stEl) stEl.textContent = "⏳ Loading AI Face Recognition engine...";
+  const aiOkBio = await ensureAiFaceApiLoaded();
+  if (!aiOkBio) {
+    stopBiometricFaceScanner();
+    return { ok: false, error: "AI Face Recognition engine failed to load. Check internet connection or use Fingerprint / Password." };
+  }
 
   return await new Promise(resolve => {
     const samples = [];
     let attempts = 0;
-    const maxAttempts = isEnrollment ? 22 : 24;
+    const maxAttempts = isEnrollment ? 24 : 26;
+    let busyBio = false;
 
     BIO_FACE_TIMER = setInterval(async () => {
+      if (busyBio) return;
+      busyBio = true;
+      try {
       attempts++;
       if (!BIO_FACE_STREAM || !vidEl || vidEl.readyState < 2) {
         if (attempts > maxAttempts) {
@@ -25754,43 +25810,32 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
         return;
       }
 
-      let nativeFaceOk = false;
-      if (nativeFD) {
-        try {
-          const faces = await nativeFD.detect(vidEl);
-          nativeFaceOk = Boolean(faces && faces.length > 0);
-        } catch (e) {}
-      }
-
       const desc = isEnrollment
         ? await extractFaceDescriptorV2Async(vidEl)
         : await matchLiveFaceAgainstRegisteredAsync(vidEl, enrolledVec);
       const facePresent = isEnrollment
-        ? Boolean(desc && (nativeFaceOk || desc.ok) && desc.vec)
-        : Boolean(desc && (nativeFaceOk || desc.faceFound) && desc.bestVec);
+        ? Boolean(desc && desc.ok && Array.isArray(desc.vec) && desc.vec.length === 128)
+        : Boolean(desc && desc.faceFound && desc.aiVerified && desc.bestVec);
 
       if (!facePresent) {
-        if (stEl) stEl.textContent = "🔍 Align your face inside the oval in good lighting...";
+        if (stEl) stEl.textContent = desc?.reason || "🚫 Show your real face inside the oval (palms/objects blocked)";
         if (attempts >= maxAttempts) {
           stopBiometricFaceScanner();
-          resolve({ ok: false, error: "Face not clearly detected. Please try again in good lighting." });
+          resolve({ ok: false, error: desc?.reason || "Real human face not clearly detected. Please try again in good lighting." });
         }
         return;
       }
 
       if (isEnrollment) {
         samples.push(desc.vec);
-        if (stEl) stEl.textContent = `✅ Scanning Face ID (${samples.length}/3)... Hold still`;
+        if (stEl) stEl.textContent = `✅ Scanning AI Face ID (${samples.length}/3)... Hold still`;
         if (samples.length >= 3) {
           const len = samples[0].length;
           const avg = new Array(len).fill(0);
           samples.forEach(s => { for (let i = 0; i < len; i++) avg[i] += s[i] / samples.length; });
-          let norm = 0;
-          for (let i = 0; i < len; i++) norm += avg[i] * avg[i];
-          norm = Math.sqrt(norm) || 1;
-          const finalVec = avg.map(v => Math.round((v / norm) * 1000) / 1000);
+          const finalVec = avg.map(v => Math.round(v * 10000) / 10000);
           ovalEl?.classList.add("is-matched");
-          if (stEl) stEl.textContent = "✅ Face ID Enrolled!";
+          if (stEl) stEl.textContent = "✅ 128-D AI Face ID Enrolled!";
           setTimeout(() => {
             stopBiometricFaceScanner();
             resolve({ ok: true, faceTemplate: finalVec });
@@ -25798,7 +25843,7 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
         }
       } else {
         const score = Number(desc.bestScore || 0);
-        if (score >= 0.65) {
+        if (desc.isMatch) {
           ovalEl?.classList.add("is-matched");
           if (stEl) stEl.textContent = `✅ Face ID Verified (${Math.min(99, Math.round(score * 100))}%)!`;
           setTimeout(() => {
@@ -25813,7 +25858,8 @@ async function runCameraFaceIdFlow({ isEnrollment = false, enrolledVec = null })
           }
         }
       }
-    }, 520);
+      } finally { busyBio = false; }
+    }, 580);
   });
 }
 
@@ -26279,84 +26325,205 @@ function buildBiometricSettingsCardHtml() {
 }
 /* ==================== V15.6: MIRROR-INVARIANT MULTI-SCALE FACE MATCHER V2 & ADMIN MANUAL STAFF ATTENDANCE ==================== */
 
-async function detectFaceBoundingBoxOnVideo(videoEl) {
-  const vw = videoEl.videoWidth || 0;
-  const vh = videoEl.videoHeight || 0;
-  if (!vw || !vh) return null;
+/* ==================== V17.9: REAL AI NEURAL FACE DETECTION (TINY-CNN + 68 LANDMARKS + 128-D RECOGNITION) ==================== */
+let SOC_FACEAPI_STATE = "idle"; // "idle" | "loading" | "ready" | "error"
+let SOC_FACEAPI_PROMISE = null;
+let SOC_FACEAPI_ERR = "";
 
-  // 1. Prefer hardware/Chromium ML FaceDetector API when available
-  if (typeof window.FaceDetector === "function") {
+function loadExternalScriptOnce(url) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = url;
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    s.onload = () => resolve(true);
+    s.onerror = () => reject(new Error("Script failed: " + url));
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureAiFaceApiLoaded() {
+  if (SOC_FACEAPI_STATE === "ready" && typeof window.faceapi !== "undefined") return true;
+  if (SOC_FACEAPI_PROMISE) return SOC_FACEAPI_PROMISE;
+
+  SOC_FACEAPI_STATE = "loading";
+  SOC_FACEAPI_ERR = "";
+  SOC_FACEAPI_PROMISE = (async () => {
     try {
-      const fd = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
-      const faces = await fd.detect(videoEl);
-      if (faces && faces.length > 0 && faces[0].boundingBox) {
-        const bb = faces[0].boundingBox;
-        const pad = Math.max(bb.width, bb.height) * 0.14;
-        const side = Math.min(Math.min(vw, vh), Math.max(bb.width, bb.height) + pad * 2);
-        const cx = bb.x + bb.width / 2;
-        const cy = bb.y + bb.height / 2;
-        return {
-          sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
-          sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
-          side,
-          skinRatio: 0.45,
-          usedMl: true
-        };
+      const scriptCdns = [
+        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js",
+        "https://unpkg.com/@vladmandic/face-api@1.7.14/dist/face-api.js"
+      ];
+      if (typeof window.faceapi === "undefined") {
+        let loaded = false;
+        for (const u of scriptCdns) {
+          try {
+            await loadExternalScriptOnce(u);
+            if (typeof window.faceapi !== "undefined") { loaded = true; break; }
+          } catch (e) {}
+        }
+        if (!loaded) throw new Error("Unable to load AI Face Recognition library.");
       }
-    } catch (e) {}
+
+      const modelRoots = [
+        "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model",
+        "https://unpkg.com/@vladmandic/face-api@1.7.14/model"
+      ];
+      let modelsOk = false;
+      for (const base of modelRoots) {
+        try {
+          await Promise.all([
+            window.faceapi.nets.tinyFaceDetector.loadFromUri(base),
+            window.faceapi.nets.faceLandmark68TinyNet.loadFromUri(base),
+            window.faceapi.nets.faceRecognitionNet.loadFromUri(base)
+          ]);
+          modelsOk = true;
+          break;
+        } catch (e) {}
+      }
+      if (!modelsOk) throw new Error("Unable to download AI Face Detection models.");
+      SOC_FACEAPI_STATE = "ready";
+      return true;
+    } catch (err) {
+      SOC_FACEAPI_STATE = "error";
+      SOC_FACEAPI_ERR = err?.message || "AI Face engine unavailable";
+      SOC_FACEAPI_PROMISE = null;
+      return false;
+    }
+  })();
+
+  return SOC_FACEAPI_PROMISE;
+}
+
+function computeFaceEuclideanDist(v1, v2) {
+  if (!Array.isArray(v1) || !Array.isArray(v2) || v1.length !== v2.length || !v1.length) return 99;
+  let sum = 0;
+  for (let i = 0; i < v1.length; i++) {
+    const d = Number(v1[i] || 0) - Number(v2[i] || 0);
+    sum += d * d;
   }
+  return Math.sqrt(sum);
+}
 
-  // 2. Center-prior YCbCr skin-blob auto-centering (ignores dark brown cupboards/doors at edges!)
-  const gw = 48, gh = 48;
-  const c = document.createElement("canvas");
-  c.width = gw; c.height = gh;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(videoEl, 0, 0, vw, vh, 0, 0, gw, gh);
-  const px = ctx.getImageData(0, 0, gw, gh).data;
+function validateHumanFaceAnatomy68(landmarks, box, vw, vh) {
+  if (!landmarks || !box) return { ok: false, reason: "🚫 No real human face detected (hands/palms/objects are blocked)." };
+  const minDim = Math.min(vw, vh);
+  // Require reasonably sized real face (blocks tiny posters/background faces)
+  if (box.width < minDim * 0.15 || box.height < minDim * 0.15) {
+    return { ok: false, reason: "🔍 Move closer — center your full face inside the oval." };
+  }
+  const aspect = box.width / Math.max(1, box.height);
+  if (aspect < 0.55 || aspect > 1.65) {
+    return { ok: false, reason: "🚫 Invalid face shape — show your full face straight to camera." };
+  }
+  try {
+    const leftEye = landmarks.getLeftEye();
+    const rightEye = landmarks.getRightEye();
+    const nose = landmarks.getNose();
+    const mouth = landmarks.getMouth();
+    if (!leftEye?.length || !rightEye?.length || !nose?.length || !mouth?.length) {
+      return { ok: false, reason: "🚫 Eyes, nose & mouth must be clearly visible." };
+    }
+    const avgPt = pts => {
+      let sx = 0, sy = 0;
+      pts.forEach(p => { sx += p.x; sy += p.y; });
+      return { x: sx / pts.length, y: sy / pts.length };
+    };
+    const lE = avgPt(leftEye);
+    const rE = avgPt(rightEye);
+    const nP = avgPt(nose);
+    const mP = avgPt(mouth);
 
-  let sumW = 0, sumX = 0, sumY = 0;
-  const pts = [];
-  const yStart = Math.floor(gh * 0.16), yEnd = Math.floor(gh * 0.84);
-  const xStart = Math.floor(gw * 0.20), xEnd = Math.floor(gw * 0.80);
-  for (let y = yStart; y < yEnd; y++) {
-    for (let x = xStart; x < xEnd; x++) {
-      const idx = (y * gw + x) * 4;
-      const r = px[idx], g = px[idx + 1], b = px[idx + 2];
-      const yL = 0.299 * r + 0.587 * g + 0.114 * b;
-      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-      const isYellow = r > 195 && g > 175 && b < 120;
-      if (!isYellow && yL > 60 && r > 70 && cb >= 78 && cb <= 129 && cr >= 132 && cr <= 176) {
-        const dx = (x - gw * 0.5) / (gw * 0.26);
-        const dy = (y - gh * 0.48) / (gh * 0.28);
-        const wt = Math.exp(-0.5 * (dx * dx + dy * dy));
-        sumW += wt; sumX += x * wt; sumY += y * wt;
-        pts.push([x, y, wt]);
-      }
+    const eyeDist = Math.hypot(rE.x - lE.x, rE.y - lE.y);
+    const eyeMidY = (lE.y + rE.y) / 2;
+    const eyeTilt = Math.abs(rE.y - lE.y) / Math.max(1, eyeDist);
+
+    // Real human facial geometry checks:
+    // 1. Both eyes separated by at least 18% of face width
+    // 2. Nose sits below eyes, mouth sits below nose
+    // 3. Reasonable vertical distance from eyes to mouth (>= 20% of face height)
+    if (eyeDist < box.width * 0.18 || eyeDist > box.width * 0.85) {
+      return { ok: false, reason: "🚫 Real eyes not detected — show your full face clearly." };
+    }
+    if (eyeTilt > 0.55) {
+      return { ok: false, reason: "🔍 Hold your head straight facing the camera." };
+    }
+    if (!(eyeMidY < nP.y && nP.y < mP.y)) {
+      return { ok: false, reason: "🚫 Facial features (eyes, nose, mouth) not aligned — palms/hands are rejected." };
+    }
+    if ((mP.y - eyeMidY) < box.height * 0.18) {
+      return { ok: false, reason: "🚫 Keep your full face (eyes to mouth) uncovered and visible." };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: "🚫 Facial landmarks verification failed." };
+  }
+}
+
+async function detectVerifiedHumanFaceAi(videoEl, needDescriptor = true) {
+  const vw = videoEl?.videoWidth || 0;
+  const vh = videoEl?.videoHeight || 0;
+  if (!vw || !vh) return { faceFound: false, loading: false, reason: "Camera warming up..." };
+
+  if (SOC_FACEAPI_STATE !== "ready") {
+    ensureAiFaceApiLoaded();
+    if (SOC_FACEAPI_STATE === "loading") {
+      return { faceFound: false, loading: true, reason: "⏳ Loading AI Face Recognition engine (first-time setup)..." };
+    }
+    if (SOC_FACEAPI_STATE === "error") {
+      return { faceFound: false, loading: false, engineError: true, reason: "❌ AI Face Detection failed to load. Check internet connection & reopen scanner." };
     }
   }
-  const skinRatio = pts.length / Math.max(1, (xEnd - xStart) * (yEnd - yStart));
-  if (sumW < 6.5) {
-    const side = Math.min(vw, vh) * 0.52;
-    return { sx: (vw - side) / 2, sy: (vh - side) / 2, side, skinRatio, usedMl: false };
+
+  try {
+    const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.62 });
+    let task = window.faceapi.detectAllFaces(videoEl, opts).withFaceLandmarks(true);
+    if (needDescriptor) task = task.withFaceDescriptors();
+    const detections = await task;
+
+    if (!detections || detections.length === 0) {
+      return { faceFound: false, reason: "🚫 No real human face detected! Show your real face (palms/hands/objects blocked)." };
+    }
+    if (detections.length > 1) {
+      return { faceFound: false, reason: "⚠️ Multiple faces detected — only ONE staff member allowed in frame." };
+    }
+
+    const det = detections[0];
+    const score = Number(det.detection?.score || 0);
+    if (score < 0.62) {
+      return { faceFound: false, reason: "🔍 Low face confidence — face the camera in better lighting." };
+    }
+    const bb = det.detection.box;
+    const anat = validateHumanFaceAnatomy68(det.landmarks, bb, vw, vh);
+    if (!anat.ok) {
+      return { faceFound: false, reason: anat.reason };
+    }
+
+    const pad = Math.max(bb.width, bb.height) * 0.12;
+    const side = Math.min(Math.min(vw, vh), Math.max(bb.width, bb.height) + pad * 2);
+    const cx = bb.x + bb.width / 2;
+    const cy = bb.y + bb.height / 2;
+    const box = {
+      sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
+      sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
+      side,
+      usedMl: true,
+      aiScore: score
+    };
+
+    const descriptor = (needDescriptor && det.descriptor)
+      ? Array.from(det.descriptor).map(v => Math.round(Number(v) * 10000) / 10000)
+      : null;
+
+    return { faceFound: true, box, descriptor, aiScore: score };
+  } catch (err) {
+    return { faceFound: false, reason: "🔍 Scanning face... Hold still in good light." };
   }
-  const cxG = sumX / sumW, cyG = sumY / sumW;
-  let vx = 0, vy = 0;
-  for (let i = 0; i < pts.length; i++) {
-    vx += pts[i][2] * (pts[i][0] - cxG) * (pts[i][0] - cxG);
-    vy += pts[i][2] * (pts[i][1] - cyG) * (pts[i][1] - cyG);
-  }
-  const radG = Math.max(Math.sqrt(vx / sumW), Math.sqrt(vy / sumW)) * 2.15;
-  const sideG = Math.max(gw * 0.34, Math.min(gw * 0.74, radG * 2.0));
-  const cx = (cxG / gw) * vw, cy = (cyG / gh) * vh;
-  const side = (sideG / gw) * Math.min(vw, vh);
-  return {
-    sx: Math.max(0, Math.min(vw - side, cx - side / 2)),
-    sy: Math.max(0, Math.min(vh - side, cy - side / 2)),
-    side,
-    skinRatio,
-    usedMl: false
-  };
+}
+
+async function detectFaceBoundingBoxOnVideo(videoEl) {
+  const aiRes = await detectVerifiedHumanFaceAi(videoEl, false);
+  return (aiRes && aiRes.faceFound && aiRes.box) ? aiRes.box : null;
 }
 
 function computeHogLumVecFromBox(videoEl, sx, sy, side, mirror = false) {
@@ -26441,54 +26608,98 @@ function computeLegacyV1VecFromBox(videoEl, sx, sy, side, mirror = false) {
 }
 
 async function extractFaceDescriptorV2Async(videoEl) {
-  const box = await detectFaceBoundingBoxOnVideo(videoEl);
-  if (!box) return null;
-  const vec = computeHogLumVecFromBox(videoEl, box.sx, box.sy, box.side, false);
-  return { ok: box.usedMl || box.skinRatio >= 0.08, skinRatio: box.skinRatio, vec, box };
+  const aiRes = await detectVerifiedHumanFaceAi(videoEl, true);
+  if (!aiRes || !aiRes.faceFound || !Array.isArray(aiRes.descriptor) || aiRes.descriptor.length !== 128) {
+    return {
+      ok: false,
+      loading: Boolean(aiRes?.loading),
+      reason: aiRes?.reason || "🚫 No real human face detected! Center your full face in good light."
+    };
+  }
+  return {
+    ok: true,
+    vec: aiRes.descriptor,
+    box: aiRes.box,
+    aiVerified: true,
+    aiScore: aiRes.aiScore
+  };
 }
 
 async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
-  const vw = videoEl.videoWidth || 0;
-  const vh = videoEl.videoHeight || 0;
+  const vw = videoEl?.videoWidth || 0;
+  const vh = videoEl?.videoHeight || 0;
   if (!vw || !vh || !Array.isArray(regVec) || !regVec.length) {
-    return { faceFound: false, bestScore: 0, bestVec: null };
-  }
-  const box = await detectFaceBoundingBoxOnVideo(videoEl);
-  if (!box || (!box.usedMl && box.skinRatio < 0.08)) {
-    return { faceFound: false, bestScore: 0, bestVec: null };
+    return { faceFound: false, isMatch: false, bestScore: 0, bestVec: null, reason: "Registered Face ID missing." };
   }
 
+  const is128D = regVec.length === 128;
+  // ALWAYS require real AI CNN Face Detection + 68 Landmarks FIRST (100% blocks palms, hands & objects!)
+  const aiRes = await detectVerifiedHumanFaceAi(videoEl, is128D);
+  if (!aiRes || !aiRes.faceFound || !aiRes.box) {
+    return {
+      faceFound: false,
+      isMatch: false,
+      loading: Boolean(aiRes?.loading),
+      engineError: Boolean(aiRes?.engineError),
+      bestScore: 0,
+      bestVec: null,
+      reason: aiRes?.reason || "🚫 No real human face detected!"
+    };
+  }
+
+  // PATH 1: True 128-D Deep Neural Face Recognition (Euclidean distance <= 0.50)
+  if (is128D) {
+    const live128 = aiRes.descriptor;
+    if (!Array.isArray(live128) || live128.length !== 128) {
+      return { faceFound: false, isMatch: false, bestScore: 0, bestVec: null, reason: "🔍 Extracting AI face embedding..." };
+    }
+    const dist = computeFaceEuclideanDist(live128, regVec);
+    const calibratedScore = Math.max(0, Math.min(0.99, 1 - (dist / 0.95)));
+    const isMatch = dist <= 0.50;
+    return {
+      faceFound: true,
+      isMatch,
+      aiVerified: true,
+      mode: "AI_128D",
+      distance: dist,
+      bestScore: calibratedScore,
+      bestVec: live128
+    };
+  }
+
+  // PATH 2: Legacy 112-D / v1 registered staff (STILL strictly gated by real AI 68-landmark human face detection above,
+  //         plus tight centered box matching without 72-crop brute force & stricter 0.70 threshold!)
   const isV2 = regVec.length === 112;
+  const box = aiRes.box;
   const cx = box.sx + box.side / 2;
   const cy = box.sy + box.side / 2;
   const minDim = Math.min(vw, vh);
   let bestScore = 0;
   let bestVec = null;
 
-  const scales = isV2 ? [0.76, 0.90, 1.06, 1.24] : [0.76, 0.92, 1.10, 1.30];
-  const yShifts = [-0.09, 0.0, 0.09];
-  const xShifts = [-0.07, 0.0, 0.07];
-
-  for (const sc of scales) {
+  for (const sc of [0.94, 1.0, 1.08]) {
     const ns = Math.min(minDim * 0.96, box.side * sc);
-    for (const dyf of yShifts) {
-      for (const dxf of xShifts) {
-        const nx = Math.max(0, Math.min(vw - ns, cx + dxf * ns - ns / 2));
-        const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
-      for (const mir of [false, true]) {
-        const v = isV2
-          ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
-          : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
-        const sim = compareFaceVectors(v, regVec);
-        if (sim > bestScore) {
-          bestScore = sim;
-          bestVec = v;
-        }
-      }
+    const nx = Math.max(0, Math.min(vw - ns, cx - ns / 2));
+    const ny = Math.max(0, Math.min(vh - ns, cy - ns / 2));
+    for (const mir of [false, true]) {
+      const v = isV2
+        ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
+        : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
+      const sim = compareFaceVectors(v, regVec);
+      if (sim > bestScore) {
+        bestScore = sim;
+        bestVec = v;
       }
     }
   }
-  return { faceFound: true, bestScore, bestVec };
+  return {
+    faceFound: true,
+    isMatch: bestScore >= 0.70,
+    aiVerified: true,
+    mode: "AI_GATE_LEGACY",
+    bestScore,
+    bestVec
+  };
 }
 
 /* ---------- ADMIN MANUAL STAFF ATTENDANCE OVERRIDE MODAL HANDLERS ---------- */
@@ -28005,7 +28216,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.8)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.0)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -28345,7 +28556,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.2" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.3" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -28353,7 +28564,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.2" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.3" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -28394,9 +28605,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 33),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 34),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 33),
+      minIosBuild: Number($("avMinIosBuild")?.value || 34),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -30374,6 +30585,13 @@ async function submitResidentAddVehicleForm(e) {
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
+      if (STATE.dashData) {
+        if (res.myKysm) STATE.dashData.myKysm = res.myKysm;
+        if (Array.isArray(res.myRegisteredVehicles)) STATE.dashData.myRegisteredVehicles = res.myRegisteredVehicles;
+      }
+      if (STATE.kysmDraft) {
+        syncMyRegisteredVehiclesIntoKysmObj(STATE.kysmDraft);
+      }
       closeResidentAddVehicleModal();
       await refreshDashboard(true);
       if (STATE.activeTab === "vehicleSearch") renderActiveTab();
@@ -30425,4 +30643,116 @@ function updateAdmAdsRulePreview() {
   const st = $("admAdsStart")?.value || "08:00";
   const en = $("admAdsEnd")?.value || "21:00";
   el.innerHTML = `📌 Active Rule: Push <b>${xVal} ad(s)</b> every <b>${nVal}</b> time(s) the app (Web, Android, iOS) is active on screen — up to <b>${dVal} push(es)/day</b> (${esc(st)}–${esc(en)}).`;
+}
+/* ==================== V18.0: ALWAYS-SYNC KYSM VEHICLES & LOCK-SCREEN VOICE/VIDEO CALL ACTIONS ==================== */
+
+function syncMyRegisteredVehiclesIntoKysmObj(targetFormObj) {
+  if (!targetFormObj || typeof targetFormObj !== "object") return;
+  const regList = Array.isArray(STATE.dashData?.myRegisteredVehicles) ? STATE.dashData.myRegisteredVehicles : [];
+  const rawArr = Array.isArray(targetFormObj.vehicles) ? targetFormObj.vehicles : [];
+
+  // Compact existing non-empty vehicles in targetFormObj
+  const merged = [];
+  const seenKeys = new Set();
+  const makeKey = (reg, mod) => `${String(reg || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase()}|${String(mod || "").trim().toLowerCase()}`;
+
+  rawArr.forEach(v => {
+    const reg = String(v?.regNo || "").trim();
+    const mod = String(v?.model || "").trim();
+    if (!reg && !mod) return;
+    const k = makeKey(reg, mod);
+    if (seenKeys.has(k)) return;
+    seenKeys.add(k);
+    merged.push({
+      model: mod,
+      type: String(v?.type || "").trim(),
+      fuel: String(v?.fuel || "").trim(),
+      rtoType: String(v?.rtoType || "").trim(),
+      regNo: reg.toUpperCase(),
+      photoUrl: String(v?.photoUrl || "").trim(),
+      photoFileId: String(v?.photoFileId || "").trim()
+    });
+  });
+
+  // Merge any vehicle present in myRegisteredVehicles (Vehicle Lookup & QR) that is missing from KYSM formData
+  regList.forEach(rv => {
+    const reg = String(rv?.regNo || "").trim();
+    const mod = String(rv?.model || "").trim();
+    if ((!reg || reg === "—") && (!mod || mod === "—")) return;
+    const k = makeKey(reg === "—" ? "" : reg, mod === "—" ? "" : mod);
+    if (seenKeys.has(k)) {
+      // Also backfill photoUrl if missing in KYSM slot
+      const existing = merged.find(x => makeKey(x.regNo, x.model) === k);
+      if (existing && !existing.photoUrl && rv.photoUrl) existing.photoUrl = rv.photoUrl;
+      return;
+    }
+    seenKeys.add(k);
+    merged.push({
+      model: mod === "—" ? "" : mod,
+      type: String(rv?.vehicleType || "Car").trim(),
+      fuel: String(rv?.fuel || "Petrol").trim(),
+      rtoType: String(rv?.rtoType || "RTO PASS").trim(),
+      regNo: reg === "—" ? "" : reg.toUpperCase(),
+      photoUrl: String(rv?.photoUrl || "").trim(),
+      photoFileId: ""
+    });
+  });
+
+  targetFormObj.vehicles = Array.from({ length: Math.max(9, merged.length) }, (_, idx) => {
+    return merged[idx] || { model: "", type: "", fuel: "", rtoType: "", regNo: "", photoUrl: "", photoFileId: "" };
+  });
+  if (merged.length > 0 || Number(targetFormObj.totalVehicles || 0) === 0) {
+    targetFormObj.totalVehicles = merged.length;
+  }
+  if (!targetFormObj.files || typeof targetFormObj.files !== "object") targetFormObj.files = {};
+  merged.forEach((vItem, idx) => {
+    if (vItem.photoUrl && !targetFormObj.files["veh_" + (idx + 1)]) {
+      targetFormObj.files["veh_" + (idx + 1)] = {
+        fileId: vItem.photoFileId || "",
+        name: (vItem.regNo || ("Vehicle_" + (idx + 1))) + ".jpg",
+        isImage: true,
+        thumbUrl: vItem.photoUrl,
+        imgUrl: vItem.photoUrl,
+        url: vItem.photoUrl
+      };
+    }
+  });
+}
+
+async function handleLockScreenIncomingCallAction(callId, actionMode = "RING", replyText = "") {
+  const act = String(actionMode || "RING").trim().toUpperCase();
+  if (act === "DECLINE" || act === "DECLINE_MSG") {
+    const msg = act === "DECLINE_MSG"
+      ? (String(replyText || "").trim() || "Can't talk right now. I'll call you back.")
+      : "";
+    if (VC_STATE.activeCallId && (!callId || VC_STATE.activeCallId === callId)) {
+      if (msg) sendDeclineWithMessage(msg);
+      else rejectIncomingVoiceCall();
+      return;
+    }
+    if (callId) {
+      await apiCall({
+        action: "endVoiceCall",
+        callId,
+        status: "Rejected",
+        ...(msg ? { declineMessage: msg } : {})
+      }).catch(() => {});
+      showLiveFlashToast(msg ? "💬 Call Declined & Message Sent" : "📵 Call Declined", msg || "Caller has been notified.");
+    }
+    return;
+  }
+
+  // RING or ANSWER: fetch live call signal immediately and display incoming call screen
+  await pollIncomingVoiceCallNow(true);
+  if (act === "ANSWER") {
+    // Auto-accept the incoming call once pendingOffer is loaded
+    const waitAndAnswer = (tries = 0) => {
+      if (VC_STATE.pendingOffer && VC_STATE.pendingOffer.callId) {
+        acceptIncomingVoiceCall();
+      } else if (tries < 8) {
+        setTimeout(() => waitAndAnswer(tries + 1), 300);
+      }
+    };
+    waitAndAnswer(0);
+  }
 }
