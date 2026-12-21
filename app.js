@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzVtuUAhUBGHSpXNTp6ZD2Z4CYxrgTTIYdB6G2zEWY3Up8KUNx6R5w-WNVLXwWiRq4E/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyQN1k_9WXfxItJ_2MCQ4WqUmq8_-mQjQeO07LoyylS0cxZrLPVj1rcCCSezyBaWP6s/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.7.2";
+const CLIENT_WEB_VERSION = "17.7.3";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
 const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
@@ -7286,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v90")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v90", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v91")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v91", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v90", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v91", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v90", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v91", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -10010,12 +10010,11 @@ function renderVehicleOwnerActionCardHtml(v) {
   const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
   const icon = getVehicleTypeIcon(v.vehicleType);
   const digits = String(v.contactNo || "").replace(/\D/g, "");
-  const myComm = STATE.dashData?.myCommAccess || {};
   const ownerKey = String(v.ownerCommKey || (v.flatNo ? (isTenant ? `Tenant::${v.ownerName || "Tenant"}::${v.flatNo}` : `Member::${v.flatNo}`) : "")).trim();
   const isSelf = Boolean(v.isSelfVehicle) || (ownerKey && ownerKey.toLowerCase() === String(STATE.dashData?.myCommKey || "").toLowerCase());
-  const showChat = !isSelf && Boolean(ownerKey) && (Boolean(v.canChatWithOwner) || Boolean(myComm.canChat));
-  const showCall = !isSelf && Boolean(ownerKey) && (Boolean(v.canCallWithOwner) || Boolean(myComm.canCall));
+  const hasCommTarget = Boolean(ownerKey);
   const vehImgSrc = v.photoUrl ? getDrivePreviewImgUrl(v.photoUrl, 520) : "";
+
   return `
     <div class="veh-lookup-result-card ${isTenant ? "is-tenant" : ""}">
       <div class="sv-card-top-badges">
@@ -10025,32 +10024,44 @@ function renderVehicleOwnerActionCardHtml(v) {
         <span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>
         ${isSelf ? `<span class="badge" style="background:#dcfce7;color:#166534;">✓ Your Vehicle</span>` : ""}
       </div>
-      ${vehImgSrc ? `<div class="veh-card-photo-banner" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')"><img loading="lazy" decoding="async" src="${esc(vehImgSrc)}" alt="${esc(v.regNo)}" /></div>` : ""}
-      <h4 class="sv-card-reg-title">${esc(v.regNo)} — ${esc(v.model)}</h4>
 
-      <div class="sv-detail-grid">
-        <div class="sv-detail-tile">
-          <div class="sv-detail-lbl">Registered Owner</div>
-          <div class="sv-detail-val">${esc(v.ownerName)}</div>
-        </div>
-        <div class="sv-detail-tile">
-          <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
-          <div class="sv-detail-val">${icon} ${esc(v.vehicleType || "Vehicle")}${v.fuel ? ` &bull; ${esc(v.fuel)}` : ""}</div>
+      <div class="veh-lookup-body-split ${vehImgSrc ? "has-photo" : ""}">
+        ${vehImgSrc ? `
+          <div class="veh-card-photo-frame" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')" title="Tap to view full photo">
+            <img loading="lazy" decoding="async" src="${esc(vehImgSrc)}" alt="${esc(v.regNo)}" />
+            <span class="veh-photo-zoom-tag">🔍 Tap to Zoom</span>
+          </div>` : ""}
+        <div class="veh-lookup-info-col">
+          <h4 class="sv-card-reg-title" style="margin-top:0;">${esc(v.regNo)} — ${esc(v.model)}</h4>
+          <div class="sv-detail-grid" style="margin-bottom:0;">
+            <div class="sv-detail-tile">
+              <div class="sv-detail-lbl">Registered Owner</div>
+              <div class="sv-detail-val">${esc(v.ownerName)}</div>
+            </div>
+            <div class="sv-detail-tile">
+              <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
+              <div class="sv-detail-val">${icon} ${esc(v.vehicleType || "Vehicle")}${v.fuel ? ` &bull; ${esc(v.fuel)}` : ""}</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="sv-action-stack">
-        ${(showChat || showCall) ? `
-          <div class="sv-comm-row">
-            ${showChat ? `<button type="button" class="btn sv-comm-btn" style="background:#312e81;color:#fff;" onclick="startCommFromVehicleCard('${esc(ownerKey)}','chat')"><span>💬</span><span>Dixit Connect Chat</span></button>` : ""}
-            ${showCall ? `<button type="button" class="btn sv-comm-btn" style="background:#d97706;color:#fff;" onclick="startCommFromVehicleCard('${esc(ownerKey)}','call')"><span>📞</span><span>Dixit Connect Call</span></button>` : ""}
-          </div>` : ""}
+      <div class="sv-action-inline-row">
         ${digits
-          ? `<button type="button" class="dial-copy-btn sv-dial-full-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">
+          ? `<button type="button" class="dial-copy-btn sv-dial-inline-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">
                <span class="sv-dial-num">📞 ${esc(digits)}</span>
                <span class="sv-dial-sub">Tap to Copy &amp; Open Mobile Dialer</span>
              </button>`
-          : `<div class="muted-text" style="font-size:0.8rem;text-align:center;">Mobile number not provided (${esc(v.source)}).</div>`}
+          : `<div class="sv-no-phone-pill">📵 Mobile not listed (${esc(v.source)})</div>`}
+        ${hasCommTarget ? `
+          <button type="button" class="btn sv-dc-action-btn sv-dc-chat" onclick="startCommFromVehicleCard('${esc(ownerKey)}','chat')">
+            <span class="sv-dc-ico">💬</span>
+            <span class="sv-dc-txt"><b>Chat</b><small>Dixit Connect</small></span>
+          </button>
+          <button type="button" class="btn sv-dc-action-btn sv-dc-call" onclick="startCommFromVehicleCard('${esc(ownerKey)}','call')">
+            <span class="sv-dc-ico">📞</span>
+            <span class="sv-dc-txt"><b>Call</b><small>Dixit Connect</small></span>
+          </button>` : ""}
       </div>
     </div>`;
 }
@@ -10112,12 +10123,11 @@ function renderVehicleSearchTable() {
     const qrBtn = canShowQr
       ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openAdminVehicleStickerModal(${idx})">🏷️ QR Sticker</button>`
       : "";
+    const rowOwnerKey = String(v.ownerCommKey || (v.flatNo ? (String(v.roleLabel || "").toLowerCase() === "tenant" ? `Tenant::${v.ownerName || "Tenant"}::${v.flatNo}` : `Member::${v.flatNo}`) : "")).trim();
     const dcBtns = [];
-    if (v.ownerCommKey && myCommAcc.canChat) {
-      dcBtns.push(`<button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.73rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','chat')">💬 Chat</button>`);
-    }
-    if (v.ownerCommKey && myCommAcc.canCall) {
-      dcBtns.push(`<button type="button" class="btn btn-success" style="padding:0.22rem 0.52rem;font-size:0.73rem;font-weight:800;" onclick="startCommFromVehicleCard('${esc(v.ownerCommKey)}','call')">📞 Call</button>`);
+    if (rowOwnerKey) {
+      dcBtns.push(`<button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.73rem;border-color:#312e81;color:#312e81;font-weight:800;" onclick="startCommFromVehicleCard('${esc(rowOwnerKey)}','chat')">💬 Chat</button>`);
+      dcBtns.push(`<button type="button" class="btn" style="background:#d97706;color:#fff;padding:0.22rem 0.52rem;font-size:0.73rem;font-weight:800;" onclick="startCommFromVehicleCard('${esc(rowOwnerKey)}','call')">📞 Call</button>`);
     }
     const extraBtnsHtml = [...dcBtns, qrBtn].filter(Boolean).join(" ");
     const vehThumbHtml = v.photoUrl
@@ -10140,7 +10150,7 @@ function renderVehicleSearchTable() {
           <span class="badge" style="${srcStyle}">${esc(v.source)}</span><br>
           <small class="muted-text">${esc(v.status)}${v.loggedAt ? " • " + esc(v.loggedAt) : ""}</small>
         </td>
-        <td>${phoneBtn}${extraBtnsHtml ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-top:4px;">${extraBtnsHtml}</div>` : ""}</td>
+        <td><div style="display:flex;gap:0.38rem;flex-wrap:wrap;align-items:center;">${phoneBtn}${extraBtnsHtml}</div></td>
       </tr>`;
   }).join("") : `<tr><td colspan="7" style="text-align:center;padding:1.5rem;">No vehicles match your search.</td></tr>`;
 }
@@ -10448,6 +10458,10 @@ function closeScannedVehicleModal() {
 
 function startCommFromVehicleCard(ownerCommKey, mode) {
   if (!ownerCommKey) return alert("Owner is not linked to in-app communication.");
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").trim().toLowerCase();
+  if (myKeyLow && String(ownerCommKey).trim().toLowerCase() === myKeyLow) {
+    return alert("This is your own vehicle. When searching another resident's vehicle, this button directly opens Dixit Connect Chat / Call with that vehicle owner.");
+  }
   closeScannedVehicleModal();
   const myComm = STATE.dashData?.myCommAccess || {};
   if (mode === "chat" && !myComm.canChat) return alert("In-app Chat is not enabled for your portal by Admin.");
