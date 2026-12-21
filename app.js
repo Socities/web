@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxIXdhuZ6LQVPHbgHyQ0BLnPnlbyoCSBj4Rgbz06N778j_4ofgjtiPJaeS8rnEIQu7u/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxfR65N7rNA5toh0LKnt8EAdgd9TKlfIlDQa_Zw69-W6Ygh1TXvYbuxGIltcQETSIId/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.8";
+const CLIENT_WEB_VERSION = "17.8.1";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
 const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
@@ -7286,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v93")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v93", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v94")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v94", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v93", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v94", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v93", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v94", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -10441,45 +10441,90 @@ async function processPendingVehicleQrScan() {
   }
   sessionStorage.removeItem("gvh_pending_veh_qr");
 
+  // Wait briefly for dashData if login just happened so societyAdsConfig is available accurately
+  if (!STATE.dashData?.societyAdsConfig && STATE.dashPromise) {
+    try {
+      await Promise.race([STATE.dashPromise, new Promise(r => setTimeout(r, 4000))]);
+    } catch (e) {}
+  }
+
+  const adCfg = STATE.dashData?.societyAdsConfig || null;
+  const shouldPlayAdBeforeQr = Boolean(
+    adCfg && adCfg.enabled && adCfg.shouldRunForMe && adCfg.runOnLogin !== false &&
+    Array.isArray(adCfg.ads) && adCfg.ads.length > 0
+  );
+
   const body = $("svModalBody");
-  if (body) body.innerHTML = `<p style="text-align:center;padding:1.5rem;" class="muted-text">🔍 Verifying scanned vehicle QR code...</p>`;
-  $("scannedVehicleModal")?.classList.remove("hidden");
+  if (!shouldPlayAdBeforeQr) {
+    if (body) body.innerHTML = `<p style="text-align:center;padding:1.5rem;" class="muted-text">🔍 Verifying scanned vehicle QR code...</p>`;
+    $("scannedVehicleModal")?.classList.remove("hidden");
+  } else {
+    showLiveFlashToast("🔍 Vehicle QR Detected", "Loading vehicle details...");
+  }
 
   try {
     const res = await apiCall({ action: "lookupVehicleByQrToken", vehQr: qrToken });
-    if (!res || !res.ok || !res.vehicle) {
+
+    const revealScannedVehicleResult = () => {
+      if (!res || !res.ok || !res.vehicle) {
+        if ($("svModalIcon")) $("svModalIcon").textContent = "⚠️";
+        if ($("svModalTitle")) $("svModalTitle").textContent = "Vehicle Not Found";
+        if ($("svModalSub")) $("svModalSub").textContent = "QR Verification";
+        if (body) {
+          body.innerHTML = `
+            <div style="text-align:center;padding:1rem;">
+              <div style="font-size:2rem;margin-bottom:0.4rem;">⚠️</div>
+              <h4 style="margin:0;color:#991b1b;">Vehicle Not Found</h4>
+              <p class="muted-text" style="font-size:0.84rem;margin:0.4rem 0 0.9rem;">${esc(res?.error || "This parking sticker QR code is no longer active.")}</p>
+              <button type="button" class="btn btn-outline full-width" onclick="closeScannedVehicleModal()">Close</button>
+            </div>`;
+        }
+        $("scannedVehicleModal")?.classList.remove("hidden");
+        return;
+      }
+
+      const v = res.vehicle;
+      const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
+      const icon = getVehicleTypeIcon(v.vehicleType);
+      const banner = $("svModalBanner");
+      if (banner) {
+        banner.style.background = isTenant
+          ? "linear-gradient(135deg,#064e3b 0%,#0f766e 100%)"
+          : "linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)";
+      }
+      if ($("svModalIcon")) $("svModalIcon").textContent = icon;
+      if ($("svModalTitle")) $("svModalTitle").textContent = `${v.regNo} (${v.vehicleType || "Vehicle"})`;
+      if ($("svModalSub")) $("svModalSub").textContent = `${isTenant ? "Tenant Registered Vehicle" : "Member / Owner Registered Vehicle"} • Flat ${v.flatNo}`;
+
       if (body) {
         body.innerHTML = `
-          <div style="text-align:center;padding:1rem;">
-            <div style="font-size:2rem;margin-bottom:0.4rem;">⚠️</div>
-            <h4 style="margin:0;color:#991b1b;">Vehicle Not Found</h4>
-            <p class="muted-text" style="font-size:0.84rem;margin:0.4rem 0 0.9rem;">${esc(res?.error || "This parking sticker QR code is no longer active.")}</p>
-            <button type="button" class="btn btn-outline full-width" onclick="closeScannedVehicleModal()">Close</button>
-          </div>`;
+          ${renderVehicleOwnerActionCardHtml(v)}
+          <button type="button" class="btn btn-outline full-width" style="margin-top:0.8rem;" onclick="closeScannedVehicleModal()">Close</button>`;
       }
+      $("scannedVehicleModal")?.classList.remove("hidden");
+    };
+
+    const freshAdCfg = STATE.dashData?.societyAdsConfig || adCfg;
+    const runQrAdNow = Boolean(
+      freshAdCfg && freshAdCfg.enabled && freshAdCfg.shouldRunForMe && freshAdCfg.runOnLogin !== false &&
+      Array.isArray(freshAdCfg.ads) && freshAdCfg.ads.length > 0
+    );
+
+    if (runQrAdNow) {
+      // Push advertisement(s) BEFORE showing the QR vehicle search result!
+      $("scannedVehicleModal")?.classList.add("hidden");
+      if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
+      STATE.pendingLoginAd = false;
+      const bundle = getSocietyAdsStorageBundle(freshAdCfg);
+      SOC_AD_ON_BURST_COMPLETE_CB = revealScannedVehicleResult;
+      enqueueAndPlaySocietyAdBurst(freshAdCfg, bundle.sKey, bundle.st, bundle.perTrig, true);
       return;
     }
 
-    const v = res.vehicle;
-    const isTenant = String(v.roleLabel || "").toLowerCase() === "tenant";
-    const icon = getVehicleTypeIcon(v.vehicleType);
-    const banner = $("svModalBanner");
-    if (banner) {
-      banner.style.background = isTenant
-        ? "linear-gradient(135deg,#064e3b 0%,#0f766e 100%)"
-        : "linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)";
-    }
-    if ($("svModalIcon")) $("svModalIcon").textContent = icon;
-    if ($("svModalTitle")) $("svModalTitle").textContent = `${v.regNo} (${v.vehicleType || "Vehicle"})`;
-    if ($("svModalSub")) $("svModalSub").textContent = `${isTenant ? "Tenant Registered Vehicle" : "Member / Owner Registered Vehicle"} • Flat ${v.flatNo}`;
-
-    if (body) {
-      body.innerHTML = `
-        ${renderVehicleOwnerActionCardHtml(v)}
-        <button type="button" class="btn btn-outline full-width" style="margin-top:0.8rem;" onclick="closeScannedVehicleModal()">Close</button>`;
-    }
+    revealScannedVehicleResult();
   } catch (err) {
     if (body) body.innerHTML = `<p class="error-text" style="text-align:center;padding:1rem;">Could not load scanned vehicle details.</p>`;
+    $("scannedVehicleModal")?.classList.remove("hidden");
   }
 }
 
@@ -24791,6 +24836,7 @@ function isNowWithinAdWindow(startHHMM, endHHMM) {
 }
 
 let SOC_AD_PLAY_QUEUE = [];
+let SOC_AD_ON_BURST_COMPLETE_CB = null;
 let SOC_AD_BURST_INDEX = 1;
 let SOC_AD_BURST_TOTAL = 1;
 let SOC_AD_LAST_HIDDEN_AT = 0;
@@ -24996,6 +25042,7 @@ function showSocietyAdItem(ad, burstIndex = 1, burstTotal = 1) {
   const timerEl = $("socAdTimerPill");
   const titleEl = $("socAdTitle");
   const linkBtn = $("socAdLinkBtn");
+  const closeBtn = $("socAdCloseBtn");
   const muteBtn = $("socAdMuteBtn");
   if (!overlay || !wrap) return;
 
@@ -25007,16 +25054,15 @@ function showSocietyAdItem(ad, burstIndex = 1, burstTotal = 1) {
     ? Math.max(10, Math.min(30, Number(ad.durationSec || 15)))
     : Math.max(2, Math.min(5, Number(ad.durationSec || 4)));
 
+  const hasValidOfferLink = Boolean(ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl));
   if (titleEl) titleEl.textContent = ad.title || "Sponsored Society Offer";
   if (muteBtn) muteBtn.classList.add("hidden");
+  // Keep BOTH Visit Offer & Skip hidden until the video/image actually loads on the player or frame!
   if (linkBtn) {
-    if (ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl)) {
-      linkBtn.href = ad.linkUrl;
-      linkBtn.classList.remove("hidden");
-    } else {
-      linkBtn.classList.add("hidden");
-    }
+    linkBtn.classList.add("hidden");
+    if (hasValidOfferLink) linkBtn.href = ad.linkUrl;
   }
+  if (closeBtn) closeBtn.classList.add("hidden");
 
   let countdownStarted = false;
   const startAdDurationCountdownOnce = () => {
@@ -25027,6 +25073,9 @@ function showSocietyAdItem(ad, burstIndex = 1, burstTotal = 1) {
       try { window.removeEventListener("message", SOC_AD_YT_MSG_HANDLER); } catch (e) {}
       SOC_AD_YT_MSG_HANDLER = null;
     }
+    // Reveal Skip & Visit Offer buttons strictly now that the video/image is loaded on the player/frame!
+    if (closeBtn) closeBtn.classList.remove("hidden");
+    if (linkBtn && hasValidOfferLink) linkBtn.classList.remove("hidden");
     const adTag = burstTotal > 1 ? `Ad ${burstIndex}/${burstTotal}` : "Ad";
     if (timerEl) timerEl.textContent = `${adTag} • ${secLeft}s`;
     clearInterval(SOC_AD_COUNTDOWN);
@@ -25199,7 +25248,14 @@ function closeSocietyAdOverlay() {
     return;
   }
 
-  // Burst finished — schedule follow-up if applicable
+  // Burst finished — if a QR Vehicle Search result is waiting to be shown, reveal it now!
+  if (typeof SOC_AD_ON_BURST_COMPLETE_CB === "function") {
+    const doneCb = SOC_AD_ON_BURST_COMPLETE_CB;
+    SOC_AD_ON_BURST_COMPLETE_CB = null;
+    try { doneCb(); } catch (e) {}
+  }
+
+  // Schedule follow-up if applicable
   if (STATE.token && STATE.user && STATE.dashData?.societyAdsConfig?.shouldRunForMe) {
     initSocietyAdsEngine(true);
   }
@@ -25207,6 +25263,7 @@ function closeSocietyAdOverlay() {
 
 function stopV15VisualEngines() {
   SOC_AD_PLAY_QUEUE = [];
+  SOC_AD_ON_BURST_COMPLETE_CB = null;
   if (FUN_CHAR_TIMER) { clearTimeout(FUN_CHAR_TIMER); FUN_CHAR_TIMER = null; }
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
   closeSocietyAdOverlay();
@@ -25284,7 +25341,7 @@ function buildAdminV15ControlPanelsHtml() {
         <div class="fancy-toggle-row" style="border-color:#bbf7d0;background:#ffffff;margin-top:0.45rem;">
           <div>
             <strong style="font-size:0.86rem;color:#166534;">🚀 Run Advertisement Immediately on Login (Web Browser &amp; Mobile App)</strong>
-            <div class="muted-text" style="font-size:0.78rem;">Automatically plays an advertisement right after a targeted user logs in on any desktop/mobile browser or app.</div>
+            <div class="muted-text" style="font-size:0.78rem;">Automatically plays advertisement(s) right after login AND before showing QR-scanned vehicle details on any desktop/mobile browser or app.</div>
           </div>
           <label class="fancy-switch">
             <input type="checkbox" id="admAdsRunOnLogin" ${adCfg.runOnLogin !== false ? "checked" : ""} />
