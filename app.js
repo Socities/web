@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyQN1k_9WXfxItJ_2MCQ4WqUmq8_-mQjQeO07LoyylS0cxZrLPVj1rcCCSezyBaWP6s/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbw9hxPyXqXUkmbFaqeXJkwHa_ggdYFflA5QaCW0pVIX7ONh6cB9srqT7M3KhKa3IpVH/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.7.3";
+const CLIENT_WEB_VERSION = "17.7.4";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
 const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
@@ -7286,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v91")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v91", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v92")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v92", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v91", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v92", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v91", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v92", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -24869,6 +24869,19 @@ function toggleSocietyAdVideoMute() {
   }
 }
 
+let SOC_AD_SESSION_ID = 0;
+let SOC_AD_FALLBACK_TIMER = null;
+let SOC_AD_YT_MSG_HANDLER = null;
+
+function cleanupSocietyAdTimersAndListeners() {
+  if (SOC_AD_COUNTDOWN) { clearInterval(SOC_AD_COUNTDOWN); SOC_AD_COUNTDOWN = null; }
+  if (SOC_AD_FALLBACK_TIMER) { clearTimeout(SOC_AD_FALLBACK_TIMER); SOC_AD_FALLBACK_TIMER = null; }
+  if (SOC_AD_YT_MSG_HANDLER) {
+    try { window.removeEventListener("message", SOC_AD_YT_MSG_HANDLER); } catch (e) {}
+    SOC_AD_YT_MSG_HANDLER = null;
+  }
+}
+
 function showSocietyAdItem(ad) {
   if (!ad) return;
   const overlay = $("societyAdOverlay");
@@ -24878,6 +24891,9 @@ function showSocietyAdItem(ad) {
   const linkBtn = $("socAdLinkBtn");
   const muteBtn = $("socAdMuteBtn");
   if (!overlay || !wrap) return;
+
+  cleanupSocietyAdTimersAndListeners();
+  const mySessionId = ++SOC_AD_SESSION_ID;
 
   const isVideo = ad.type === "video";
   let secLeft = isVideo
@@ -24895,6 +24911,33 @@ function showSocietyAdItem(ad) {
     }
   }
 
+  let countdownStarted = false;
+  const startAdDurationCountdownOnce = () => {
+    if (countdownStarted || mySessionId !== SOC_AD_SESSION_ID) return;
+    countdownStarted = true;
+    if (SOC_AD_FALLBACK_TIMER) { clearTimeout(SOC_AD_FALLBACK_TIMER); SOC_AD_FALLBACK_TIMER = null; }
+    if (SOC_AD_YT_MSG_HANDLER) {
+      try { window.removeEventListener("message", SOC_AD_YT_MSG_HANDLER); } catch (e) {}
+      SOC_AD_YT_MSG_HANDLER = null;
+    }
+    if (timerEl) timerEl.textContent = `Ad • ${secLeft}s`;
+    clearInterval(SOC_AD_COUNTDOWN);
+    SOC_AD_COUNTDOWN = setInterval(() => {
+      if (mySessionId !== SOC_AD_SESSION_ID) {
+        clearInterval(SOC_AD_COUNTDOWN);
+        SOC_AD_COUNTDOWN = null;
+        return;
+      }
+      secLeft -= 1;
+      if (timerEl) timerEl.textContent = `Ad • ${Math.max(0, secLeft)}s`;
+      if (secLeft <= 0) closeSocietyAdOverlay();
+    }, 1000);
+  };
+
+  // Hold duration at "Loading..." until the image or video actually loads/starts on the player/frame!
+  if (timerEl) timerEl.textContent = isVideo ? `⏳ Loading Video (${secLeft}s)...` : `⏳ Loading Ad (${secLeft}s)...`;
+  overlay.classList.remove("hidden");
+
   const mUrl = String(ad.mediaUrl || "").trim();
   const ytId = parseYouTubeVideoId(mUrl);
   const driveId = extractDriveFileIdClient(mUrl);
@@ -24904,51 +24947,97 @@ function showSocietyAdItem(ad) {
     const safeOrigin = (typeof window !== "undefined" && window.location && /^https?:\/\//i.test(window.location.origin))
       ? `&origin=${encodeURIComponent(window.location.origin)}`
       : "";
-    // Start WITH VOLUME ON (mute=0) — user can tap Mute button anytime!
     const ytSrc = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&mute=0&playsinline=1&rel=0&controls=1&modestbranding=1&enablejsapi=1${safeOrigin}&loop=1&playlist=${encodeURIComponent(ytId)}`;
     wrap.innerHTML = `<iframe id="socAdYtIframe" src="${esc(ytSrc)}" title="${esc(ad.title || "Sponsored Video")}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="width:100%;height:300px;border:none;display:block;"></iframe>`;
     if (muteBtn) { muteBtn.textContent = "🔊 Mute"; muteBtn.classList.remove("hidden"); }
-    setTimeout(() => {
-      if (!SOC_AD_YT_MUTED) {
-        sendYouTubeAdCommand("unMute", []);
-        sendYouTubeAdCommand("setVolume", [100]);
-        sendYouTubeAdCommand("playVideo", []);
-      }
-    }, 900);
+
+    // Start countdown the instant YouTube player reports Playing (playerState === 1)
+    SOC_AD_YT_MSG_HANDLER = (ev) => {
+      if (mySessionId !== SOC_AD_SESSION_ID || countdownStarted) return;
+      if (!ev || !ev.origin || !/youtube(?:-nocookie)?\.com$/i.test(ev.origin)) return;
+      try {
+        const msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+        const st = msg?.event === "onStateChange"
+          ? Number(msg.info)
+          : (msg?.event === "infoDelivery" && msg.info && msg.info.playerState !== undefined ? Number(msg.info.playerState) : null);
+        if (st === 1) {
+          startAdDurationCountdownOnce();
+        }
+      } catch (e) {}
+    };
+    window.addEventListener("message", SOC_AD_YT_MSG_HANDLER);
+
+    const ytIfr = $("socAdYtIframe");
+    if (ytIfr) {
+      ytIfr.onload = () => {
+        if (mySessionId !== SOC_AD_SESSION_ID) return;
+        try {
+          ytIfr.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
+          sendYouTubeAdCommand("addEventListener", ["onStateChange"]);
+          if (!SOC_AD_YT_MUTED) {
+            sendYouTubeAdCommand("unMute", []);
+            sendYouTubeAdCommand("setVolume", [100]);
+            sendYouTubeAdCommand("playVideo", []);
+          }
+        } catch (e) {}
+        // Once frame has loaded, if YT does not emit playerState=1 within 1.8s, begin countdown cleanly
+        if (SOC_AD_FALLBACK_TIMER) clearTimeout(SOC_AD_FALLBACK_TIMER);
+        SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 1800);
+      };
+    }
+    SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 12000);
   } else if (isVideo && driveId && /drive\.google\.com/i.test(mUrl)) {
     const directStream = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`;
     const previewIframe = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
     wrap.innerHTML = `<video id="socAdVideoEl" src="${esc(directStream)}" autoplay playsinline loop controls preload="auto" style="width:100%;max-height:340px;background:#000;"></video>`;
     if (muteBtn) { muteBtn.textContent = "🔊 Mute"; muteBtn.classList.remove("hidden"); }
     setTimeout(() => {
+      if (mySessionId !== SOC_AD_SESSION_ID) return;
       const v = $("socAdVideoEl");
       if (!v) return;
       v.muted = false;
       v.volume = 1.0;
       v.playsInline = true;
+      v.addEventListener("playing", startAdDurationCountdownOnce, { once: true });
+      v.addEventListener("loadeddata", () => {
+        if (SOC_AD_FALLBACK_TIMER) clearTimeout(SOC_AD_FALLBACK_TIMER);
+        SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 1200);
+      }, { once: true });
       v.onerror = () => {
+        if (mySessionId !== SOC_AD_SESSION_ID) return;
         if (muteBtn) muteBtn.classList.add("hidden");
-        wrap.innerHTML = `<iframe src="${esc(previewIframe)}" allow="autoplay" allowfullscreen style="width:100%;height:300px;border:none;"></iframe>`;
+        wrap.innerHTML = `<iframe id="socAdDriveIframe" src="${esc(previewIframe)}" allow="autoplay" allowfullscreen style="width:100%;height:300px;border:none;display:block;"></iframe>`;
+        const difr = $("socAdDriveIframe");
+        if (difr) {
+          difr.onload = () => startAdDurationCountdownOnce();
+        }
       };
       const p = v.play();
       if (p && typeof p.catch === "function") {
         p.catch(() => {
-          // Browser blocked unmuted autoplay before first gesture — fall back gracefully to muted playback
           v.muted = true;
           if (muteBtn) muteBtn.textContent = "🔇 Tap for Sound";
           v.play().catch(() => {});
         });
       }
     }, 60);
+    SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 12000);
   } else if (isVideo) {
     wrap.innerHTML = `<video id="socAdVideoEl" src="${esc(mUrl)}" autoplay playsinline loop controls preload="auto" style="width:100%;max-height:340px;background:#000;"></video>`;
     if (muteBtn) { muteBtn.textContent = "🔊 Mute"; muteBtn.classList.remove("hidden"); }
     setTimeout(() => {
+      if (mySessionId !== SOC_AD_SESSION_ID) return;
       const v = $("socAdVideoEl");
       if (!v) return;
       v.muted = false;
       v.volume = 1.0;
       v.playsInline = true;
+      v.addEventListener("playing", startAdDurationCountdownOnce, { once: true });
+      v.addEventListener("loadeddata", () => {
+        if (SOC_AD_FALLBACK_TIMER) clearTimeout(SOC_AD_FALLBACK_TIMER);
+        SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 1200);
+      }, { once: true });
+      v.onerror = () => startAdDurationCountdownOnce();
       const p = v.play();
       if (p && typeof p.catch === "function") {
         p.catch(() => {
@@ -24958,26 +25047,30 @@ function showSocietyAdItem(ad) {
         });
       }
     }, 60);
+    SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 12000);
   } else {
-    const imgSrc = getDrivePreviewImgUrl(mUrl);
+    const imgSrc = getDrivePreviewImgUrl(mUrl, 900);
     wrap.innerHTML = ad.linkUrl
-      ? `<a href="${esc(ad.linkUrl)}" target="_blank" rel="noopener" style="display:block;width:100%;"><img src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" /></a>`
-      : `<img src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" />`;
+      ? `<a href="${esc(ad.linkUrl)}" target="_blank" rel="noopener" style="display:block;width:100%;"><img id="socAdImgEl" src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" /></a>`
+      : `<img id="socAdImgEl" src="${esc(imgSrc)}" alt="${esc(ad.title || "Ad")}" />`;
+    const imgEl = $("socAdImgEl");
+    if (imgEl) {
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        startAdDurationCountdownOnce();
+      } else {
+        imgEl.onload = () => startAdDurationCountdownOnce();
+        imgEl.onerror = () => startAdDurationCountdownOnce();
+      }
+    } else {
+      startAdDurationCountdownOnce();
+    }
+    SOC_AD_FALLBACK_TIMER = setTimeout(startAdDurationCountdownOnce, 8000);
   }
-
-  overlay.classList.remove("hidden");
-  if (timerEl) timerEl.textContent = `Ad • ${secLeft}s`;
-  clearInterval(SOC_AD_COUNTDOWN);
-  SOC_AD_COUNTDOWN = setInterval(() => {
-    secLeft -= 1;
-    if (timerEl) timerEl.textContent = `Ad • ${Math.max(0, secLeft)}s`;
-    if (secLeft <= 0) closeSocietyAdOverlay();
-  }, 1000);
 }
 
 function closeSocietyAdOverlay() {
-  clearInterval(SOC_AD_COUNTDOWN);
-  SOC_AD_COUNTDOWN = null;
+  SOC_AD_SESSION_ID++;
+  cleanupSocietyAdTimersAndListeners();
   const overlay = $("societyAdOverlay");
   const wrap = $("socAdMediaWrap");
   if (wrap) wrap.innerHTML = "";
