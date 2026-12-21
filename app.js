@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbw9hxPyXqXUkmbFaqeXJkwHa_ggdYFflA5QaCW0pVIX7ONh6cB9srqT7M3KhKa3IpVH/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxIXdhuZ6LQVPHbgHyQ0BLnPnlbyoCSBj4Rgbz06N778j_4ofgjtiPJaeS8rnEIQu7u/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.7.4";
+const CLIENT_WEB_VERSION = "17.8";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
 const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
@@ -1239,7 +1239,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v177_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v178_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1510,7 +1510,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7286,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v92")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v92", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v93")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v93", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v92", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v93", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v92", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v93", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7628,7 +7628,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v177_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v178_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -7676,15 +7676,46 @@ function unlockVisitorAudioContext() {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && STATE.token && STATE.user) {
+  if (document.hidden) {
+    SOC_AD_LAST_HIDDEN_AT = Date.now();
+    return;
+  }
+  if (STATE.token && STATE.user) {
     if (VISITOR_AUDIO_CTX && VISITOR_AUDIO_CTX.state === "suspended") {
       VISITOR_AUDIO_CTX.resume().catch(() => {});
     }
     if (STATE.user.role === "Member" || STATE.user.role === "Tenant" || STATE.user.role === "Securities") {
       pollSecurityUpdatesNow();
     }
+    if (typeof triggerSocietyAdsOnScreenActive === "function") {
+      triggerSocietyAdsOnScreenActive("visibility_resume");
+    }
   }
 });
+
+window.addEventListener("blur", () => {
+  if (!SOC_AD_LAST_HIDDEN_AT) SOC_AD_LAST_HIDDEN_AT = Date.now();
+});
+
+window.addEventListener("focus", () => {
+  if (STATE.token && STATE.user && SOC_AD_LAST_HIDDEN_AT > 0 && (Date.now() - SOC_AD_LAST_HIDDEN_AT) >= 3500) {
+    if (typeof triggerSocietyAdsOnScreenActive === "function") {
+      triggerSocietyAdsOnScreenActive("window_focus");
+    }
+  }
+});
+
+window.addEventListener("pageshow", ev => {
+  if (ev && ev.persisted && STATE.token && STATE.user && typeof triggerSocietyAdsOnScreenActive === "function") {
+    triggerSocietyAdsOnScreenActive("pageshow_resume");
+  }
+});
+
+window.onGvhAppActiveOnScreen = function() {
+  if (STATE.token && STATE.user && typeof triggerSocietyAdsOnScreenActive === "function") {
+    triggerSocietyAdsOnScreenActive("native_resume");
+  }
+};
 
 async function handleLaunchPushParams() {
   try {
@@ -9289,7 +9320,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10542,7 +10573,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12477,7 +12508,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.7</b> yet.
+        Your web portal is on <b>v2.1.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.8</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19241,7 +19272,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v178_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -24759,63 +24790,139 @@ function isNowWithinAdWindow(startHHMM, endHHMM) {
   return en > st ? (cur >= st && cur <= en) : (cur >= st || cur <= en);
 }
 
-function initSocietyAdsEngine(isFollowUpCycle = false) {
-  if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
-  const cfg = STATE.dashData?.societyAdsConfig;
-  if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
+let SOC_AD_PLAY_QUEUE = [];
+let SOC_AD_BURST_INDEX = 1;
+let SOC_AD_BURST_TOTAL = 1;
+let SOC_AD_LAST_HIDDEN_AT = 0;
+let SOC_AD_LAST_ACTIVE_EVENT_AT = 0;
 
-  const isFreshLoginAd = Boolean(STATE.pendingLoginAd && !isFollowUpCycle && cfg.runOnLogin !== false);
-  if (!isFreshLoginAd && !isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
-
+function getSocietyAdsStorageBundle(cfg) {
   const today = getLocalTodayIso();
-  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.runOnLogin !== false}|${cfg.dailyCount}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
+  const everyN = Math.max(1, Math.min(20, Math.round(Number(cfg.triggerEveryNActive || 1))));
+  const perTrig = Math.max(1, Math.min(10, Math.round(Number(cfg.adsPerTrigger || 1))));
+  const dailyMax = Math.max(1, Math.min(50, Math.round(Number(cfg.dailyCount || 4))));
+  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.runOnLogin !== false}|${everyN}|${perTrig}|${dailyMax}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
   const sKey = `socities_ads_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
-  let st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
+  let st = { date: today, cfgStamp, activeOpens: 0, pushesToday: 0, shown: 0, cursor: 0, lastAt: 0 };
   try {
     const parsed = JSON.parse(localStorage.getItem(sKey) || "null");
     if (parsed && parsed.date === today) {
       if (parsed.cfgStamp && parsed.cfgStamp !== cfgStamp) {
-        st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
+        st = { date: today, cfgStamp, activeOpens: 0, pushesToday: 0, shown: 0, cursor: 0, lastAt: 0 };
       } else {
         st = Object.assign(st, parsed, { cfgStamp });
+        if (typeof st.pushesToday !== "number") st.pushesToday = Number(st.shown || 0);
+        if (typeof st.activeOpens !== "number") st.activeOpens = Number(st.pushesToday || 0);
       }
     }
   } catch (e) {}
+  return { sKey, st, everyN, perTrig, dailyMax };
+}
 
-  if (!isFreshLoginAd && st.shown >= Number(cfg.dailyCount || 4)) return;
-
-  // On fresh login (Web Browser or Mobile App): run immediately (~1.2s), bypassing 2-min cooldown & off-hours lock!
-  let waitMs = isFreshLoginAd ? 1200 : 3500;
-  if (!isFreshLoginAd && st.lastAt > 0) {
-    const gapMin = isFollowUpCycle ? Math.max(2, Math.min(10, Math.round(30 / Math.max(1, Number(cfg.dailyCount || 4))))) : 2;
-    const elapsedMs = Date.now() - Number(st.lastAt || 0);
-    const targetMs = gapMin * 60 * 1000;
-    waitMs = Math.max(3500, targetMs - elapsedMs);
+function enqueueAndPlaySocietyAdBurst(cfg, sKey, st, perTrig, isLoginTrigger) {
+  const ads = Array.isArray(cfg.ads) ? cfg.ads : [];
+  if (!ads.length) return;
+  const burstCount = Math.max(1, Math.min(perTrig, ads.length));
+  const batch = [];
+  for (let i = 0; i < burstCount; i++) {
+    batch.push(ads[(st.cursor + i) % ads.length]);
   }
+  st.cursor = (st.cursor + burstCount) % ads.length;
+  st.pushesToday = Number(st.pushesToday || 0) + 1;
+  st.shown = Number(st.shown || 0) + burstCount;
+  st.lastAt = Date.now();
+  if (isLoginTrigger) STATE.pendingLoginAd = false;
+  try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
 
-  const tryShowAd = () => {
+  SOC_AD_BURST_TOTAL = batch.length;
+  SOC_AD_BURST_INDEX = 1;
+  SOC_AD_PLAY_QUEUE = batch.slice(1);
+  showSocietyAdItem(batch[0], 1, batch.length);
+}
+
+function triggerSocietyAdsOnScreenActive(reason = "portal_active") {
+  if (!STATE.token || !STATE.user || document.hidden) return;
+  const cfg = STATE.dashData?.societyAdsConfig;
+  if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
+
+  const nowMs = Date.now();
+  const isLoginReason = Boolean(STATE.pendingLoginAd && cfg.runOnLogin !== false);
+  // Deduplicate rapid back-to-back active signals (e.g., enterPortal + refreshDashboard + focus within 3.5s)
+  if (!isLoginReason && (nowMs - SOC_AD_LAST_ACTIVE_EVENT_AT) < 3500) return;
+  SOC_AD_LAST_ACTIVE_EVENT_AT = nowMs;
+  SOC_AD_LAST_HIDDEN_AT = 0;
+
+  // Do not interrupt an already playing ad burst
+  if (document.querySelector("#societyAdOverlay:not(.hidden)") || SOC_AD_PLAY_QUEUE.length > 0) return;
+
+  const { sKey, st, everyN, perTrig, dailyMax } = getSocietyAdsStorageBundle(cfg);
+  if (!isLoginReason && !isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
+
+  // Count this active-on-screen open across Web, Android & iOS
+  st.activeOpens = Number(st.activeOpens || 0) + 1;
+  try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
+
+  if (!isLoginReason && st.pushesToday >= dailyMax) return;
+  // Check N-times active-on-screen rule (e.g., everyN=1 -> every time, everyN=2 -> 2nd, 4th, 6th active open, etc.)
+  const matchesN = isLoginReason || (everyN <= 1) || (st.activeOpens % everyN === 0);
+  if (!matchesN) return;
+
+  // Prevent accidental 2x trigger if user flickered tab within 15 seconds of last finished ad
+  if (!isLoginReason && st.lastAt > 0 && (nowMs - st.lastAt) < 15000) return;
+
+  if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
+  const tryLaunchBurst = () => {
     SOC_AD_SCHED_TIMER = null;
     if (!STATE.token || !STATE.user) return;
     if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
-      SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, 2500);
+      SOC_AD_SCHED_TIMER = setTimeout(tryLaunchBurst, 2500);
       return;
     }
     const freshCfg = STATE.dashData?.societyAdsConfig;
     if (!freshCfg || !freshCfg.shouldRunForMe || !(freshCfg.ads || []).length) return;
-    const loginTriggerNow = Boolean(STATE.pendingLoginAd && !isFollowUpCycle && freshCfg.runOnLogin !== false);
-    if (!loginTriggerNow && !isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
-    if (!loginTriggerNow && st.shown >= Number(freshCfg.dailyCount || 4)) return;
-
-    if (loginTriggerNow) STATE.pendingLoginAd = false;
-    const ad = freshCfg.ads[st.cursor % freshCfg.ads.length];
-    st.shown += 1;
-    st.cursor = (st.cursor + 1) % freshCfg.ads.length;
-    st.lastAt = Date.now();
-    try { localStorage.setItem(sKey, JSON.stringify(st)); } catch (e) {}
-    showSocietyAdItem(ad);
+    const fresh = getSocietyAdsStorageBundle(freshCfg);
+    const loginNow = Boolean(STATE.pendingLoginAd && freshCfg.runOnLogin !== false);
+    if (!loginNow && !isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
+    if (!loginNow && fresh.st.pushesToday >= fresh.dailyMax) return;
+    enqueueAndPlaySocietyAdBurst(freshCfg, fresh.sKey, fresh.st, fresh.perTrig, loginNow);
   };
 
-  SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, waitMs);
+  SOC_AD_SCHED_TIMER = setTimeout(tryLaunchBurst, isLoginReason ? 1100 : 1400);
+}
+
+function initSocietyAdsEngine(isFollowUpCycle = false) {
+  const cfg = STATE.dashData?.societyAdsConfig;
+  if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
+  if (!isFollowUpCycle) {
+    triggerSocietyAdsOnScreenActive("portal_open");
+    return;
+  }
+  // Follow-up timer while user stays continuously active on screen (only when daily push cap not reached & everyN === 1)
+  if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
+  const { sKey, st, everyN, perTrig, dailyMax } = getSocietyAdsStorageBundle(cfg);
+  if (everyN > 1) return; // When N > 1, wait strictly for the next Nth app active-on-screen return
+  if (!isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
+  if (st.pushesToday >= dailyMax) return;
+
+  const gapMin = Math.max(3, Math.min(12, Math.round(30 / Math.max(1, dailyMax))));
+  const elapsedMs = st.lastAt > 0 ? (Date.now() - Number(st.lastAt)) : 0;
+  const waitMs = Math.max(15000, (gapMin * 60 * 1000) - elapsedMs);
+
+  const tryFollowUp = () => {
+    SOC_AD_SCHED_TIMER = null;
+    if (!STATE.token || !STATE.user) return;
+    if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
+      SOC_AD_SCHED_TIMER = setTimeout(tryFollowUp, 4000);
+      return;
+    }
+    const freshCfg = STATE.dashData?.societyAdsConfig;
+    if (!freshCfg || !freshCfg.shouldRunForMe || !(freshCfg.ads || []).length) return;
+    const fresh = getSocietyAdsStorageBundle(freshCfg);
+    if (!isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
+    if (fresh.st.pushesToday >= fresh.dailyMax) return;
+    enqueueAndPlaySocietyAdBurst(freshCfg, fresh.sKey, fresh.st, fresh.perTrig, false);
+  };
+  SOC_AD_SCHED_TIMER = setTimeout(tryFollowUp, waitMs);
 }
 
 function parseYouTubeVideoId(rawUrl) {
@@ -24882,7 +24989,7 @@ function cleanupSocietyAdTimersAndListeners() {
   }
 }
 
-function showSocietyAdItem(ad) {
+function showSocietyAdItem(ad, burstIndex = 1, burstTotal = 1) {
   if (!ad) return;
   const overlay = $("societyAdOverlay");
   const wrap = $("socAdMediaWrap");
@@ -24920,7 +25027,8 @@ function showSocietyAdItem(ad) {
       try { window.removeEventListener("message", SOC_AD_YT_MSG_HANDLER); } catch (e) {}
       SOC_AD_YT_MSG_HANDLER = null;
     }
-    if (timerEl) timerEl.textContent = `Ad • ${secLeft}s`;
+    const adTag = burstTotal > 1 ? `Ad ${burstIndex}/${burstTotal}` : "Ad";
+    if (timerEl) timerEl.textContent = `${adTag} • ${secLeft}s`;
     clearInterval(SOC_AD_COUNTDOWN);
     SOC_AD_COUNTDOWN = setInterval(() => {
       if (mySessionId !== SOC_AD_SESSION_ID) {
@@ -24929,13 +25037,14 @@ function showSocietyAdItem(ad) {
         return;
       }
       secLeft -= 1;
-      if (timerEl) timerEl.textContent = `Ad • ${Math.max(0, secLeft)}s`;
+      if (timerEl) timerEl.textContent = `${adTag} • ${Math.max(0, secLeft)}s`;
       if (secLeft <= 0) closeSocietyAdOverlay();
     }, 1000);
   };
 
   // Hold duration at "Loading..." until the image or video actually loads/starts on the player/frame!
-  if (timerEl) timerEl.textContent = isVideo ? `⏳ Loading Video (${secLeft}s)...` : `⏳ Loading Ad (${secLeft}s)...`;
+  const loadTag = burstTotal > 1 ? `Ad ${burstIndex}/${burstTotal}` : (isVideo ? "Video" : "Ad");
+  if (timerEl) timerEl.textContent = `⏳ Loading ${loadTag} (${secLeft}s)...`;
   overlay.classList.remove("hidden");
 
   const mUrl = String(ad.mediaUrl || "").trim();
@@ -25075,13 +25184,29 @@ function closeSocietyAdOverlay() {
   const wrap = $("socAdMediaWrap");
   if (wrap) wrap.innerHTML = "";
   if (overlay) overlay.classList.add("hidden");
-  // Schedule next ad in the daily cycle if dailyCount not yet reached
+
+  // If more ads remain in the current X-ad active-screen push burst, play the next ad automatically!
+  if (STATE.token && STATE.user && SOC_AD_PLAY_QUEUE.length > 0) {
+    const nextAd = SOC_AD_PLAY_QUEUE.shift();
+    SOC_AD_BURST_INDEX += 1;
+    const idxNow = SOC_AD_BURST_INDEX;
+    const totNow = SOC_AD_BURST_TOTAL;
+    setTimeout(() => {
+      if (STATE.token && STATE.user && nextAd) {
+        showSocietyAdItem(nextAd, idxNow, totNow);
+      }
+    }, 320);
+    return;
+  }
+
+  // Burst finished — schedule follow-up if applicable
   if (STATE.token && STATE.user && STATE.dashData?.societyAdsConfig?.shouldRunForMe) {
     initSocietyAdsEngine(true);
   }
 }
 
 function stopV15VisualEngines() {
+  SOC_AD_PLAY_QUEUE = [];
   if (FUN_CHAR_TIMER) { clearTimeout(FUN_CHAR_TIMER); FUN_CHAR_TIMER = null; }
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
   closeSocietyAdOverlay();
@@ -25167,16 +25292,36 @@ function buildAdminV15ControlPanelsHtml() {
           </label>
         </div>
         ${renderSocietyAdsTargetPickerHtml(adCfg.targetScope || "All_Residents", adCfg.targetUsers || [])}
-        <div class="grid grid-4" style="gap:0.6rem;margin-top:0.65rem;margin-bottom:0.75rem;">
+        <div class="grid grid-3" style="gap:0.6rem;margin-top:0.65rem;margin-bottom:0.55rem;">
           <div>
-            <label for="admAdsSlotCount">No. of Advertisements</label>
-            <select id="admAdsSlotCount" onchange="renderAdminAdSlotRows()">
+            <label for="admAdsSlotCount">Total Advertisements Pool (1–10)</label>
+            <select id="admAdsSlotCount" onchange="renderAdminAdSlotRows();updateAdmAdsRulePreview()">
               ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${n === adSlotsCount ? "selected" : ""}>${n} Ad${n > 1 ? "s" : ""}</option>`).join("")}
             </select>
           </div>
-          <div><label for="admAdsDaily">Times / Day (Per User)</label><input id="admAdsDaily" type="number" min="1" max="30" value="${Number(adCfg.dailyCount || 4)}" /></div>
-          <div><label for="admAdsStart">Active From Time</label><input id="admAdsStart" type="time" value="${esc(adCfg.startTime || "08:00")}" /></div>
-          <div><label for="admAdsEnd">Active To Time</label><input id="admAdsEnd" type="time" value="${esc(adCfg.endTime || "21:00")}" /></div>
+          <div>
+            <label for="admAdsEveryN">Push Every N Active-on-Screen Opens (Web/Android/iOS)</label>
+            <input id="admAdsEveryN" type="number" min="1" max="20" value="${Number(adCfg.triggerEveryNActive || 1)}" oninput="updateAdmAdsRulePreview()" />
+          </div>
+          <div>
+            <label for="admAdsPerTrigger">Show X Ads Per Active Push</label>
+            <input id="admAdsPerTrigger" type="number" min="1" max="10" value="${Number(adCfg.adsPerTrigger || 1)}" oninput="updateAdmAdsRulePreview()" />
+          </div>
+          <div>
+            <label for="admAdsDaily">Max Active-Screen Pushes / Day (Per User)</label>
+            <input id="admAdsDaily" type="number" min="1" max="50" value="${Number(adCfg.dailyCount || 4)}" oninput="updateAdmAdsRulePreview()" />
+          </div>
+          <div>
+            <label for="admAdsStart">Active From Time</label>
+            <input id="admAdsStart" type="time" value="${esc(adCfg.startTime || "08:00")}" onchange="updateAdmAdsRulePreview()" />
+          </div>
+          <div>
+            <label for="admAdsEnd">Active To Time</label>
+            <input id="admAdsEnd" type="time" value="${esc(adCfg.endTime || "21:00")}" onchange="updateAdmAdsRulePreview()" />
+          </div>
+        </div>
+        <div id="admAdsRuleSummary" style="background:#dcfce7;border:1px solid #86efac;border-radius:9px;padding:0.48rem 0.7rem;margin-bottom:0.75rem;font-size:0.79rem;font-weight:700;color:#14532d;">
+          📌 Active Rule: Push <b>${Number(adCfg.adsPerTrigger || 1)} ad(s)</b> every <b>${Number(adCfg.triggerEveryNActive || 1)}</b> time(s) the app (Web, Android, iOS) is active on screen — up to <b>${Number(adCfg.dailyCount || 4)} push(es)/day</b> (${esc(adCfg.startTime || "08:00")}–${esc(adCfg.endTime || "21:00")}).
         </div>
         <div id="admAdsSlotsWrap">${buildAdminAdSlotsHtml(adSlotsCount, adCfg.ads || [])}</div>
         <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:0.75rem;">
@@ -25309,7 +25454,9 @@ async function saveAdminSocietyAdsForm(e) {
       action: "saveSocietyAdsConfig",
       enabled: Boolean($("admAdsEnabled")?.checked),
       runOnLogin: $("admAdsRunOnLogin") ? Boolean($("admAdsRunOnLogin").checked) : true,
-      dailyCount: Number($("admAdsDaily")?.value || 4),
+      triggerEveryNActive: Math.max(1, Math.min(20, Number($("admAdsEveryN")?.value || 1))),
+      adsPerTrigger: Math.max(1, Math.min(10, Number($("admAdsPerTrigger")?.value || 1))),
+      dailyCount: Math.max(1, Math.min(50, Number($("admAdsDaily")?.value || 4))),
       startTime: $("admAdsStart")?.value || "08:00",
       endTime: $("admAdsEnd")?.value || "21:00",
       targetScope: adTarget.targetScope,
@@ -27801,7 +27948,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.7)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.8)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -30210,4 +30357,15 @@ function onPrivateVehicleLiveSearchInput(rawVal) {
       if (slot) slot.innerHTML = renderPrivateLookupResultHtml();
     } catch (e) {}
   }, 220);
+}
+
+function updateAdmAdsRulePreview() {
+  const el = $("admAdsRuleSummary");
+  if (!el) return;
+  const nVal = Math.max(1, Math.min(20, Number($("admAdsEveryN")?.value || 1)));
+  const xVal = Math.max(1, Math.min(10, Number($("admAdsPerTrigger")?.value || 1)));
+  const dVal = Math.max(1, Math.min(50, Number($("admAdsDaily")?.value || 4)));
+  const st = $("admAdsStart")?.value || "08:00";
+  const en = $("admAdsEnd")?.value || "21:00";
+  el.innerHTML = `📌 Active Rule: Push <b>${xVal} ad(s)</b> every <b>${nVal}</b> time(s) the app (Web, Android, iOS) is active on screen — up to <b>${dVal} push(es)/day</b> (${esc(st)}–${esc(en)}).`;
 }

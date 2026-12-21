@@ -1,5 +1,5 @@
 {
-  "webVersion": "17.7.4",
+  "webVersion": "17.8",
   "androidVersion": "2.1.2",
   "androidVersionCode": 33,
   "iosVersion": "2.1.2",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.7.4: Advertisement duration countdown now starts strictly after the video begins playing or the image/frame finishes loading (preventing countdown loss during buffering)."
+  "releaseNotes": "v17.8: Added N active-on-screen trigger frequency (Web, Android, iOS) with X back-to-back advertisements per push, daily push cap, live rule summary in Admin CMS, and automatic foreground/tab-resume detection."
 }
