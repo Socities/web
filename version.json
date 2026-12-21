@@ -1,5 +1,5 @@
 {
-  "webVersion": "18.4",
+  "webVersion": "18.5",
   "androidVersion": "2.1.5",
   "androidVersionCode": 36,
   "iosVersion": "2.1.5",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.4: Full-stack speed upgrade \u2014 deferred non-blocking scripts + preconnect hints, Cache-First immutable JS/CSS boot (<35ms), microsecond client RAM read cache & in-flight deduplication, instant <1ms tab switching & prefix-filtered live vehicle search, GAS V8 keep-warm ping, throttled session cache writes, and RAM-batched audit logging (saving 300-600ms per write) while keeping 100% of v18.3 features identical."
+  "releaseNotes": "v18.5: RAM-first instant endVoiceCall (<10ms cache update + cached push devices + 450ms caller poll), immediate stop of outgoing beeping when receiver hangs up, '<User Name> is busy' displayed directly on the same calling screen with classic telecom busy tone ('tu-tu-tu-tu'), and automatic screen close while keeping all v18.4 features identical."
 }

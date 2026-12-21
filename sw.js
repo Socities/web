@@ -1,10 +1,10 @@
 /* SOCITIES by Dixit — PWA & Persistent WhatsApp-Style Push Notification Service Worker */
-const CACHE_NAME = "socities-by-dixit-v100";
+const CACHE_NAME = "socities-by-dixit-v101";
 const AI_MODEL_CACHE = "socities-ai-models-v1";
 const APP_SHELL = [
   "./index.html",
-  "./styles.css?v=20261219v100",
-  "./app.js?v=20261219v100",
+  "./styles.css?v=20261219v101",
+  "./app.js?v=20261219v101",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -144,6 +144,25 @@ self.addEventListener("push", event => {
       { action: "open", title: isChat ? "💬 Open Chat" : "📱 Open Alert" },
       { action: "dismiss", title: "✓ Dismiss" }
     ];
+  }
+
+  if (pushType === "CALL_ENDED") {
+    const hasCustomDecline = Boolean(String(data.declineMessage || "").trim());
+    event.waitUntil(
+      Promise.all([
+        self.registration.getNotifications().then(notifs => {
+          notifs.forEach(n => {
+            const nt = String(n.data?.type || "").toUpperCase();
+            if (nt === "INCOMING_VOICE_CALL" || nt === "INCOMING_VIDEO_CALL") n.close();
+          });
+        }).catch(() => {}),
+        clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+          clientList.forEach(c => c.postMessage({ type: "GVH_PUSH_RECEIVED", title, body, data }));
+        }),
+        hasCustomDecline ? self.registration.showNotification(title, options) : Promise.resolve()
+      ])
+    );
+    return;
   }
 
   event.waitUntil(

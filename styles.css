@@ -9330,3 +9330,28 @@ textarea:not([readonly]):not([disabled]),
   font-weight: 800;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
+
+/* ==================== V18.5: CALLER BUSY STATUS PILL ON CALLING SCREEN ==================== */
+.v185-busy-pill {
+  display: inline-block;
+  background: rgba(239, 68, 68, 0.24);
+  border: 1.5px solid #f87171;
+  color: #fecaca;
+  font-weight: 900;
+  font-size: 0.96rem;
+  padding: 0.34rem 0.95rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.35);
+}
+
+.v185-busy-submsg {
+  margin-top: 0.45rem;
+  font-size: 0.84rem;
+  color: #fde047;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.65);
+  padding: 0.3rem 0.75rem;
+  border-radius: 10px;
+  display: inline-block;
+}
