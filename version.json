@@ -1,5 +1,5 @@
 {
-  "webVersion": "17.7",
+  "webVersion": "17.7.2",
   "androidVersion": "2.1.2",
   "androidVersionCode": 33,
   "iosVersion": "2.1.2",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.7.1 (Code.gs hotfix): Fixed 'getSheetRevisionToken is not defined' and 'putCachedJson' inside live vehicle search cache plus owner KYSM signature upload helper."
+  "releaseNotes": "v17.7.2: Removed vehicle photo from Vehicle Parking Sticker QR Code cards while keeping vehicle photos in Live Vehicle Search results and KYSM/Add Vehicle."
 }

@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyXYwJ5qzFs5iypNJkwdop8WgVe7BHB_q9SGN7qxR1ScmAjVToCj4V_9G3gqtiOURNc/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzVtuUAhUBGHSpXNTp6ZD2Z4CYxrgTTIYdB6G2zEWY3Up8KUNx6R5w-WNVLXwWiRq4E/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.7";
+const CLIENT_WEB_VERSION = "17.7.2";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
 const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
@@ -7286,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v89")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v89", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v90")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v90", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v90", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7378,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v90", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9928,7 +9928,6 @@ function viewResidentPrivateVehicleAndQr() {
               <span class="vsc-type-pill">${icon} ${esc(v.vehicleType || "Vehicle")}</span>
             </div>
             <div class="vsc-body">
-              ${v.photoUrl ? `<div class="veh-card-photo-banner" onclick="openImageLightboxModal('${esc(getDrivePreviewImgUrl(v.photoUrl, 1000))}','${esc(v.regNo + " — " + v.model)}')"><img loading="lazy" decoding="async" src="${esc(getDrivePreviewImgUrl(v.photoUrl, 480))}" alt="${esc(v.regNo)}" /></div>` : ""}
               <div class="vsc-reg-plate">${esc(v.regNo)}</div>
               <div style="font-size:0.84rem;font-weight:800;color:#1e293b;">${esc(v.model)}${v.fuel ? ` • ${esc(v.fuel)}` : ""}</div>
               <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">Flat ${esc(v.flatNo)} • ${esc(v.ownerName)}</div>
