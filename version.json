@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.7 / v2.1.2: Play Protect clean Android manifest (removed REQUEST_INSTALL_PACKAGES, READ_PHONE_NUMBERS & READ_PHONE_STATE to prevent 'Harmful app blocked'), and Advertisements now run automatically on Login in Web Browsers & Mobile Apps."
+  "releaseNotes": "v17.7.1 (Code.gs hotfix): Fixed 'getSheetRevisionToken is not defined' and 'putCachedJson' inside live vehicle search cache plus owner KYSM signature upload helper."
 }
