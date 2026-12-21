@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbza5beCjWT8KRYGbZfO4CKHWrYAMQ1dzMD5-hskYLt3OJSYPngPr04f9GLeyNl1vFFD/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbz6QJzWROBeyfgUHeDaAMNK3yBubMv_vwwr1MOyr6TJ-Gk-KAJ37NIG8IdbTwmcNyyF/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "17.6";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.1";
-const CLIENT_NATIVE_FALLBACK_CODE = 32;
+const CLIENT_WEB_VERSION = "17.7";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.2";
+const CLIENT_NATIVE_FALLBACK_CODE = 33;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1139,6 +1139,7 @@ async function submitLogin(e) {
   STATE.user = res.user;
   STATE.sessionExpiresAt = expiresAtMs;
   STATE.justLoggedIn = true;
+  STATE.pendingLoginAd = true;
   STATE.loginPendency = res.myPendency || null;
   persistAuthAcrossAllStorages(res.token, res.user, expiresAtMs);
   resetAuthForms();
@@ -1238,7 +1239,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v176_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v177_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1509,7 +1510,7 @@ async function acknowledgePendencyModal() {
 
 async function refreshDashboard(forceRefresh = false, btnEl = null) {
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     localStorage.removeItem(key);
@@ -7285,11 +7286,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v88")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v88", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v89")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v89", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7377,7 +7378,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v88", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v89", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7627,7 +7628,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v176_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v177_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9288,7 +9289,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10528,7 +10529,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12463,7 +12464,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.1</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.6</b> yet.
+        Your web portal is on <b>v2.1.2</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v17.7</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19227,7 +19228,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v176_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v177_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -24749,17 +24750,18 @@ function initSocietyAdsEngine(isFollowUpCycle = false) {
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
   const cfg = STATE.dashData?.societyAdsConfig;
   if (!cfg || !cfg.shouldRunForMe || !(cfg.ads || []).length) return;
-  if (!isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
+
+  const isFreshLoginAd = Boolean(STATE.pendingLoginAd && !isFollowUpCycle && cfg.runOnLogin !== false);
+  if (!isFreshLoginAd && !isNowWithinAdWindow(cfg.startTime, cfg.endTime)) return;
 
   const today = getLocalTodayIso();
-  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.dailyCount}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
+  const cfgStamp = `${cfg.updatedAt || ""}|${cfg.targetScope || ""}|${cfg.runOnLogin !== false}|${cfg.dailyCount}|${cfg.startTime}|${cfg.endTime}|${(cfg.ads || []).length}`;
   const sKey = `socities_ads_${STATE.user?.role}_${STATE.user?.loginId}_${today}`;
   let st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
   try {
     const parsed = JSON.parse(localStorage.getItem(sKey) || "null");
     if (parsed && parsed.date === today) {
       if (parsed.cfgStamp && parsed.cfgStamp !== cfgStamp) {
-        // Admin updated the ad settings — reset cooldown so new ad prompts promptly!
         st = { date: today, cfgStamp, shown: 0, cursor: 0, lastAt: 0 };
       } else {
         st = Object.assign(st, parsed, { cfgStamp });
@@ -24767,11 +24769,11 @@ function initSocietyAdsEngine(isFollowUpCycle = false) {
     }
   } catch (e) {}
 
-  if (st.shown >= Number(cfg.dailyCount || 4)) return;
+  if (!isFreshLoginAd && st.shown >= Number(cfg.dailyCount || 4)) return;
 
-  // Smart spacing: first ad prompts quickly (~3.5s after login), subsequent ads space smoothly across active day
-  let waitMs = 3500;
-  if (st.lastAt > 0) {
+  // On fresh login (Web Browser or Mobile App): run immediately (~1.2s), bypassing 2-min cooldown & off-hours lock!
+  let waitMs = isFreshLoginAd ? 1200 : 3500;
+  if (!isFreshLoginAd && st.lastAt > 0) {
     const gapMin = isFollowUpCycle ? Math.max(2, Math.min(10, Math.round(30 / Math.max(1, Number(cfg.dailyCount || 4))))) : 2;
     const elapsedMs = Date.now() - Number(st.lastAt || 0);
     const targetMs = gapMin * 60 * 1000;
@@ -24782,15 +24784,16 @@ function initSocietyAdsEngine(isFollowUpCycle = false) {
     SOC_AD_SCHED_TIMER = null;
     if (!STATE.token || !STATE.user) return;
     if (document.hidden || document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden), #societyAdOverlay:not(.hidden)")) {
-      // A modal or splash is currently open — retry automatically in 3.5 seconds instead of giving up!
-      SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, 3500);
+      SOC_AD_SCHED_TIMER = setTimeout(tryShowAd, 2500);
       return;
     }
     const freshCfg = STATE.dashData?.societyAdsConfig;
     if (!freshCfg || !freshCfg.shouldRunForMe || !(freshCfg.ads || []).length) return;
-    if (!isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
-    if (st.shown >= Number(freshCfg.dailyCount || 4)) return;
+    const loginTriggerNow = Boolean(STATE.pendingLoginAd && !isFollowUpCycle && freshCfg.runOnLogin !== false);
+    if (!loginTriggerNow && !isNowWithinAdWindow(freshCfg.startTime, freshCfg.endTime)) return;
+    if (!loginTriggerNow && st.shown >= Number(freshCfg.dailyCount || 4)) return;
 
+    if (loginTriggerNow) STATE.pendingLoginAd = false;
     const ad = freshCfg.ads[st.cursor % freshCfg.ads.length];
     st.shown += 1;
     st.cursor = (st.cursor + 1) % freshCfg.ads.length;
@@ -25047,6 +25050,16 @@ function buildAdminV15ControlPanelsHtml() {
             <span class="fancy-slider"></span>
           </label>
         </div>
+        <div class="fancy-toggle-row" style="border-color:#bbf7d0;background:#ffffff;margin-top:0.45rem;">
+          <div>
+            <strong style="font-size:0.86rem;color:#166534;">🚀 Run Advertisement Immediately on Login (Web Browser &amp; Mobile App)</strong>
+            <div class="muted-text" style="font-size:0.78rem;">Automatically plays an advertisement right after a targeted user logs in on any desktop/mobile browser or app.</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="admAdsRunOnLogin" ${adCfg.runOnLogin !== false ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
         ${renderSocietyAdsTargetPickerHtml(adCfg.targetScope || "All_Residents", adCfg.targetUsers || [])}
         <div class="grid grid-4" style="gap:0.6rem;margin-top:0.65rem;margin-bottom:0.75rem;">
           <div>
@@ -25189,6 +25202,7 @@ async function saveAdminSocietyAdsForm(e) {
     const res = await apiCall({
       action: "saveSocietyAdsConfig",
       enabled: Boolean($("admAdsEnabled")?.checked),
+      runOnLogin: $("admAdsRunOnLogin") ? Boolean($("admAdsRunOnLogin").checked) : true,
       dailyCount: Number($("admAdsDaily")?.value || 4),
       startTime: $("admAdsStart")?.value || "08:00",
       endTime: $("admAdsEnd")?.value || "21:00",
@@ -25911,6 +25925,7 @@ async function loginWithMobileBiometric(method = "DEVICE") {
     STATE.user = res.user;
     STATE.sessionExpiresAt = expiresAtMs;
     STATE.justLoggedIn = true;
+    STATE.pendingLoginAd = true;
     STATE.loginPendency = res.myPendency || null;
     persistAuthAcrossAllStorages(res.token, res.user, expiresAtMs);
     resetAuthForms();
@@ -27680,7 +27695,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.6)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v17.7)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -28016,11 +28031,11 @@ function buildAdminAppVersionControlCardHtml() {
       <form onsubmit="saveAppVersionPolicyAction(event)" class="grid grid-3" style="gap:0.65rem;margin-top:0.75rem;">
         <div>
           <label for="avMinWeb">Required Web Version</label>
-          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.6" required />
+          <input id="avMinWeb" value="${esc(p.minWebVersion || CLIENT_WEB_VERSION)}" placeholder="e.g., 17.7" required />
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.1" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.2" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -28028,7 +28043,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.1" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.2" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -28069,9 +28084,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 32),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 33),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 32),
+      minIosBuild: Number($("avMinIosBuild")?.value || 33),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()

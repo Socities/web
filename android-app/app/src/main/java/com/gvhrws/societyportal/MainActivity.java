@@ -238,7 +238,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -443,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -925,7 +925,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.1&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.2&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1218,7 +1218,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.1";
+                return "2.1.2";
             }
         }
 
@@ -1231,13 +1231,20 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 32;
+                return 33;
             }
         }
 
         @JavascriptInterface
         public void downloadAndInstallApk(String apkUrl, String latestVersion) {
-            startNativeApkDownloadAndAutoInstall(apkUrl, latestVersion);
+            runOnUiThread(() -> {
+                try {
+                    String safeUrl = (apkUrl != null && !apkUrl.trim().isEmpty())
+                        ? apkUrl.trim()
+                        : "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)));
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
@@ -1259,19 +1266,8 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void requestSimPhoneDetection() {
-            runOnUiThread(() -> {
-                try {
-                    boolean hasNum = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_PHONE_NUMBERS) == PackageManager.PERMISSION_GRANTED;
-                    boolean hasState = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
-                    if (hasNum || hasState) {
-                        deliverSimNumbersToWeb(readDeviceSimNumbersJsonInternal());
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.READ_PHONE_STATE}, 209);
-                    } else {
-                        ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.READ_PHONE_STATE}, 209);
-                    }
-                } catch (Exception ignored) {}
-            });
+            // Play Protect Clean: avoid requesting READ_PHONE_NUMBERS / READ_PHONE_STATE on sideloaded builds
+            deliverSimNumbersToWeb("[]");
         }
 
         @JavascriptInterface

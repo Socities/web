@@ -1,11 +1,11 @@
 {
-  "webVersion": "17.6",
-  "androidVersion": "2.1.1",
-  "androidVersionCode": 32,
-  "iosVersion": "2.1.1",
-  "iosBuild": 32,
+  "webVersion": "17.7",
+  "androidVersion": "2.1.2",
+  "androidVersionCode": 33,
+  "iosVersion": "2.1.2",
+  "iosBuild": 33,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v17.6 / v2.1.1: Locked submitted KYSM view/edit until Head/Admin refill request while enabling standalone Add New Vehicle (with upload/camera photo), added per-vehicle photo capture in KYSM form, fixed Android external/Drive window Back button & native Back bar, accelerated image/video loading (LH3 CDN + IndexedDB cache), added Vehicle Photos + Dixit Connect Chat & Call in searched vehicle cards, and enabled live character-by-character Member/Tenant vehicle search."
+  "releaseNotes": "v17.7 / v2.1.2: Play Protect clean Android manifest (removed REQUEST_INSTALL_PACKAGES, READ_PHONE_NUMBERS & READ_PHONE_STATE to prevent 'Harmful app blocked'), and Advertisements now run automatically on Login in Web Browsers & Mobile Apps."
 }
