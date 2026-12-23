@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxtqeKjijGdSeqGggtpP-UUM3He13XI_vY8KZ1akvf-xO8q-5NN6BmhmkIAVQER07T2/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzVHHoNzN0IDGNHhN7huDTTg5AzrS3XFnwLTy52x51J1EqJTKHrKUuqIDaCzaLqFpc/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.9";
+const CLIENT_WEB_VERSION = "18.9.1";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -7456,11 +7456,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v107")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v107", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v108")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v108", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v107", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v108", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7548,7 +7548,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v107", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v108", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -13256,7 +13256,7 @@ function renderSelectedPeerChatPanel() {
       <div class="dc-chat-actions v182-chat-actions">
         ${allowCall ? `<button type="button" class="v182-hdr-ico-btn ${callBlocked ? "dc-hdr-btn-disabled" : ""}" title="${callBlocked ? esc(peerBlk.call.reason) : "Encrypted Voice Call (No SIM)"}" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
         ${allowVideo ? `<button type="button" class="v182-hdr-ico-btn ${videoBlocked ? "dc-hdr-btn-disabled" : ""}" title="${videoBlocked ? esc(peerBlk.video.reason) : "Smooth HD Video Call (No SIM)"}" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>` : ""}
-        <button type="button" class="v182-hdr-ico-btn" title="Block / Manage Restrictions for ${esc(peer.displayName)}" onclick="openCommBlockUserModal('${esc(peer.userKey)}')" style="color:${(chatBlocked || callBlocked || videoBlocked) ? "#dc2626" : "#64748b"} !important;">🚫</button>
+        ${!isAdminCommUserClient(peer) ? `<button type="button" class="v182-hdr-ico-btn" title="Block / Manage Restrictions for ${esc(peer.displayName)}" onclick="openCommBlockUserModal('${esc(peer.userKey)}')" style="color:${(chatBlocked || callBlocked || videoBlocked) ? "#dc2626" : "#64748b"} !important;">🚫</button>` : ""}
         <button type="button" class="v182-hdr-ico-btn" title="Search Messages in Chat" onclick="toggleCommThreadSearch()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
@@ -30973,7 +30973,7 @@ function openCommUserProfileModal(peerUserKey) {
           ${canChat ? `<button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();selectCommPeer('${esc(peer.userKey)}')">💬 Chat</button>` : ""}
           ${canCall ? `<button type="button" class="btn btn-success" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Voice Call</button>` : ""}
           ${canVideo ? `<button type="button" class="btn" style="background:#2563eb;color:#fff;padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVideoCall('${esc(peer.userKey)}')">📹 Video Call</button>` : ""}
-          <button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;border-color:#dc2626;color:#dc2626;font-weight:800;" onclick="closeCommPeerProfileModal();openCommBlockUserModal('${esc(peer.userKey)}')">🚫 Block / Unblock</button>
+          ${!isAdminCommUserClient(peer) ? `<button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;border-color:#dc2626;color:#dc2626;font-weight:800;" onclick="closeCommPeerProfileModal();openCommBlockUserModal('${esc(peer.userKey)}')">🚫 Block / Unblock</button>` : ""}
         </div>
 
         <div class="cpp-detail-list">
@@ -33093,9 +33093,39 @@ function getClientEffectiveBlockState(peerKey, peerRoleKey = "") {
   return res;
 }
 
+function isAdminCommUserClient(uOrKey) {
+  if (!uOrKey) return false;
+  if (typeof uOrKey === "string") {
+    const k = uOrKey.trim().toLowerCase();
+    return k === "admin" || k.startsWith("admin::");
+  }
+  const k = String(uOrKey.userKey || "").trim().toLowerCase();
+  const rk = String(uOrKey.roleKey || uOrKey.role || "").trim().toLowerCase();
+  return k === "admin" || k.startsWith("admin::") || rk === "admin";
+}
+
+function getCommSelectableDirectoryClient(requireCanChat = false) {
+  const isSocAdmin = STATE.user?.role === "Admin";
+  // Admin gets full society user list (falling back cleanly between commDirectory & allCommUsers so it is never empty!)
+  const rawList = isSocAdmin
+    ? ((STATE.dashData?.allCommUsers && STATE.dashData.allCommUsers.length)
+      ? STATE.dashData.allCommUsers
+      : (STATE.dashData?.commDirectory || []))
+    : (STATE.dashData?.commDirectory || []);
+  return rawList.filter(u => {
+    if (!u || u.isSelf) return false;
+    if (requireCanChat && !u.canChat) return false;
+    return true;
+  });
+}
+
 function openCommBlockUserModal(preselectPeerKey = "") {
+  if (preselectPeerKey && isAdminCommUserClient(preselectPeerKey)) {
+    return alert("🚫 Admin users cannot be blocked.");
+  }
   const sel = $("cbuTargetSelect");
-  const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf);
+  // Never list Admin users as blockable targets!
+  const dir = getCommSelectableDirectoryClient(false).filter(u => !isAdminCommUserClient(u));
   if (sel) {
     sel.innerHTML = `<option value="">-- Select User --</option>` + dir.map(u =>
       `<option value="${esc(u.userKey)}">${esc(u.displayName)} (${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</option>`
@@ -33178,7 +33208,8 @@ async function submitUserCommBlockForm(e) {
   const sel = $("cbuTargetSelect");
   const targetKey = (sel?.value || "").trim();
   if (!targetKey) return alert("Please select a user.");
-  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === targetKey);
+  if (isAdminCommUserClient(targetKey)) return alert("🚫 Admin users cannot be blocked.");
+  const peer = getCommSelectableDirectoryClient(false).find(u => u.userKey === targetKey);
   const targetName = peer ? peer.displayName : (sel?.options?.[sel.selectedIndex]?.text || targetKey);
   const btn = $("cbuSaveBtn");
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
@@ -33483,7 +33514,7 @@ function openCommCreateGroupModal() {
   if ($("ccgNameInput")) $("ccgNameInput").value = "";
   if ($("ccgDescInput")) $("ccgDescInput").value = "";
   if ($("ccgMemberSearch")) $("ccgMemberSearch").value = "";
-  const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf && u.canChat);
+  const dir = getCommSelectableDirectoryClient(true).filter(u => !isAdminCommUserClient(u));
   const box = $("ccgMemberList");
   if (box) {
     box.innerHTML = dir.length ? dir.map(u => `
@@ -34098,7 +34129,7 @@ function openCommGroupInfoModal(groupId) {
   const isGrpAdmin = (grp.admins || []).some(a => String(a || "").toLowerCase() === myKeyLow) || STATE.user?.role === "Admin";
   const isSocAdmin = STATE.user?.role === "Admin";
   const memberSet = new Set((grp.members || []).map(m => String(m.userKey || "").toLowerCase()));
-  const addable = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf && u.canChat && !memberSet.has(u.userKey.toLowerCase()));
+  const addable = getCommSelectableDirectoryClient(true).filter(u => !isAdminCommUserClient(u) && !memberSet.has(u.userKey.toLowerCase()));
 
   if ($("cgiTitle")) $("cgiTitle").textContent = grp.name;
   if ($("cgiSub")) $("cgiSub").textContent = `${(grp.members || []).length} members • Created by ${grp.createdByName || "Member"}`;
