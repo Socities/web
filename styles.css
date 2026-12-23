@@ -9911,3 +9911,68 @@ textarea:not([readonly]):not([disabled]),
     height: 150px;
   }
 }
+
+/* ==================== V18.8: PROPERTY STATUS DIRECTORY (RESIDENT / CLOSED / UNUSED) ==================== */
+.psp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.psp-kpi-card {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.85rem 0.95rem;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  font-family: inherit;
+}
+
+.psp-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.psp-kpi-card.is-selected {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+}
+
+.psp-kpi-all.is-selected { border-color: #1e3a8a; background: #eff6ff; }
+.psp-kpi-res { border-left: 5px solid #16a34a; }
+.psp-kpi-res.is-selected { border-color: #16a34a; background: #f0fdf4; }
+.psp-kpi-clo { border-left: 5px solid #d97706; }
+.psp-kpi-clo.is-selected { border-color: #d97706; background: #fffbeb; }
+.psp-kpi-unu { border-left: 5px solid #dc2626; }
+.psp-kpi-unu.is-selected { border-color: #dc2626; background: #fef2f2; }
+
+.psp-kpi-lbl {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.psp-kpi-val {
+  font-size: 1.55rem;
+  font-weight: 900;
+  margin-top: 0.15rem;
+  line-height: 1.1;
+}
+
+.psp-section-card {
+  margin-bottom: 1rem;
+}
+
+.psp-section-res { border-left: 5px solid #16a34a; }
+.psp-section-clo { border-left: 5px solid #d97706; }
+.psp-section-unu { border-left: 5px solid #dc2626; }
+
+@media (max-width: 720px) {
+  .psp-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

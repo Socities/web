@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwfnIkgfGCZaGx0KiBqMDyIAacSHoSwGf8XPCFcewY9Q1RXmYcLurIWq4wolbXMScMJ/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxST9rBE8T-YpYMHUqgSrYTls3zovmoOvoevlwAYrLlDzL1hLX2zJqk_K9-qIgUAZa0/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.7.2";
+const CLIENT_WEB_VERSION = "18.8";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v187_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v188_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1626,7 +1626,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -1772,6 +1772,7 @@ function buildTabs() {
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
+      ...(STATE.dashData?.canViewPropertyStatusPage ? [{ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" }] : []),
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
     const orderedSecTabs = applyCustomUserTabOrder(secTabs, "secEntry");
@@ -1787,7 +1788,8 @@ function buildTabs() {
     const staffTabs = [
       { id: "staffHub", label: "👷 My Attendance (IN/OUT) & Salary" },
       { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
-      ...(staffShowRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : [])
+      ...(staffShowRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
+      ...(STATE.dashData?.canViewPropertyStatusPage ? [{ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" }] : [])
     ];
     const orderedStaffTabs = applyCustomUserTabOrder(staffTabs, "staffHub");
     if (!orderedStaffTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "staffHub";
@@ -1844,6 +1846,9 @@ function buildTabs() {
   tabs.push({ id: "rulesHandbook", label: "📘 Rules & Handbook" });
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: (u.role === "Member" || u.role === "Tenant") ? "🚗 Vehicle Lookup & QR" : "🚗 Vehicle Search" });
+  if (u.role === "Admin" || STATE.dashData?.canViewPropertyStatusPage) {
+    tabs.push({ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" });
+  }
   if (u.role === "Member" || hasRight("Head", u)) {
     const pendPropCnt = hasRight("Head", u) ? (STATE.dashData?.managePropertyAds || []).filter(a => a.status === "Pending Approval").length : 0;
     tabs.push({ id: "propertyMarket", label: pendPropCnt > 0 ? `🏘️ Property Rent / Sell (${pendPropCnt} Pending)` : "🏘️ Property Rent / Sell" });
@@ -1902,6 +1907,7 @@ function renderActiveTab() {
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
+    case "propertyStatusPage": el.innerHTML = viewPropertyStatusPage(); renderPropertyStatusPageContent(); break;
     case "propertyMarket": el.innerHTML = viewPropertyMarketplaceTab(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
@@ -7450,11 +7456,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v105")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v105", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v106")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v106", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v105", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v106", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7542,7 +7548,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v105", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v106", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9542,7 +9548,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10876,7 +10882,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12811,7 +12817,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.7</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.8</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19691,6 +19697,8 @@ function computeDashLiveSig(d) {
     propMy: (d.myPropertyAds || []).map(a => `${a.adId}:${a.status}`).join(","),
     propMgr: (d.managePropertyAds || []).map(a => `${a.adId}:${a.status}:${a.startDateTime || ""}`).join(","),
     inlineAds: d.societyAdsConfig?.shouldShowInlineDashAds ? (d.societyAdsConfig?.ads || []).length : 0,
+    canPsp: d.canViewPropertyStatusPage ? 1 : 0,
+    pspCnt: (d.propertyStatusDirectory || []).map(x => `${x.flatNo}:${x.statusBucket}`).join(","),
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19743,7 +19751,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28794,7 +28802,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.7)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.8)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -32555,4 +32563,337 @@ function startDashboardInlineAdFramesTimer() {
       setDashboardInlineAdSlot(slot, (cur + 1) % ads.length);
     });
   }, 5000);
+}
+/* ==================== V18.8: PROPERTY STATUS DIRECTORY (RESIDENT / CLOSED / UNUSED) & ADMIN ACCESS RIGHTS ==================== */
+
+let PSP_SELECTED_BUCKET = "ALL"; // "ALL" | "Resident" | "Closed" | "Unused"
+
+function viewPropertyStatusPage() {
+  const isAdmin = STATE.user?.role === "Admin";
+  const canView = isAdmin || Boolean(STATE.dashData?.canViewPropertyStatusPage);
+  if (!canView) {
+    return `<div class="card" style="text-align:center;padding:2.2rem;"><h3>🔒 Restricted</h3><p class="muted-text">Admin has not enabled Property Status Directory viewing for your account or portal role.</p></div>`;
+  }
+
+  const list = STATE.dashData?.propertyStatusDirectory || [];
+  const resCnt = list.filter(x => x.statusBucket === "Resident").length;
+  const cloCnt = list.filter(x => x.statusBucket === "Closed").length;
+  const unuCnt = list.filter(x => x.statusBucket === "Unused").length;
+  const towers = [...new Set(list.map(x => String(x.tower || "").trim()).filter(Boolean))].sort();
+
+  const cfg = STATE.dashData?.propertyStatusPageAccess || { accessMode: "ADMIN_ONLY", allowedRoles: [], allowedUsers: [] };
+  const allUsers = isAdmin ? getAllPortalTargetUsersV15() : [];
+  const selRolesSet = new Set((cfg.allowedRoles || []).map(r => String(r).toLowerCase()));
+  const selUsersSet = new Set((cfg.allowedUsers || []).map(u => `${u.role || ""}|${u.loginId || ""}|${u.name || ""}`.toLowerCase()));
+
+  const adminAccessPanelHtml = isAdmin ? `
+    <div class="card" style="border-left:5px solid #1e1b4b;background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);margin-bottom:1rem;">
+      <details ${cfg.accessMode === "CUSTOM" ? "open" : ""}>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 View Access Control — Individual Users &amp; Portal Roles (Admin Right)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              Current Access: <b>${cfg.accessMode === "ALL" ? "🌐 Everyone (All Portals)" : (cfg.accessMode === "CUSTOM" ? `🎯 ${cfg.allowedRoles.length} Portal Role(s) & ${cfg.allowedUsers.length} Individual User(s)` : "🔒 Admin Only")}</b> • Tap to edit who can view this page
+            </div>
+          </div>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage Access ▾</span>
+        </summary>
+        <form onsubmit="savePropertyStatusPageAccessForm(event)" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid #cbd5e1;">
+          <div style="margin-bottom:0.65rem;">
+            <label for="pspAccessMode" style="font-weight:800;color:#1e1b4b;">Who Can View Property Status Directory?</label>
+            <select id="pspAccessMode" onchange="onPspAccessModeChange()" style="max-width:440px;">
+              <option value="ADMIN_ONLY" ${cfg.accessMode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Admin Only (Hidden from All Other Portals)</option>
+              <option value="ALL" ${cfg.accessMode === "ALL" ? "selected" : ""}>🌐 Everyone (All Portal Roles)</option>
+              <option value="CUSTOM" ${cfg.accessMode === "CUSTOM" ? "selected" : ""}>🎯 Custom — Allow Specific Portal Role(s) &amp;/or Individual User(s)</option>
+            </select>
+          </div>
+
+          <div id="pspCustomAccessWrap" class="${cfg.accessMode === "CUSTOM" ? "" : "hidden"}">
+            <div class="grid grid-2" style="gap:0.75rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.7rem;">
+                <strong style="font-size:0.82rem;color:#1e1b4b;display:block;margin-bottom:0.45rem;">🛡️ Allow Portal Roles (Select 1 or More)</strong>
+                <div style="display:flex;flex-direction:column;gap:0.38rem;font-size:0.83rem;">
+                  <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;"><input type="checkbox" class="psp-role-chk" value="Member" ${selRolesSet.has("member") ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> 🏠 Members (Flat Owners)</label>
+                  <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;"><input type="checkbox" class="psp-role-chk" value="Tenant" ${selRolesSet.has("tenant") ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> 🔑 Tenants</label>
+                  <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;"><input type="checkbox" class="psp-role-chk" value="Society" ${selRolesSet.has("society") ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> 🏛️ Society Committee (All Positions)</label>
+                  <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;"><input type="checkbox" class="psp-role-chk" value="Securities" ${selRolesSet.has("securities") ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> 🛡️ Securities</label>
+                  <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;"><input type="checkbox" class="psp-role-chk" value="Staff" ${selRolesSet.has("staff") ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> 👷 Staff</label>
+                </div>
+              </div>
+
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.7rem;">
+                <div class="flex-between" style="margin-bottom:0.35rem;gap:0.4rem;">
+                  <strong style="font-size:0.82rem;color:#1e1b4b;">👤 Allow Individual User(s)</strong>
+                  <span id="pspSelUserCount" class="badge" style="background:#dcfce7;color:#166534;font-size:0.72rem;">${cfg.allowedUsers.length} selected</span>
+                </div>
+                <input id="pspUserSearch" placeholder="🔍 Search flat, name, position, or role..." oninput="filterPspUsersList(this.value)" style="margin-bottom:0.45rem;font-size:0.8rem;" />
+                <div id="pspUsersList" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:0.3rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="psp-user-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;margin:0;font-size:0.79rem;cursor:pointer;">
+                      <input type="checkbox" class="psp-user-chk" onchange="updatePspSelectedUserCount()" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selUsersSet.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+            <button id="pspSaveAccessBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save View Access Rights</button>
+            <small class="muted-text">Authorized users will see this page automatically within ~2 seconds.</small>
+          </div>
+        </form>
+      </details>
+    </div>` : "";
+
+  return `
+    ${adminAccessPanelHtml}
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0;color:#0f172a;">🏢 Property Occupancy Status Directory (Resident / Closed / Unused)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.83rem;">
+            Filtered property breakdown shown separately for <b>Resident (Residing)</b>, <b>Closed</b>, and <b>Unused</b> flats.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.72rem;font-size:0.78rem;" onclick="exportPropertyStatusPdf()">🖨️ Print / Save PDF</button>
+          <button type="button" class="btn btn-outline" style="padding:0.35rem 0.72rem;font-size:0.78rem;" onclick="refreshDashboard(true)">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div class="psp-kpi-grid">
+        <button type="button" class="psp-kpi-card psp-kpi-all ${PSP_SELECTED_BUCKET === "ALL" ? "is-selected" : ""}" onclick="setPspStatusFilter('ALL')">
+          <div class="psp-kpi-lbl">🏢 Total Properties</div>
+          <div class="psp-kpi-val" style="color:#1e3a8a;">${list.length}</div>
+        </button>
+        <button type="button" class="psp-kpi-card psp-kpi-res ${PSP_SELECTED_BUCKET === "Resident" ? "is-selected" : ""}" onclick="setPspStatusFilter('Resident')">
+          <div class="psp-kpi-lbl">🏠 Resident (Residing)</div>
+          <div class="psp-kpi-val" style="color:#16a34a;">${resCnt}</div>
+        </button>
+        <button type="button" class="psp-kpi-card psp-kpi-clo ${PSP_SELECTED_BUCKET === "Closed" ? "is-selected" : ""}" onclick="setPspStatusFilter('Closed')">
+          <div class="psp-kpi-lbl">🔒 Closed</div>
+          <div class="psp-kpi-val" style="color:#d97706;">${cloCnt}</div>
+        </button>
+        <button type="button" class="psp-kpi-card psp-kpi-unu ${PSP_SELECTED_BUCKET === "Unused" ? "is-selected" : ""}" onclick="setPspStatusFilter('Unused')">
+          <div class="psp-kpi-lbl">🚫 Unused</div>
+          <div class="psp-kpi-val" style="color:#dc2626;">${unuCnt}</div>
+        </button>
+      </div>
+
+      <div class="report-filter-bar" style="margin-bottom:0;">
+        <div style="grid-column:span 2;">
+          <label for="pspSearchInput">Search Flat No., Owner Name, Tenant, Tower, or Mobile</label>
+          <input id="pspSearchInput" placeholder="e.g. 401, 103, Dixit, 3BHK..." oninput="renderPropertyStatusPageContent()" style="margin:0;" />
+        </div>
+        <div>
+          <label for="pspStatusFilter">Status View</label>
+          <select id="pspStatusFilter" onchange="setPspStatusFilter(this.value)" style="margin:0;">
+            <option value="ALL" ${PSP_SELECTED_BUCKET === "ALL" ? "selected" : ""}>All 3 Separately (Resident / Closed / Unused)</option>
+            <option value="Resident" ${PSP_SELECTED_BUCKET === "Resident" ? "selected" : ""}>🏠 Resident (Residing) Only (${resCnt})</option>
+            <option value="Closed" ${PSP_SELECTED_BUCKET === "Closed" ? "selected" : ""}>🔒 Closed Only (${cloCnt})</option>
+            <option value="Unused" ${PSP_SELECTED_BUCKET === "Unused" ? "selected" : ""}>🚫 Unused Only (${unuCnt})</option>
+          </select>
+        </div>
+        <div>
+          <label for="pspTowerFilter">Tower / Wing</label>
+          <select id="pspTowerFilter" onchange="renderPropertyStatusPageContent()" style="margin:0;">
+            <option value="ALL">All Towers</option>
+            ${towers.map(tw => `<option value="${esc(tw)}">${esc(tw)}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="pspSectionsSlot"></div>`;
+}
+
+function setPspStatusFilter(bucket) {
+  PSP_SELECTED_BUCKET = ["ALL", "Resident", "Closed", "Unused"].includes(bucket) ? bucket : "ALL";
+  if ($("pspStatusFilter")) $("pspStatusFilter").value = PSP_SELECTED_BUCKET;
+  document.querySelectorAll(".psp-kpi-card").forEach(btn => btn.classList.remove("is-selected"));
+  const clsMap = { ALL: ".psp-kpi-all", Resident: ".psp-kpi-res", Closed: ".psp-kpi-clo", Unused: ".psp-kpi-unu" };
+  document.querySelector(clsMap[PSP_SELECTED_BUCKET])?.classList.add("is-selected");
+  renderPropertyStatusPageContent();
+}
+
+function getFilteredPropertyStatusList() {
+  const list = STATE.dashData?.propertyStatusDirectory || [];
+  const q = ($("pspSearchInput")?.value || "").trim().toLowerCase();
+  const tw = ($("pspTowerFilter")?.value || "ALL").trim().toLowerCase();
+  return list.filter(x => {
+    if (tw !== "all" && String(x.tower || "").trim().toLowerCase() !== tw) return false;
+    if (q) {
+      const hay = `${x.flatNo} ${x.tower} ${x.ownerName} ${x.activeTenantName} ${x.flatType} ${x.mobile} ${x.statusBucket} ${x.rawStatus}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderPropertyStatusSectionCardHtml(bucketKey, title, badgeStyle, cardCls, rows) {
+  const myComm = STATE.dashData?.myCommAccess || {};
+  const bodyHtml = rows.length ? rows.map((x, idx) => {
+    const digits = String(x.mobile || "").replace(/\D/g, "");
+    const phoneBtn = digits
+      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(x.ownerName || ("Flat " + x.flatNo))}')">📞 ${esc(digits)}</button>`
+      : `<small class="muted-text">—</small>`;
+    const dcBtns = [];
+    if (x.ownerCommKey && myComm.canChat) {
+      dcBtns.push(`<button type="button" class="btn btn-outline" style="padding:0.2rem 0.48rem;font-size:0.72rem;border-color:#312e81;color:#312e81;font-weight:800;" onclick="startCommFromVehicleCard('${esc(x.ownerCommKey)}','chat')">💬 Chat</button>`);
+    }
+    if (x.ownerCommKey && myComm.canCall) {
+      dcBtns.push(`<button type="button" class="btn" style="background:#0f766e;color:#fff;padding:0.2rem 0.48rem;font-size:0.72rem;font-weight:800;" onclick="startCommFromVehicleCard('${esc(x.ownerCommKey)}','call')">📞 Call</button>`);
+    }
+    return `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><b>Flat ${esc(x.flatNo)}</b>${x.tower ? `<br><small class="muted-text">${esc(x.tower)}</small>` : ""}</td>
+        <td>
+          <b>${esc(x.ownerName || "—")}</b>
+          ${x.activeTenantName ? `<br><span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;">🔑 Tenant: ${esc(x.activeTenantName)}</span>` : ""}
+        </td>
+        <td>${esc(x.flatType)}<br><small class="muted-text">₹${Number(x.monthlyRate || 0).toLocaleString("en-IN")}/mo</small></td>
+        <td><div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">${phoneBtn}${dcBtns.join("")}</div></td>
+        <td><span class="badge" style="${badgeStyle};font-weight:800;">${esc(bucketKey === "Resident" ? "🏠 Resident (Residing)" : (bucketKey === "Closed" ? "🔒 Closed" : "🚫 Unused"))}</span></td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="6" style="text-align:center;padding:1.1rem;" class="muted-text">No properties in ${esc(bucketKey)} category matching your filter.</td></tr>`;
+
+  return `
+    <div class="card psp-section-card ${cardCls}">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+        <h3 style="margin:0;font-size:1.02rem;">${title}</h3>
+        <span class="badge" style="${badgeStyle};font-weight:900;font-size:0.8rem;">${rows.length} Propert${rows.length === 1 ? "y" : "ies"}</span>
+      </div>
+      <div class="dash-scroll-table" style="max-height:420px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:44px;">#</th>
+              <th>Property / Flat No.</th>
+              <th>Owner &amp; Occupant</th>
+              <th>Type &amp; Rate</th>
+              <th>Contact &amp; Dixit Connect</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderPropertyStatusPageContent() {
+  const slot = $("pspSectionsSlot");
+  if (!slot) return;
+  const filtered = getFilteredPropertyStatusList();
+  const resList = filtered.filter(x => x.statusBucket === "Resident");
+  const cloList = filtered.filter(x => x.statusBucket === "Closed");
+  const unuList = filtered.filter(x => x.statusBucket === "Unused");
+
+  const blocks = [];
+  if (PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Resident") {
+    blocks.push(renderPropertyStatusSectionCardHtml("Resident", "🏠 Resident (Residing) Properties", "background:#dcfce7;color:#166534", "psp-section-res", resList));
+  }
+  if (PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Closed") {
+    blocks.push(renderPropertyStatusSectionCardHtml("Closed", "🔒 Closed Properties", "background:#fef3c7;color:#92400e", "psp-section-clo", cloList));
+  }
+  if (PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Unused") {
+    blocks.push(renderPropertyStatusSectionCardHtml("Unused", "🚫 Unused Properties", "background:#fee2e2;color:#991b1b", "psp-section-unu", unuList));
+  }
+  slot.innerHTML = blocks.join("");
+}
+
+function onPspAccessModeChange() {
+  const mode = $("pspAccessMode")?.value || "ADMIN_ONLY";
+  $("pspCustomAccessWrap")?.classList.toggle("hidden", mode !== "CUSTOM");
+}
+
+function filterPspUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#pspUsersList .psp-user-row").forEach(row => {
+    row.style.display = (!ql || (row.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+function updatePspSelectedUserCount() {
+  const cnt = document.querySelectorAll(".psp-user-chk:checked").length;
+  if ($("pspSelUserCount")) $("pspSelUserCount").textContent = `${cnt} selected`;
+}
+
+async function savePropertyStatusPageAccessForm(e) {
+  e.preventDefault();
+  if (STATE.user?.role !== "Admin") return;
+  const accessMode = ($("pspAccessMode")?.value || "ADMIN_ONLY").trim();
+  const allowedRoles = [...document.querySelectorAll(".psp-role-chk:checked")].map(c => c.value);
+  const allowedUsers = [...document.querySelectorAll(".psp-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  if (accessMode === "CUSTOM" && !allowedRoles.length && !allowedUsers.length) {
+    return alert("Please select at least one Portal Role or Individual User.");
+  }
+
+  const btn = $("pspSaveAccessBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "savePropertyStatusPageAccess",
+      accessMode,
+      allowedRoles,
+      allowedUsers
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save View Access Rights"; }
+  }
+}
+
+function exportPropertyStatusPdf() {
+  const brand = getSocietyBrand();
+  const filtered = getFilteredPropertyStatusList();
+  const resList = filtered.filter(x => x.statusBucket === "Resident");
+  const cloList = filtered.filter(x => x.statusBucket === "Closed");
+  const unuList = filtered.filter(x => x.statusBucket === "Unused");
+
+  const mkTbl = (title, col, rows) => `
+    <h3 style="margin:16px 0 6px;color:${col};border-bottom:2px solid ${col};padding-bottom:4px;">${esc(title)} (${rows.length})</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead><tr style="background:#f1f5f9;">
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">#</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Flat No.</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Tower</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Owner Name</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Tenant</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Type</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Mobile</th>
+        <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Status</th>
+      </tr></thead>
+      <tbody>
+        ${rows.length ? rows.map((x, i) => `
+          <tr>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${i + 1}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;"><b>${esc(x.flatNo)}</b></td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${esc(x.tower || "—")}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${esc(x.ownerName || "—")}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${esc(x.activeTenantName || "—")}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${esc(x.flatType)}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;">${esc(x.mobile || "—")}</td>
+            <td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;color:${col};">${esc(x.statusBucket)}</td>
+          </tr>`).join("") : `<tr><td colspan="8" style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#64748b;">None</td></tr>`}
+      </tbody>
+    </table>`;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Property Status Directory</title></head>
+    <body style="font-family:Arial,sans-serif;padding:18px;color:#0f172a;">
+      <h2 style="margin:0;color:#1e1b4b;">${esc(brand.siteTitle)} — Property Occupancy Status Report</h2>
+      <p style="margin:4px 0 12px;font-size:12px;color:#475569;">Generated: ${esc(new Date().toLocaleString("en-IN"))} • Total: ${filtered.length} (Resident: ${resList.length} | Closed: ${cloList.length} | Unused: ${unuList.length})</p>
+      ${(PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Resident") ? mkTbl("Resident (Residing) Properties", "#166534", resList) : ""}
+      ${(PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Closed") ? mkTbl("Closed Properties", "#92400e", cloList) : ""}
+      ${(PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Unused") ? mkTbl("Unused Properties", "#991b1b", unuList) : ""}
+    </body></html>`;
+  openDocPreviewModal(html, `${brand.shortCode}_Property_Status_Directory`);
 }
