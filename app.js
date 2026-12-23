@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwpbQsJ0vCCDPgFmGbEQCeIVZNUax0tcoq3X7DLuPEJt64TZi7O1bzfxmlx3geCP4HP/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyvNtiOYviHU4EyAJ4Zekk5bC9wKems8nIPhuKeKYgcIH_b7i3k4kbdhufzbhU4bFTa/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.6";
+const CLIENT_WEB_VERSION = "18.7";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -1335,7 +1335,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v186_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v187_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1611,7 +1611,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -2398,6 +2398,8 @@ function viewOverview() {
       </div>
     </div>
 
+    ${renderDashboardInlineAdFrameHtml(0)}
+
     <div class="card">
       <div class="flex-between"><h3>🤝 Society Cash Holding by Members</h3><span class="badge">Live Cash Accountability</span></div>
       ${cashHoldersHtml}
@@ -2434,6 +2436,8 @@ function viewOverview() {
       <div class="chart-card"><h3>📈 Total Funds Available vs. Expenditures (Trend)</h3><div id="dashLineChart" class="chart-box"></div></div>
     </div>
 
+    ${renderDashboardInlineAdFrameHtml(1)}
+
     ${upcomingExpensesCard}
 
     <div class="grid grid-2" style="margin-bottom:1.25rem;">
@@ -2457,6 +2461,8 @@ function viewOverview() {
         </div>
       </div>
     </div>
+
+    ${renderDashboardInlineAdFrameHtml(2)}
 
     <div class="grid grid-2">
       <div class="card"><h3>📢 All Notices</h3>${noticesHtml}</div>
@@ -7404,11 +7410,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v102")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v102", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v103")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v103", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v102", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v103", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7496,7 +7502,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v102", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v103", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7746,7 +7752,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v186_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v187_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9494,7 +9500,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10828,7 +10834,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12763,7 +12769,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.6</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.7</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19681,7 +19687,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -25769,6 +25775,16 @@ function buildAdminV15ControlPanelsHtml() {
             <span class="fancy-slider"></span>
           </label>
         </div>
+        <div class="fancy-toggle-row" style="border-color:#93c5fd;background:#eff6ff;margin-top:0.45rem;">
+          <div>
+            <strong style="font-size:0.86rem;color:#1e3a8a;">🎞️ Continuous Advertisement Frames Between Dashboard Data (Admin Control)</strong>
+            <div class="muted-text" style="font-size:0.78rem;">Enable or disable continuous auto-rotating advertisement frames placed in intervals between Dashboard data sections (KPIs, Graphs, Expenses &amp; Notices).</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="admAdsInlineDashEnabled" ${adCfg.inlineDashEnabled ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
         ${renderSocietyAdsTargetPickerHtml(adCfg.targetScope || "All_Residents", adCfg.targetUsers || [])}
         <div class="grid grid-3" style="gap:0.6rem;margin-top:0.65rem;margin-bottom:0.55rem;">
           <div>
@@ -25931,6 +25947,7 @@ async function saveAdminSocietyAdsForm(e) {
     const res = await apiCall({
       action: "saveSocietyAdsConfig",
       enabled: Boolean($("admAdsEnabled")?.checked),
+      inlineDashEnabled: Boolean($("admAdsInlineDashEnabled")?.checked),
       runOnLogin: $("admAdsRunOnLogin") ? Boolean($("admAdsRunOnLogin").checked) : true,
       triggerEveryNActive: Math.max(1, Math.min(20, Number($("admAdsEveryN")?.value || 1))),
       adsPerTrigger: Math.max(1, Math.min(10, Number($("admAdsPerTrigger")?.value || 1))),
@@ -28703,7 +28720,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.6)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.7)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -31519,8 +31536,15 @@ function renderDashboardPropertyAdsHtml() {
           const slidesHtml = photos.length
             ? photos.map((ph, pIdx) => `<img class="prop-mini-slide ${pIdx === 0 ? "is-active" : ""}" loading="lazy" decoding="async" src="${esc(getDrivePreviewImgUrl(ph.thumbUrl || ph.imgUrl || ph.url, 560))}" alt="${esc(ad.title)}" />`).join("")
             : `<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:2.2rem;">🏠</div>`;
-          const dotsHtml = photos.length > 1
-            ? `<div class="prop-mini-dots">${photos.map((_, pIdx) => `<span class="prop-mini-dot ${pIdx === 0 ? "is-active" : ""}"></span>`).join("")}</div>`
+          const consoleHtml = photos.length > 1
+            ? `<div class="prop-mini-console">
+                 <button type="button" class="prop-mini-nav" onclick="event.stopPropagation();stepDashboardPropertyMiniSlider(${idx}, -1)" aria-label="Previous">‹</button>
+                 <div style="display:flex;align-items:center;gap:6px;">
+                   <span class="prop-mini-counter" data-prop-cnt="${idx}">1 / ${photos.length}</span>
+                   <div class="prop-mini-dots" style="position:static;transform:none;">${photos.map((_, pIdx) => `<span class="prop-mini-dot ${pIdx === 0 ? "is-active" : ""}"></span>`).join("")}</div>
+                 </div>
+                 <button type="button" class="prop-mini-nav" onclick="event.stopPropagation();stepDashboardPropertyMiniSlider(${idx}, 1)" aria-label="Next">›</button>
+               </div>`
             : "";
           return `
             <div class="prop-dash-card" onclick="openPropertyAdDetailModal('${esc(ad.adId)}')">
@@ -31530,7 +31554,7 @@ function renderDashboardPropertyAdsHtml() {
                   <span class="prop-type-ribbon ${isSell ? "is-sell" : "is-rent"}">${isSell ? "🏷️ FOR SALE" : "🔑 FOR RENT"}</span>
                   <span class="prop-flat-ribbon">🏠 Flat ${esc(ad.flatNo)}</span>
                 </div>
-                ${dotsHtml}
+                ${consoleHtml}
               </div>
               <div class="prop-dash-body">
                 <div class="prop-dash-title">${esc(ad.title)}</div>
@@ -31568,6 +31592,8 @@ function startDashboardPropertyAutoSliders() {
       box.dataset.slideIdx = String(next);
       imgs.forEach((im, i) => im.classList.toggle("is-active", i === next));
       dots.forEach((dt, i) => dt.classList.toggle("is-active", i === next));
+      const cntEl = box.querySelector(".prop-mini-counter");
+      if (cntEl) cntEl.textContent = `${next + 1} / ${imgs.length}`;
     });
   }, 3000);
 }
@@ -32042,8 +32068,15 @@ function filterParUsersList(q) {
 async function submitPropertyAdApprovalForm(e) {
   e.preventDefault();
   const adId = ($("parAdId")?.value || "").trim();
-  const startDateTime = ($("parStartDt")?.value || "").trim();
-  const endDateTime = ($("parEndDt")?.value || "").trim();
+  const rawStartDt = ($("parStartDt")?.value || "").trim();
+  const rawEndDt = ($("parEndDt")?.value || "").trim();
+  const toTzIso = s => {
+    if (!s) return "";
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? s : d.toISOString();
+  };
+  const startDateTime = toTzIso(rawStartDt);
+  const endDateTime = toTzIso(rawEndDt);
   const targetScope = ($("parTargetScope")?.value || "ALL").trim();
   const targetRoles = [...document.querySelectorAll(".par-role-chk:checked")].map(c => c.value);
   const targetUsers = [...document.querySelectorAll(".par-user-chk:checked")].map(c => {
@@ -32139,84 +32172,313 @@ function onPortalTabClick(tabId) {
 function bindDraggablePortalTabs(pinnedId = "overview") {
   const container = $("portalTabs");
   if (!container) return;
-  if (container._v186DragBound) {
-    container._v186PinnedId = pinnedId;
+  if (container._v187DragBound) {
+    container._v187PinnedId = pinnedId;
     return;
   }
-  container._v186DragBound = true;
-  container._v186PinnedId = pinnedId;
+  container._v187DragBound = true;
+  container._v187PinnedId = pinnedId;
 
   let holdTimer = null;
   let armingBtn = null;
   let draggingBtn = null;
+  let ghostEl = null;
   let startX = 0, startY = 0;
+  let movedDuringDrag = false;
 
   const clearHold = () => {
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     if (armingBtn) { armingBtn.classList.remove("is-hold-arming"); armingBtn = null; }
   };
 
+  const removeGhost = () => {
+    if (ghostEl) {
+      try { ghostEl.remove(); } catch (e) {}
+      ghostEl = null;
+    }
+  };
+
+  const activateDrag = (btn, cx, cy) => {
+    draggingBtn = btn;
+    movedDuringDrag = false;
+    btn.classList.remove("is-hold-arming");
+    btn.classList.add("is-dragging-tab", "is-drag-placeholder");
+    container.classList.add("is-reordering-tabs");
+
+    removeGhost();
+    ghostEl = document.createElement("div");
+    ghostEl.className = "tab-drag-ghost";
+    ghostEl.textContent = "⇄ " + (btn.textContent || "").trim().slice(0, 32);
+    ghostEl.style.left = `${cx}px`;
+    ghostEl.style.top = `${cy}px`;
+    document.body.appendChild(ghostEl);
+
+    try { if (navigator.vibrate) navigator.vibrate(40); } catch (err) {}
+    showLiveFlashToast("✋ Drag Mode Active", "Slide left or right to move this page button, then release.");
+  };
+
+  const moveDragToPoint = (cx, cy) => {
+    if (!draggingBtn) return;
+    if (ghostEl) {
+      ghostEl.style.left = `${cx}px`;
+      ghostEl.style.top = `${cy}px`;
+    }
+
+    // Auto-scroll container horizontally on mobile if tabs overflow horizontally
+    const cRect = container.getBoundingClientRect();
+    if (container.scrollWidth > container.clientWidth + 4) {
+      if (cx < cRect.left + 44) container.scrollLeft -= 14;
+      else if (cx > cRect.right - 44) container.scrollLeft += 14;
+    }
+
+    // Direct bounding-box hit test across all movable sibling tabs (100% reliable on Android WebView & iOS WKWebView!)
+    const allBtns = [...container.querySelectorAll(".tab-btn")];
+    const dragIdx = allBtns.indexOf(draggingBtn);
+    if (dragIdx <= 0) return;
+
+    let targetBtn = null;
+    let bestDist = Infinity;
+    for (let i = 1; i < allBtns.length; i++) {
+      const b = allBtns[i];
+      if (b === draggingBtn || b.dataset.tabPinned === "1") continue;
+      const r = b.getBoundingClientRect();
+      // Check if finger is directly inside this button's padded box
+      if (cx >= r.left - 6 && cx <= r.right + 6 && cy >= r.top - 12 && cy <= r.bottom + 12) {
+        targetBtn = b;
+        break;
+      }
+      // Or find closest button on the same visual row when dragging horizontally!
+      if (cy >= r.top - 22 && cy <= r.bottom + 22) {
+        const midX = (r.left + r.right) / 2;
+        const d = Math.abs(cx - midX);
+        if (d < bestDist && d < (r.width * 0.75)) {
+          bestDist = d;
+          targetBtn = b;
+        }
+      }
+    }
+
+    if (!targetBtn) return;
+    const overIdx = allBtns.indexOf(targetBtn);
+    if (overIdx <= 0 || overIdx === dragIdx) return;
+
+    const overRect = targetBtn.getBoundingClientRect();
+    const overMidX = (overRect.left + overRect.right) / 2;
+    if (dragIdx < overIdx && cx > overMidX - 10) {
+      container.insertBefore(draggingBtn, targetBtn.nextSibling);
+      movedDuringDrag = true;
+    } else if (dragIdx > overIdx && cx < overMidX + 10) {
+      container.insertBefore(draggingBtn, targetBtn);
+      movedDuringDrag = true;
+    }
+  };
+
+  const finishDrag = () => {
+    clearHold();
+    removeGhost();
+    container.classList.remove("is-reordering-tabs");
+    if (!draggingBtn) return;
+    draggingBtn.classList.remove("is-dragging-tab", "is-drag-placeholder");
+    draggingBtn = null;
+    TAB_DRAG_SUPPRESS_CLICK_UNTIL = Date.now() + 500;
+    saveCurrentPortalTabsOrder(container._v187PinnedId || "overview");
+    if (movedDuringDrag) {
+      showLiveFlashToast("✅ Page Order Saved", "Your custom menu sequence has been saved.");
+    }
+  };
+
+  const beginHold = (btn, cx, cy) => {
+    clearHold();
+    armingBtn = btn;
+    startX = cx;
+    startY = cy;
+    btn.classList.add("is-hold-arming");
+    // Unlocks smoothly at 650ms and stays locked in drag mode even if held 6-7+ seconds!
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (!armingBtn) return;
+      const target = armingBtn;
+      armingBtn = null;
+      activateDrag(target, startX, startY);
+    }, 650);
+  };
+
   container.addEventListener("contextmenu", e => {
     if (e.target.closest(".tab-btn[data-tab-movable='1']")) e.preventDefault();
   });
 
-  container.addEventListener("pointerdown", e => {
+  // 1. NATIVE TOUCH EVENTS (Android WebView, iOS WKWebView & Mobile Browsers — non-passive touchmove stops scroll cancel!)
+  container.addEventListener("touchstart", e => {
+    if (!e.touches || e.touches.length !== 1) return;
     const btn = e.target.closest(".tab-btn[data-tab-movable='1']");
-    if (!btn || e.button === 2) return;
-    clearHold();
-    armingBtn = btn;
-    startX = e.clientX;
-    startY = e.clientY;
-    btn.classList.add("is-hold-arming");
+    if (!btn) return;
+    const t = e.touches[0];
+    beginHold(btn, t.clientX, t.clientY);
+  }, { passive: true });
 
-    holdTimer = setTimeout(() => {
-      holdTimer = null;
-      if (!armingBtn) return;
-      draggingBtn = armingBtn;
-      armingBtn.classList.remove("is-hold-arming");
-      armingBtn = null;
-      draggingBtn.classList.add("is-dragging-tab");
-      try { if (navigator.vibrate) navigator.vibrate(35); } catch (err) {}
-      try { draggingBtn.setPointerCapture(e.pointerId); } catch (err) {}
-      showLiveFlashToast("✋ Menu Reorder Active", "Slide forward or backward, then release to save position.");
-    }, 950);
-  });
-
-  container.addEventListener("pointermove", e => {
+  window.addEventListener("touchmove", e => {
+    if (!armingBtn && !draggingBtn) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
     if (armingBtn && !draggingBtn) {
-      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 16) {
+      if (Math.hypot(t.clientX - startX, t.clientY - startY) > 18) {
         clearHold();
       }
       return;
     }
-    if (!draggingBtn) return;
-    e.preventDefault();
-    const els = document.elementsFromPoint(e.clientX, e.clientY);
-    const overBtn = els.find(el => el.classList && el.classList.contains("tab-btn") && el !== draggingBtn && el.dataset.tabPinned !== "1");
-    if (!overBtn) return;
+    // Dragging active: prevent WebView scroll so button slides freely left & right!
+    if (e.cancelable) e.preventDefault();
+    moveDragToPoint(t.clientX, t.clientY);
+  }, { passive: false });
 
-    const allBtns = [...container.querySelectorAll(".tab-btn")];
-    const dragIdx = allBtns.indexOf(draggingBtn);
-    const overIdx = allBtns.indexOf(overBtn);
-    if (overIdx <= 0 || dragIdx === -1) return;
+  window.addEventListener("touchend", finishDrag, { passive: true });
+  window.addEventListener("touchcancel", finishDrag, { passive: true });
 
-    if (dragIdx < overIdx) {
-      container.insertBefore(draggingBtn, overBtn.nextSibling);
-    } else {
-      container.insertBefore(draggingBtn, overBtn);
-    }
+  // 2. DESKTOP MOUSE EVENTS
+  container.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    const btn = e.target.closest(".tab-btn[data-tab-movable='1']");
+    if (!btn) return;
+    beginHold(btn, e.clientX, e.clientY);
   });
 
-  const finishDrag = () => {
-    clearHold();
-    if (!draggingBtn) return;
-    draggingBtn.classList.remove("is-dragging-tab");
-    draggingBtn = null;
-    TAB_DRAG_SUPPRESS_CLICK_UNTIL = Date.now() + 450;
-    saveCurrentPortalTabsOrder(container._v186PinnedId || "overview");
-    showLiveFlashToast("✅ Menu Order Saved", "Your custom page button sequence has been saved.");
-  };
+  window.addEventListener("mousemove", e => {
+    if (!armingBtn && !draggingBtn) return;
+    if (armingBtn && !draggingBtn) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 16) clearHold();
+      return;
+    }
+    e.preventDefault();
+    moveDragToPoint(e.clientX, e.clientY);
+  });
 
-  container.addEventListener("pointerup", finishDrag);
-  container.addEventListener("pointercancel", finishDrag);
+  window.addEventListener("mouseup", finishDrag);
+}
+/* ==================== V18.7: PROPERTY SMALL SLIDER CONSOLE & CONTINUOUS DASHBOARD ADVERTISEMENT FRAMES ==================== */
+
+function stepDashboardPropertyMiniSlider(sliderIdx, delta) {
+  const box = document.querySelector(`.prop-mini-slider[data-prop-slider="${sliderIdx}"]`);
+  if (!box) return;
+  const imgs = box.querySelectorAll(".prop-mini-slide");
+  if (imgs.length < 2) return;
+  const dots = box.querySelectorAll(".prop-mini-dot");
+  const cur = Number(box.dataset.slideIdx || 0);
+  const next = (cur + delta + imgs.length) % imgs.length;
+  box.dataset.slideIdx = String(next);
+  imgs.forEach((im, i) => im.classList.toggle("is-active", i === next));
+  dots.forEach((dt, i) => dt.classList.toggle("is-active", i === next));
+  const cntEl = box.querySelector(".prop-mini-counter");
+  if (cntEl) cntEl.textContent = `${next + 1} / ${imgs.length}`;
+}
+
+let DASH_INLINE_ADS_TIMER = null;
+
+function getInlineAdThumbUrl(ad) {
+  const mUrl = String(ad?.mediaUrl || "").trim();
+  const ytId = parseYouTubeVideoId(mUrl);
+  if (ytId) return `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg`;
+  return getDrivePreviewImgUrl(mUrl, 640);
+}
+
+function buildInlineAdStageInnerHtml(ad, adIdx, totalAds, slotIdx) {
+  const isVideo = ad.type === "video";
+  const thumb = getInlineAdThumbUrl(ad);
+  const hasLink = Boolean(ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl));
+  return `
+    <div class="dia-stage" onclick="onDashboardInlineAdClick(${adIdx})">
+      <div class="dia-media-box">
+        ${thumb ? `<img loading="lazy" decoding="async" src="${esc(thumb)}" alt="${esc(ad.title || "Sponsored Ad")}" />` : `<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;">📢</div>`}
+        ${isVideo ? `<div class="dia-play-badge"><span class="dia-play-circle">▶</span></div>` : ""}
+      </div>
+      <div class="dia-info-col">
+        <div class="dia-title">${esc(ad.title || "Sponsored Society Offer")}</div>
+        <div class="dia-sub">${isVideo ? "🎬 Sponsored Video Advertisement — Tap to watch with sound" : "✨ Society Welfare Sponsored Offer — Tap to view"}</div>
+        <div class="dia-actions">
+          ${isVideo ? `<button type="button" class="btn btn-success" style="padding:0.3rem 0.72rem;font-size:0.76rem;font-weight:800;" onclick="event.stopPropagation();onDashboardInlineAdClick(${adIdx})">▶ Watch Video Ad</button>` : ""}
+          ${hasLink ? `<a class="btn btn-outline" style="padding:0.3rem 0.72rem;font-size:0.76rem;text-decoration:none;border-color:#fde047;color:#fde047;font-weight:800;" href="${esc(ad.linkUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🔗 Visit Offer</a>` : ""}
+        </div>
+      </div>
+    </div>
+    ${totalAds > 1 ? `<div class="dia-dots">${Array.from({ length: totalAds }, (_, i) => `<span class="dia-dot ${i === adIdx ? "is-active" : ""}" onclick="event.stopPropagation();setDashboardInlineAdSlot(${slotIdx}, ${i})"></span>`).join("")}</div>` : ""}`;
+}
+
+function renderDashboardInlineAdFrameHtml(slotIdx = 0) {
+  const cfg = STATE.dashData?.societyAdsConfig;
+  if (!cfg || !cfg.shouldShowInlineDashAds) return "";
+  const ads = Array.isArray(cfg.ads) ? cfg.ads : [];
+  if (!ads.length) return "";
+  const startIdx = slotIdx % ads.length;
+  const ad = ads[startIdx];
+  setTimeout(startDashboardInlineAdFramesTimer, 140);
+
+  return `
+    <div class="dash-inline-ad-frame" data-inline-ad-slot="${slotIdx}" data-ad-idx="${startIdx}">
+      <div class="dia-topbar">
+        <span class="dia-badge">📢 Sponsored • Society Welfare Earning</span>
+        <div class="dia-console-ctrl">
+          ${ads.length > 1 ? `
+            <button type="button" class="dia-nav-btn" onclick="stepDashboardInlineAdSlot(${slotIdx}, -1)" aria-label="Previous Ad">‹</button>
+            <span class="dia-counter" style="font-weight:800;color:#e2e8f0;">${startIdx + 1}/${ads.length}</span>
+            <button type="button" class="dia-nav-btn" onclick="stepDashboardInlineAdSlot(${slotIdx}, 1)" aria-label="Next Ad">›</button>
+          ` : `<span style="color:#86efac;font-weight:700;">Featured</span>`}
+        </div>
+      </div>
+      <div class="dia-body-slot">${buildInlineAdStageInnerHtml(ad, startIdx, ads.length, slotIdx)}</div>
+    </div>`;
+}
+
+function setDashboardInlineAdSlot(slotIdx, nextAdIdx) {
+  const cfg = STATE.dashData?.societyAdsConfig;
+  const ads = Array.isArray(cfg?.ads) ? cfg.ads : [];
+  if (!ads.length) return;
+  const frame = document.querySelector(`.dash-inline-ad-frame[data-inline-ad-slot="${slotIdx}"]`);
+  if (!frame) return;
+  const idx = ((Number(nextAdIdx) % ads.length) + ads.length) % ads.length;
+  frame.dataset.adIdx = String(idx);
+  const body = frame.querySelector(".dia-body-slot");
+  if (body) body.innerHTML = buildInlineAdStageInnerHtml(ads[idx], idx, ads.length, slotIdx);
+  const cnt = frame.querySelector(".dia-counter");
+  if (cnt) cnt.textContent = `${idx + 1}/${ads.length}`;
+}
+
+function stepDashboardInlineAdSlot(slotIdx, delta) {
+  const frame = document.querySelector(`.dash-inline-ad-frame[data-inline-ad-slot="${slotIdx}"]`);
+  if (!frame) return;
+  const cur = Number(frame.dataset.adIdx || 0);
+  setDashboardInlineAdSlot(slotIdx, cur + delta);
+}
+
+function onDashboardInlineAdClick(adIdx) {
+  const ads = STATE.dashData?.societyAdsConfig?.ads || [];
+  const ad = ads[adIdx];
+  if (!ad) return;
+  if (ad.type === "video") {
+    showSocietyAdItem(ad, 1, 1);
+  } else if (ad.linkUrl && /^https?:\/\//i.test(ad.linkUrl)) {
+    window.open(ad.linkUrl, "_blank", "noopener");
+  } else {
+    showSocietyAdItem(ad, 1, 1);
+  }
+}
+
+function startDashboardInlineAdFramesTimer() {
+  if (DASH_INLINE_ADS_TIMER) { clearInterval(DASH_INLINE_ADS_TIMER); DASH_INLINE_ADS_TIMER = null; }
+  const frames = document.querySelectorAll(".dash-inline-ad-frame[data-inline-ad-slot]");
+  if (!frames.length) return;
+  DASH_INLINE_ADS_TIMER = setInterval(() => {
+    if (document.hidden) return;
+    const liveFrames = document.querySelectorAll(".dash-inline-ad-frame[data-inline-ad-slot]");
+    if (!liveFrames.length) {
+      clearInterval(DASH_INLINE_ADS_TIMER);
+      DASH_INLINE_ADS_TIMER = null;
+      return;
+    }
+    const ads = STATE.dashData?.societyAdsConfig?.ads || [];
+    if (ads.length < 2) return;
+    liveFrames.forEach(fr => {
+      const slot = Number(fr.dataset.inlineAdSlot || 0);
+      const cur = Number(fr.dataset.adIdx || 0);
+      setDashboardInlineAdSlot(slot, (cur + 1) % ads.length);
+    });
+  }, 5000);
 }

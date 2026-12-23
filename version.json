@@ -1,5 +1,5 @@
 {
-  "webVersion": "18.6",
+  "webVersion": "18.7",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.6 / v2.1.6: Fixed 'ss is not defined' public-data error, fixed Login Portal Role dropdown switching bug, upgraded Staff Attendance Face ID to strict 128-D registered-photo-only identity matching (blocking other faces & palms), locked incoming Voice/Video calls on screen (unlocked & locked) so calls cannot be hidden in background, added Member Property Rent/Sell Marketplace (up to 8 photos, Head/Admin approval with mandatory hidden schedule & audience controls, Dashboard auto-slider, 3D Coverflow detail popup & fullscreen photo viewer), and added long-press draggable page menu reordering with Dashboard pinned first."
+  "releaseNotes": "v18.7: Fixed mobile touch left/right page button dragging with floating ghost & non-passive touchmove (keeping Dashboard pinned first), fixed IST datetime parsing so approved Property Ads appear immediately on Dashboard with a small slider console (tap card for full 3D Coverflow popup), and added Admin-controlled continuous in-feed advertisement frames spaced between Dashboard data sections."
 }
