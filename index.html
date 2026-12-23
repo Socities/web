@@ -25,7 +25,7 @@
   <link rel="dns-prefetch" href="https://script.googleusercontent.com" />
   <link rel="dns-prefetch" href="https://www.gstatic.com" />
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
-  <link rel="stylesheet" href="styles.css?v=20261219v106" />
+  <link rel="stylesheet" href="styles.css?v=20261219v107" />
   <script src="https://www.gstatic.com/charts/loader.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js" defer></script>
@@ -35,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v106" defer></script>
+  <script src="app.js?v=20261219v107" defer></script>
 </head>
 <body>
 
@@ -1961,6 +1961,100 @@
         </div>
       </form>
     </div>
+  </div>
+</div>
+
+
+<!-- V18.9: DIXIT CONNECT — BLOCK / RESTRICT USER MODAL (CHAT, VOICE CALL, VIDEO CALL — ANY 1, 2, OR ALL 3) -->
+<div id="commBlockUserModal" class="modal-backdrop hidden" style="z-index:1366;">
+  <div class="modal auth-modal-modern" style="max-width:480px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%);">
+      <div class="auth-brand-badge">🚫</div>
+      <div style="min-width:0;">
+        <h3 id="cbuModalTitle" style="margin:0;">Block User in Dixit Connect</h3>
+        <p id="cbuModalSub" class="auth-subtitle">Restrict Chat, Voice Call, Video Call, any two, or all three</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCommBlockUserModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="max-height:78vh;overflow-y:auto;">
+      <form onsubmit="submitUserCommBlockForm(event)">
+        <label for="cbuTargetSelect">Select User to Block / Manage *</label>
+        <select id="cbuTargetSelect" onchange="onCbuTargetUserChange()" required></select>
+
+        <div style="background:#fef2f2;border:1.5px solid #fecaca;border-radius:12px;padding:0.75rem;margin:0.65rem 0;">
+          <strong style="font-size:0.83rem;color:#991b1b;display:block;margin-bottom:0.5rem;">Choose Restrictions (Any 1, Any 2, or All 3):</strong>
+          <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.42rem;cursor:pointer;font-weight:700;font-size:0.88rem;">
+            <input type="checkbox" id="cbuBlkChat" style="width:18px;height:18px;margin:0;" /> 💬 Block Chat Messages &amp; Media
+          </label>
+          <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.42rem;cursor:pointer;font-weight:700;font-size:0.88rem;">
+            <input type="checkbox" id="cbuBlkCall" style="width:18px;height:18px;margin:0;" /> 📞 Block Voice Calls
+          </label>
+          <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.55rem;cursor:pointer;font-weight:700;font-size:0.88rem;">
+            <input type="checkbox" id="cbuBlkVideo" style="width:18px;height:18px;margin:0;" /> 📹 Block Video Calls
+          </label>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-danger" style="padding:0.24rem 0.6rem;font-size:0.74rem;" onclick="setCbuAllChecks(true)">🚫 Select All 3</button>
+            <button type="button" class="btn btn-outline" style="padding:0.24rem 0.6rem;font-size:0.74rem;" onclick="setCbuAllChecks(false)">🔓 Clear All (Unblock)</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="closeCommBlockUserModal()">Cancel</button>
+          <button id="cbuSaveBtn" type="submit" class="btn btn-danger">✓ Save Block Settings</button>
+        </div>
+      </form>
+
+      <div id="cbuMyBlockedListWrap" style="margin-top:0.95rem;padding-top:0.75rem;border-top:1px solid #e2e8f0;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- V18.9: DIXIT CONNECT — CREATE NEW WHATSAPP-STYLE CHAT GROUP MODAL -->
+<div id="commCreateGroupModal" class="modal-backdrop hidden" style="z-index:1367;">
+  <div class="modal auth-modal-modern" style="max-width:520px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e1b4b 100%);">
+      <div class="auth-brand-badge">👥</div>
+      <div style="min-width:0;">
+        <h3 style="margin:0;">Create New Dixit Connect Group</h3>
+        <p class="auth-subtitle">You will be the Group Admin — add members to chat, share media &amp; call</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCommCreateGroupModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="max-height:78vh;overflow-y:auto;">
+      <form onsubmit="submitCreateCommGroupForm(event)">
+        <label for="ccgNameInput">Group Name *</label>
+        <input id="ccgNameInput" required maxlength="70" placeholder="e.g., Tower A Residents, Festival Committee..." />
+        <label for="ccgDescInput">Group Description (Optional)</label>
+        <input id="ccgDescInput" maxlength="260" placeholder="Short description of this group..." />
+
+        <div class="flex-between" style="margin-top:0.55rem;margin-bottom:0.35rem;">
+          <label style="margin:0;">Add Group Members *</label>
+          <span id="ccgSelCount" class="badge" style="background:#dcfce7;color:#166534;font-size:0.74rem;">0 selected</span>
+        </div>
+        <input id="ccgMemberSearch" placeholder="🔍 Search member by name, flat, or role..." oninput="filterCcgMemberList(this.value)" style="margin-bottom:0.45rem;font-size:0.82rem;" />
+        <div id="ccgMemberList" style="max-height:210px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:0.5rem;background:#f8fafc;display:flex;flex-direction:column;gap:0.32rem;"></div>
+
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.85rem;">
+          <button type="button" class="btn btn-outline" onclick="closeCommCreateGroupModal()">Cancel</button>
+          <button id="ccgCreateBtn" type="submit" class="btn btn-success">✅ Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- V18.9: DIXIT CONNECT — GROUP INFO, MEMBERS & GROUP ADMIN MANAGEMENT MODAL -->
+<div id="commGroupInfoModal" class="modal-backdrop hidden" style="z-index:1368;">
+  <div class="modal auth-modal-modern" style="max-width:540px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#1e1b4b 0%,#0f766e 100%);">
+      <div class="auth-brand-badge">👥</div>
+      <div style="min-width:0;">
+        <h3 id="cgiTitle" style="margin:0;">Group Info</h3>
+        <p id="cgiSub" class="auth-subtitle">Members &amp; Group Admin Settings</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closeCommGroupInfoModal()" aria-label="Close">&times;</button>
+    </div>
+    <div id="cgiBody" class="auth-modal-body" style="max-height:78vh;overflow-y:auto;"></div>
   </div>
 </div>
 

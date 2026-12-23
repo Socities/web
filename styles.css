@@ -9976,3 +9976,53 @@ textarea:not([readonly]):not([disabled]),
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==================== V18.9: DIXIT CONNECT BLOCKING & WHATSAPP-STYLE CHAT GROUPS ==================== */
+.dc-grp-sender-tag {
+  font-size: 0.72rem;
+  font-weight: 900;
+  margin-bottom: 3px;
+  letter-spacing: 0.01em;
+}
+
+.dc-blocked-banner {
+  padding: 0.85rem 1rem;
+  background: #fef2f2;
+  border-top: 2px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.83rem;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.dc-group-pill-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ccfbf1;
+  color: #0f766e;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.dc-group-blocked-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.dc-hdr-btn-disabled {
+  opacity: 0.38 !important;
+}

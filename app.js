@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxST9rBE8T-YpYMHUqgSrYTls3zovmoOvoevlwAYrLlDzL1hLX2zJqk_K9-qIgUAZa0/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxtqeKjijGdSeqGggtpP-UUM3He13XI_vY8KZ1akvf-xO8q-5NN6BmhmkIAVQER07T2/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.8";
+const CLIENT_WEB_VERSION = "18.9";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v188_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v189_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1626,7 +1626,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7456,11 +7456,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v106")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v106", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v107")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v107", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v106", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v107", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7548,7 +7548,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v106", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v107", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9548,7 +9548,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9939,6 +9939,9 @@ window.handleGvhBackPress = function() {
     ["imageLightboxModal", closeImageLightboxModal],
     ["propertyAdReviewModal", closePropertyAdReviewModal],
     ["propertyAdDetailModal", closePropertyAdDetailModal],
+    ["commGroupInfoModal", closeCommGroupInfoModal],
+    ["commCreateGroupModal", closeCommCreateGroupModal],
+    ["commBlockUserModal", closeCommBlockUserModal],
     ["residentAddVehicleModal", closeResidentAddVehicleModal],
     ["driveLinkViewerModal", closeDriveLinkViewerModal],
     ["kysmRefillModal", closeKysmRefillModal],
@@ -10882,7 +10885,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12227,7 +12230,8 @@ function viewCommAccessAdmin() {
           <button id="cpPermSaveBtn" type="submit" class="btn btn-success" style="padding:0.65rem 1.35rem;">✓ Save &amp; Activate Call &amp; Chat Permissions</button>
         </div>
       </form>
-    </div>`;
+    </div>
+    ${renderAdminCommBlocksAndGroupsControlHtml()}`;
 }
 
 function applyCommRolePreset(preset) {
@@ -12428,6 +12432,10 @@ const COMM_STATE = {
   myFingerprint: "",
   localSentPlaintext: {},
   selectedPeerKey: "",
+  selectedGroupId: "",
+  groupMessages: [],
+  unreadByGroup: {},
+  lastMsgByGroup: {},
   mobileChatOpen: false,
   sideTab: "chats",
   emojiOpen: false,
@@ -12817,7 +12825,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.8</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.9</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -12832,7 +12840,8 @@ function viewSecureComm() {
   if (COMM_STATE.sideTab === "calls" && !acc.canCall) COMM_STATE.sideTab = acc.canChat ? "chats" : "people";
 
   const myAv = getAvatarMeta(STATE.user?.name || "Me");
-  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0);
+  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0)
+    + Object.values(COMM_STATE.unreadByGroup || {}).reduce((s, n) => s + Number(n || 0), 0);
   const modeTag = acc.canVideo ? "Video + Call + Chat" : (acc.canChat && acc.canCall ? "Call + Chat" : (acc.canCall ? "Call Only" : "Chat Only"));
 
   return `
@@ -12847,8 +12856,10 @@ function viewSecureComm() {
             </div>
           </div>
           <div style="display:flex;gap:0.3rem;align-items:center;">
-            ${acc.canCall ? `<button type="button" class="dc-icon-btn" title="Start Group Video / Audio Conference Call" onclick="openGroupCallPicker('new')">👥</button>` : ""}
-            ${STATE.user?.role === "Admin" ? `<button type="button" class="dc-icon-btn" title="Assign Call & Chat Permissions" onclick="switchPortalTab('commAccessAdmin')">⚙️</button>` : ""}
+            ${acc.canChat ? `<button type="button" class="dc-icon-btn" title="Create New Group (Group Admin)" onclick="openCommCreateGroupModal()">👥+</button>` : ""}
+            ${acc.canCall ? `<button type="button" class="dc-icon-btn" title="Start Group Video / Audio Conference Call" onclick="openGroupCallPicker('new')">📞👥</button>` : ""}
+            <button type="button" class="dc-icon-btn" title="Block / Manage Blocked Users (Chat, Call, Video)" onclick="openCommBlockUserModal('')">🚫</button>
+            ${STATE.user?.role === "Admin" ? `<button type="button" class="dc-icon-btn" title="Admin Call, Chat, Block & Group Controls" onclick="switchPortalTab('commAccessAdmin')">⚙️</button>` : ""}
             <button type="button" class="dc-icon-btn" title="Start New Chat / Call" onclick="switchCommSideTab('people')">➕</button>
             ${acc.canChat ? buildDcBackupMenuButtonHtml("side") : ""}
           </div>
@@ -12944,7 +12955,9 @@ async function initSecureCommTab() {
   if (COMM_STATE.sideTab === "calls") {
     setTimeout(markCommCallsSeenNow, 1500);
   }
-  if (COMM_STATE.selectedPeerKey) {
+  if (COMM_STATE.selectedGroupId) {
+    renderSelectedGroupChatPanel();
+  } else if (COMM_STATE.selectedPeerKey) {
     renderSelectedPeerChatPanel();
   }
   if (!COMM_STATE.chatPollTimer) {
@@ -13017,7 +13030,8 @@ function renderCommPeerList() {
   const q = ($("commSearchInput")?.value || "").trim().toLowerCase();
   const rFilter = $("commRoleFilter")?.value || "ALL";
 
-  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0);
+  const totalUnread = Object.values(COMM_STATE.unreadByPeer || {}).reduce((s, n) => s + Number(n || 0), 0)
+    + Object.values(COMM_STATE.unreadByGroup || {}).reduce((s, n) => s + Number(n || 0), 0);
   const chatsTab = $("dcTabChats");
   if (chatsTab) {
     chatsTab.innerHTML = `💬 Chats${totalUnread > 0 ? ` <span class="dc-tab-pill">${totalUnread}</span>` : ""}`;
@@ -13090,14 +13104,63 @@ function renderCommPeerList() {
     });
   }
 
-  if (!filtered.length) {
-    listEl.innerHTML = `<div style="text-align:center;padding:2rem 1rem;color:#64748b;font-size:0.83rem;">
+  const myGroups = (STATE.dashData?.myCommGroups || []).filter(g => {
+    if (rFilter !== "ALL") return false;
+    if (!q) return true;
+    return `${g.name} ${g.description} ${(g.members || []).map(m => m.displayName).join(" ")}`.toLowerCase().includes(q);
+  });
+  myGroups.sort((a, b) => {
+    const ma = COMM_STATE.lastMsgByGroup?.[a.groupId];
+    const mb = COMM_STATE.lastMsgByGroup?.[b.groupId];
+    const ta = ma ? (Date.parse(ma.createdAt) || 0) : (Date.parse(a.updatedAt || a.createdAt || "") || 0);
+    const tb = mb ? (Date.parse(mb.createdAt) || 0) : (Date.parse(b.updatedAt || b.createdAt || "") || 0);
+    return tb - ta;
+  });
+
+  const newGrpQuickBar = (myAcc.canChat && COMM_STATE.sideTab === "chats") ? `
+    <div style="padding:0.5rem 0.78rem;background:#f0fdfa;border-bottom:1px solid #ccfbf1;display:flex;align-items:center;justify-content:space-between;gap:0.45rem;">
+      <span style="font-size:0.76rem;font-weight:800;color:#0f766e;">👥 Groups (${(STATE.dashData?.myCommGroups || []).length})</span>
+      <div style="display:flex;gap:0.35rem;">
+        <button type="button" class="btn btn-outline" style="padding:0.22rem 0.55rem;font-size:0.72rem;border-color:#dc2626;color:#dc2626;font-weight:800;" onclick="openCommBlockUserModal('')">🚫 Blocked</button>
+        <button type="button" class="btn btn-success" style="padding:0.22rem 0.62rem;font-size:0.72rem;font-weight:800;" onclick="openCommCreateGroupModal()">+ New Group</button>
+      </div>
+    </div>` : "";
+
+  const groupsHtml = (COMM_STATE.sideTab === "chats" && myGroups.length) ? myGroups.map(g => {
+    const active = COMM_STATE.selectedGroupId === g.groupId;
+    const unread = Number(COMM_STATE.unreadByGroup?.[g.groupId] || 0);
+    const lastM = COMM_STATE.lastMsgByGroup?.[g.groupId] || null;
+    const av = getAvatarMeta(g.name || "Group");
+    const timeTxt = lastM ? formatCommListTime(lastM.createdAt) : formatCommListTime(g.updatedAt || g.createdAt);
+    const decPrev = lastM
+      ? `${lastM.senderName ? esc(lastM.senderName.split(" ")[0]) + ": " : ""}${esc(COMM_STATE.decryptedPreviewCache[lastM.msgId] || "💬 Group message")}`
+      : `<span style="color:#64748b;">${(g.members || []).length} member(s)${g.description ? " • " + esc(g.description) : ""}</span>`;
+    return `
+      <div class="dc-row ${active ? "active" : ""}" onclick="selectCommGroup('${esc(g.groupId)}')">
+        <div class="dc-avatar-wrap-rel">
+          <div class="dc-avatar" style="background:${g.isBlockedByAdmin ? "#991b1b" : av.bg};">👥</div>
+        </div>
+        <div class="dc-row-main">
+          <div class="dc-row-top">
+            <div class="dc-row-name">${esc(g.name)}<span class="dc-group-pill-badge">Group</span>${g.isBlockedByAdmin ? `<span class="dc-group-blocked-badge">🚫 Blocked</span>` : ""}</div>
+            <div class="dc-row-time">${esc(timeTxt)}</div>
+          </div>
+          <div class="dc-row-bottom">
+            <div class="dc-row-preview">${g.isBlockedByAdmin ? `<span style="color:#dc2626;font-weight:700;">🚫 Blocked by Admin</span>` : decPrev}</div>
+            ${unread > 0 ? `<span class="dc-unread-badge">${unread}</span>` : ""}
+          </div>
+        </div>
+      </div>`;
+  }).join("") : "";
+
+  if (!filtered.length && !groupsHtml) {
+    listEl.innerHTML = newGrpQuickBar + `<div style="text-align:center;padding:2rem 1rem;color:#64748b;font-size:0.83rem;">
       No authorized contacts found.${STATE.user?.role === "Admin" ? `<br><button type="button" class="btn btn-success" style="margin-top:0.7rem;padding:0.4rem 0.85rem;font-size:0.78rem;" onclick="switchPortalTab('commAccessAdmin')">⚙️ Assign Permissions to Portals</button>` : ""}
     </div>`;
     return;
   }
 
-  listEl.innerHTML = filtered.map(u => {
+  listEl.innerHTML = newGrpQuickBar + groupsHtml + filtered.map(u => {
     const kLow = u.userKey.toLowerCase();
     const active = u.userKey === COMM_STATE.selectedPeerKey;
     const unread = COMM_STATE.unreadByPeer[kLow] || 0;
@@ -13139,6 +13202,8 @@ function renderCommPeerList() {
 }
 
 function selectCommPeer(userKey) {
+  COMM_STATE.selectedGroupId = "";
+  COMM_STATE.groupMessages = [];
   COMM_STATE.selectedPeerKey = userKey;
   COMM_STATE.lastRenderSig = "";
   COMM_STATE.mobileChatOpen = true;
@@ -13156,12 +13221,20 @@ function selectCommPeer(userKey) {
 }
 
 function renderSelectedPeerChatPanel() {
+  if (COMM_STATE.selectedGroupId) {
+    renderSelectedGroupChatPanel();
+    return;
+  }
   const panel = $("commMainPanel");
   if (!panel) return;
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   if (!peer) return;
 
   const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false, canVideo: false };
+  const peerBlk = getClientEffectiveBlockState(peer.userKey, peer.roleKey || peer.roleLabel);
+  const chatBlocked = Boolean(peerBlk.chat?.blocked);
+  const callBlocked = Boolean(peerBlk.call?.blocked);
+  const videoBlocked = Boolean(peerBlk.video?.blocked);
   const allowCall = myAcc.canCall && peer.canCall;
   const allowVideo = myAcc.canVideo && peer.canVideo;
   const allowChat = myAcc.canChat && peer.canChat;
@@ -13181,8 +13254,9 @@ function renderSelectedPeerChatPanel() {
         </div>
       </div>
       <div class="dc-chat-actions v182-chat-actions">
-        ${allowCall ? `<button type="button" class="v182-hdr-ico-btn" title="Encrypted Voice Call (No SIM)" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
-        ${allowVideo ? `<button type="button" class="v182-hdr-ico-btn" title="Smooth HD Video Call (No SIM)" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>` : ""}
+        ${allowCall ? `<button type="button" class="v182-hdr-ico-btn ${callBlocked ? "dc-hdr-btn-disabled" : ""}" title="${callBlocked ? esc(peerBlk.call.reason) : "Encrypted Voice Call (No SIM)"}" onclick="startOutgoingVoiceCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
+        ${allowVideo ? `<button type="button" class="v182-hdr-ico-btn ${videoBlocked ? "dc-hdr-btn-disabled" : ""}" title="${videoBlocked ? esc(peerBlk.video.reason) : "Smooth HD Video Call (No SIM)"}" onclick="startOutgoingVideoCall('${esc(peer.userKey)}')"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>` : ""}
+        <button type="button" class="v182-hdr-ico-btn" title="Block / Manage Restrictions for ${esc(peer.displayName)}" onclick="openCommBlockUserModal('${esc(peer.userKey)}')" style="color:${(chatBlocked || callBlocked || videoBlocked) ? "#dc2626" : "#64748b"} !important;">🚫</button>
         <button type="button" class="v182-hdr-ico-btn" title="Search Messages in Chat" onclick="toggleCommThreadSearch()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         ${allowChat ? buildDcBackupMenuButtonHtml("chat") : ""}
       </div>
@@ -13198,7 +13272,12 @@ function renderSelectedPeerChatPanel() {
         <p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">Loading messages...</p>
       </div>
 
-      ${peer.e2eeReady ? `
+      ${chatBlocked ? `
+        <div class="dc-blocked-banner">
+          <div>${esc(peerBlk.chat.reason || "🚫 Chat is blocked between you and this user.")}</div>
+          ${peerBlk.chat.source === "SELF" ? `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.72rem;font-size:0.76rem;border-color:#dc2626;color:#dc2626;" onclick="openCommBlockUserModal('${esc(peer.userKey)}')">🔓 Manage / Unblock</button>` : ""}
+        </div>
+      ` : (peer.e2eeReady ? `
         <div id="dcUploadStrip" class="dc-upload-strip hidden">⏳ Uploading attachment...</div>
         <div id="dcRecStrip" class="dc-rec-strip hidden">
           <span id="dcRecTimer">🔴 Recording Voice Note... 0:00 (Max 10s)</span>
@@ -13270,9 +13349,9 @@ function renderSelectedPeerChatPanel() {
       ` : `
         <div style="padding:0.9rem;background:#fef3c7;border-top:1px solid #fcd34d;color:#92400e;font-size:0.83rem;text-align:center;">
           ⏳ <b>${esc(peer.displayName)}</b> hasn't activated their chat profile yet (they just need to log in once on the updated app).
-          ${allowCall ? " You can still place a <b>Secure Voice Call</b> using the amber button above!" : ""}
+          ${allowCall ? " You can still place a <b>Secure Voice Call</b> using the button above!" : ""}
         </div>
-      `}
+      `)}
     ` : `
       <div class="dc-empty-state">
         <div style="width:74px;height:74px;border-radius:999px;background:#fef3c7;color:#b45309;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 0.85rem;">📞</div>
@@ -13460,6 +13539,9 @@ async function handleChatAttachmentSelected(inputEl, pickKind) {
   const file = inputEl?.files?.[0];
   if (!file) return;
   inputEl.value = "";
+  if (COMM_STATE.selectedGroupId) {
+    return await handleGroupChatAttachmentSelected(file, pickKind);
+  }
 
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   if (!peer || !peer.publicKeyJwk) {
@@ -13583,6 +13665,9 @@ async function fetchAndDecryptChatMedia(msgId, fileId, mime, name, threadKey, pu
 }
 
 async function onChatMediaActionClick(msgId, fileId, kind, mime, name, btnEl) {
+  if (String(msgId || "").startsWith("GRPMSG-") || COMM_STATE.selectedGroupId) {
+    return await onGroupChatMediaActionClick(msgId, fileId, kind, mime, name, btnEl);
+  }
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   const m = (COMM_STATE.messages || []).find(x => x.msgId === msgId);
   if (!m) return;
@@ -13802,10 +13887,13 @@ async function pollSecureChatNow(forcePeerKeys = false) {
   try {
     const needKeys = forcePeerKeys || !COMM_STATE.peerKeysSyncedOnce;
     const curPeerKey = COMM_STATE.selectedPeerKey || "";
-    const peerChanged = COMM_STATE.lastPolledPeerKey !== curPeerKey;
+    const curGroupId = COMM_STATE.selectedGroupId || "";
+    const curSelToken = curGroupId ? ("G:" + curGroupId) : ("P:" + curPeerKey);
+    const peerChanged = COMM_STATE.lastPolledPeerKey !== curSelToken;
     const res = await apiCall({
       action: "getSecureChatUpdates",
       peerKey: curPeerKey,
+      groupId: curGroupId,
       includeCalls: COMM_STATE.sideTab === "calls",
       includePeerKeys: needKeys,
       sinceVer: (!needKeys && !peerChanged && COMM_STATE.sideTab !== "calls") ? (COMM_STATE.lastChatVer || "") : ""
@@ -13813,7 +13901,7 @@ async function pollSecureChatNow(forcePeerKeys = false) {
     if (needKeys && res && res.ok) COMM_STATE.peerKeysSyncedOnce = true;
     if (!res || !res.ok) return;
     if (res.chatVer) COMM_STATE.lastChatVer = String(res.chatVer);
-    COMM_STATE.lastPolledPeerKey = curPeerKey;
+    COMM_STATE.lastPolledPeerKey = curSelToken;
     if (res.unchanged) {
       if (res.incomingCall && res.incomingCall.callId) {
         handleIncomingVoiceCallOffer(res.incomingCall);
@@ -13842,7 +13930,16 @@ async function pollSecureChatNow(forcePeerKeys = false) {
     }
     COMM_STATE.unreadByPeer = res.unreadByPeer || {};
     COMM_STATE.lastMsgByPeer = res.lastMsgByPeer || {};
+    COMM_STATE.unreadByGroup = res.unreadByGroup || {};
+    COMM_STATE.lastMsgByGroup = res.lastMsgByGroup || {};
     COMM_STATE.callHistory = res.callHistory || [];
+    if (STATE.dashData) {
+      if (Array.isArray(res.myCommGroups)) STATE.dashData.myCommGroups = res.myCommGroups;
+      if (Array.isArray(res.allCommGroups)) STATE.dashData.allCommGroups = res.allCommGroups;
+      if (res.myCommBlocks) STATE.dashData.myCommBlocks = res.myCommBlocks;
+      if (res.peerBlockMap) STATE.dashData.peerBlockMap = res.peerBlockMap;
+      if (res.allCommBlocks) STATE.dashData.allCommBlocks = res.allCommBlocks;
+    }
     if (res.commBadges) applyIncomingCommBadges(res.commBadges);
     if (selectedPeerUnlocked && STATE.activeTab === "secureComm") {
       renderSelectedPeerChatPanel();
@@ -13854,8 +13951,23 @@ async function pollSecureChatNow(forcePeerKeys = false) {
     }
     if (STATE.activeTab === "secureComm") {
       await hydrateLastMessagePreviews();
+      await hydrateLastGroupMessagePreviews();
       renderCommPeerList();
-      if (COMM_STATE.selectedPeerKey && activeAcc.canChat) {
+      if (COMM_STATE.selectedGroupId && activeAcc.canChat) {
+        const activeGrp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+        if (!activeGrp) {
+          COMM_STATE.selectedGroupId = "";
+          COMM_STATE.groupMessages = [];
+          renderCommPeerList();
+        } else {
+          const wasBlkDom = Boolean($("dcGrpBlockedBannerFlag"));
+          if (wasBlkDom !== Boolean(activeGrp.isBlockedByAdmin)) {
+            renderSelectedGroupChatPanel();
+          }
+          COMM_STATE.groupMessages = res.groupMessages || [];
+          await renderDecryptedGroupMessages();
+        }
+      } else if (COMM_STATE.selectedPeerKey && activeAcc.canChat) {
         COMM_STATE.messages = res.messages || [];
         await renderDecryptedMessages();
       }
@@ -14068,6 +14180,9 @@ async function submitSecureChatMessage(e) {
 }
 
 async function sendEncryptedCommPayload(plainPayload) {
+  if (COMM_STATE.selectedGroupId) {
+    return await sendEncryptedGroupCommPayload(plainPayload);
+  }
   const btn = $("commSendBtn");
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   if (!peer || !peer.publicKeyJwk) {
@@ -14955,6 +15070,9 @@ async function startOutgoingCallInternal(peerUserKey, callType = "voice") {
   if (!peer) return alert("User not found in directory.");
   if (isVideo && !peer.canVideo) return alert("Recipient does not have Video Call enabled by Admin.");
   if (!isVideo && !peer.canCall) return alert("Recipient does not have Voice Call enabled by Admin.");
+  const blkOut = getClientEffectiveBlockState(peer.userKey, peer.roleKey || peer.roleLabel);
+  if (isVideo && blkOut.video?.blocked) return alert(blkOut.video.reason);
+  if (!isVideo && blkOut.call?.blocked) return alert(blkOut.call.reason);
 
   VC_STATE.callType = callType;
   VC_STATE.peerKey = peer.userKey;
@@ -19260,6 +19378,9 @@ function startEditCommMessage(msgId) {
 }
 
 async function saveEditedCommMessage(ed, newText) {
+  if (COMM_STATE.selectedGroupId && String(ed?.msgId || "").startsWith("GRPMSG-")) {
+    return await saveEditedGroupCommMessage(ed, newText);
+  }
   const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === COMM_STATE.selectedPeerKey);
   if (!peer || !peer.publicKeyJwk) {
     clearCommComposerContext();
@@ -19322,9 +19443,21 @@ function renderCommForwardList() {
   const box = $("cfUserList");
   if (!box) return;
   const q = ($("cfSearchInput")?.value || "").trim().toLowerCase();
+  const grps = (STATE.dashData?.myCommGroups || []).filter(g => !g.isBlockedByAdmin && (!q || g.name.toLowerCase().includes(q)));
+  const grpRowsHtml = grps.map(g => `
+    <div class="dc-fwd-user-row">
+      <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
+        <div class="dc-avatar" style="width:34px;height:34px;font-size:0.82rem;background:#0f766e;">👥</div>
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:0.86rem;color:#0f172a;">${esc(g.name)} <span class="dc-group-pill-badge">Group</span></div>
+          <small class="muted-text">${(g.members || []).length} members</small>
+        </div>
+      </div>
+      <button type="button" class="btn btn-success" style="padding:0.28rem 0.65rem;font-size:0.75rem;" onclick="forwardCommMessageToGroup('${esc(g.groupId)}')">↪️ Send</button>
+    </div>`).join("");
   const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf && u.canChat && u.publicKeyJwk);
   const filtered = dir.filter(u => !q || `${u.displayName} ${u.roleLabel} ${u.flatNo}`.toLowerCase().includes(q));
-  box.innerHTML = filtered.length ? filtered.map(u => `
+  box.innerHTML = (grpRowsHtml || filtered.length) ? grpRowsHtml + filtered.map(u => `
     <div class="dc-fwd-user-row">
       <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
         <div class="dc-avatar" style="width:34px;height:34px;font-size:0.75rem;background:${getAvatarMeta(u.displayName).bg};">${renderCommPeerAvatarInnerHtml(u, getAvatarMeta(u.displayName).initials)}</div>
@@ -19376,7 +19509,7 @@ async function executeForwardCommMessage(targetUserKey, btnEl) {
 
 function openCommDeleteModal(msgId) {
   const info = COMM_STATE.parsedByMsgId?.[msgId];
-  if (!info || !info.isMine) return;
+  if (!info || (!info.isMine && !info.canDeleteNow)) return;
   COMM_STATE.deleteMsgId = msgId;
   if ($("cdMsgPreview")) $("cdMsgPreview").textContent = info.isPlainTextMsg ? info.text : info.snippet;
   $("commDeleteModal")?.classList.remove("hidden");
@@ -19391,6 +19524,15 @@ async function confirmDeleteCommMessage(mode) {
   const msgId = COMM_STATE.deleteMsgId;
   if (!msgId) return;
   closeCommDeleteModal();
+  if (String(msgId).startsWith("GRPMSG-")) {
+    COMM_STATE.groupMessages = (COMM_STATE.groupMessages || []).filter(m => m.msgId !== msgId);
+    COMM_STATE.lastRenderSig = "";
+    await renderDecryptedGroupMessages();
+    const res = await apiCall({ action: "deleteGroupChatMessage", msgId, mode });
+    if (!res || !res.ok) { alert(res?.error || "Could not delete group message."); await pollSecureChatNow(false); return; }
+    showLiveFlashToast(mode === "everyone" ? "🗑️ Deleted for Everyone" : "🙈 Deleted for You", "Group message updated.");
+    return;
+  }
 
   COMM_STATE.messages = (COMM_STATE.messages || []).filter(m => m.msgId !== msgId);
   COMM_STATE.lastRenderSig = "";
@@ -19699,6 +19841,8 @@ function computeDashLiveSig(d) {
     inlineAds: d.societyAdsConfig?.shouldShowInlineDashAds ? (d.societyAdsConfig?.ads || []).length : 0,
     canPsp: d.canViewPropertyStatusPage ? 1 : 0,
     pspCnt: (d.propertyStatusDirectory || []).map(x => `${x.flatNo}:${x.statusBucket}`).join(","),
+    commGrpSig: (d.myCommGroups || []).map(g => `${g.groupId}:${g.name}:${g.isBlockedByAdmin ? 1 : 0}:${(g.members || []).length}`).join(","),
+    commBlkSig: Object.keys(d.peerBlockMap || {}).length + ":" + (d.allCommGroups || []).map(g => `${g.groupId}:${g.isBlockedByAdmin ? 1 : 0}`).join(","),
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19751,7 +19895,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v188_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -21000,6 +21144,15 @@ async function deleteSelectedChatMessagesNow() {
   }
 
   const idSet = new Set(ids);
+  if (COMM_STATE.selectedGroupId && ids.every(id => String(id).startsWith("GRPMSG-"))) {
+    COMM_STATE.groupMessages = (COMM_STATE.groupMessages || []).filter(m => !idSet.has(m.msgId));
+    clearChatMultiSelect();
+    await renderDecryptedGroupMessages();
+    const res = await apiCall({ action: "deleteGroupChatMessagesBatch", msgIds: ids, mode });
+    if (!res || !res.ok) { alert(res?.error || "Could not delete selected group messages."); await pollSecureChatNow(false); return; }
+    showLiveFlashToast("🗑️ Group Messages Deleted", `${ids.length} message(s) removed.`);
+    return;
+  }
   COMM_STATE.messages = (COMM_STATE.messages || []).filter(m => !idSet.has(m.msgId));
   clearChatMultiSelect();
 
@@ -28802,7 +28955,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.8)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.9)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -30820,6 +30973,7 @@ function openCommUserProfileModal(peerUserKey) {
           ${canChat ? `<button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();selectCommPeer('${esc(peer.userKey)}')">💬 Chat</button>` : ""}
           ${canCall ? `<button type="button" class="btn btn-success" style="padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVoiceCall('${esc(peer.userKey)}')">📞 Voice Call</button>` : ""}
           ${canVideo ? `<button type="button" class="btn" style="background:#2563eb;color:#fff;padding:0.38rem 0.78rem;font-size:0.8rem;" onclick="closeCommPeerProfileModal();startOutgoingVideoCall('${esc(peer.userKey)}')">📹 Video Call</button>` : ""}
+          <button type="button" class="btn btn-outline" style="padding:0.38rem 0.78rem;font-size:0.8rem;border-color:#dc2626;color:#dc2626;font-weight:800;" onclick="closeCommPeerProfileModal();openCommBlockUserModal('${esc(peer.userKey)}')">🚫 Block / Unblock</button>
         </div>
 
         <div class="cpp-detail-list">
@@ -32896,4 +33050,1193 @@ function exportPropertyStatusPdf() {
       ${(PSP_SELECTED_BUCKET === "ALL" || PSP_SELECTED_BUCKET === "Unused") ? mkTbl("Unused Properties", "#991b1b", unuList) : ""}
     </body></html>`;
   openDocPreviewModal(html, `${brand.shortCode}_Property_Status_Directory`);
+}
+/* ==================== V18.9: DIXIT CONNECT USER/ADMIN BLOCKING & WHATSAPP-STYLE CHAT GROUPS ==================== */
+
+function getClientEffectiveBlockState(peerKey, peerRoleKey = "") {
+  const kLow = String(peerKey || "").trim().toLowerCase();
+  const cached = STATE.dashData?.peerBlockMap?.[kLow];
+  if (cached) return cached;
+
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").trim().toLowerCase();
+  const rules = STATE.dashData?.myCommBlocks?.applicableAdminRules || [];
+  const res = {
+    chat: { blocked: false, source: "", reason: "" },
+    call: { blocked: false, source: "", reason: "" },
+    video: { blocked: false, source: "", reason: "" }
+  };
+  const pRoleLow = String(peerRoleKey || "").trim().toLowerCase();
+  const pPrefLow = kLow.split("::")[0] || "";
+
+  const matchesTarget = (r, tk, tr, tp) => {
+    const sc = String(r.targetScope || "ALL").toUpperCase();
+    if (sc === "ALL") return true;
+    if (sc === "ROLES") {
+      const rl = (r.targetRoles || []).map(x => String(x || "").toLowerCase());
+      return rl.includes(tr) || rl.includes(tp);
+    }
+    if (sc === "USERS") {
+      return (r.targetUsers || []).some(u => String(u.userKey || u || "").toLowerCase() === tk);
+    }
+    return false;
+  };
+
+  rules.forEach(r => {
+    const subLow = String(r.subjectKey || "").trim().toLowerCase();
+    const hitA = subLow === myKeyLow && matchesTarget(r, kLow, pRoleLow, pPrefLow);
+    const hitT = subLow === kLow;
+    if (!hitA && !hitT) return;
+    if (r.blockChat && !res.chat.blocked) res.chat = { blocked: true, source: "ADMIN", reason: `🚫 Admin has blocked Chat with this user.${r.reason ? " (" + r.reason + ")" : ""}` };
+    if (r.blockCall && !res.call.blocked) res.call = { blocked: true, source: "ADMIN", reason: `🚫 Admin has blocked Voice Calls with this user.${r.reason ? " (" + r.reason + ")" : ""}` };
+    if (r.blockVideo && !res.video.blocked) res.video = { blocked: true, source: "ADMIN", reason: `🚫 Admin has blocked Video Calls with this user.${r.reason ? " (" + r.reason + ")" : ""}` };
+  });
+  return res;
+}
+
+function openCommBlockUserModal(preselectPeerKey = "") {
+  const sel = $("cbuTargetSelect");
+  const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf);
+  if (sel) {
+    sel.innerHTML = `<option value="">-- Select User --</option>` + dir.map(u =>
+      `<option value="${esc(u.userKey)}">${esc(u.displayName)} (${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</option>`
+    ).join("");
+    if (preselectPeerKey && [...sel.options].some(o => o.value === preselectPeerKey)) {
+      sel.value = preselectPeerKey;
+    }
+  }
+  onCbuTargetUserChange();
+  renderMyBlockedUsersListInModal();
+  $("commBlockUserModal")?.classList.remove("hidden");
+}
+
+function closeCommBlockUserModal() {
+  $("commBlockUserModal")?.classList.add("hidden");
+}
+
+function onCbuTargetUserChange() {
+  const tk = ($("cbuTargetSelect")?.value || "").trim().toLowerCase();
+  const mine = (STATE.dashData?.myCommBlocks?.userBlocks || []).find(b => String(b.targetKey || "").toLowerCase() === tk);
+  if ($("cbuBlkChat")) $("cbuBlkChat").checked = Boolean(mine?.blockChat);
+  if ($("cbuBlkCall")) $("cbuBlkCall").checked = Boolean(mine?.blockCall);
+  if ($("cbuBlkVideo")) $("cbuBlkVideo").checked = Boolean(mine?.blockVideo);
+}
+
+function setCbuAllChecks(flag) {
+  if ($("cbuBlkChat")) $("cbuBlkChat").checked = Boolean(flag);
+  if ($("cbuBlkCall")) $("cbuBlkCall").checked = Boolean(flag);
+  if ($("cbuBlkVideo")) $("cbuBlkVideo").checked = Boolean(flag);
+}
+
+function renderMyBlockedUsersListInModal() {
+  const box = $("cbuMyBlockedListWrap");
+  if (!box) return;
+  const list = STATE.dashData?.myCommBlocks?.userBlocks || [];
+  if (!list.length) {
+    box.innerHTML = `<div class="muted-text" style="font-size:0.8rem;text-align:center;">You have not blocked any users.</div>`;
+    return;
+  }
+  box.innerHTML = `
+    <strong style="font-size:0.82rem;color:#0f172a;display:block;margin-bottom:0.45rem;">Your Blocked Users (${list.length})</strong>
+    <div style="display:flex;flex-direction:column;gap:0.4rem;">
+      ${list.map(b => {
+        const ch = [b.blockChat ? "💬 Chat" : "", b.blockCall ? "📞 Call" : "", b.blockVideo ? "📹 Video" : ""].filter(Boolean).join(" • ");
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;padding:0.45rem 0.6rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;">
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:0.83rem;color:#0f172a;">${esc(b.targetName)}</div>
+              <small style="color:#dc2626;font-weight:700;">Blocked: ${esc(ch)}</small>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-shrink:0;">
+              <button type="button" class="btn btn-outline" style="padding:0.2rem 0.5rem;font-size:0.72rem;" onclick="if($('cbuTargetSelect')){$('cbuTargetSelect').value='${esc(b.targetKey)}';onCbuTargetUserChange();}">✏️ Edit</button>
+              <button type="button" class="btn btn-success" style="padding:0.2rem 0.5rem;font-size:0.72rem;" onclick="quickUnblockMyCommPeer('${esc(b.targetKey)}','${esc(b.targetName)}')">🔓 Unblock</button>
+            </div>
+          </div>`;
+      }).join("")}
+    </div>`;
+}
+
+async function quickUnblockMyCommPeer(targetKey, targetName) {
+  const res = await apiCall({
+    action: "saveUserCommBlock",
+    targetKey,
+    targetName,
+    blockChat: false,
+    blockCall: false,
+    blockVideo: false
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    renderMyBlockedUsersListInModal();
+    if (COMM_STATE.selectedPeerKey) renderSelectedPeerChatPanel();
+  }
+}
+
+async function submitUserCommBlockForm(e) {
+  e.preventDefault();
+  const sel = $("cbuTargetSelect");
+  const targetKey = (sel?.value || "").trim();
+  if (!targetKey) return alert("Please select a user.");
+  const peer = (STATE.dashData?.commDirectory || []).find(u => u.userKey === targetKey);
+  const targetName = peer ? peer.displayName : (sel?.options?.[sel.selectedIndex]?.text || targetKey);
+  const btn = $("cbuSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveUserCommBlock",
+      targetKey,
+      targetName,
+      blockChat: Boolean($("cbuBlkChat")?.checked),
+      blockCall: Boolean($("cbuBlkCall")?.checked),
+      blockVideo: Boolean($("cbuBlkVideo")?.checked)
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      COMM_STATE.lastChatVer = "";
+      await pollSecureChatNow(false);
+      renderMyBlockedUsersListInModal();
+      if (COMM_STATE.selectedPeerKey) renderSelectedPeerChatPanel();
+      closeCommBlockUserModal();
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Block Settings"; }
+  }
+}
+
+/* ---------- ADMIN BLOCK & GROUP CONTROL CENTER (INSIDE CALL & CHAT ACCESS TAB) ---------- */
+function renderAdminCommBlocksAndGroupsControlHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const allBlocks = STATE.dashData?.allCommBlocks || { userBlocks: [], adminBlocks: [] };
+  const userBlocks = allBlocks.userBlocks || [];
+  const adminBlocks = allBlocks.adminBlocks || [];
+  const allGroups = STATE.dashData?.allCommGroups || [];
+  const allUsers = (STATE.dashData?.allCommUsers || STATE.dashData?.commDirectory || []).filter(u => !u.isSelf);
+
+  return `
+    <!-- ADMIN SECTION 1: UNBLOCK USER-MADE BLOCKS -->
+    <div class="card" style="border-left:5px solid #dc2626;margin-top:1rem;">
+      <h3 style="margin:0 0 0.3rem;color:#991b1b;">🔓 User-Created Blocks — Admin Unblock Override (${userBlocks.length})</h3>
+      <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.82rem;">Admin can view and unblock any Chat, Voice Call, or Video Call block set by any user.</p>
+      ${userBlocks.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Blocked By (User)</th><th>Blocked Target</th><th>Blocked Channels</th><th>Updated</th><th>Admin Action</th></tr></thead>
+          <tbody>
+            ${userBlocks.map(b => {
+              const ch = [b.blockChat ? "💬 Chat" : "", b.blockCall ? "📞 Call" : "", b.blockVideo ? "📹 Video" : ""].filter(Boolean).join(" • ");
+              return `
+                <tr>
+                  <td><b>${esc(b.blockerName || b.blockerKey)}</b></td>
+                  <td><b>${esc(b.targetName || b.targetKey)}</b></td>
+                  <td><span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:800;">${esc(ch)}</span></td>
+                  <td><small class="muted-text">${esc(formatCommListTime(b.updatedAt || b.createdAt))}</small></td>
+                  <td><button type="button" class="btn btn-success" style="padding:0.25rem 0.62rem;font-size:0.75rem;" onclick="adminUnblockUserBlockAction('${esc(b.id)}')">🔓 Unblock</button></td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text" style="margin:0;">No users currently have active block settings.</p>`}
+    </div>
+
+    <!-- ADMIN SECTION 2: ADMIN-ENFORCED USER BLOCKING (INDIVIDUAL USER / PORTAL ROLE(S) / ALL) -->
+    <div class="card" style="border-left:5px solid #b45309;margin-top:1rem;">
+      <h3 style="margin:0 0 0.3rem;color:#92400e;">🛡️ Admin Block Manager — Block Any User Against Individual(s), Portal Role(s), or All</h3>
+      <p class="muted-text" style="margin:0 0 0.75rem;font-size:0.82rem;">Restrict any specific user from communicating via Chat, Voice Call, Video Call, any two, or all three with selected user(s), one or more Portal Roles, or everyone.</p>
+      <form onsubmit="submitAdminCommBlockRuleForm(event)" style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:0.85rem;margin-bottom:0.85rem;">
+        <div class="grid grid-2" style="gap:0.65rem;">
+          <div>
+            <label for="admBlkSubject">1. Select User to Restrict *</label>
+            <select id="admBlkSubject" required>
+              <option value="">-- Select Respective User --</option>
+              ${allUsers.map(u => `<option value="${esc(u.userKey)}">${esc(u.displayName)} (${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label for="admBlkScope">2. Block Communication With *</label>
+            <select id="admBlkScope" onchange="onAdmBlkScopeChange()" required>
+              <option value="ALL">🌐 All Society Users (Everyone)</option>
+              <option value="ROLES">🛡️ One or More Portal Roles</option>
+              <option value="USERS">👤 Specific Individual User(s)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="admBlkRolesWrap" class="hidden" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+          <strong style="font-size:0.8rem;display:block;margin-bottom:0.4rem;">Select Portal Role(s):</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:0.35rem;font-size:0.82rem;">
+            ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([val,lbl]) =>
+              `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="adm-blk-role-chk" value="${val}" style="width:16px;height:16px;margin:0;" /> ${lbl}</label>`
+            ).join("")}
+          </div>
+        </div>
+
+        <div id="admBlkUsersWrap" class="hidden" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+          <input id="admBlkUserSearch" placeholder="🔍 Search individual target users..." oninput="filterAdmBlkUsersList(this.value)" style="margin-bottom:0.4rem;font-size:0.8rem;" />
+          <div id="admBlkUsersList" style="max-height:165px;overflow-y:auto;display:flex;flex-direction:column;gap:0.28rem;">
+            ${allUsers.map(u => `
+              <label class="adm-blk-user-row" data-hay="${esc((u.displayName + " " + u.roleLabel + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;margin:0;font-size:0.8rem;cursor:pointer;">
+                <input type="checkbox" class="adm-blk-user-chk" value="${esc(JSON.stringify({ userKey: u.userKey, displayName: u.displayName }))}" style="width:15px;height:15px;margin:0;" />
+                <span>${esc(u.displayName)} (${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</span>
+              </label>`).join("")}
+          </div>
+        </div>
+
+        <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:0.65rem 0 0.55rem;align-items:center;">
+          <strong style="font-size:0.82rem;color:#92400e;">3. Block Channels:</strong>
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;font-weight:700;font-size:0.84rem;"><input type="checkbox" id="admBlkChat" checked style="width:16px;height:16px;margin:0;" /> 💬 Chat</label>
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;font-weight:700;font-size:0.84rem;"><input type="checkbox" id="admBlkCall" checked style="width:16px;height:16px;margin:0;" /> 📞 Voice Call</label>
+          <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;font-weight:700;font-size:0.84rem;"><input type="checkbox" id="admBlkVideo" checked style="width:16px;height:16px;margin:0;" /> 📹 Video Call</label>
+        </div>
+
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+          <input id="admBlkReason" placeholder="Optional reason (e.g., Policy violation)..." style="flex:1;min-width:200px;margin:0;" />
+          <button id="admBlkSaveBtn" type="submit" class="btn btn-danger" style="padding:0.48rem 1rem;">🚫 Apply Admin Block</button>
+        </div>
+      </form>
+
+      ${adminBlocks.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Restricted User</th><th>Blocked Against</th><th>Channels</th><th>Reason</th><th>Action</th></tr></thead>
+          <tbody>
+            ${adminBlocks.map(r => {
+              const scTxt = r.targetScope === "ALL" ? "🌐 Everyone (All)"
+                : (r.targetScope === "ROLES" ? `🛡️ Roles: ${(r.targetRoles || []).join(", ")}`
+                  : `👤 Users: ${(r.targetUsers || []).map(x => x.displayName || x.userKey).join(", ")}`);
+              const ch = [r.blockChat ? "💬 Chat" : "", r.blockCall ? "📞 Call" : "", r.blockVideo ? "📹 Video" : ""].filter(Boolean).join(" • ");
+              return `
+                <tr>
+                  <td><b>${esc(r.subjectName || r.subjectKey)}</b></td>
+                  <td>${esc(scTxt)}</td>
+                  <td><span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:800;">${esc(ch)}</span></td>
+                  <td><small class="muted-text">${esc(r.reason || "—")}</small></td>
+                  <td><button type="button" class="btn btn-success" style="padding:0.25rem 0.62rem;font-size:0.75rem;" onclick="adminDeleteCommBlockRuleAction('${esc(r.id)}')">🔓 Unblock</button></td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text" style="margin:0;">No Admin block rules active.</p>`}
+    </div>
+
+    <!-- ADMIN SECTION 3: BLOCK / UNBLOCK ANY CREATED CHAT GROUP (REGARDLESS OF CREATOR) -->
+    <div class="card" style="border-left:5px solid #0f766e;margin-top:1rem;">
+      <h3 style="margin:0 0 0.3rem;color:#0f766e;">👥 All Created Dixit Connect Groups — Admin Block / Unblock Control (${allGroups.length})</h3>
+      <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.82rem;">Admin has full authority to block or unblock any group regardless of who created it.</p>
+      ${allGroups.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Group Name</th><th>Created By</th><th>Members</th><th>Status</th><th>Admin Control</th></tr></thead>
+          <tbody>
+            ${allGroups.map(g => `
+              <tr>
+                <td><b>👥 ${esc(g.name)}</b>${g.description ? `<br><small class="muted-text">${esc(g.description)}</small>` : ""}</td>
+                <td>${esc(g.createdByName || g.createdByKey)}</td>
+                <td><span class="badge">${(g.members || []).length} Member(s)</span></td>
+                <td>
+                  ${g.isBlockedByAdmin
+                    ? `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:800;">🚫 Blocked by Admin</span>${g.blockReason ? `<br><small class="muted-text">${esc(g.blockReason)}</small>` : ""}`
+                    : `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:800;">✅ Active</span>`}
+                </td>
+                <td style="white-space:nowrap;">
+                  ${g.isBlockedByAdmin
+                    ? `<button type="button" class="btn btn-success" style="padding:0.26rem 0.65rem;font-size:0.75rem;" onclick="adminToggleCommGroupBlockAction('${esc(g.groupId)}', false)">🔓 Unblock Group</button>`
+                    : `<button type="button" class="btn btn-danger" style="padding:0.26rem 0.65rem;font-size:0.75rem;" onclick="adminToggleCommGroupBlockAction('${esc(g.groupId)}', true)">🚫 Block Group</button>`}
+                </td>
+              </tr>`).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text" style="margin:0;">No user chat groups have been created yet.</p>`}
+    </div>`;
+}
+
+function onAdmBlkScopeChange() {
+  const sc = $("admBlkScope")?.value || "ALL";
+  $("admBlkRolesWrap")?.classList.toggle("hidden", sc !== "ROLES");
+  $("admBlkUsersWrap")?.classList.toggle("hidden", sc !== "USERS");
+}
+
+function filterAdmBlkUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#admBlkUsersList .adm-blk-user-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function submitAdminCommBlockRuleForm(e) {
+  e.preventDefault();
+  const sel = $("admBlkSubject");
+  const subjectKey = (sel?.value || "").trim();
+  const subjectName = sel?.options?.[sel.selectedIndex]?.text || subjectKey;
+  const targetScope = ($("admBlkScope")?.value || "ALL").trim();
+  const targetRoles = [...document.querySelectorAll(".adm-blk-role-chk:checked")].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(".adm-blk-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+  const blockChat = Boolean($("admBlkChat")?.checked);
+  const blockCall = Boolean($("admBlkCall")?.checked);
+  const blockVideo = Boolean($("admBlkVideo")?.checked);
+  const reason = ($("admBlkReason")?.value || "").trim();
+
+  if (!subjectKey) return alert("Select a user to restrict.");
+  if (!blockChat && !blockCall && !blockVideo) return alert("Select at least one channel (Chat, Call, or Video).");
+  if (targetScope === "ROLES" && !targetRoles.length) return alert("Select at least one Portal Role.");
+  if (targetScope === "USERS" && !targetUsers.length) return alert("Select at least one target individual user.");
+
+  const btn = $("admBlkSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "adminSaveCommBlockRule",
+      subjectKey,
+      subjectName,
+      targetScope,
+      targetRoles,
+      targetUsers,
+      blockChat,
+      blockCall,
+      blockVideo,
+      reason
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🚫 Apply Admin Block"; }
+  }
+}
+
+async function adminUnblockUserBlockAction(blockId) {
+  if (!confirm("Unblock this user-created block setting?")) return;
+  const res = await apiCall({ action: "adminUnblockUserCommBlock", blockId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function adminDeleteCommBlockRuleAction(ruleId) {
+  if (!confirm("Remove this Admin block rule?")) return;
+  const res = await apiCall({ action: "adminDeleteCommBlockRule", ruleId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function adminToggleCommGroupBlockAction(groupId, block) {
+  let reason = "";
+  if (block) {
+    const r = prompt("Optional reason for blocking this group:", "Blocked by Society Admin");
+    if (r === null) return;
+    reason = r.trim();
+  }
+  const res = await apiCall({ action: "adminToggleCommGroupBlock", groupId, block, reason });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    COMM_STATE.lastChatVer = "";
+    await refreshDashboard(true);
+    if (COMM_STATE.selectedGroupId === groupId) renderSelectedGroupChatPanel();
+  }
+}
+
+/* ---------- WHATSAPP-STYLE GROUP CHAT CRYPTO, CREATION, MANAGEMENT & FULL CHAT BOX SCREEN ---------- */
+const _GROUP_AES_KEY_CACHE = new Map();
+
+async function getGroupAesKey(secretB64) {
+  if (!secretB64) throw new Error("Group encryption key missing.");
+  if (_GROUP_AES_KEY_CACHE.has(secretB64)) return _GROUP_AES_KEY_CACHE.get(secretB64);
+  const raw = b64ToBuf(secretB64);
+  const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  _GROUP_AES_KEY_CACHE.set(secretB64, key);
+  return key;
+}
+
+async function encryptGroupPlaintext(plainText, secretB64) {
+  const key = await getGroupAesKey(secretB64);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plainText));
+  return `GRP_E2EE:v1:${bufToB64(iv)}:${bufToB64(ct)}`;
+}
+
+async function decryptGroupPayload(cipherPayload, secretB64) {
+  if (!String(cipherPayload || "").startsWith("GRP_E2EE:v1:")) return "[Unrecognized Group Message]";
+  const parts = String(cipherPayload).split(":");
+  if (parts.length < 4) return "[Corrupted Group Message]";
+  try {
+    const key = await getGroupAesKey(secretB64);
+    const ptBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBuf(parts[2]) }, key, b64ToBuf(parts[3]));
+    return new TextDecoder().decode(ptBuf);
+  } catch (e) {
+    return "🔒 [Unable to decrypt group message]";
+  }
+}
+
+async function encryptGroupBinary(uint8Bytes, secretB64) {
+  const key = await getGroupAesKey(secretB64);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, uint8Bytes);
+  return `GRP_BLOB:v1:${bufToB64(iv)}:${bufToB64(ct)}`;
+}
+
+async function decryptGroupBinary(blobStr, secretB64) {
+  if (!String(blobStr || "").startsWith("GRP_BLOB:v1:")) return null;
+  const parts = String(blobStr).split(":");
+  if (parts.length < 4) return null;
+  try {
+    const key = await getGroupAesKey(secretB64);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBuf(parts[2]) }, key, b64ToBuf(parts[3]));
+    return new Uint8Array(pt);
+  } catch (e) { return null; }
+}
+
+function openCommCreateGroupModal() {
+  if ($("ccgNameInput")) $("ccgNameInput").value = "";
+  if ($("ccgDescInput")) $("ccgDescInput").value = "";
+  if ($("ccgMemberSearch")) $("ccgMemberSearch").value = "";
+  const dir = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf && u.canChat);
+  const box = $("ccgMemberList");
+  if (box) {
+    box.innerHTML = dir.length ? dir.map(u => `
+      <label class="ccg-m-row" data-hay="${esc((u.displayName + " " + u.roleLabel + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.45rem;margin:0;padding:0.22rem 0.3rem;border-radius:7px;cursor:pointer;font-size:0.82rem;">
+        <input type="checkbox" class="ccg-m-chk" onchange="updateCcgSelectedCount()" value="${esc(JSON.stringify({ userKey: u.userKey, displayName: u.displayName, roleLabel: u.roleLabel, flatNo: u.flatNo }))}" style="width:16px;height:16px;margin:0;" />
+        <span><b>${esc(u.displayName)}</b> <small class="muted-text">(${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</small></span>
+      </label>`).join("") : `<div class="muted-text" style="font-size:0.8rem;text-align:center;padding:0.75rem;">No chat-enabled users available.</div>`;
+  }
+  updateCcgSelectedCount();
+  $("commCreateGroupModal")?.classList.remove("hidden");
+}
+
+function closeCommCreateGroupModal() {
+  $("commCreateGroupModal")?.classList.add("hidden");
+}
+
+function filterCcgMemberList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#ccgMemberList .ccg-m-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+function updateCcgSelectedCount() {
+  const cnt = document.querySelectorAll(".ccg-m-chk:checked").length;
+  if ($("ccgSelCount")) $("ccgSelCount").textContent = `${cnt} selected`;
+}
+
+async function submitCreateCommGroupForm(e) {
+  e.preventDefault();
+  const name = ($("ccgNameInput")?.value || "").trim();
+  const description = ($("ccgDescInput")?.value || "").trim();
+  const members = [...document.querySelectorAll(".ccg-m-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+  if (!name) return alert("Enter a Group Name.");
+  if (!members.length) return alert("Please select at least 1 member to add to this group.");
+
+  const btn = $("ccgCreateBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Creating..."; }
+  try {
+    const res = await apiCall({ action: "createCommChatGroup", name, description, members });
+    if (!res || !res.ok) return alert(res?.error || "Could not create group.");
+    closeCommCreateGroupModal();
+    if (res.group) {
+      STATE.dashData.myCommGroups = [res.group, ...(STATE.dashData.myCommGroups || [])];
+      if (STATE.user?.role === "Admin") {
+        STATE.dashData.allCommGroups = [res.group, ...(STATE.dashData.allCommGroups || [])];
+      }
+      selectCommGroup(res.group.groupId);
+    }
+    showLiveFlashToast("✅ Group Created", res.message || `Group "${name}" is ready.`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✅ Create Group"; }
+  }
+}
+
+function selectCommGroup(groupId) {
+  COMM_STATE.selectedPeerKey = "";
+  COMM_STATE.messages = [];
+  COMM_STATE.selectedGroupId = groupId;
+  COMM_STATE.lastRenderSig = "";
+  COMM_STATE.mobileChatOpen = true;
+  COMM_STATE.emojiOpen = false;
+  COMM_STATE.groupMessages = [];
+  cancelVoiceNoteRecording();
+  delete COMM_STATE.unreadByGroup[groupId];
+  updateCommTabBadgeUI();
+  $("dcShell")?.classList.add("mobile-chat-open");
+  if (window.innerWidth <= 820) document.body.classList.add("dc-mobile-lock");
+  renderCommPeerList();
+  COMM_STATE.lastChatVer = "";
+  renderSelectedGroupChatPanel();
+  pollSecureChatNow(false);
+}
+
+function renderSelectedGroupChatPanel() {
+  const panel = $("commMainPanel");
+  if (!panel) return;
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+  if (!grp) return;
+
+  const myAcc = STATE.dashData?.myCommAccess || { canChat: false, canCall: false, canVideo: false };
+  const av = getAvatarMeta(grp.name || "Group");
+  const isBlocked = Boolean(grp.isBlockedByAdmin);
+  const memberNames = (grp.members || []).map(m => m.displayName).slice(0, 4).join(", ") + ((grp.members || []).length > 4 ? ` +${grp.members.length - 4}` : "");
+
+  panel.innerHTML = `
+    <div class="dc-chat-header v182-chat-header">
+      <div class="dc-chat-header-left">
+        <button type="button" class="dc-back-btn v182-back-btn" title="Back to Chats" onclick="closeMobileCommChat()">←</button>
+        <button type="button" class="dc-avatar is-clickable" style="width:40px;height:40px;font-size:1rem;background:${isBlocked ? "#991b1b" : av.bg};border:1.5px solid #e2e8f0;" title="Group Info &amp; Members" onclick="openCommGroupInfoModal('${esc(grp.groupId)}')">👥</button>
+        <div style="min-width:0;cursor:pointer;" onclick="openCommGroupInfoModal('${esc(grp.groupId)}')">
+          <div class="v182-chat-peer-title">${esc(grp.name)} <span title="Encrypted Group" style="font-size:0.8rem;">🔒</span></div>
+          <div class="v182-chat-peer-sub">${(grp.members || []).length} members • ${esc(memberNames)}</div>
+        </div>
+      </div>
+      <div class="dc-chat-actions v182-chat-actions">
+        ${myAcc.canCall ? `<button type="button" class="v182-hdr-ico-btn ${isBlocked ? "dc-hdr-btn-disabled" : ""}" title="${isBlocked ? "Group blocked by Admin" : "Group Voice Call"}" onclick="startCallForChatGroup('${esc(grp.groupId)}','voice')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>` : ""}
+        ${myAcc.canVideo ? `<button type="button" class="v182-hdr-ico-btn ${isBlocked ? "dc-hdr-btn-disabled" : ""}" title="${isBlocked ? "Group blocked by Admin" : "Group HD Video Call"}" onclick="startCallForChatGroup('${esc(grp.groupId)}','video')"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>` : ""}
+        <button type="button" class="v182-hdr-ico-btn" title="Search Messages in Group" onclick="toggleCommThreadSearch()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+        <button type="button" class="v182-hdr-ico-btn" title="Group Info, Add/Remove Members &amp; Admin Settings" onclick="openCommGroupInfoModal('${esc(grp.groupId)}')">ℹ️</button>
+      </div>
+    </div>
+    <div id="dcMsgSearchBar" class="v182-msg-search-bar hidden">
+      <input id="dcMsgSearchInput" type="text" placeholder="🔍 Search messages in ${esc(grp.name)}..." oninput="filterVisibleCommThreadMessages(this.value)" autocomplete="off" />
+      <button type="button" class="btn btn-outline" style="padding:0.25rem 0.55rem;font-size:0.74rem;" onclick="toggleCommThreadSearch(false)">✕</button>
+    </div>
+
+    <div id="commMessagesScroll" class="dc-messages-scroll v182-chat-canvas">
+      <div class="dc-sys-pill v182-e2ee-pill">🔒 Encrypted Group Chat • ${esc(grp.name)}</div>
+      <p class="muted-text" style="text-align:center;margin:auto;font-size:0.84rem;">Loading group messages...</p>
+    </div>
+
+    ${isBlocked ? `
+      <div id="dcGrpBlockedBannerFlag" class="dc-blocked-banner">
+        <div>🚫 This group has been blocked by Admin.${grp.blockReason ? " Reason: " + esc(grp.blockReason) : ""}</div>
+        ${STATE.user?.role === "Admin" ? `<button type="button" class="btn btn-success" style="padding:0.28rem 0.72rem;font-size:0.76rem;" onclick="adminToggleCommGroupBlockAction('${esc(grp.groupId)}', false)">🔓 Unblock Group (Admin)</button>` : ""}
+      </div>
+    ` : `
+      <div id="dcUploadStrip" class="dc-upload-strip hidden">⏳ Uploading attachment...</div>
+      <div id="dcRecStrip" class="dc-rec-strip hidden">
+        <span id="dcRecTimer">🔴 Recording Voice Note... 0:00 (Max 10s)</span>
+        <div style="display:flex;gap:0.4rem;">
+          <button type="button" class="btn btn-outline" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="cancelVoiceNoteRecording()">Cancel</button>
+          <button type="button" class="btn btn-success" style="padding:0.25rem 0.65rem;font-size:0.75rem;" onclick="stopAndSendVoiceNote()">➤ Send Voice</button>
+        </div>
+      </div>
+
+      <div id="dcEmojiDrawer" class="dc-emoji-drawer ${COMM_STATE.emojiOpen ? "" : "hidden"}">
+        <div class="dc-emoji-cats">
+          <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "recent" ? "active" : ""}" onclick="setCommEmojiCat('recent')" title="Recent">🕒</button>
+          <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "smileys" ? "active" : ""}" onclick="setCommEmojiCat('smileys')" title="Smileys">😀</button>
+          <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "gestures" ? "active" : ""}" onclick="setCommEmojiCat('gestures')" title="People &amp; Gestures">👋</button>
+          <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "society" ? "active" : ""}" onclick="setCommEmojiCat('society')" title="Society &amp; Office">🏢</button>
+          <button type="button" class="dc-emoji-cat-btn ${COMM_STATE.emojiCat === "symbols" ? "active" : ""}" onclick="setCommEmojiCat('symbols')" title="Symbols">❤️</button>
+        </div>
+        <div id="dcEmojiGrid" class="dc-emoji-grid"></div>
+      </div>
+
+      <div id="dcStickerDrawer" class="dc-sticker-drawer ${COMM_STATE.stickerDrawerOpen ? "" : "hidden"}">
+        <div class="dc-sticker-header">
+          <strong style="font-size:0.82rem;color:#1e1b4b;">✨ Society &amp; Greeting Stickers</strong>
+          <button type="button" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.74rem;" onclick="triggerChatAttachPick('sticker')">🎨 Create Sticker from Photo</button>
+        </div>
+        <div id="dcStickerGrid" class="dc-sticker-grid"></div>
+      </div>
+
+      <div id="dcAttachMenu" class="dc-attach-menu ${COMM_STATE.attachMenuOpen ? "" : "hidden"}">
+        <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('document')"><span class="dc-att-ico dc-att-doc">📄</span><span>Document</span></button>
+        <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('media')"><span class="dc-att-ico dc-att-media">🖼️</span><span>Photos &amp; videos</span></button>
+        <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('camera')"><span class="dc-att-ico dc-att-cam">📷</span><span>Camera Photo</span></button>
+        <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('cameraVideo')"><span class="dc-att-ico dc-att-media">🎥</span><span>Capture Video</span></button>
+        <button type="button" class="dc-attach-item" onclick="triggerChatAttachPick('audio')"><span class="dc-att-ico dc-att-audio">🎧</span><span>Audio</span></button>
+        <button type="button" class="dc-attach-item" onclick="openCommStickerDrawer()"><span class="dc-att-ico dc-att-sticker">✨</span><span>New sticker</span></button>
+      </div>
+
+      <div id="dcComposerContextBar" class="dc-composer-context-bar hidden">
+        <div style="min-width:0;flex:1;">
+          <div id="dcCtxTitle" style="font-weight:900;color:#1e1b4b;">Replying</div>
+          <div id="dcCtxSnippet" style="color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+        </div>
+        <button type="button" class="close-btn" style="font-size:1.1rem;padding:0.1rem 0.45rem;" onclick="clearCommComposerContext()" aria-label="Cancel">&times;</button>
+      </div>
+      <form class="dc-composer v182-composer" onsubmit="submitSecureChatMessage(event)">
+        <div class="dc-composer-pill v182-composer-pill">
+          <button type="button" class="dc-composer-icon v182-comp-ico" title="Emoji Picker" onclick="toggleCommEmojiDrawer()">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          </button>
+          <input id="commMsgInput" placeholder="Type a group message" autocomplete="off" oninput="onCommInputChange()" />
+          <button id="dcAttachToggleBtn" type="button" class="dc-composer-icon v182-comp-ico" title="Attach Document, Photos &amp; Videos (up to 25 MB), Audio, or Sticker" onclick="toggleCommAttachMenu(event)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button type="button" class="dc-composer-icon v182-comp-ico" title="Capture / Upload Video (up to 25 MB)" onclick="triggerChatAttachPick('cameraVideo')">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+          </button>
+          <button type="button" class="dc-composer-icon v182-comp-ico" title="Capture Live Photo from Camera" onclick="triggerChatAttachPick('camera')">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+        </div>
+        <button id="commSendBtn" type="button" class="dc-send-circle v182-mic-circle" title="Record Voice Note or Send" onclick="onCommPrimaryActionClick()">🎤</button>
+        <input id="dcFileDoc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" style="display:none;" onchange="handleChatAttachmentSelected(this,'document')" />
+        <input id="dcFileMedia" type="file" accept="image/*,video/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'media')" />
+        <input id="dcFileCamera" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleChatAttachmentSelected(this,'camera')" />
+        <input id="dcFileCameraVideo" type="file" accept="video/*" capture="environment" style="display:none;" onchange="handleChatAttachmentSelected(this,'cameraVideo')" />
+        <input id="dcFileAudio" type="file" accept="audio/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'audio')" />
+        <input id="dcFileSticker" type="file" accept="image/*" style="display:none;" onchange="handleChatAttachmentSelected(this,'sticker')" />
+      </form>
+    `}`;
+
+  if (!isBlocked) {
+    renderCommEmojiGrid();
+    onCommInputChange();
+  }
+}
+
+async function hydrateLastGroupMessagePreviews() {
+  const groups = STATE.dashData?.myCommGroups || [];
+  const map = COMM_STATE.lastMsgByGroup || {};
+  for (const gid of Object.keys(map)) {
+    const m = map[gid];
+    if (!m || !m.msgId) continue;
+    if (COMM_STATE.decryptedPreviewCache[m.msgId] && !COMM_STATE.decryptedPreviewCache[m.msgId].startsWith("🔒 [")) continue;
+    const grp = groups.find(g => g.groupId === gid);
+    if (!grp || !grp.groupSecretB64) continue;
+    const pt = COMM_STATE.localSentPlaintext[m.msgId] || COMM_STATE.decryptedTextCache[m.msgId] || await decryptGroupPayload(m.cipherPayload, grp.groupSecretB64);
+    if (pt && !pt.startsWith("🔒 [")) COMM_STATE.decryptedTextCache[m.msgId] = pt;
+    if (pt.startsWith('{"t":"voice"')) COMM_STATE.decryptedPreviewCache[m.msgId] = "🎤 Voice Message";
+    else if (pt.startsWith('{"t":"sticker_pack"')) COMM_STATE.decryptedPreviewCache[m.msgId] = "✨ Sticker";
+    else if (pt.startsWith('{"t":"media"')) {
+      try {
+        const mo = JSON.parse(pt);
+        const labels = { document: "📄 Document", image: "🖼️ Photo", video: "🎬 Video", audio: "🎧 Audio", sticker: "✨ Sticker" };
+        COMM_STATE.decryptedPreviewCache[m.msgId] = `${labels[mo.k] || "📎 Attachment"}${mo.name ? ": " + mo.name.slice(0, 30) : ""}`;
+      } catch (e) { COMM_STATE.decryptedPreviewCache[m.msgId] = "📎 Attachment"; }
+    } else if (pt.startsWith('{"t":"rich"')) {
+      try { COMM_STATE.decryptedPreviewCache[m.msgId] = String(JSON.parse(pt).text || "").slice(0, 60); } catch (e) { COMM_STATE.decryptedPreviewCache[m.msgId] = pt.slice(0, 60); }
+    } else {
+      COMM_STATE.decryptedPreviewCache[m.msgId] = pt.slice(0, 60);
+    }
+  }
+}
+
+async function renderDecryptedGroupMessages() {
+  const box = $("commMessagesScroll");
+  if (!box) return;
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+  if (!grp) return;
+
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
+  const isMyGroupAdmin = (grp.admins || []).some(a => String(a || "").toLowerCase() === myKeyLow) || STATE.user?.role === "Admin";
+  const msgs = COMM_STATE.groupMessages || [];
+  const sig = `GRP:${grp.groupId}|${msgs.length}|sel:${COMM_STATE.selectMode ? 1 : 0}:${[...(COMM_STATE.selectedMsgIds || [])].join(";")}|${msgs.map(m => `${m.msgId}:${m.editedAt || ""}:${m.readCount || 0}`).join(",")}`;
+  if (sig === COMM_STATE.lastRenderSig && box.children.length > 0) return;
+  COMM_STATE.lastRenderSig = sig;
+
+  const securityPill = `<div class="dc-sys-pill v182-e2ee-pill">🔒 Encrypted Group Chat • ${esc(grp.name)} (${(grp.members || []).length} members)</div>`;
+  if (!msgs.length) {
+    box.innerHTML = `${securityPill}<div class="v182-e2ee-foot-note">👥 Welcome to <b>${esc(grp.name)}</b>!<br>Messages, photos, 25 MB videos, documents &amp; voice notes are encrypted.</div>`;
+    return;
+  }
+
+  const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 90;
+  const rendered = [securityPill];
+  let lastDateLabel = "";
+
+  for (const m of msgs) {
+    const dLabel = formatCommDateDivider(m.createdAt);
+    if (dLabel && dLabel !== lastDateLabel) {
+      lastDateLabel = dLabel;
+      rendered.push(`<div class="dc-date-pill">${esc(dLabel)}</div>`);
+    }
+    const isMine = String(m.senderKey || "").toLowerCase() === myKeyLow;
+    const pt = COMM_STATE.localSentPlaintext[m.msgId] || COMM_STATE.decryptedTextCache[m.msgId] || await decryptGroupPayload(m.cipherPayload, grp.groupSecretB64);
+    if (m.msgId && pt && !pt.startsWith("🔒 [")) COMM_STATE.decryptedTextCache[m.msgId] = pt;
+
+    const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+    let displayText = pt;
+    let replyMeta = null;
+    let isForwarded = false;
+    let isRichText = false;
+    if (pt.startsWith('{"t":"rich"')) {
+      try {
+        const ro = JSON.parse(pt);
+        displayText = String(ro.text || "");
+        replyMeta = ro.reply || null;
+        isForwarded = Boolean(ro.fwd);
+        isRichText = true;
+      } catch (e) {}
+    }
+    const isPlainTextMsg = isRichText || (!pt.startsWith('{"t":"voice"') && !pt.startsWith('{"t":"sticker_pack"') && !pt.startsWith('{"t":"media"'));
+    const replyPreviewTxt = isPlainTextMsg
+      ? displayText
+      : (pt.startsWith('{"t":"voice"') ? "🎤 Voice Note" : (pt.startsWith('{"t":"sticker_pack"') ? "✨ Sticker" : "📎 Attachment"));
+
+    const createdMs = m.createdAt ? (Date.parse(m.createdAt) || 0) : 0;
+    const canEditNow = isMine && isPlainTextMsg && !String(m.msgId || "").startsWith("TMP-") && createdMs > 0 && (Date.now() - createdMs) <= 120000;
+    const canDeleteNow = (isMine || isMyGroupAdmin) && !String(m.msgId || "").startsWith("TMP-");
+
+    COMM_STATE.parsedByMsgId[m.msgId] = {
+      msgId: m.msgId,
+      isMine,
+      isPlainTextMsg,
+      rawPayload: pt,
+      text: displayText,
+      snippet: replyPreviewTxt.slice(0, 90),
+      senderName: isMine ? (STATE.user?.name || "You") : (m.senderName || "Member"),
+      createdAt: m.createdAt || "",
+      deliveredAt: m.deliveredAt || "",
+      readAt: m.readAt || "",
+      editedAt: m.editedAt || "",
+      canEditNow,
+      canDeleteNow
+    };
+
+    const senderCol = getAvatarMeta(m.senderName || "User").bg;
+    const senderHdrHtml = !isMine ? `<div class="dc-grp-sender-tag" style="color:${senderCol};">${esc(m.senderName || "Member")}${m.senderRole ? ` <span style="font-weight:600;color:#64748b;">(${esc(m.senderRole)})</span>` : ""}</div>` : "";
+    const fwdHtml = isForwarded ? `<div class="dc-fwd-tag">↪️ Forwarded</div>` : "";
+    const quoteHtml = replyMeta ? `<div class="dc-reply-quote-box"><div class="dc-reply-quote-sender">${esc(replyMeta.sender || "Message")}</div><div class="dc-reply-quote-text">${esc(replyMeta.snippet || "")}</div></div>` : "";
+    let contentHtml = `${senderHdrHtml}${fwdHtml}${quoteHtml}<div>${esc(displayText)}</div>`;
+
+    if (pt.startsWith('{"t":"voice"')) {
+      try {
+        const vo = JSON.parse(pt);
+        const bars = [8, 15, 11, 20, 14, 22, 9, 17, 13, 19, 10, 16, 21, 12, 15, 9].map(h => `<span style="height:${h}px;"></span>`).join("");
+        contentHtml = `${senderHdrHtml}<div class="dc-voice-bubble"><button type="button" class="dc-voice-play-btn" data-audio-b64="${esc(vo.b || "")}" data-audio-mime="${esc(vo.m || "audio/webm")}" onclick="togglePlayVoiceNote('${esc(m.msgId)}', this)">▶</button><div class="dc-voice-wave">${bars}</div><span class="dc-voice-dur">0:${String(vo.d || 1).padStart(2, "0")}</span></div>`;
+      } catch (e) {}
+    } else if (pt.startsWith('{"t":"sticker_pack"')) {
+      try {
+        const st = JSON.parse(pt);
+        contentHtml = `${senderHdrHtml}<div class="dc-sticker-sent-card" style="background:${esc(st.bg || "#eef2ff")};"><span class="st-big">${esc(st.icon || "✨")}</span><span class="st-txt">${esc(st.label || "")}</span></div>`;
+      } catch (e) {}
+    } else if (pt.startsWith('{"t":"media"')) {
+      try {
+        const mo = JSON.parse(pt);
+        const cached = COMM_STATE.decryptedMediaCache[mo.fileId];
+        const capHtml = mo.cap ? `<div style="margin-top:5px;">${esc(mo.cap)}</div>` : "";
+        if (mo.k === "image" || mo.k === "sticker") {
+          const imgId = `dc_img_${mo.fileId}`;
+          const cls = mo.k === "sticker" ? "dc-media-sticker-img" : "dc-media-img";
+          contentHtml = `${senderHdrHtml}<img id="${esc(imgId)}" class="${cls}" src="${cached ? cached.blobUrl : ""}" alt="${esc(mo.name || "Photo")}" ${cached ? `onclick="window.open('${cached.blobUrl}','_blank')"` : ""} />
+            ${mo.k !== "sticker" ? `<div style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;"><small style="color:#475569;font-size:0.7rem;">🔒 ${esc(formatChatFileSize(mo.size))}</small><button type="button" class="btn btn-outline" style="padding:0.18rem 0.5rem;font-size:0.7rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','document','${esc(mo.mime)}','${esc(mo.name)}',this)">📥 Save</button></div>` : ""}${capHtml}`;
+          if (!cached) {
+            setTimeout(() => autoLoadInlineGroupImage(imgId, m.msgId, mo.fileId, mo.mime, mo.name, grp.groupSecretB64), 40);
+          }
+        } else if (mo.k === "video") {
+          contentHtml = `${senderHdrHtml}<div id="dc_media_slot_${esc(mo.fileId)}">${cached
+            ? `<video class="dc-media-video" controls playsinline src="${cached.blobUrl}"></video>`
+            : `<div class="dc-media-doc-box"><span style="font-size:1.5rem;">🎬</span><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mo.name || "Video")}</div><small class="muted-text">${esc(formatChatFileSize(mo.size))} • Video</small></div><button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.74rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','video','${esc(mo.mime)}','${esc(mo.name)}',this)">▶ Play</button></div>`}</div>${capHtml}`;
+        } else if (mo.k === "audio") {
+          contentHtml = `${senderHdrHtml}<div id="dc_media_slot_${esc(mo.fileId)}">${cached
+            ? `<audio class="dc-media-audio" controls src="${cached.blobUrl}"></audio>`
+            : `<div class="dc-media-doc-box"><span style="font-size:1.45rem;">🎧</span><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mo.name || "Audio")}</div><small class="muted-text">${esc(formatChatFileSize(mo.size))} • Audio</small></div><button type="button" class="btn btn-success" style="padding:0.28rem 0.6rem;font-size:0.74rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','audio','${esc(mo.mime)}','${esc(mo.name)}',this)">▶ Play</button></div>`}</div>${capHtml}`;
+        } else {
+          contentHtml = `${senderHdrHtml}<div class="dc-media-doc-box"><span style="font-size:1.5rem;">📄</span><div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mo.name || "Document")}</div><small class="muted-text">${esc(formatChatFileSize(mo.size))} • Encrypted</small></div><button type="button" class="btn btn-outline" style="padding:0.28rem 0.6rem;font-size:0.74rem;" onclick="onChatMediaActionClick('${esc(m.msgId)}','${esc(mo.fileId)}','document','${esc(mo.mime)}','${esc(mo.name)}',this)">📥 Download</button></div>${capHtml}`;
+        }
+      } catch (e) {}
+    }
+
+    const isSel = COMM_STATE.selectedMsgIds && COMM_STATE.selectedMsgIds.has(m.msgId);
+    const editedTagHtml = m.editedAt ? `<span class="dc-edited-tag">(edited)</span>` : "";
+    const tickHtml = isMine ? `<span class="comm-tick ${Number(m.readCount || 0) > 1 ? "tick-seen" : "tick-delivered"}">✓✓</span>` : "";
+    rendered.push(`
+      <div class="dc-bubble ${isMine ? "mine" : "theirs"} ${isSel ? "dc-selected" : ""}"
+           data-msg-id="${esc(m.msgId)}"
+           onpointerdown="onChatBubblePointerDown(event,'${esc(m.msgId)}')"
+           onpointerup="onChatBubblePointerUp()"
+           onpointerleave="onChatBubblePointerUp()"
+           onpointercancel="onChatBubblePointerUp()"
+           oncontextmenu="onChatBubbleContextMenu(event,'${esc(m.msgId)}')"
+           onclick="onChatBubbleClick(event,'${esc(m.msgId)}')">
+        ${isSel ? `<span class="dc-sel-check-badge">✓</span>` : ""}
+        <button type="button" class="dc-msg-menu-btn" title="Message Options" onclick="openChatMsgDropdown(event,'${esc(m.msgId)}')">⌄</button>
+        ${contentHtml}
+        <div class="dc-bubble-meta">${editedTagHtml}<span>${esc(timeStr)}</span>${tickHtml}</div>
+      </div>`);
+  }
+
+  const selCount = COMM_STATE.selectedMsgIds ? COMM_STATE.selectedMsgIds.size : 0;
+  if (selCount > 0) {
+    rendered.push(`
+      <div class="dc-multiselect-fab-wrap">
+        <button type="button" class="dc-multiselect-cancel-fab" onclick="clearChatMultiSelect()">✕ Cancel (${selCount})</button>
+        <button type="button" class="dc-multiselect-del-fab" onclick="deleteSelectedChatMessagesNow()">🗑️ Delete (${selCount})</button>
+      </div>`);
+  }
+  box.innerHTML = rendered.join("");
+  if (wasAtBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function sendEncryptedGroupCommPayload(plainPayload, targetGroupId = "") {
+  const gid = targetGroupId || COMM_STATE.selectedGroupId;
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === gid);
+  if (!grp || !grp.groupSecretB64) return alert("Group encryption key not ready.");
+  if (grp.isBlockedByAdmin) return alert("🚫 This group has been blocked by Admin.");
+
+  const btn = $("commSendBtn");
+  const myKey = STATE.dashData?.myCommKey || "";
+  const tempId = "TMP-" + Date.now();
+  const nowIso = new Date().toISOString();
+
+  if (gid === COMM_STATE.selectedGroupId) {
+    COMM_STATE.localSentPlaintext[tempId] = plainPayload;
+    COMM_STATE.groupMessages = (COMM_STATE.groupMessages || []).concat([{
+      msgId: tempId,
+      groupId: gid,
+      senderKey: myKey,
+      senderName: STATE.user?.name || "You",
+      senderRole: STATE.user?.position || STATE.user?.role || "",
+      cipherPayload: "",
+      createdAt: nowIso
+    }]);
+    COMM_STATE.lastRenderSig = "";
+    await renderDecryptedGroupMessages();
+    const scBox = $("commMessagesScroll");
+    if (scBox) scBox.scrollTop = scBox.scrollHeight;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
+  try {
+    const cipherPayload = await encryptGroupPlaintext(plainPayload, grp.groupSecretB64);
+    const res = await apiCall({ action: "sendGroupChatMessage", groupId: gid, cipherPayload });
+    if (!res || !res.ok) {
+      if (gid === COMM_STATE.selectedGroupId) {
+        COMM_STATE.groupMessages = (COMM_STATE.groupMessages || []).filter(m => m.msgId !== tempId);
+        COMM_STATE.lastRenderSig = "";
+        await renderDecryptedGroupMessages();
+      }
+      return alert(res?.error || "Could not send group message.");
+    }
+    if (res.msgId) {
+      COMM_STATE.localSentPlaintext[res.msgId] = plainPayload;
+      COMM_STATE.decryptedTextCache[res.msgId] = plainPayload;
+      const idx = (COMM_STATE.groupMessages || []).findIndex(m => m.msgId === tempId);
+      if (idx > -1) COMM_STATE.groupMessages[idx].msgId = res.msgId;
+    }
+    COMM_STATE.lastChatVer = "";
+    setTimeout(() => pollSecureChatNow(false), 180);
+  } finally {
+    if (btn) { btn.disabled = false; onCommInputChange(); }
+  }
+}
+
+async function handleGroupChatAttachmentSelected(file, pickKind) {
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+  if (!grp || !grp.groupSecretB64) return alert("Group not ready.");
+  if (grp.isBlockedByAdmin) return alert("🚫 This group has been blocked by Admin.");
+
+  let finalKind = pickKind;
+  if (pickKind === "camera") finalKind = "image";
+  else if (pickKind === "cameraVideo") finalKind = "video";
+  else if (pickKind === "media") finalKind = /^video\//i.test(file.type || "") ? "video" : "image";
+
+  const maxBytes = finalKind === "video" ? (25 * 1024 * 1024) : (finalKind === "image" || finalKind === "sticker" ? 12 * 1024 * 1024 : 10 * 1024 * 1024);
+  if (file.size > maxBytes) {
+    return alert(`File is too large. Max allowed: ${finalKind === "video" ? "25 MB" : (finalKind === "image" ? "12 MB" : "10 MB")}.`);
+  }
+
+  const btn = $("commSendBtn");
+  const upStrip = $("dcUploadStrip");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳"; }
+  if (upStrip) { upStrip.textContent = `🔒 Encrypting & uploading ${file.name || finalKind} to group...`; upStrip.classList.remove("hidden"); }
+  COMM_STATE.stickerDrawerOpen = false;
+  $("dcStickerDrawer")?.classList.add("hidden");
+
+  try {
+    let rawBytes = null;
+    let outMime = file.type || "application/octet-stream";
+    let outName = file.name || `${finalKind}_${Date.now()}`;
+    if (finalKind === "sticker") {
+      rawBytes = await makeSquareStickerPngBytes(file);
+      outMime = "image/png";
+      outName = outName.replace(/\.[^.]+$/, "") + "_sticker.png";
+    } else if (finalKind === "image") {
+      const b64Url = await fileToBase64(file, 1280, 0.82);
+      rawBytes = b64ToBuf(b64Url.includes(",") ? b64Url.split(",")[1] : b64Url);
+      outMime = "image/jpeg";
+    } else {
+      rawBytes = new Uint8Array(await file.arrayBuffer());
+    }
+
+    const encryptedBlob = await encryptGroupBinary(rawBytes, grp.groupSecretB64);
+    const upRes = await apiCall({
+      action: "uploadGroupChatAttachment",
+      groupId: grp.groupId,
+      kind: finalKind,
+      encryptedBlob,
+      _timeoutMs: finalKind === "video" ? 150000 : 75000
+    });
+    if (!upRes || !upRes.ok || !upRes.fileId) return alert(upRes?.error || "Could not upload group attachment.");
+
+    const caption = ($("commMsgInput")?.value || "").trim();
+    if (caption && $("commMsgInput")) $("commMsgInput").value = "";
+    const localBlobUrl = URL.createObjectURL(new Blob([rawBytes], { type: outMime }));
+    COMM_STATE.decryptedMediaCache[upRes.fileId] = { blobUrl: localBlobUrl, bytes: rawBytes, mime: outMime, name: outName };
+
+    await sendEncryptedGroupCommPayload(JSON.stringify({
+      t: "media", k: finalKind, name: outName, mime: outMime, size: rawBytes.length, fileId: upRes.fileId, cap: caption
+    }));
+  } catch (err) {
+    alert("Group attachment failed: " + (err?.message || err));
+  } finally {
+    if (upStrip) upStrip.classList.add("hidden");
+    if (btn) { btn.disabled = false; onCommInputChange(); }
+  }
+}
+
+async function fetchAndDecryptGroupMedia(msgId, fileId, mime, name, secretB64) {
+  if (COMM_STATE.decryptedMediaCache[fileId]) return COMM_STATE.decryptedMediaCache[fileId];
+  try {
+    const idbHit = await idbGetCachedChatMedia(fileId);
+    if (idbHit && idbHit.bytes && idbHit.bytes.byteLength) {
+      const u8 = idbHit.bytes instanceof Uint8Array ? idbHit.bytes : new Uint8Array(idbHit.bytes);
+      const entry = { blobUrl: URL.createObjectURL(new Blob([u8], { type: idbHit.mime || mime || "application/octet-stream" })), bytes: u8, mime: idbHit.mime || mime, name: idbHit.name || name };
+      COMM_STATE.decryptedMediaCache[fileId] = entry;
+      return entry;
+    }
+  } catch (e) {}
+
+  const res = await apiCall({ action: "getSecureChatAttachment", msgId, fileId, _timeoutMs: 120000 });
+  if (!res || !res.ok || !res.encryptedBlob) throw new Error(res?.error || "Could not fetch group media.");
+  const plainBytes = await decryptGroupBinary(res.encryptedBlob, secretB64);
+  if (!plainBytes) throw new Error("Could not decrypt group attachment.");
+  const finalMime = mime || "application/octet-stream";
+  const finalName = name || "Attachment";
+  const entry = { blobUrl: URL.createObjectURL(new Blob([plainBytes], { type: finalMime })), bytes: plainBytes, mime: finalMime, name: finalName };
+  COMM_STATE.decryptedMediaCache[fileId] = entry;
+  idbPutCachedChatMedia(fileId, plainBytes, finalMime, finalName).catch(() => {});
+  return entry;
+}
+
+async function autoLoadInlineGroupImage(imgId, msgId, fileId, mime, name, secretB64) {
+  try {
+    const media = await fetchAndDecryptGroupMedia(msgId, fileId, mime, name, secretB64);
+    const imgEl = document.getElementById(imgId);
+    if (imgEl && imgEl.src !== media.blobUrl) {
+      imgEl.src = media.blobUrl;
+      imgEl.onclick = () => window.open(media.blobUrl, "_blank");
+    }
+  } catch (e) {}
+}
+
+async function onGroupChatMediaActionClick(msgId, fileId, kind, mime, name, btnEl) {
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+  if (!grp || !grp.groupSecretB64) return;
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = "🔓 Decrypting..."; }
+  try {
+    const media = await fetchAndDecryptGroupMedia(msgId, fileId, mime, name, grp.groupSecretB64);
+    if (kind === "video") {
+      const slot = document.getElementById(`dc_media_slot_${fileId}`);
+      if (slot) slot.innerHTML = `<video class="dc-media-video" controls autoplay playsinline src="${media.blobUrl}"></video>`;
+      return;
+    }
+    if (kind === "audio") {
+      const slot = document.getElementById(`dc_media_slot_${fileId}`);
+      if (slot) slot.innerHTML = `<audio class="dc-media-audio" controls autoplay src="${media.blobUrl}"></audio>`;
+      return;
+    }
+    if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.saveBase64File === "function") {
+      window.GvhAndroid.saveBase64File(media.name, media.mime, bufToB64(media.bytes));
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = media.blobUrl;
+    a.download = media.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) {
+    alert(err?.message || "Could not open group media.");
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = kind === "document" ? "📥 Download" : "▶ Play"; }
+  }
+}
+
+async function saveEditedGroupCommMessage(ed, newText) {
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === COMM_STATE.selectedGroupId);
+  if (!grp || !grp.groupSecretB64) return clearCommComposerContext();
+  let finalPlain = newText;
+  if (ed.rawPayload && ed.rawPayload.startsWith('{"t":"rich"')) {
+    try { const o = JSON.parse(ed.rawPayload); o.text = newText; finalPlain = JSON.stringify(o); } catch (e) {}
+  }
+  clearCommComposerContext();
+  const cipherPayload = await encryptGroupPlaintext(finalPlain, grp.groupSecretB64);
+  const res = await apiCall({ action: "editGroupChatMessage", msgId: ed.msgId, cipherPayload });
+  if (!res || !res.ok) return alert(res?.error || "Could not edit message.");
+  COMM_STATE.localSentPlaintext[ed.msgId] = finalPlain;
+  COMM_STATE.decryptedTextCache[ed.msgId] = finalPlain;
+  COMM_STATE.lastRenderSig = "";
+  await pollSecureChatNow(false);
+}
+
+async function forwardCommMessageToGroup(groupId) {
+  const fp = COMM_STATE.forwardPayload;
+  if (!fp) return;
+  closeCommForwardModal();
+  const payload = fp.isPlainTextMsg
+    ? JSON.stringify({ t: "rich", text: fp.text, fwd: true })
+    : fp.rawPayload;
+  await sendEncryptedGroupCommPayload(payload, groupId);
+  showLiveFlashToast("↪️ Message Forwarded", "Delivered to group chat.");
+}
+
+async function startCallForChatGroup(groupId, callType = "voice") {
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === groupId);
+  if (!grp) return;
+  if (grp.isBlockedByAdmin) return alert("🚫 This group has been blocked by Admin.");
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
+  const dir = STATE.dashData?.commDirectory || [];
+  const invitees = (grp.members || [])
+    .filter(m => String(m.userKey || "").toLowerCase() !== myKeyLow)
+    .map(m => {
+      const u = dir.find(x => x.userKey.toLowerCase() === String(m.userKey || "").toLowerCase());
+      if (u && ((callType === "video" && !u.canVideo) || (callType !== "video" && !u.canCall))) return null;
+      const blk = getClientEffectiveBlockState(m.userKey, u?.roleKey || m.roleLabel);
+      if (callType === "video" && blk.video?.blocked) return null;
+      if (callType !== "video" && blk.call?.blocked) return null;
+      return { userKey: m.userKey, name: m.displayName, role: m.roleLabel, flatNo: m.flatNo };
+    }).filter(Boolean).slice(0, 5);
+
+  if (!invitees.length) return alert("No eligible unblocked members in this group for this call type.");
+  unlockCallAudioContext();
+  await startNewGroupCallRoom(callType, invitees);
+}
+
+function openCommGroupInfoModal(groupId) {
+  const grp = (STATE.dashData?.myCommGroups || []).find(g => g.groupId === groupId)
+    || (STATE.dashData?.allCommGroups || []).find(g => g.groupId === groupId);
+  if (!grp) return;
+
+  const myKeyLow = String(STATE.dashData?.myCommKey || "").toLowerCase();
+  const isGrpAdmin = (grp.admins || []).some(a => String(a || "").toLowerCase() === myKeyLow) || STATE.user?.role === "Admin";
+  const isSocAdmin = STATE.user?.role === "Admin";
+  const memberSet = new Set((grp.members || []).map(m => String(m.userKey || "").toLowerCase()));
+  const addable = (STATE.dashData?.commDirectory || []).filter(u => !u.isSelf && u.canChat && !memberSet.has(u.userKey.toLowerCase()));
+
+  if ($("cgiTitle")) $("cgiTitle").textContent = grp.name;
+  if ($("cgiSub")) $("cgiSub").textContent = `${(grp.members || []).length} members • Created by ${grp.createdByName || "Member"}`;
+
+  const body = $("cgiBody");
+  if (!body) return;
+  body.innerHTML = `
+    ${grp.isBlockedByAdmin ? `<div class="dc-blocked-banner" style="border-radius:10px;border:1.5px solid #fca5a5;margin-bottom:0.75rem;">🚫 This group is currently BLOCKED by Admin.${grp.blockReason ? " (" + esc(grp.blockReason) + ")" : ""}</div>` : ""}
+    ${isSocAdmin ? `
+      <div style="margin-bottom:0.75rem;display:flex;justify-content:flex-end;">
+        ${grp.isBlockedByAdmin
+          ? `<button type="button" class="btn btn-success" style="padding:0.32rem 0.8rem;font-size:0.78rem;" onclick="adminToggleCommGroupBlockAction('${esc(grp.groupId)}', false);closeCommGroupInfoModal()">🔓 Unblock Group (Society Admin)</button>`
+          : `<button type="button" class="btn btn-danger" style="padding:0.32rem 0.8rem;font-size:0.78rem;" onclick="adminToggleCommGroupBlockAction('${esc(grp.groupId)}', true);closeCommGroupInfoModal()">🚫 Block Group (Society Admin)</button>`}
+      </div>` : ""}
+    ${isGrpAdmin && !grp.isBlockedByAdmin ? `
+      <form onsubmit="submitUpdateCommGroupMeta(event,'${esc(grp.groupId)}')" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.7rem;margin-bottom:0.85rem;">
+        <strong style="font-size:0.8rem;color:#1e1b4b;display:block;margin-bottom:0.4rem;">✏️ Edit Group Details (Group Admin)</strong>
+        <input id="cgiEditName" value="${esc(grp.name)}" maxlength="70" required style="margin-bottom:0.45rem;" />
+        <input id="cgiEditDesc" value="${esc(grp.description || "")}" maxlength="260" placeholder="Group description..." style="margin-bottom:0.5rem;" />
+        <button type="submit" class="btn btn-success" style="padding:0.3rem 0.78rem;font-size:0.76rem;">✓ Save Changes</button>
+      </form>` : (grp.description ? `<p class="muted-text" style="margin:0 0 0.75rem;font-size:0.84rem;">${esc(grp.description)}</p>` : "")}
+
+    <strong style="font-size:0.84rem;color:#0f172a;display:block;margin-bottom:0.45rem;">👥 Group Members (${(grp.members || []).length})</strong>
+    <div style="display:flex;flex-direction:column;gap:0.38rem;margin-bottom:0.85rem;">
+      ${(grp.members || []).map(m => {
+        const mLow = String(m.userKey || "").toLowerCase();
+        const isAdm = (grp.admins || []).some(a => String(a || "").toLowerCase() === mLow);
+        const isMe = mLow === myKeyLow;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;padding:0.45rem 0.6rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:9px;">
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:0.84rem;color:#0f172a;">${esc(m.displayName)}${isMe ? " (You)" : ""} ${isAdm ? `<span class="badge" style="background:#dcfce7;color:#166534;font-size:0.68rem;">Group Admin</span>` : ""}</div>
+              <small class="muted-text">${esc(m.roleLabel)}${m.flatNo ? " • Flat " + esc(m.flatNo) : ""}</small>
+            </div>
+            ${isGrpAdmin && !isMe && !grp.isBlockedByAdmin ? `
+              <div style="display:flex;gap:0.3rem;flex-shrink:0;">
+                <button type="button" class="btn btn-outline" style="padding:0.2rem 0.48rem;font-size:0.7rem;" onclick="groupAdminAction('${esc(grp.groupId)}','toggleAdmin','${esc(m.userKey)}')">${isAdm ? "Demote" : "Make Admin"}</button>
+                <button type="button" class="btn btn-danger" style="padding:0.2rem 0.48rem;font-size:0.7rem;" onclick="groupAdminAction('${esc(grp.groupId)}','remove','${esc(m.userKey)}')">Remove</button>
+              </div>` : ""}
+          </div>`;
+      }).join("")}
+    </div>
+
+    ${isGrpAdmin && !grp.isBlockedByAdmin && addable.length ? `
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:0.7rem;margin-bottom:0.85rem;">
+        <strong style="font-size:0.8rem;color:#0f766e;display:block;margin-bottom:0.4rem;">➕ Add New Member(s)</strong>
+        <div style="display:flex;gap:0.45rem;">
+          <select id="cgiAddMemberSel" style="flex:1;margin:0;">
+            <option value="">-- Choose User to Add --</option>
+            ${addable.map(u => `<option value="${esc(JSON.stringify({ userKey: u.userKey, displayName: u.displayName, roleLabel: u.roleLabel, flatNo: u.flatNo }))}">${esc(u.displayName)} (${esc(u.roleLabel)}${u.flatNo ? " • Flat " + esc(u.flatNo) : ""})</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-success" style="padding:0.35rem 0.75rem;font-size:0.78rem;" onclick="addSelectedMemberToGroup('${esc(grp.groupId)}')">➕ Add</button>
+        </div>
+      </div>` : ""}
+
+    <div style="display:flex;gap:0.5rem;justify-content:space-between;flex-wrap:wrap;padding-top:0.55rem;border-top:1px solid #e2e8f0;">
+      <button type="button" class="btn btn-outline" style="border-color:#d97706;color:#92400e;" onclick="leaveCommGroupAction('${esc(grp.groupId)}')">🚪 Leave Group</button>
+      ${isGrpAdmin ? `<button type="button" class="btn btn-danger" onclick="deleteCommGroupAction('${esc(grp.groupId)}')">🗑️ Delete Group</button>` : ""}
+    </div>`;
+  $("commGroupInfoModal")?.classList.remove("hidden");
+}
+
+function closeCommGroupInfoModal() {
+  $("commGroupInfoModal")?.classList.add("hidden");
+}
+
+async function submitUpdateCommGroupMeta(e, groupId) {
+  e.preventDefault();
+  const res = await apiCall({
+    action: "updateCommChatGroup",
+    groupId,
+    name: ($("cgiEditName")?.value || "").trim(),
+    description: ($("cgiEditDesc")?.value || "").trim()
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    renderSelectedGroupChatPanel();
+    openCommGroupInfoModal(groupId);
+  }
+}
+
+async function addSelectedMemberToGroup(groupId) {
+  const raw = $("cgiAddMemberSel")?.value || "";
+  if (!raw) return alert("Select a user to add.");
+  let obj = null;
+  try { obj = JSON.parse(raw); } catch (e) {}
+  if (!obj) return;
+  const res = await apiCall({ action: "updateCommChatGroup", groupId, addMembers: [obj] });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    renderSelectedGroupChatPanel();
+    openCommGroupInfoModal(groupId);
+  }
+}
+
+async function groupAdminAction(groupId, mode, targetKey) {
+  if (mode === "remove" && !confirm("Remove this member from the group?")) return;
+  const payload = { action: "updateCommChatGroup", groupId };
+  if (mode === "remove") payload.removeMemberKey = targetKey;
+  else payload.toggleAdminKey = targetKey;
+  const res = await apiCall(payload);
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    renderSelectedGroupChatPanel();
+    openCommGroupInfoModal(groupId);
+  }
+}
+
+async function leaveCommGroupAction(groupId) {
+  if (!confirm("Leave this group?")) return;
+  const res = await apiCall({ action: "leaveCommChatGroup", groupId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    closeCommGroupInfoModal();
+    COMM_STATE.selectedGroupId = "";
+    COMM_STATE.groupMessages = [];
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    closeMobileCommChat();
+  }
+}
+
+async function deleteCommGroupAction(groupId) {
+  if (!confirm("Delete this group permanently for all members?")) return;
+  const res = await apiCall({ action: "deleteCommChatGroup", groupId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    closeCommGroupInfoModal();
+    COMM_STATE.selectedGroupId = "";
+    COMM_STATE.groupMessages = [];
+    COMM_STATE.lastChatVer = "";
+    await pollSecureChatNow(false);
+    closeMobileCommChat();
+  }
 }

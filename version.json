@@ -1,5 +1,5 @@
 {
-  "webVersion": "18.8",
+  "webVersion": "18.9",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.8: Added new Property Status Directory page displaying filtered results separately for Resident (Residing), Closed, and Unused properties with Print/PDF export, plus Admin view-access rights allowing specific Portal Roles and/or Individual Users (or Everyone / Admin Only) with automatic live tab sync."
+  "releaseNotes": "v18.9: Added granular Dixit Connect blocking (users can block any user from Chat, Voice Call, Video Call, any 2, or all 3; Admin can unblock any user's block setting and block any user against Individual User(s), Portal Role(s), or All), plus WhatsApp-style encrypted Chat Groups (Group Admin member management, identical chat box features including 25 MB video capture/upload, attachments, voice notes, stickers & group calls) with Admin Block/Unblock rights over any created group."
 }
