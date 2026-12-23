@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyvNtiOYviHU4EyAJ4Zekk5bC9wKems8nIPhuKeKYgcIH_b7i3k4kbdhufzbhU4bFTa/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwfnIkgfGCZaGx0KiBqMDyIAacSHoSwGf8XPCFcewY9Q1RXmYcLurIWq4wolbXMScMJ/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.7";
+const CLIENT_WEB_VERSION = "18.7.2";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -391,18 +391,33 @@ async function apiCall(payload) {
     const timeoutMs = Number(payload?._timeoutMs || (isBgPoll ? 30000 : 55000));
     delete cleanPayload._timeoutMs;
 
-    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tOut = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs) : null;
+    const doSingleFetch = async () => {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const tOut = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs) : null;
+      try {
+        return await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(cleanPayload),
+          redirect: "follow",
+          cache: "no-store",
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } finally {
+        if (tOut) clearTimeout(tOut);
+      }
+    };
     let res;
     try {
-      res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(cleanPayload),
-        signal: ctrl ? ctrl.signal : undefined
-      });
-    } finally {
-      if (tOut) clearTimeout(tOut);
+      res = await doSingleFetch();
+    } catch (firstErr) {
+      const isTransientNet = firstErr && firstErr.name !== "AbortError" && /failed to fetch|network|load failed/i.test(String(firstErr.message || firstErr));
+      if (isTransientNet && !isBgPoll) {
+        await new Promise(r => setTimeout(r, 480));
+        res = await doSingleFetch();
+      } else {
+        throw firstErr;
+      }
     }
     const text = await res.text();
     try {
@@ -1639,6 +1654,8 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     }
 
     STATE.dashData = res; syncUserRightsFromDash(res);
+    LAST_DASH_LIVE_SIG = computeDashLiveSig(res);
+    scheduleNextPropertyAdWakeTimer(res);
     if (res.tenantTenureExpired) {
       return enterPortal();
     }
@@ -4218,15 +4235,38 @@ function viewTenants() {
 
 async function toggleMyFlatOccupancy(nextStatus) {
   const cleanSt = String(nextStatus || "Residing").trim();
+  const myFlatKey = String(STATE.user?.flatNo || "").trim().toLowerCase();
+  const myFlatObj = (STATE.dashData?.flats || []).find(f => String(f.flatNo || "").trim().toLowerCase() === myFlatKey);
+  const curRaw = String(myFlatObj?.flatStatus || "Residing").trim().toLowerCase();
+  const curNorm = curRaw.includes("unused") ? "Unused" : (curRaw.includes("closed") ? "Closed" : "Residing");
+  if (curNorm === cleanSt) return;
+
   const msg = cleanSt === "Unused"
     ? `Change Flat ${STATE.user.flatNo} property status to UNUSED? (Tenant assignment is disabled while Unused.)`
     : (cleanSt === "Closed"
       ? `Change Flat ${STATE.user.flatNo} property status to CLOSED? (Tenant assignment is disabled while Closed.)`
       : `Change Flat ${STATE.user.flatNo} property status to RESIDING (Open / Active)?`);
   if (!confirm(msg)) return;
-  const r = await apiCall({ action: "memberSetFlatStatus", flatStatus: cleanSt });
-  alert(r.ok ? r.message : r.error);
-  if (r.ok) await refreshDashboard(true);
+
+  const btns = [...document.querySelectorAll(".prop-st-btn")];
+  btns.forEach(b => { b.disabled = true; b.style.opacity = "0.6"; });
+  try {
+    const r = await apiCall({
+      action: "memberSetFlatStatus",
+      flatNo: String(STATE.user?.flatNo || "").trim(),
+      flatStatus: cleanSt
+    });
+    if (!r || !r.ok) {
+      alert(r?.error || "Could not update property status. Please check your internet connection and try again.");
+      return;
+    }
+    if (myFlatObj) myFlatObj.flatStatus = r.flatStatus || cleanSt;
+    renderActiveTab();
+    showLiveFlashToast("✅ Property Status Updated", r.message || `Flat ${STATE.user.flatNo} is now ${cleanSt}.`);
+    refreshDashboard(true).catch(() => {});
+  } finally {
+    btns.forEach(b => { b.disabled = false; b.style.opacity = ""; });
+  }
 }
 
 function startMemberEditTenant(idx) {
@@ -7410,11 +7450,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v103")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v103", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v105")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v105", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v103", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v105", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7502,7 +7542,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v103", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v105", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7749,14 +7789,10 @@ function startNotificationPolling() {
   if (NOTIF_POLL_TIMER) return;
   NOTIF_POLL_TIMER = setInterval(async () => {
     if (!STATE.token || !STATE.user || document.hidden) return;
-    const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
-    if (res && res.ok) {
-      STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v187_" + STATE.user.role + "_" + STATE.user.loginId;
-      try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
-      updateNotifBellUI(true);
+    if (typeof runSilentLiveDashboardSync === "function") {
+      await runSilentLiveDashboardSync(false);
     }
-  }, 120000);
+  }, 60000);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -7929,6 +7965,12 @@ async function handleIncomingPushData(data = {}, quickAction = "") {
         cleanupVoiceCallResources(false);
         playCallStatusTone("ended");
       }
+    }
+    return;
+  }
+  if (t === "PROPERTY_AD_PUBLISHED" || t === "PROPERTY_AD_DECISION" || t === "PROPERTY_AD_PENDING") {
+    if (typeof runSilentLiveDashboardSync === "function") {
+      runSilentLiveDashboardSync(true);
     }
     return;
   }
@@ -15049,6 +15091,12 @@ async function pollIncomingVoiceCallNow(allowPermSync = false, fastOnly = false)
     if (!res || !res.ok) return;
     const prevVer = COMM_STATE.lastChatVer || "";
     if (res.chatVer) COMM_STATE.lastChatVer = String(res.chatVer);
+    // INSTANT LIVE SYNC (~1.6s): if backend RAM sheetRev changed (e.g. Property Ad approved, Notice/Poll posted), auto-sync Dashboard immediately!
+    if (res.sheetRev && STATE.dashData?.sheetRev && String(res.sheetRev) !== String(STATE.dashData.sheetRev)) {
+      if (typeof runSilentLiveDashboardSync === "function") {
+        runSilentLiveDashboardSync(false);
+      }
+    }
     if (res.unchanged) return;
     // If a new chat arrived while on Dixit Connect, trigger immediate thread refresh!
     if (prevVer && res.chatVer && String(res.chatVer) !== prevVer && STATE.activeTab === "secureComm") {
@@ -19639,8 +19687,89 @@ function computeDashLiveSig(d) {
     welCnt: (d.welfarePaymentNotices || []).length,
     cmpSig: (d.complaintsList || []).slice(0, 10).map(c => `${c.compId}:${c.status}:${Object.keys(c.reactions || {}).length}`).join(","),
     stfCnt: (d.staffModule?.staffList || []).length + (d.staffModule?.attendanceLogs || []).length + (d.staffModule?.salaryRecords || []).length,
+    propAct: (d.propertyAdsActive || []).map(a => `${a.adId}:${(a.photos || []).length}:${a.price || ""}`).join(","),
+    propMy: (d.myPropertyAds || []).map(a => `${a.adId}:${a.status}`).join(","),
+    propMgr: (d.managePropertyAds || []).map(a => `${a.adId}:${a.status}:${a.startDateTime || ""}`).join(","),
+    inlineAds: d.societyAdsConfig?.shouldShowInlineDashAds ? (d.societyAdsConfig?.ads || []).length : 0,
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
+}
+
+let PROP_SCHEDULE_WAKE_TIMER = null;
+
+function scheduleNextPropertyAdWakeTimer(dashObj) {
+  if (PROP_SCHEDULE_WAKE_TIMER) { clearTimeout(PROP_SCHEDULE_WAKE_TIMER); PROP_SCHEDULE_WAKE_TIMER = null; }
+  const nextMs = Number(dashObj?.nextPropertyAdChangeAtMs || 0);
+  if (!nextMs) return;
+  const delayMs = nextMs - Date.now();
+  // If a scheduled property ad starts or expires within the next 60 minutes, auto-sync right on schedule!
+  if (delayMs > 0 && delayMs <= 3600000) {
+    PROP_SCHEDULE_WAKE_TIMER = setTimeout(() => {
+      PROP_SCHEDULE_WAKE_TIMER = null;
+      runSilentLiveDashboardSync(true);
+    }, delayMs + 1500);
+  }
+}
+
+async function runSilentLiveDashboardSync(forceBypassRev = false) {
+  if (!STATE.token || !STATE.user || document.hidden || DASH_AUTO_REFRESH_BUSY) return;
+  const openModal = document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden)");
+  if (openModal) return;
+  const tag = String(document.activeElement?.tagName || "").toUpperCase();
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+
+  const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal", "staffHub"]);
+  DASH_AUTO_REFRESH_BUSY = true;
+  const refBtn = $("refreshDataBtn");
+  const origBtnTxt = refBtn ? refBtn.textContent : "🔄 Refresh";
+  if (refBtn && !refBtn.disabled) {
+    refBtn.classList.add("is-auto-syncing");
+    refBtn.textContent = "⏳ Syncing...";
+  }
+  try {
+    const curRev = forceBypassRev ? "" : (STATE.dashData?.sheetRev || "");
+    const res = await apiCall({ action: "getDashboardData", clientSheetRev: curRev, _bgSilent: true });
+    if (res && res.ok) {
+      if (res.unchanged) {
+        if (res.canTakeScreenshot !== undefined) {
+          applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
+        }
+        if (STATE.dashData) {
+          STATE.dashData.cacheMode = res.cacheMode || "DELTA_SKIP";
+          STATE.dashData.perfMs = res.perfMs || 0;
+        }
+        return;
+      }
+      const nextSig = computeDashLiveSig(res);
+      const changed = nextSig !== LAST_DASH_LIVE_SIG;
+      STATE.dashData = res; syncUserRightsFromDash(res);
+      const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
+      updatePortalUserAvatarUI();
+      updateNotifBellUI(true);
+      scheduleNextPropertyAdWakeTimer(res);
+
+      if (changed) {
+        LAST_DASH_LIVE_SIG = nextSig;
+        if (res.publicSettings) {
+          try { applySiteSettings(res.publicSettings); } catch (e) {}
+        }
+        buildTabs();
+        if (!FORM_HEAVY_TABS.has(STATE.activeTab)) {
+          const scrollY = window.scrollY;
+          renderActiveTab();
+          try { window.scrollTo(0, scrollY); } catch (e) {}
+        }
+      }
+    }
+  } catch (e) {
+  } finally {
+    DASH_AUTO_REFRESH_BUSY = false;
+    if (refBtn) {
+      refBtn.classList.remove("is-auto-syncing");
+      if (!refBtn.disabled) refBtn.textContent = origBtnTxt;
+    }
+  }
 }
 
 function startDashboardLiveAutoRefresh() {
@@ -19650,70 +19779,15 @@ function startDashboardLiveAutoRefresh() {
   }
   if (DASH_AUTO_REFRESH_TIMER) return;
   LAST_DASH_LIVE_SIG = computeDashLiveSig(STATE.dashData);
+  scheduleNextPropertyAdWakeTimer(STATE.dashData);
 
-  // Every User Portal auto-activates Refresh Data every 180 seconds (auto-pauses while typing or inside modals)
-  const FORM_HEAVY_TABS = new Set(["accountEntry", "adminCms", "passwords", "secureComm", "electionPortal", "staffHub"]);
-
+  // Fast 45-second background delta check (zero sheet reads when unchanged) + instant sync via RAM sheetRev & Push!
   DASH_AUTO_REFRESH_TIMER = setInterval(async () => {
-    if (!STATE.token || !STATE.user || document.hidden || DASH_AUTO_REFRESH_BUSY) return;
-    const openModal = document.querySelector(".modal-backdrop:not(.hidden), .call-overlay:not(.hidden), .doc-preview-backdrop:not(.hidden)");
-    if (openModal) return;
-    const tag = String(document.activeElement?.tagName || "").toUpperCase();
-    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
-
-    DASH_AUTO_REFRESH_BUSY = true;
-    const refBtn = $("refreshDataBtn");
-    const origBtnTxt = refBtn ? refBtn.textContent : "🔄 Refresh";
-    if (refBtn && !refBtn.disabled) {
-      refBtn.classList.add("is-auto-syncing");
-      refBtn.textContent = "⏳ Syncing...";
-    }
-    try {
-      await checkLiveVersionManifest();
-      if (STATE.forceUpdateLocked) return;
-      const curRev = STATE.dashData?.sheetRev || "";
-      const res = await apiCall({ action: "getDashboardData", clientSheetRev: curRev, _bgSilent: true });
-      if (res && res.ok) {
-        if (res.unchanged) {
-          if (res.canTakeScreenshot !== undefined) {
-            applyScreenshotProtectionPolicy(Boolean(res.canTakeScreenshot));
-          }
-          if (STATE.dashData) {
-            STATE.dashData.cacheMode = res.cacheMode || "DELTA_SKIP";
-            STATE.dashData.perfMs = res.perfMs || 0;
-          }
-          return;
-        }
-        const nextSig = computeDashLiveSig(res);
-        const changed = nextSig !== LAST_DASH_LIVE_SIG;
-        STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v187_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
-        try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
-        updatePortalUserAvatarUI();
-        updateNotifBellUI(true);
-
-        if (changed) {
-          LAST_DASH_LIVE_SIG = nextSig;
-          if (res.publicSettings) {
-            try { applySiteSettings(res.publicSettings); } catch (e) {}
-          }
-          buildTabs();
-          if (!FORM_HEAVY_TABS.has(STATE.activeTab)) {
-            const scrollY = window.scrollY;
-            renderActiveTab();
-            try { window.scrollTo(0, scrollY); } catch (e) {}
-          }
-        }
-      }
-    } catch (e) {
-    } finally {
-      DASH_AUTO_REFRESH_BUSY = false;
-      if (refBtn) {
-        refBtn.classList.remove("is-auto-syncing");
-        if (!refBtn.disabled) refBtn.textContent = origBtnTxt;
-      }
-    }
-  }, 180000);
+    if (!STATE.token || !STATE.user || document.hidden) return;
+    try { await checkLiveVersionManifest(); } catch (e) {}
+    if (STATE.forceUpdateLocked) return;
+    await runSilentLiveDashboardSync(false);
+  }, 45000);
 }
 
 /* ==================== V13.0: QUICK ELECTION ENABLE/DISABLE ==================== */

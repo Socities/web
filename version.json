@@ -1,5 +1,5 @@
 {
-  "webVersion": "18.7",
+  "webVersion": "18.7.2",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.7: Fixed mobile touch left/right page button dragging with floating ghost & non-passive touchmove (keeping Dashboard pinned first), fixed IST datetime parsing so approved Property Ads appear immediately on Dashboard with a small slider console (tap card for full 3D Coverflow popup), and added Admin-controlled continuous in-feed advertisement frames spaced between Dashboard data sections."
+  "releaseNotes": "v18.7.2: Approved Property Ads (and Notices/Polls) now appear automatically on the Dashboard within ~2 seconds without manual refresh \u2014 fixed the NOTIF_POLL_TIMER sheetRev overwrite bug, added Property Ads to computeDashLiveSig, added RAM sheetRev detection in the 1.6s fast heartbeat, added PROPERTY_AD_PUBLISHED audience push, and added exact scheduled-start auto-wake timer."
 }
