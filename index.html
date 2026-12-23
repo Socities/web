@@ -25,7 +25,7 @@
   <link rel="dns-prefetch" href="https://script.googleusercontent.com" />
   <link rel="dns-prefetch" href="https://www.gstatic.com" />
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
-  <link rel="stylesheet" href="styles.css?v=20261219v101" />
+  <link rel="stylesheet" href="styles.css?v=20261219v102" />
   <script src="https://www.gstatic.com/charts/loader.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js" defer></script>
@@ -35,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v101" defer></script>
+  <script src="app.js?v=20261219v102" defer></script>
 </head>
 <body>
 
@@ -58,7 +58,7 @@
 <header>
   <div class="app-brand-ribbon">
     <span style="display:inline-flex;align-items:center;gap:0.42rem;"><img src="./icon-192.png?v=14" alt="Logo" style="width:20px;height:20px;border-radius:5px;vertical-align:middle;" /> <b>SOCITIES by Dixit</b> &bull; DIXITSOFTWARES-Kapil Dixit</span>
-    <span class="app-ver-pill">v2.1.5</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
+    <span class="app-ver-pill">v2.1.6</span><button id="ribbonAppDlBtn" type="button" class="ribbon-dl-btn" onclick="openIosInstallModal()" title="Install Windows Desktop App, Android APK, or iPhone App">📲 Get App (PC &amp; Mobile)</button>
   </div>
   <div class="header-wrap">
     <div class="header-top-bar">
@@ -163,7 +163,7 @@
     </div>
 
     <div class="dixit-project-signature">
-      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.5
+      SOCITIES by Dixit &bull; Designed &amp; Developed by <strong>Dixit Softwares - Kapil Dixit</strong> &bull; Version 2.1.6
     </div>
   </div>
 </footer>
@@ -1881,6 +1881,85 @@
     </div>
     <div style="background:#0f172a;padding:0.75rem;text-align:center;max-height:76vh;overflow:auto;">
       <img id="imgLbImg" src="" alt="Preview" style="max-width:100%;max-height:72vh;border-radius:10px;object-fit:contain;" />
+    </div>
+  </div>
+</div>
+
+
+<!-- V18.6: MEMBER PROPERTY RENT / SELL FULL DETAILS POPUP WITH BACK BUTTON & 3D COVERFLOW IMAGE SLIDER -->
+<div id="propertyAdDetailModal" class="modal-backdrop hidden" style="z-index:1362;padding:0.45rem;">
+  <div class="modal dlv-modal-box v186-prop-modal-box" role="dialog" aria-modal="true">
+    <div class="dlv-topbar">
+      <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;">
+        <button type="button" class="btn dlv-back-btn" onclick="closePropertyAdDetailModal()">← Back</button>
+        <div id="padModalTitle" style="font-weight:800;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Property Details</div>
+      </div>
+      <button type="button" class="btn dlv-close-btn" onclick="closePropertyAdDetailModal()">✕ Close</button>
+    </div>
+    <div id="padModalScrollBody" class="v186-prop-modal-scroll"></div>
+  </div>
+</div>
+
+<!-- V18.6: HEAD / ADMIN PROPERTY AD APPROVAL MODAL (MANDATORY START/END DATE-TIME & VISIBILITY PICKER) -->
+<div id="propertyAdReviewModal" class="modal-backdrop hidden" style="z-index:1364;">
+  <div class="modal auth-modal-modern" style="max-width:560px;">
+    <div class="auth-modal-banner" style="background:linear-gradient(135deg,#0f766e 0%,#1e1b4b 100%);">
+      <div class="auth-brand-badge">🏘️</div>
+      <div style="min-width:0;">
+        <h3 style="margin:0;">Approve &amp; Schedule Property Ad</h3>
+        <p id="parModalSub" class="auth-subtitle">Set mandatory run schedule &amp; viewer permissions</p>
+      </div>
+      <button class="close-btn auth-close" type="button" onclick="closePropertyAdReviewModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="auth-modal-body" style="max-height:78vh;overflow-y:auto;">
+      <form onsubmit="submitPropertyAdApprovalForm(event)">
+        <input type="hidden" id="parAdId" value="" />
+        <div class="grid grid-2" style="gap:0.65rem;">
+          <div>
+            <label for="parStartDt">Run From (Date &amp; Time) *</label>
+            <input id="parStartDt" type="datetime-local" required />
+          </div>
+          <div>
+            <label for="parEndDt">Run Until (Date &amp; Time) *</label>
+            <input id="parEndDt" type="datetime-local" required />
+          </div>
+        </div>
+        <small class="muted-text" style="display:block;margin:-0.25rem 0 0.7rem;font-size:0.76rem;">
+          🔒 This date &amp; time window controls automatic display on the Dashboard and is <b>never shown publicly</b> on the Dashboard.
+        </small>
+
+        <label for="parTargetScope">🎯 Who Can View This Property Ad? *</label>
+        <select id="parTargetScope" onchange="onParTargetScopeChange()" required>
+          <option value="ALL">🌐 Everyone (All Society Portals)</option>
+          <option value="ROLES">🛡️ Specific Portal Role(s) (Select 1 or More)</option>
+          <option value="USERS">👤 Specific User(s) (Select 1 or More Individuals)</option>
+        </select>
+
+        <div id="parRolesWrap" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.5rem;">
+          <strong style="font-size:0.8rem;color:#1e293b;display:block;margin-bottom:0.4rem;">Select Portal Roles:</strong>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.4rem;font-size:0.82rem;">
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Member" style="width:16px;height:16px;margin:0;" /> 🏠 Members (Flat Owners)</label>
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Tenant" style="width:16px;height:16px;margin:0;" /> 🔑 Tenants</label>
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Society" style="width:16px;height:16px;margin:0;" /> 🏛️ Society Committee</label>
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Admin" style="width:16px;height:16px;margin:0;" /> ⚙️ Admin</label>
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Securities" style="width:16px;height:16px;margin:0;" /> 🛡️ Securities</label>
+            <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="par-role-chk" value="Staff" style="width:16px;height:16px;margin:0;" /> 👷 Staff</label>
+          </div>
+        </div>
+
+        <div id="parUsersWrap" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.5rem;">
+          <input id="parUserSearch" placeholder="🔍 Search user by flat, name, or role..." oninput="filterParUsersList(this.value)" style="margin-bottom:0.45rem;font-size:0.82rem;" />
+          <div id="parUsersList" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:0.3rem;"></div>
+        </div>
+
+        <label for="parReviewRemark" style="margin-top:0.65rem;">Approval Note (Optional)</label>
+        <input id="parReviewRemark" placeholder="Optional internal remark for the member..." />
+
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:0.85rem;">
+          <button type="button" class="btn btn-outline" onclick="closePropertyAdReviewModal()">Cancel</button>
+          <button id="parApproveSubmitBtn" type="submit" class="btn btn-success">✅ Approve &amp; Publish Ad</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

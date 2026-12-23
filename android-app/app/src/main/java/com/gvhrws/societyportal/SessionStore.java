@@ -20,6 +20,8 @@ public final class SessionStore {
     private static final String K_APP_NAME = "custom_app_name";
     private static final String K_APP_LOGO_URL = "custom_app_logo_url";
     private static final String K_SCREENSHOT_ALLOWED = "screenshot_allowed";
+    private static final String K_ACTIVE_CALL_JSON = "active_incoming_call_json";
+    private static final String K_ACTIVE_CALL_TS = "active_incoming_call_ts";
     private static final long DEFAULT_90D_MS = 90L * 24L * 60L * 60L * 1000L;
 
     private SessionStore() {}
@@ -175,6 +177,28 @@ public final class SessionStore {
 
     public static boolean isScreenshotAllowed(Context ctx) {
         return prefs(ctx).getBoolean(K_SCREENSHOT_ALLOWED, false);
+    }
+
+    public static void saveActiveIncomingCall(Context ctx, String callJson) {
+        prefs(ctx).edit()
+            .putString(K_ACTIVE_CALL_JSON, callJson != null ? callJson : "")
+            .putLong(K_ACTIVE_CALL_TS, System.currentTimeMillis())
+            .apply();
+    }
+
+    public static String getActiveIncomingCallJson(Context ctx) {
+        long ts = prefs(ctx).getLong(K_ACTIVE_CALL_TS, 0L);
+        if (ts == 0L || (System.currentTimeMillis() - ts) > 45000L) {
+            return "";
+        }
+        return prefs(ctx).getString(K_ACTIVE_CALL_JSON, "");
+    }
+
+    public static void clearActiveIncomingCall(Context ctx) {
+        prefs(ctx).edit()
+            .remove(K_ACTIVE_CALL_JSON)
+            .remove(K_ACTIVE_CALL_TS)
+            .apply();
     }
 
     public static boolean isLoggedIn(Context ctx) {

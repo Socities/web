@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbySGV_ZqHwNkgA_6nDGmYUopnnbryKJuv25lux650bUtrq1haCR5PX5yxHXrxppHkYm/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwpbQsJ0vCCDPgFmGbEQCeIVZNUax0tcoq3X7DLuPEJt64TZi7O1bzfxmlx3geCP4HP/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.5";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.5";
-const CLIENT_NATIVE_FALLBACK_CODE = 36;
+const CLIENT_WEB_VERSION = "18.6";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
+const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -1000,10 +1000,25 @@ function renderCommittee(list = [], flatCount = 0) {
 }
 
 /* ==================== AUTH MODAL ==================== */
-function onLoginRoleChange() {
+let LOGIN_ROLE_CHANGE_SEQ = 0;
+
+function onLoginRoleChange(skipAutoFetch = false) {
+  const mySeq = ++LOGIN_ROLE_CHANGE_SEQ;
   const role = $("loginRole")?.value || "Member";
-  const lbl = $("loginIdLabel"), sel = $("loginIdSelect"), inp = $("loginIdInput"), pub = STATE.publicData || {};
+  const lbl = $("loginIdLabel"), sel = $("loginIdSelect"), inp = $("loginIdInput");
+  const pub = STATE.publicData || {};
   if ($("loginMsg")) $("loginMsg").textContent = "";
+  if (!sel || !lbl || !inp) return;
+
+  const prevRole = sel.dataset.activeRole || "";
+  if (prevRole !== role) {
+    delete sel.dataset.secRenderedSig;
+    delete sel.dataset.secRefreshing;
+    sel.dataset.activeRole = role;
+    sel.innerHTML = "";
+    sel.value = "";
+  }
+
   if (role === "Admin") {
     lbl.textContent = "Admin Username";
     sel.classList.add("hidden"); sel.required = false;
@@ -1013,22 +1028,51 @@ function onLoginRoleChange() {
   inp.classList.add("hidden"); inp.required = false;
   sel.classList.remove("hidden"); sel.required = true;
 
+  const ensurePublicDataFreshForRole = (expectedRole) => {
+    if (skipAutoFetch || STATE._loginPubRefreshing) return;
+    STATE._loginPubRefreshing = true;
+    sel.innerHTML = `<option value="">⏳ Loading ${esc(expectedRole)} list...</option>`;
+    apiCall({ action: "getPublicData", _noCache: true }).then(res => {
+      STATE._loginPubRefreshing = false;
+      if (res && res.ok) {
+        STATE.publicData = res;
+        try { localStorage.setItem("gvh_public_cache", JSON.stringify(res)); } catch (e) {}
+        syncSecuritiesLoginOption();
+      }
+      if ($("loginRole")?.value === expectedRole && mySeq === LOGIN_ROLE_CHANGE_SEQ) {
+        onLoginRoleChange(true);
+      }
+    }).catch(() => {
+      STATE._loginPubRefreshing = false;
+      if ($("loginRole")?.value === expectedRole && mySeq === LOGIN_ROLE_CHANGE_SEQ) {
+        onLoginRoleChange(true);
+      }
+    });
+  };
+
   if (role === "Member") {
     lbl.textContent = "Select Flat No. (Member)";
+    const flats = pub.publicFlats || [];
+    if (!flats.length && !skipAutoFetch) return ensurePublicDataFreshForRole("Member");
     sel.innerHTML = `<option value="">-- Select Flat No. --</option>` +
-      (pub.publicFlats || []).map(f => `<option value="${esc(f.flatNo)}">${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`).join("");
+      flats.map(f => `<option value="${esc(f.flatNo)}">${esc(f.flatNo)} — ${esc(f.ownerName)}</option>`).join("");
+    sel.selectedIndex = 0;
   } else if (role === "Society") {
     lbl.textContent = "Select Committee Position";
+    const posList = pub.publicPositions || pub.committee || [];
+    if (!posList.length && !skipAutoFetch) return ensurePublicDataFreshForRole("Society");
     sel.innerHTML = `<option value="">-- Select Position --</option>` +
-      (pub.publicPositions || pub.committee || []).map(p => `<option value="${esc(p.position)}">${esc(p.position)} (${esc(p.name)})</option>`).join("");
+      posList.map(p => `<option value="${esc(p.position)}">${esc(p.position)} (${esc(p.name)})</option>`).join("");
+    sel.selectedIndex = 0;
   } else if (role === "Securities") {
     lbl.textContent = "Select Security Username";
     const list = pub.publicSecurities || [];
     const renderSecOpts = arr => {
-      const prevSelected = sel.value || "";
-      const sig = arr.map(s => `${s.username}|${s.name || ""}|${s.gate || ""}`).join(";;");
+      if ($("loginRole")?.value !== "Securities") return;
+      const prevSelected = sel.dataset.activeRole === "Securities" ? (sel.value || "") : "";
+      const sig = "SEC::" + arr.map(s => `${s.username}|${s.name || ""}|${s.gate || ""}`).join(";;");
       if (sel.dataset.secRenderedSig === sig && sel.options.length > 1) {
-        if (prevSelected) sel.value = prevSelected;
+        if (prevSelected && [...sel.options].some(o => o.value === prevSelected)) sel.value = prevSelected;
         return;
       }
       sel.dataset.secRenderedSig = sig;
@@ -1038,80 +1082,63 @@ function onLoginRoleChange() {
         : `<option value="">-- No Active Securities Configured --</option>`;
       if (prevSelected && [...sel.options].some(o => o.value === prevSelected)) {
         sel.value = prevSelected;
+      } else {
+        sel.selectedIndex = 0;
       }
     };
 
     if (list.length) {
       renderSecOpts(list);
-      if ($("loginMsg")) $("loginMsg").innerHTML = "";
     } else {
       sel.dataset.secRenderedSig = "";
       sel.innerHTML = `<option value="">⏳ Loading Security Usernames from Sheet...</option>`;
     }
 
-    // Refresh live Securities list without ever wiping a username the user already selected!
     if (!sel.dataset.secRefreshing) {
       sel.dataset.secRefreshing = "1";
-      apiCall({ action: "getSecuritiesList" }).then(res => {
+      apiCall({ action: "getSecuritiesList", _noCache: true }).then(res => {
         delete sel.dataset.secRefreshing;
-        if ($("loginRole")?.value !== "Securities") return;
+        if ($("loginRole")?.value !== "Securities" || mySeq !== LOGIN_ROLE_CHANGE_SEQ) return;
 
         if (res && res.ok && Array.isArray(res.publicSecurities)) {
-          const prevPicked = sel.value || "";
           (STATE.publicData ||= {}).securitiesEnabled = res.securitiesEnabled;
           STATE.publicData.publicSecurities = res.publicSecurities;
-          localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData));
+          try { localStorage.setItem("gvh_public_cache", JSON.stringify(STATE.publicData)); } catch (e) {}
           syncSecuritiesLoginOption();
           renderSecOpts(res.publicSecurities);
-          if (prevPicked && [...sel.options].some(o => o.value === prevPicked)) {
-            sel.value = prevPicked;
-          }
-
           if ($("loginMsg")) {
-            if (!res.securitiesEnabled) {
-              $("loginMsg").textContent = "Securities portal is currently disabled by Admin.";
-            } else if (!res.publicSecurities.length) {
-              $("loginMsg").textContent = res.sheetFound
-                ? `Sheet "${res.sheetFound}" has no active usernames in Column A (Row 2+).`
-                : `Sheet "Securities" was not found in the connected Google Spreadsheet.`;
-            } else {
-              $("loginMsg").textContent = "";
-            }
+            if (!res.securitiesEnabled) $("loginMsg").textContent = "Securities portal is currently disabled by Admin.";
+            else if (!res.publicSecurities.length) $("loginMsg").textContent = "No active security usernames found in Sheet.";
+            else $("loginMsg").textContent = "";
           }
           return;
         }
-
-        // Fallback check: old Apps Script deployment does not support getSecuritiesList!
         renderSecOpts(STATE.publicData?.publicSecurities || []);
-        if ($("loginMsg")) {
-          $("loginMsg").innerHTML =
-            `⚠️ <b>Your live Apps Script Web App deployment is still running an older version of Code.gs.</b><br>` +
-            `In Google Apps Script, click <b>Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy</b> ` +
-            `(and verify the deployed Web App URL matches <code>API_URL</code> on line 2 of <code>app.js</code>).`;
-        }
       }).catch(err => {
         delete sel.dataset.secRefreshing;
-        if ($("loginRole")?.value === "Securities") {
+        if ($("loginRole")?.value === "Securities" && mySeq === LOGIN_ROLE_CHANGE_SEQ) {
           renderSecOpts(STATE.publicData?.publicSecurities || []);
-          if ($("loginMsg")) $("loginMsg").textContent = "Could not load Securities list: " + (err?.message || err);
         }
       });
     }
   } else if (role === "Staff") {
     lbl.textContent = "Select Staff User ID";
     const list = pub.publicStaff || [];
+    if (!list.length && !skipAutoFetch) return ensurePublicDataFreshForRole("Staff");
     sel.innerHTML = list.length
       ? `<option value="">-- Select Staff User ID --</option>` + list.map(s => `<option value="${esc(s.loginId)}">${esc(s.loginId)} — ${esc(s.name)} (${esc(s.position)})</option>`).join("")
       : `<option value="">-- No Dedicated Staff User IDs Registered Yet --</option>`;
+    sel.selectedIndex = 0;
   } else {
     lbl.textContent = "Select Registered Tenant";
     const list = pub.publicTenants || [];
+    if (!list.length && !skipAutoFetch) return ensurePublicDataFreshForRole("Tenant");
     sel.innerHTML = list.length
-      ? `<option value="">-- Select Tenant --</option>` + list.map(t => `<option value="${esc(t.tenantName)}">${esc(t.tenantName)} (Flat ${esc(t.flatNo)})</option>`).join("")
-      : `<option value="">-- No Registered Tenants Yet --</option>`;
+      ? `<option value="">-- Select Registered Tenant --</option>` + list.map(t => `<option value="${esc(t.tenantName + "::" + t.flatNo)}">Flat ${esc(t.flatNo)} — ${esc(t.tenantName)}</option>`).join("")
+      : `<option value="">-- No Active Registered Tenants Found --</option>`;
+    sel.selectedIndex = 0;
   }
 }
-
 function populateSignupFlats() {
   const sel = $("suFlatNo");
   if (!sel) return;
@@ -1308,7 +1335,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v185_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v186_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1584,7 +1611,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v185_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -1704,13 +1731,14 @@ function applyIncomingCommBadges(badges) {
 function buildTabs() {
   const u = STATE.user;
   const reqCounts = computeTabRequestCounts();
-  const renderTabButton = t => {
+  const renderTabButton = (t, isPinned = false) => {
+    const pinAttr = isPinned ? `data-tab-pinned="1"` : `data-tab-movable="1" title="Tap to open • Long-press &amp; drag to reorder"`;
     if (t.id === "secureComm") {
-      return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="secureComm" type="button" onclick="switchPortalTab('secureComm')"><span>${esc(t.label)}</span><span class="comm-tab-badge-slot">${buildCommTabBadgeHtml()}</span></button>`;
+      return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="secureComm" ${pinAttr} type="button" onclick="onPortalTabClick('secureComm')"><span>${esc(t.label)}</span><span class="comm-tab-badge-slot">${buildCommTabBadgeHtml()}</span></button>`;
     }
     const cnt = Number(reqCounts[t.id] || 0);
     const redBadge = cnt > 0 ? `<span class="tab-red-count-badge" title="${cnt} pending request(s)">${cnt > 99 ? "99+" : cnt}</span>` : "";
-    return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="${esc(t.id)}" type="button" onclick="switchPortalTab('${t.id}')"><span>${esc(t.label)}</span>${redBadge}</button>`;
+    return `<button class="tab-btn ${STATE.activeTab === t.id ? "active" : ""}" data-tab-id="${esc(t.id)}" ${pinAttr} type="button" onclick="onPortalTabClick('${t.id}')"><span>${esc(t.label)}</span>${redBadge}</button>`;
   };
 
   if (u.role === "Securities") {
@@ -1729,8 +1757,10 @@ function buildTabs() {
       { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
-    if (!secTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
-    $("portalTabs").innerHTML = secTabs.map(renderTabButton).join("");
+    const orderedSecTabs = applyCustomUserTabOrder(secTabs, "secEntry");
+    if (!orderedSecTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "secEntry";
+    $("portalTabs").innerHTML = orderedSecTabs.map((t, i) => renderTabButton(t, i === 0)).join("");
+    bindDraggablePortalTabs("secEntry");
     updateCommTabBadgeUI();
     return;
   }
@@ -1742,8 +1772,10 @@ function buildTabs() {
       { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
       ...(staffShowRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : [])
     ];
-    if (!staffTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "staffHub";
-    $("portalTabs").innerHTML = staffTabs.map(renderTabButton).join("");
+    const orderedStaffTabs = applyCustomUserTabOrder(staffTabs, "staffHub");
+    if (!orderedStaffTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "staffHub";
+    $("portalTabs").innerHTML = orderedStaffTabs.map((t, i) => renderTabButton(t, i === 0)).join("");
+    bindDraggablePortalTabs("staffHub");
     return;
   }
 
@@ -1796,6 +1828,8 @@ function buildTabs() {
   tabs.push({ id: "contactDirectory", label: "📞 Contact Directory" });
   tabs.push({ id: "vehicleSearch", label: (u.role === "Member" || u.role === "Tenant") ? "🚗 Vehicle Lookup & QR" : "🚗 Vehicle Search" });
   if (u.role === "Member" || hasRight("Head", u)) {
+    const pendPropCnt = hasRight("Head", u) ? (STATE.dashData?.managePropertyAds || []).filter(a => a.status === "Pending Approval").length : 0;
+    tabs.push({ id: "propertyMarket", label: pendPropCnt > 0 ? `🏘️ Property Rent / Sell (${pendPropCnt} Pending)` : "🏘️ Property Rent / Sell" });
     tabs.push({ id: "tenants", label: "Tenant & Police Verification" });
   }
   if (u.role === "Admin") {
@@ -1811,8 +1845,10 @@ function buildTabs() {
   }
   tabs.push({ id: "passwords", label: u.role === "Admin" ? "🔑 Manage Passwords" : "🔑 Change Password" });
 
-  if (!tabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "overview";
-  $("portalTabs").innerHTML = tabs.map(renderTabButton).join("");
+  const orderedTabs = applyCustomUserTabOrder(tabs, "overview");
+  if (!orderedTabs.some(t => t.id === STATE.activeTab)) STATE.activeTab = "overview";
+  $("portalTabs").innerHTML = orderedTabs.map((t, i) => renderTabButton(t, i === 0)).join("");
+  bindDraggablePortalTabs("overview");
   updateCommTabBadgeUI();
 }
 
@@ -1837,7 +1873,7 @@ function renderActiveTab() {
       if (!STATE.allSheetsData) loadAllSheetsRaw(false);
       else renderAllSheetsGrid();
       break;
-    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
+    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
@@ -1845,10 +1881,11 @@ function renderActiveTab() {
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
     case "complaintsHub": el.innerHTML = viewComplaintsHub(); break;
-    case "staffHub": el.innerHTML = viewStaffHub(); break;
+    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? renderDashboardPropertyAdsHtml() : "") + viewStaffHub(); break;
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
+    case "propertyMarket": el.innerHTML = viewPropertyMarketplaceTab(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
     case "guestPreapprove": el.innerHTML = viewGuestPreapprove(); break;
     case "passwords":
@@ -2316,6 +2353,7 @@ function viewOverview() {
     ${renderMyReceiptMonthPromptsHtml()}
     ${myPendencyFlashBanner}
     ${renderDashboardWelfareNoticesHtml()}
+    ${renderDashboardPropertyAdsHtml()}
     ${renderDashboardStaffReceiverCardHtml()}
     ${renderCommitteeComplaintsDashHtml()}
     ${renderMemberPropertyStatusOverviewCardHtml()}
@@ -7366,11 +7404,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v101")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v101", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v102")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v102", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v101", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v102", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7458,7 +7496,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v101", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v102", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -7708,7 +7746,7 @@ function startNotificationPolling() {
     const res = await apiCall({ action: "getDashboardData", forceRefresh: false, _bgSilent: true });
     if (res && res.ok) {
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v185_" + STATE.user.role + "_" + STATE.user.loginId;
+      const k = "gvh_dash_v186_" + STATE.user.role + "_" + STATE.user.loginId;
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updateNotifBellUI(true);
     }
@@ -9456,7 +9494,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v185_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9845,6 +9883,8 @@ window.handleGvhBackPress = function() {
     ["biometricSetupModal", () => closeBiometricSetupModal(false)],
     ["autoPayModal", closeAutoPayModal],
     ["imageLightboxModal", closeImageLightboxModal],
+    ["propertyAdReviewModal", closePropertyAdReviewModal],
+    ["propertyAdDetailModal", closePropertyAdDetailModal],
     ["residentAddVehicleModal", closeResidentAddVehicleModal],
     ["driveLinkViewerModal", closeDriveLinkViewerModal],
     ["kysmRefillModal", closeKysmRefillModal],
@@ -10788,7 +10828,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v185_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12723,7 +12763,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.5</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.5</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.6</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19641,7 +19681,7 @@ function startDashboardLiveAutoRefresh() {
         const nextSig = computeDashLiveSig(res);
         const changed = nextSig !== LAST_DASH_LIVE_SIG;
         STATE.dashData = res; syncUserRightsFromDash(res);
-        const k = "gvh_dash_v185_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+        const k = "gvh_dash_v186_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
         try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
         updatePortalUserAvatarUI();
         updateNotifBellUI(true);
@@ -23520,8 +23560,8 @@ function openStaffAttModal(staffId, punchType = "IN", requestMode = "NORMAL") {
   if (!sm.myStaffProfile || sm.myStaffProfile.staffId !== s.staffId) {
     return alert("Attendance can only be marked by the staff member logged into their own User ID.");
   }
-  if (!s.hasFaceId || !Array.isArray(s.faceVector) || s.faceVector.length < 20) {
-    return alert("Your Registered Face ID is not configured yet. Please ask Admin to edit your Staff Profile and capture your live camera Face ID.");
+  if ((!s.hasFaceId || !Array.isArray(s.faceVector) || s.faceVector.length < 20) && !s.photoUrl) {
+    return alert("Your Registered Staff Photo / Face ID is not configured yet. Please ask Admin to edit your Staff Profile and capture your live camera photo.");
   }
   if (!s.hasGeoTag) {
     return alert("Your Registered Geo-Location Tag is not set yet. Please ask Admin to set your work site GPS coordinates.");
@@ -23658,8 +23698,14 @@ async function startStaffFaceCamera() {
     STAFF_ATT_CTX.stream = stream;
     vid.srcObject = stream;
     await vid.play().catch(() => {});
-    if (facePill) facePill.textContent = "⏳ Loading AI Face Detection Engine...";
-    ensureAiFaceDetectorReady();
+    if (facePill) facePill.textContent = "⏳ Loading 128-D AI Face Verification Engine...";
+    const sync128 = await syncStaff128DFaceFromRegisteredPhotoIfNeeded();
+    if (!sync128.ok) {
+      if (facePill) facePill.textContent = "❌ " + sync128.error;
+      updateStaffAttendanceCamHud({ faceState: "error", faceMain: "REGISTERED PHOTO SYNC FAILED" });
+      return;
+    }
+    ensureAiFaceRecogReady();
 
     let busyTick = false;
     STAFF_ATT_CTX.detectTimer = setInterval(async () => {
@@ -27071,65 +27117,76 @@ async function matchLiveFaceAgainstRegisteredAsync(videoEl, regVec) {
     };
   }
 
-  // PATH 1: True 128-D Deep Neural Face Recognition (Euclidean distance <= 0.58 — official face-api.js same-person standard!)
-  if (is128D) {
-    const live128 = aiRes.descriptor;
-    if (!Array.isArray(live128) || live128.length !== 128) {
-      return { faceFound: false, isMatch: false, bestScore: 0, bestVec: null, reason: "🔍 Extracting AI face embedding..." };
-    }
-    const dist = computeFaceEuclideanDist(live128, regVec);
-    const calibratedScore = Math.max(0, Math.min(0.99, 1 - (dist / 1.05)));
-    const isMatch = dist <= 0.58;
+  // STRICT 128-D SAME-PERSON IDENTITY CHECK ONLY (NO LEGACY 112-D HOG BYPASS!)
+  if (!is128D) {
     return {
-      faceFound: true,
-      isMatch,
-      aiVerified: true,
-      mode: "AI_128D",
-      distance: dist,
-      bestScore: calibratedScore,
-      bestVec: live128
+      faceFound: false,
+      isMatch: false,
+      loading: true,
+      bestScore: 0,
+      bestVec: null,
+      reason: "⏳ Syncing 128-D Face ID from your registered staff photo..."
     };
   }
-
-  // PATH 2: Legacy 112-D / v1 registered staff (STRICTLY gated by real AI CNN + 68-landmark human face detection above,
-  //         so palms/hands/objects are 100% blocked BEFORE this runs; scales/shifts align legacy framing cleanly!)
-  const isV2 = regVec.length === 112;
-  const box = aiRes.box;
-  const cx = box.sx + box.side / 2;
-  const cy = box.sy + box.side / 2;
-  const minDim = Math.min(vw, vh);
-  let bestScore = 0;
-  let bestVec = null;
-
-  const scales = [0.80, 0.94, 1.08, 1.24];
-  const shifts = [-0.08, 0.0, 0.08];
-  for (const sc of scales) {
-    const ns = Math.min(minDim * 0.96, box.side * sc);
-    for (const dyf of shifts) {
-      for (const dxf of shifts) {
-        const nx = Math.max(0, Math.min(vw - ns, cx + dxf * ns - ns / 2));
-        const ny = Math.max(0, Math.min(vh - ns, cy + dyf * ns - ns / 2));
-        for (const mir of [false, true]) {
-          const v = isV2
-            ? computeHogLumVecFromBox(videoEl, nx, ny, ns, mir)
-            : computeLegacyV1VecFromBox(videoEl, nx, ny, ns, mir);
-          const sim = compareFaceVectors(v, regVec);
-          if (sim > bestScore) {
-            bestScore = sim;
-            bestVec = v;
-          }
-        }
-      }
-    }
+  const live128 = aiRes.descriptor;
+  if (!Array.isArray(live128) || live128.length !== 128) {
+    return { faceFound: false, isMatch: false, bestScore: 0, bestVec: null, reason: "🔍 Extracting 128-D AI face embedding..." };
   }
+  const dist = computeFaceEuclideanDist(live128, regVec);
+  const calibratedScore = Math.max(0, Math.min(0.99, 1 - (dist / 0.85)));
+  const isMatch = dist <= 0.46;
   return {
     faceFound: true,
-    isMatch: bestScore >= 0.56,
+    isMatch,
     aiVerified: true,
-    mode: "AI_GATE_LEGACY",
-    bestScore,
-    bestVec
+    mode: "AI_128D_STRICT",
+    distance: dist,
+    bestScore: calibratedScore,
+    bestVec: live128
   };
+}
+
+async function syncStaff128DFaceFromRegisteredPhotoIfNeeded() {
+  if (Array.isArray(STAFF_ATT_CTX.regFaceVector) && STAFF_ATT_CTX.regFaceVector.length === 128) {
+    return { ok: true };
+  }
+  const facePill = $("saFacePill");
+  if (facePill) facePill.textContent = "⏳ Loading AI Face Recognition & reading your registered staff photo...";
+  updateStaffAttendanceCamHud({ faceState: "scan", faceMain: "READING REGISTERED STAFF PHOTO..." });
+
+  const aiReady = await ensureAiFaceRecogReady();
+  if (!aiReady) {
+    return { ok: false, error: "AI Face Recognition models failed to load. Check internet connection." };
+  }
+  const res = await apiCall({ action: "getMyStaffPhotoDataUrl", _noCache: true });
+  if (!res || !res.ok || !res.dataUrl) {
+    return { ok: false, error: res?.error || "Registered staff photo missing. Ask Admin to capture your photo in Staff Registration." };
+  }
+
+  return await new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = async () => {
+      try {
+        const opts = new window.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 });
+        const det = await window.faceapi.detectSingleFace(img, opts).withFaceLandmarks(true).withFaceDescriptor();
+        if (!det || !det.descriptor || det.descriptor.length !== 128) {
+          return resolve({ ok: false, error: "Could not detect a clear face in your registered staff photo. Ask Admin to re-capture your clear Face ID photo." });
+        }
+        const vec128 = Array.from(det.descriptor).map(v => Math.round(Number(v) * 10000) / 10000);
+        STAFF_ATT_CTX.regFaceVector = vec128;
+        if (STATE.dashData?.staffModule?.myStaffProfile) {
+          STATE.dashData.staffModule.myStaffProfile.faceVector = vec128;
+        }
+        apiCall({ action: "upgradeStaffFaceVector128D", faceVector128: vec128, _bgSilent: true }).catch(() => {});
+        resolve({ ok: true });
+      } catch (e) {
+        resolve({ ok: false, error: "Could not analyze registered staff photo: " + (e?.message || e) });
+      }
+    };
+    img.onerror = () => resolve({ ok: false, error: "Could not decode registered staff photo." });
+    img.src = res.dataUrl;
+  });
 }
 
 /* ---------- ADMIN MANUAL STAFF ATTENDANCE OVERRIDE MODAL HANDLERS ---------- */
@@ -28646,7 +28703,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.5)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.6)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -28986,7 +29043,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.5" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.6" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -28994,7 +29051,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.5" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.6" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -29035,9 +29092,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 36),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 37),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 36),
+      minIosBuild: Number($("avMinIosBuild")?.value || 37),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -31435,3 +31492,731 @@ function startGasKeepWarmHeartbeat() {
   }, 210000);
 }
 setTimeout(() => { try { startGasKeepWarmHeartbeat(); } catch (e) {} }, 4000);
+/* ==================== V18.6: MEMBER PROPERTY RENT / SELL MARKETPLACE, 3D COVERFLOW & LONG-PRESS DRAGGABLE TABS ==================== */
+
+let PROP_UPLOAD_PHOTOS = [];
+let PROP_DASH_SLIDER_TIMER = null;
+let PROP_CF_ACTIVE_AD = null;
+let PROP_CF_INDEX = 0;
+
+function renderDashboardPropertyAdsHtml() {
+  const ads = STATE.dashData?.propertyAdsActive || [];
+  if (!ads.length) return "";
+  setTimeout(startDashboardPropertyAutoSliders, 120);
+  return `
+    <div class="prop-dash-section">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;align-items:center;">
+        <div>
+          <strong style="font-size:0.96rem;color:#1e3a8a;">🏘️ Society Properties Available (Rent / Sell)</strong>
+          <div class="muted-text" style="font-size:0.76rem;">Tap any listing to explore full property details &amp; 3D photo gallery.</div>
+        </div>
+        ${STATE.user?.role === "Member" ? `<button type="button" class="btn btn-outline" style="padding:0.28rem 0.65rem;font-size:0.75rem;border-color:#2563eb;color:#1d4ed8;font-weight:800;" onclick="switchPortalTab('propertyMarket')">+ List Your Property</button>` : ""}
+      </div>
+      <div class="prop-dash-grid">
+        ${ads.map((ad, idx) => {
+          const isSell = String(ad.listingType || "").toLowerCase() === "sell";
+          const photos = Array.isArray(ad.photos) && ad.photos.length ? ad.photos : [];
+          const slidesHtml = photos.length
+            ? photos.map((ph, pIdx) => `<img class="prop-mini-slide ${pIdx === 0 ? "is-active" : ""}" loading="lazy" decoding="async" src="${esc(getDrivePreviewImgUrl(ph.thumbUrl || ph.imgUrl || ph.url, 560))}" alt="${esc(ad.title)}" />`).join("")
+            : `<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:2.2rem;">🏠</div>`;
+          const dotsHtml = photos.length > 1
+            ? `<div class="prop-mini-dots">${photos.map((_, pIdx) => `<span class="prop-mini-dot ${pIdx === 0 ? "is-active" : ""}"></span>`).join("")}</div>`
+            : "";
+          return `
+            <div class="prop-dash-card" onclick="openPropertyAdDetailModal('${esc(ad.adId)}')">
+              <div class="prop-mini-slider" data-prop-slider="${idx}" data-slide-idx="0">
+                ${slidesHtml}
+                <div class="prop-mini-badges">
+                  <span class="prop-type-ribbon ${isSell ? "is-sell" : "is-rent"}">${isSell ? "🏷️ FOR SALE" : "🔑 FOR RENT"}</span>
+                  <span class="prop-flat-ribbon">🏠 Flat ${esc(ad.flatNo)}</span>
+                </div>
+                ${dotsHtml}
+              </div>
+              <div class="prop-dash-body">
+                <div class="prop-dash-title">${esc(ad.title)}</div>
+                <div class="flex-between" style="align-items:center;gap:0.4rem;">
+                  <span class="prop-dash-price">${esc(ad.price)}</span>
+                  <span class="badge" style="background:#f1f5f9;color:#334155;font-size:0.72rem;">${esc(ad.propertyType)}${ad.furnishing ? " • " + esc(ad.furnishing) : ""}</span>
+                </div>
+                <div style="font-size:0.74rem;color:#64748b;margin-top:2px;">
+                  ${ad.areaSqFt ? `📐 ${esc(ad.areaSqFt)} sq.ft • ` : ""}Tap to view ${photos.length} photo${photos.length === 1 ? "" : "s"} &amp; full details →
+                </div>
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function startDashboardPropertyAutoSliders() {
+  if (PROP_DASH_SLIDER_TIMER) { clearInterval(PROP_DASH_SLIDER_TIMER); PROP_DASH_SLIDER_TIMER = null; }
+  const sliders = document.querySelectorAll(".prop-mini-slider[data-prop-slider]");
+  if (!sliders.length) return;
+  PROP_DASH_SLIDER_TIMER = setInterval(() => {
+    const liveSliders = document.querySelectorAll(".prop-mini-slider[data-prop-slider]");
+    if (!liveSliders.length) {
+      clearInterval(PROP_DASH_SLIDER_TIMER);
+      PROP_DASH_SLIDER_TIMER = null;
+      return;
+    }
+    liveSliders.forEach(box => {
+      const imgs = box.querySelectorAll(".prop-mini-slide");
+      if (imgs.length < 2) return;
+      const dots = box.querySelectorAll(".prop-mini-dot");
+      const cur = Number(box.dataset.slideIdx || 0);
+      const next = (cur + 1) % imgs.length;
+      box.dataset.slideIdx = String(next);
+      imgs.forEach((im, i) => im.classList.toggle("is-active", i === next));
+      dots.forEach((dt, i) => dt.classList.toggle("is-active", i === next));
+    });
+  }, 3000);
+}
+
+function openPropertyAdDetailModal(adId) {
+  const pool = [
+    ...(STATE.dashData?.propertyAdsActive || []),
+    ...(STATE.dashData?.myPropertyAds || []),
+    ...(STATE.dashData?.managePropertyAds || [])
+  ];
+  const ad = pool.find(a => a.adId === adId);
+  if (!ad) return alert("Property listing details not found.");
+
+  PROP_CF_ACTIVE_AD = ad;
+  PROP_CF_INDEX = 0;
+
+  if ($("padModalTitle")) $("padModalTitle").textContent = `${ad.listingType === "Sell" ? "🏷️ For Sale" : "🔑 For Rent"} • Flat ${ad.flatNo} — ${ad.title}`;
+  const body = $("padModalScrollBody");
+  if (!body) return;
+
+  const photos = Array.isArray(ad.photos) ? ad.photos : [];
+  const digits = String(ad.ownerMobile || "").replace(/\D/g, "");
+  const ownerKey = String(ad.ownerCommKey || (ad.flatNo ? `Member::${ad.flatNo}` : "")).trim();
+
+  const coverflowHtml = photos.length ? `
+    <div id="propCfStage" class="cf-stage-wrap">
+      ${photos.length > 1 ? `<button type="button" class="cf-nav-btn prev" onclick="stepPropertyCoverflow(-1)" aria-label="Previous Photo">‹</button>` : ""}
+      <div id="propCfTrack" class="cf-track">
+        ${photos.map((ph, i) => {
+          const fullSrc = getDrivePreviewImgUrl(ph.imgUrl || ph.url, 1200);
+          const cardSrc = getDrivePreviewImgUrl(ph.imgUrl || ph.thumbUrl || ph.url, 680);
+          return `
+            <div class="cf-slide" data-cf-idx="${i}" onclick="onPropertyCoverflowCardClick(${i}, '${esc(fullSrc)}')">
+              <img src="${esc(cardSrc)}" alt="Property Photo ${i + 1}" />
+              <div class="cf-slide-caption">
+                <span>Photo ${i + 1} / ${photos.length}</span>
+                <span>🔍 Tap Center to Zoom</span>
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+      ${photos.length > 1 ? `<button type="button" class="cf-nav-btn next" onclick="stepPropertyCoverflow(1)" aria-label="Next Photo">›</button>` : ""}
+      ${photos.length > 1 ? `<div id="propCfDots" class="cf-dots-bar">${photos.map((_, i) => `<span class="cf-dot ${i === 0 ? "is-active" : ""}" onclick="setPropertyCoverflowIndex(${i})"></span>`).join("")}</div>` : ""}
+    </div>` : "";
+
+  body.innerHTML = `
+    ${coverflowHtml}
+    <div class="card" style="margin:0;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <div>
+          <span class="badge" style="background:${ad.listingType === "Sell" ? "#fef3c7;color:#92400e" : "#ccfbf1;color:#0f766e"};font-weight:900;">
+            ${ad.listingType === "Sell" ? "🏷️ FOR SALE" : "🔑 FOR RENT"}
+          </span>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:900;">🏠 Property / Flat ${esc(ad.flatNo)}</span>
+          <h3 style="margin:0.45rem 0 0;color:#0f172a;">${esc(ad.title)}</h3>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.72rem;color:#64748b;font-weight:700;text-transform:uppercase;">${ad.listingType === "Sell" ? "Expected Sale Price" : "Expected Monthly Rent"}</div>
+          <div style="font-size:1.35rem;font-weight:900;color:#0f766e;">${esc(ad.price)}</div>
+        </div>
+      </div>
+
+      <div class="grid grid-3" style="gap:0.55rem;margin-bottom:0.85rem;">
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Property Type</div><div class="sv-detail-val">${esc(ad.propertyType || "—")}</div></div>
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Built-up Area</div><div class="sv-detail-val">${ad.areaSqFt ? esc(ad.areaSqFt) + " sq.ft" : "—"}</div></div>
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Furnishing</div><div class="sv-detail-val">${esc(ad.furnishing || "—")}</div></div>
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Floor</div><div class="sv-detail-val">${esc(ad.floor || "—")}</div></div>
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Availability</div><div class="sv-detail-val">${esc(ad.availability || "Immediate")}</div></div>
+        <div class="sv-detail-tile"><div class="sv-detail-lbl">Owner Name</div><div class="sv-detail-val">${esc(ad.ownerName || "Member")}</div></div>
+      </div>
+
+      ${ad.description ? `
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:0.75rem;margin-bottom:0.9rem;">
+          <div style="font-size:0.74rem;font-weight:800;color:#475569;text-transform:uppercase;margin-bottom:0.25rem;">Property Details &amp; Highlights</div>
+          <div style="font-size:0.88rem;color:#1e293b;white-space:pre-wrap;line-height:1.55;">${esc(ad.description)}</div>
+        </div>` : ""}
+
+      <div class="sv-action-inline-row">
+        ${digits ? `
+          <button type="button" class="dial-copy-btn sv-dial-inline-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(ad.ownerName || "Owner")}')">
+            <span class="sv-dial-num">📞 ${esc(digits)}</span>
+            <span class="sv-dial-sub">Tap to Copy &amp; Open Mobile Dialer</span>
+          </button>` : ""}
+        ${ownerKey ? `
+          <button type="button" class="btn sv-dc-action-btn sv-dc-chat" onclick="closePropertyAdDetailModal();startCommFromVehicleCard('${esc(ownerKey)}','chat')">
+            <span class="sv-dc-ico">💬</span><span class="sv-dc-txt"><b>Chat Owner</b><small>Dixit Connect</small></span>
+          </button>
+          <button type="button" class="btn sv-dc-action-btn sv-dc-call" onclick="closePropertyAdDetailModal();startCommFromVehicleCard('${esc(ownerKey)}','call')">
+            <span class="sv-dc-ico">📞</span><span class="sv-dc-txt"><b>Call Owner</b><small>Dixit Connect</small></span>
+          </button>` : ""}
+      </div>
+    </div>`;
+
+  $("propertyAdDetailModal")?.classList.remove("hidden");
+  updatePropertyCoverflowLayout();
+  bindPropertyCoverflowSwipe();
+}
+
+function closePropertyAdDetailModal() {
+  $("propertyAdDetailModal")?.classList.add("hidden");
+}
+
+function updatePropertyCoverflowLayout() {
+  const slides = document.querySelectorAll("#propCfTrack .cf-slide");
+  const dots = document.querySelectorAll("#propCfDots .cf-dot");
+  if (!slides.length) return;
+  const isMob = window.innerWidth <= 560;
+  const stepX = isMob ? 112 : 152;
+
+  slides.forEach((el, i) => {
+    const offset = i - PROP_CF_INDEX;
+    const absOff = Math.abs(offset);
+    if (absOff > 3) {
+      el.style.opacity = "0";
+      el.style.pointerEvents = "none";
+      el.style.transform = `translateX(${offset * stepX}px) translateZ(-260px) scale(0.65)`;
+      el.style.zIndex = "1";
+      return;
+    }
+    const tx = offset * stepX;
+    const tz = absOff === 0 ? 70 : (-75 * absOff);
+    const rotY = offset === 0 ? 0 : (offset > 0 ? -36 : 36);
+    const sc = absOff === 0 ? 1.04 : Math.max(0.72, 1 - absOff * 0.14);
+    el.style.transform = `translateX(${tx}px) translateZ(${tz}px) rotateY(${rotY}deg) scale(${sc})`;
+    el.style.opacity = absOff === 0 ? "1" : (absOff === 1 ? "0.92" : "0.72");
+    el.style.filter = absOff === 0 ? "none" : "brightness(0.84)";
+    el.style.zIndex = String(20 - absOff);
+    el.style.pointerEvents = "auto";
+  });
+  dots.forEach((d, i) => d.classList.toggle("is-active", i === PROP_CF_INDEX));
+}
+
+function stepPropertyCoverflow(delta) {
+  const cnt = (PROP_CF_ACTIVE_AD?.photos || []).length;
+  if (cnt < 2) return;
+  PROP_CF_INDEX = (PROP_CF_INDEX + delta + cnt) % cnt;
+  updatePropertyCoverflowLayout();
+}
+
+function setPropertyCoverflowIndex(idx) {
+  const cnt = (PROP_CF_ACTIVE_AD?.photos || []).length;
+  if (!cnt) return;
+  PROP_CF_INDEX = Math.max(0, Math.min(cnt - 1, Number(idx || 0)));
+  updatePropertyCoverflowLayout();
+}
+
+function onPropertyCoverflowCardClick(idx, fullUrl) {
+  if (idx !== PROP_CF_INDEX) {
+    setPropertyCoverflowIndex(idx);
+    return;
+  }
+  openImageLightboxModal(fullUrl, `Flat ${PROP_CF_ACTIVE_AD?.flatNo || ""} — Photo ${idx + 1}`);
+}
+
+function bindPropertyCoverflowSwipe() {
+  const stage = $("propCfStage");
+  if (!stage) return;
+  let startX = 0;
+  let active = false;
+  stage.onpointerdown = e => {
+    if (e.target.closest(".cf-nav-btn, .cf-dot")) return;
+    startX = e.clientX;
+    active = true;
+  };
+  stage.onpointerup = e => {
+    if (!active) return;
+    active = false;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) >= 38) {
+      stepPropertyCoverflow(dx < 0 ? 1 : -1);
+    }
+  };
+}
+
+function viewPropertyMarketplaceTab() {
+  const isMember = STATE.user?.role === "Member";
+  const isApprover = hasRight("Head");
+  const myAds = STATE.dashData?.myPropertyAds || [];
+  const mgrAds = STATE.dashData?.managePropertyAds || [];
+  const pendingMgr = mgrAds.filter(a => a.status === "Pending Approval");
+
+  const memberFormHtml = (isMember || STATE.user?.role === "Admin") ? `
+    <div class="card" style="border-left:5px solid #0f766e;">
+      <h3 style="margin:0 0 0.25rem;color:#0f766e;">🏘️ Publish Your Property for Rent or Sell</h3>
+      <p class="muted-text" style="margin:0 0 0.85rem;font-size:0.83rem;">
+        Attach up to <b>8 photos</b> of your property. After submission, your listing goes to <b>Society Head &amp; Admin</b> for approval &amp; dashboard scheduling.
+      </p>
+      <form onsubmit="submitMemberPropertyAdForm(event)">
+        <div class="grid grid-3" style="gap:0.65rem;">
+          <div>
+            <label for="paListingType">Listing Type *</label>
+            <select id="paListingType" required>
+              <option value="Rent">🔑 For Rent</option>
+              <option value="Sell">🏷️ For Sell</option>
+            </select>
+          </div>
+          <div>
+            <label for="paFlatNo">Property / Flat No. *</label>
+            <input id="paFlatNo" required value="${esc(STATE.user?.flatNo || "")}" ${isMember ? "readonly" : ""} placeholder="e.g., 401" />
+          </div>
+          <div>
+            <label for="paPropType">Property Type *</label>
+            <select id="paPropType" required>
+              <option value="2BHK">2BHK Flat</option>
+              <option value="3BHK" selected>3BHK Flat</option>
+              <option value="4BHK">4BHK Flat</option>
+              <option value="1BHK / Studio">1BHK / Studio</option>
+              <option value="Independent House / Villa">Independent House / Villa</option>
+              <option value="Shop / Commercial">Shop / Commercial</option>
+            </select>
+          </div>
+          <div style="grid-column:span 2;">
+            <label for="paTitle">Property Headline / Title *</label>
+            <input id="paTitle" required maxlength="140" placeholder="e.g., Spacious Sun-Facing 3BHK with Modular Kitchen & Parking" />
+          </div>
+          <div>
+            <label for="paPrice">Expected Rent / Sale Price *</label>
+            <input id="paPrice" required maxlength="60" placeholder="e.g., ₹24,000 / month or ₹85 Lakhs" />
+          </div>
+          <div>
+            <label for="paArea">Area (sq.ft)</label>
+            <input id="paArea" maxlength="40" placeholder="e.g., 1650" />
+          </div>
+          <div>
+            <label for="paFurnishing">Furnishing</label>
+            <select id="paFurnishing">
+              <option value="Semi-Furnished">Semi-Furnished</option>
+              <option value="Fully Furnished">Fully Furnished</option>
+              <option value="Unfurnished">Unfurnished</option>
+            </select>
+          </div>
+          <div>
+            <label for="paFloor">Floor</label>
+            <input id="paFloor" maxlength="30" placeholder="e.g., 4th Floor" />
+          </div>
+          <div>
+            <label for="paAvail">Available From</label>
+            <input id="paAvail" maxlength="60" value="Immediate" placeholder="e.g., Immediate / 1st Jan" />
+          </div>
+          <div>
+            <label for="paMobile">Contact Mobile (10 Digits)</label>
+            <input id="paMobile" maxlength="10" placeholder="Auto-filled from flat if blank" />
+          </div>
+          <div style="grid-column:1 / -1;">
+            <label for="paDesc">Full Property Description &amp; Amenities</label>
+            <textarea id="paDesc" rows="3" maxlength="2000" placeholder="Mention balconies, covered parking, lift, security deposit, family/bachelor preference, etc..."></textarea>
+          </div>
+          <div style="grid-column:1 / -1;">
+            <label>📷 Property Photos (Attach up to 8 Images — Gallery or Mobile Camera) *</label>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+              <label class="btn btn-outline" style="margin:0;cursor:pointer;padding:0.42rem 0.78rem;font-size:0.8rem;border-color:#2563eb;color:#1d4ed8;font-weight:800;">
+                📁 Choose Photos (Up to 8)
+                <input type="file" accept="image/*" multiple style="display:none;" onchange="onPropertyAdPhotosSelected(this)" />
+              </label>
+              <label class="btn btn-outline" style="margin:0;cursor:pointer;padding:0.42rem 0.78rem;font-size:0.8rem;border-color:#0f766e;color:#0f766e;font-weight:800;">
+                📸 Capture Photo
+                <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="onPropertyAdPhotosSelected(this)" />
+              </label>
+              <span id="paPhotoUploadStatus" class="muted-text" style="font-size:0.78rem;font-weight:700;">${PROP_UPLOAD_PHOTOS.length} / 8 photo(s) attached</span>
+            </div>
+            <div id="paPhotoPreviewGrid" class="prop-photo-upload-grid">${renderPropUploadThumbsHtml()}</div>
+          </div>
+        </div>
+        <button id="paSubmitBtn" type="submit" class="btn btn-success" style="margin-top:0.85rem;">🚀 Submit Property Ad for Head &amp; Admin Approval</button>
+      </form>
+    </div>` : "";
+
+  const myAdsHtml = isMember ? `
+    <div class="card">
+      <h3 style="margin:0 0 0.65rem;">📋 My Property Listings (${myAds.length})</h3>
+      ${myAds.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Photo</th><th>Property &amp; Type</th><th>Price</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${myAds.map(a => {
+              const ph = a.photos?.[0];
+              const stCol = a.status === "Approved" ? "#dcfce7;color:#166534" : (a.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e");
+              return `
+                <tr>
+                  <td>${ph ? `<img class="veh-tbl-thumb" src="${esc(getDrivePreviewImgUrl(ph.thumbUrl || ph.imgUrl || ph.url, 260))}" onclick="openPropertyAdDetailModal('${esc(a.adId)}')" />` : "🏠"}</td>
+                  <td><b>${esc(a.title)}</b><br><small class="muted-text">${esc(a.listingType)} • ${esc(a.propertyType)} • ${(a.photos || []).length} photo(s)</small></td>
+                  <td><b>${esc(a.price)}</b></td>
+                  <td><span class="badge" style="background:${stCol};">${esc(a.status)}</span>${a.reviewRemark ? `<br><small class="muted-text">${esc(a.reviewRemark)}</small>` : ""}</td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openPropertyAdDetailModal('${esc(a.adId)}')">👁️ View</button>
+                    <button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="deletePropertyAdAction('${esc(a.adId)}')">🗑️</button>
+                  </td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text">You haven't published any property listings yet.</p>`}
+    </div>` : "";
+
+  const approverHtml = isApprover ? `
+    <div class="card" style="border-left:5px solid #d97706;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin:0;color:#92400e;">⚖️ Property Rent / Sell Ads — Head &amp; Admin Approval Queue (${pendingMgr.length} Pending / ${mgrAds.length} Total)</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.8rem;">Approvers must set a mandatory Start/End Date-Time window (hidden from Dashboard) and choose who can view the listing.</p>
+        </div>
+      </div>
+      ${mgrAds.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Photo</th><th>Flat &amp; Owner</th><th>Listing Details</th><th>Status &amp; Schedule (Admin/Head Only)</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${mgrAds.map(a => {
+              const ph = a.photos?.[0];
+              const stCol = a.status === "Approved" ? "#dcfce7;color:#166534" : (a.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e");
+              const scopeTxt = a.targetScope === "ROLES"
+                ? `Roles: ${(a.targetRoles || []).join(", ")}`
+                : (a.targetScope === "USERS" ? `Selected Users (${(a.targetUsers || []).length})` : "Everyone");
+              return `
+                <tr>
+                  <td>${ph ? `<img class="veh-tbl-thumb" src="${esc(getDrivePreviewImgUrl(ph.thumbUrl || ph.imgUrl || ph.url, 260))}" onclick="openPropertyAdDetailModal('${esc(a.adId)}')" />` : "🏠"}</td>
+                  <td><b>Flat ${esc(a.flatNo)}</b><br><small>${esc(a.ownerName)}</small></td>
+                  <td><b>${esc(a.title)}</b><br><span class="badge">${esc(a.listingType)} • ${esc(a.propertyType)}</span> <b>${esc(a.price)}</b></td>
+                  <td>
+                    <span class="badge" style="background:${stCol};">${esc(a.status)}</span>
+                    ${a.status === "Approved" ? `<br><small class="muted-text">🕒 ${esc(a.startDateTime.replace("T", " "))} → ${esc(a.endDateTime.replace("T", " "))}<br>🎯 ${esc(scopeTxt)}</small>` : ""}
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openPropertyAdDetailModal('${esc(a.adId)}')">👁️ Preview</button>
+                    <button type="button" class="btn btn-success" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openPropertyAdReviewModal('${esc(a.adId)}')">${a.status === "Approved" ? "✏️ Edit Schedule" : "✅ Approve"}</button>
+                    ${a.status !== "Rejected" ? `<button type="button" class="btn btn-danger" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="rejectPropertyAdAction('${esc(a.adId)}')">✕ Reject</button>` : ""}
+                    <button type="button" class="btn btn-outline" style="padding:0.24rem 0.5rem;font-size:0.74rem;border-color:#dc2626;color:#dc2626;" onclick="deletePropertyAdAction('${esc(a.adId)}')">🗑️</button>
+                  </td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text">No member property listings submitted yet.</p>`}
+    </div>` : "";
+
+  return `${approverHtml}${memberFormHtml}${myAdsHtml}`;
+}
+
+function renderPropUploadThumbsHtml() {
+  return PROP_UPLOAD_PHOTOS.map((ph, idx) => `
+    <div class="prop-photo-upload-tile">
+      <img src="${esc(ph.previewDataUrl || getDrivePreviewImgUrl(ph.thumbUrl || ph.imgUrl, 260))}" alt="Photo ${idx + 1}" />
+      <button type="button" class="prop-photo-rm-btn" onclick="removePropertyAdPhoto(${idx})" title="Remove">&times;</button>
+    </div>`).join("");
+}
+
+function removePropertyAdPhoto(idx) {
+  PROP_UPLOAD_PHOTOS.splice(idx, 1);
+  if ($("paPhotoPreviewGrid")) $("paPhotoPreviewGrid").innerHTML = renderPropUploadThumbsHtml();
+  if ($("paPhotoUploadStatus")) $("paPhotoUploadStatus").textContent = `${PROP_UPLOAD_PHOTOS.length} / 8 photo(s) attached`;
+}
+
+async function onPropertyAdPhotosSelected(inputEl) {
+  const files = [...(inputEl?.files || [])];
+  if (!files.length) return;
+  inputEl.value = "";
+  const remaining = 8 - PROP_UPLOAD_PHOTOS.length;
+  if (remaining <= 0) return alert("Maximum 8 property photos allowed.");
+  const toUpload = files.slice(0, remaining);
+  const st = $("paPhotoUploadStatus");
+  for (let i = 0; i < toUpload.length; i++) {
+    if (st) st.textContent = `⏳ Uploading photo ${i + 1} of ${toUpload.length}...`;
+    try {
+      const b64 = await fileToBase64(toUpload[i], 1024, 0.76);
+      const res = await apiCall({
+        action: "uploadPropertyAdPhoto",
+        flatNo: ($("paFlatNo")?.value || STATE.user?.flatNo || "").trim(),
+        mimeType: "image/jpeg",
+        base64: b64
+      });
+      if (res && res.ok) {
+        PROP_UPLOAD_PHOTOS.push({
+          fileId: res.fileId,
+          url: res.url,
+          imgUrl: res.imgUrl,
+          thumbUrl: res.thumbUrl,
+          previewDataUrl: b64
+        });
+        if ($("paPhotoPreviewGrid")) $("paPhotoPreviewGrid").innerHTML = renderPropUploadThumbsHtml();
+      } else {
+        alert(res?.error || "Photo upload failed.");
+      }
+    } catch (err) {
+      alert("Could not upload photo: " + (err?.message || err));
+    }
+  }
+  if (st) st.textContent = `${PROP_UPLOAD_PHOTOS.length} / 8 photo(s) attached`;
+}
+
+async function submitMemberPropertyAdForm(e) {
+  e.preventDefault();
+  if (!PROP_UPLOAD_PHOTOS.length) return alert("Please attach at least 1 property photo (up to 8 photos allowed).");
+  const btn = $("paSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Submitting for Approval..."; }
+  try {
+    const res = await apiCall({
+      action: "submitPropertyAd",
+      listingType: $("paListingType")?.value || "Rent",
+      flatNo: ($("paFlatNo")?.value || STATE.user?.flatNo || "").trim(),
+      propertyType: $("paPropType")?.value || "3BHK",
+      title: ($("paTitle")?.value || "").trim(),
+      price: ($("paPrice")?.value || "").trim(),
+      areaSqFt: ($("paArea")?.value || "").trim(),
+      furnishing: $("paFurnishing")?.value || "Semi-Furnished",
+      floor: ($("paFloor")?.value || "").trim(),
+      availability: ($("paAvail")?.value || "").trim(),
+      ownerMobile: ($("paMobile")?.value || "").trim(),
+      description: ($("paDesc")?.value || "").trim(),
+      photos: PROP_UPLOAD_PHOTOS.map(p => ({ fileId: p.fileId, url: p.url, imgUrl: p.imgUrl, thumbUrl: p.thumbUrl }))
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      PROP_UPLOAD_PHOTOS = [];
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🚀 Submit Property Ad for Head & Admin Approval"; }
+  }
+}
+
+function openPropertyAdReviewModal(adId) {
+  const ad = (STATE.dashData?.managePropertyAds || []).find(a => a.adId === adId);
+  if (!ad) return;
+  if ($("parAdId")) $("parAdId").value = ad.adId;
+  if ($("parModalSub")) $("parModalSub").textContent = `Flat ${ad.flatNo} (${ad.listingType}) — ${ad.title}`;
+
+  const toLocalInp = dt => {
+    const d = dt ? new Date(dt) : new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const defEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  if ($("parStartDt")) $("parStartDt").value = ad.startDateTime ? ad.startDateTime.slice(0, 16) : toLocalInp(new Date());
+  if ($("parEndDt")) $("parEndDt").value = ad.endDateTime ? ad.endDateTime.slice(0, 16) : toLocalInp(defEnd);
+  if ($("parTargetScope")) $("parTargetScope").value = ad.targetScope || "ALL";
+  if ($("parReviewRemark")) $("parReviewRemark").value = ad.reviewRemark || "";
+
+  const selRoles = new Set((ad.targetRoles || []).map(x => String(x).toLowerCase()));
+  document.querySelectorAll(".par-role-chk").forEach(chk => {
+    chk.checked = selRoles.has(String(chk.value).toLowerCase());
+  });
+
+  const allUsers = getAllPortalTargetUsersV15();
+  const selUKeys = new Set((ad.targetUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  if ($("parUsersList")) {
+    $("parUsersList").innerHTML = allUsers.map(u => {
+      const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+      return `<label class="par-user-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;margin:0;font-size:0.8rem;cursor:pointer;">
+        <input type="checkbox" class="par-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selUKeys.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+        <span>${esc(u.label)}</span>
+      </label>`;
+    }).join("");
+  }
+  onParTargetScopeChange();
+  $("propertyAdReviewModal")?.classList.remove("hidden");
+}
+
+function closePropertyAdReviewModal() {
+  $("propertyAdReviewModal")?.classList.add("hidden");
+}
+
+function onParTargetScopeChange() {
+  const sc = $("parTargetScope")?.value || "ALL";
+  $("parRolesWrap")?.classList.toggle("hidden", sc !== "ROLES");
+  $("parUsersWrap")?.classList.toggle("hidden", sc !== "USERS");
+}
+
+function filterParUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#parUsersList .par-user-row").forEach(row => {
+    row.style.display = (!ql || (row.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function submitPropertyAdApprovalForm(e) {
+  e.preventDefault();
+  const adId = ($("parAdId")?.value || "").trim();
+  const startDateTime = ($("parStartDt")?.value || "").trim();
+  const endDateTime = ($("parEndDt")?.value || "").trim();
+  const targetScope = ($("parTargetScope")?.value || "ALL").trim();
+  const targetRoles = [...document.querySelectorAll(".par-role-chk:checked")].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(".par-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  if (!startDateTime || !endDateTime) return alert("Start Date & Time and End Date & Time are mandatory.");
+  if (new Date(endDateTime) <= new Date(startDateTime)) return alert("End Date & Time must be after Start Date & Time.");
+  if (targetScope === "ROLES" && !targetRoles.length) return alert("Please select at least one Portal Role.");
+  if (targetScope === "USERS" && !targetUsers.length) return alert("Please select at least one User.");
+
+  const btn = $("parApproveSubmitBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Approving..."; }
+  try {
+    const res = await apiCall({
+      action: "reviewPropertyAd",
+      adId,
+      decision: "Approved",
+      startDateTime,
+      endDateTime,
+      targetScope,
+      targetRoles,
+      targetUsers,
+      reviewRemark: ($("parReviewRemark")?.value || "").trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      closePropertyAdReviewModal();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✅ Approve & Publish Ad"; }
+  }
+}
+
+async function rejectPropertyAdAction(adId) {
+  const remark = prompt("Enter reason for rejecting this Property Ad:", "Incomplete property details or unclear photos.");
+  if (remark === null) return;
+  const res = await apiCall({ action: "reviewPropertyAd", adId, decision: "Rejected", reviewRemark: remark.trim() });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function deletePropertyAdAction(adId) {
+  if (!confirm("Delete this property listing permanently?")) return;
+  const res = await apiCall({ action: "deletePropertyAd", adId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+/* ---------- LONG-PRESS REORDERABLE PAGE MENU TABS (DASHBOARD, NOTICES & POLLS CONSTANT AT POSITION 0!) ---------- */
+let TAB_DRAG_SUPPRESS_CLICK_UNTIL = 0;
+
+function getCustomTabOrderKey() {
+  return `socities_tab_order_v1_${STATE.user?.role || "u"}_${STATE.user?.loginId || "x"}`;
+}
+
+function applyCustomUserTabOrder(tabs, pinnedId) {
+  if (!Array.isArray(tabs) || tabs.length < 2) return tabs;
+  let saved = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(getCustomTabOrderKey()) || "[]");
+    if (Array.isArray(raw)) saved = raw;
+  } catch (e) {}
+  if (!saved.length) return tabs;
+
+  const pinned = tabs.find(t => t.id === pinnedId) || tabs[0];
+  const rest = tabs.filter(t => t.id !== pinned.id);
+  const rankMap = new Map();
+  saved.forEach((id, i) => rankMap.set(id, i));
+  rest.sort((a, b) => {
+    const ra = rankMap.has(a.id) ? rankMap.get(a.id) : 9999;
+    const rb = rankMap.has(b.id) ? rankMap.get(b.id) : 9999;
+    return ra - rb;
+  });
+  return [pinned, ...rest];
+}
+
+function saveCurrentPortalTabsOrder(pinnedId) {
+  const container = $("portalTabs");
+  if (!container) return;
+  const ids = [...container.querySelectorAll(".tab-btn")]
+    .map(b => b.dataset.tabId)
+    .filter(id => id && id !== pinnedId);
+  try { localStorage.setItem(getCustomTabOrderKey(), JSON.stringify(ids)); } catch (e) {}
+}
+
+function onPortalTabClick(tabId) {
+  if (Date.now() < TAB_DRAG_SUPPRESS_CLICK_UNTIL) return;
+  switchPortalTab(tabId);
+}
+
+function bindDraggablePortalTabs(pinnedId = "overview") {
+  const container = $("portalTabs");
+  if (!container) return;
+  if (container._v186DragBound) {
+    container._v186PinnedId = pinnedId;
+    return;
+  }
+  container._v186DragBound = true;
+  container._v186PinnedId = pinnedId;
+
+  let holdTimer = null;
+  let armingBtn = null;
+  let draggingBtn = null;
+  let startX = 0, startY = 0;
+
+  const clearHold = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (armingBtn) { armingBtn.classList.remove("is-hold-arming"); armingBtn = null; }
+  };
+
+  container.addEventListener("contextmenu", e => {
+    if (e.target.closest(".tab-btn[data-tab-movable='1']")) e.preventDefault();
+  });
+
+  container.addEventListener("pointerdown", e => {
+    const btn = e.target.closest(".tab-btn[data-tab-movable='1']");
+    if (!btn || e.button === 2) return;
+    clearHold();
+    armingBtn = btn;
+    startX = e.clientX;
+    startY = e.clientY;
+    btn.classList.add("is-hold-arming");
+
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (!armingBtn) return;
+      draggingBtn = armingBtn;
+      armingBtn.classList.remove("is-hold-arming");
+      armingBtn = null;
+      draggingBtn.classList.add("is-dragging-tab");
+      try { if (navigator.vibrate) navigator.vibrate(35); } catch (err) {}
+      try { draggingBtn.setPointerCapture(e.pointerId); } catch (err) {}
+      showLiveFlashToast("✋ Menu Reorder Active", "Slide forward or backward, then release to save position.");
+    }, 950);
+  });
+
+  container.addEventListener("pointermove", e => {
+    if (armingBtn && !draggingBtn) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 16) {
+        clearHold();
+      }
+      return;
+    }
+    if (!draggingBtn) return;
+    e.preventDefault();
+    const els = document.elementsFromPoint(e.clientX, e.clientY);
+    const overBtn = els.find(el => el.classList && el.classList.contains("tab-btn") && el !== draggingBtn && el.dataset.tabPinned !== "1");
+    if (!overBtn) return;
+
+    const allBtns = [...container.querySelectorAll(".tab-btn")];
+    const dragIdx = allBtns.indexOf(draggingBtn);
+    const overIdx = allBtns.indexOf(overBtn);
+    if (overIdx <= 0 || dragIdx === -1) return;
+
+    if (dragIdx < overIdx) {
+      container.insertBefore(draggingBtn, overBtn.nextSibling);
+    } else {
+      container.insertBefore(draggingBtn, overBtn);
+    }
+  });
+
+  const finishDrag = () => {
+    clearHold();
+    if (!draggingBtn) return;
+    draggingBtn.classList.remove("is-dragging-tab");
+    draggingBtn = null;
+    TAB_DRAG_SUPPRESS_CLICK_UNTIL = Date.now() + 450;
+    saveCurrentPortalTabsOrder(container._v186PinnedId || "overview");
+    showLiveFlashToast("✅ Menu Order Saved", "Your custom page button sequence has been saved.");
+  };
+
+  container.addEventListener("pointerup", finishDrag);
+  container.addEventListener("pointercancel", finishDrag);
+}

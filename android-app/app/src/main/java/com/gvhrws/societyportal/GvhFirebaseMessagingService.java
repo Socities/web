@@ -74,6 +74,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
             String endStatus = safe(data.get("status"));
             String endedByName = safe(data.get("endedByName"));
             VisitorRingManager.stopAllRingingAndNotification(this);
+            SessionStore.clearActiveIncomingCall(this);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
             IncomingCallActivity.dismissIfActive(endedCallId);
@@ -333,7 +334,7 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         String callType = isVideo ? "video" : "voice";
         String pushKind = isVideo ? "INCOMING_VIDEO_CALL" : "INCOMING_VOICE_CALL";
 
-        String payloadJson = "";
+        String callMetaJson = "";
         try {
             org.json.JSONObject obj = new org.json.JSONObject();
             obj.put("callId", callId);
@@ -342,12 +343,13 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
             obj.put("callerName", callerName);
             obj.put("callerRole", callerRole);
             obj.put("callerFlat", callerFlat);
-            obj.put("callAction", "SUPPRESS_RING");
-            payloadJson = obj.toString();
+            obj.put("callerPhotoUrl", callerPhotoUrl);
+            callMetaJson = obj.toString();
         } catch (Exception ignored) {}
+        SessionStore.saveActiveIncomingCall(this, callMetaJson);
 
         Intent callIntent = new Intent(this, IncomingCallActivity.class);
-        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         callIntent.putExtra("callId", callId);
         callIntent.putExtra("callType", callType);
         callIntent.putExtra("callerKey", callerKey);
@@ -359,32 +361,57 @@ public class GvhFirebaseMessagingService extends FirebaseMessagingService {
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent fullScreenPi = PendingIntent.getActivity(this, 2001, callIntent, piFlags);
 
-        try {
-            startActivity(callIntent);
-        } catch (Exception ignored) {}
+        Intent ansInt = new Intent(this, CallActionReceiver.class);
+        ansInt.setAction(CallActionReceiver.ACTION_CALL_ANSWER);
+        ansInt.putExtra("callId", callId);
+        ansInt.putExtra("callType", callType);
+        ansInt.putExtra("callerKey", callerKey);
+        ansInt.putExtra("callerName", callerName);
+        ansInt.putExtra("callerRole", callerRole);
+        ansInt.putExtra("callerFlat", callerFlat);
+        PendingIntent ansPi = PendingIntent.getBroadcast(this, 2002, ansInt, piFlags);
+
+        Intent hangInt = new Intent(this, CallActionReceiver.class);
+        hangInt.setAction(CallActionReceiver.ACTION_CALL_HANGUP);
+        hangInt.putExtra("callId", callId);
+        PendingIntent hangPi = PendingIntent.getBroadcast(this, 2003, hangInt, piFlags);
+
+        // Launch from foreground MainActivity first (works 100% when unlocked on Android 10-15!), else Service startActivity
+        boolean launchedFromFg = MainActivity.launchIncomingCallFromForeground(callIntent);
+        if (!launchedFromFg) {
+            try {
+                startActivity(callIntent);
+            } catch (Exception ignored) {}
+        }
 
         NotificationCompat.Builder nb = new NotificationCompat.Builder(this, AppConfig.CHANNEL_GATE_RING)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF16A34A)
             .setContentTitle(title.isEmpty() ? (isVideo ? "📹 Incoming HD Video Call" : "📞 Incoming Voice Call") : title)
-            .setContentText(body.isEmpty() ? "SOCITIES by Dixit — Tap to Answer" : body)
+            .setContentText(body.isEmpty() ? "SOCITIES by Dixit — Answer, Hang Up, or Reply" : body)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             .setVibrate(new long[]{0, 500, 250, 500, 250})
             .setContentIntent(fullScreenPi)
-            .setFullScreenIntent(fullScreenPi, true);
+            .setFullScreenIntent(fullScreenPi, true)
+            .addAction(0, isVideo ? "📹 Receive" : "✅ Receive", ansPi)
+            .addAction(0, "📵 Hang Up", hangPi)
+            .addAction(0, "💬 Message", fullScreenPi);
 
         Notification notif = nb.build();
-        notif.flags |= Notification.FLAG_INSISTENT;
+        notif.flags |= Notification.FLAG_INSISTENT | Notification.FLAG_NO_CLEAR;
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             nm.notify(AppConfig.NOTIF_ID_VISITOR + 1, notif);
         }
-        MainActivity.dispatchPushToWebIfAlive(pushKind, payloadJson);
+        if (!launchedFromFg) {
+            MainActivity.dispatchPushToWebIfAlive(pushKind, callMetaJson);
+        }
     }
 
     /**

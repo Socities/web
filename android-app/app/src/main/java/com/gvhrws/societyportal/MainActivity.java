@@ -238,7 +238,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.5&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -443,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.5&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -705,6 +705,22 @@ public class MainActivity extends AppCompatActivity {
         act.runOnUiThread(() -> act.deliverPushToWeb(pushType, payloadJson));
     }
 
+    public static boolean launchIncomingCallFromForeground(Intent callIntent) {
+        MainActivity act = activeInstance != null ? activeInstance.get() : null;
+        if (act == null || act.isFinishing() || act.isDestroyed()) return false;
+        try {
+            act.runOnUiThread(() -> {
+                try {
+                    callIntent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                    act.startActivity(callIntent);
+                } catch (Exception ignored) {}
+            });
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void deliverPushToWeb(String pushType, String payloadJson) {
         if (pushType == null || pushType.trim().isEmpty()) return;
         pendingPushType = pushType.trim();
@@ -899,6 +915,26 @@ public class MainActivity extends AppCompatActivity {
             lastTokenSyncMs = now;
             fetchFirebaseToken();
         }
+        String activeCallJson = SessionStore.getActiveIncomingCallJson(this);
+        if (activeCallJson != null && !activeCallJson.isEmpty()) {
+            try {
+                JSONObject cj = new JSONObject(activeCallJson);
+                String cid = cj.optString("callId", "");
+                if (!cid.isEmpty()) {
+                    Intent ci = new Intent(this, IncomingCallActivity.class);
+                    ci.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    ci.putExtra("callId", cid);
+                    ci.putExtra("callType", cj.optString("callType", "voice"));
+                    ci.putExtra("callerKey", cj.optString("callerKey", ""));
+                    ci.putExtra("callerName", cj.optString("callerName", ""));
+                    ci.putExtra("callerRole", cj.optString("callerRole", ""));
+                    ci.putExtra("callerFlat", cj.optString("callerFlat", ""));
+                    ci.putExtra("callerPhotoUrl", cj.optString("callerPhotoUrl", ""));
+                    startActivity(ci);
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
         String savedPend = SessionStore.getPendingUnlockPendencyJson(this);
         if (savedPend != null && !savedPend.isEmpty()) {
             SessionStore.clearPendingUnlockPendency(this);
@@ -925,7 +961,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.5&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1218,7 +1254,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.5";
+                return "2.1.6";
             }
         }
 
@@ -1231,7 +1267,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 36;
+                return 37;
             }
         }
 

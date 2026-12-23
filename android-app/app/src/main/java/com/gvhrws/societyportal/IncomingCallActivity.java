@@ -128,8 +128,12 @@ public class IncomingCallActivity extends AppCompatActivity {
 
         boolean isVideo = "video".equalsIgnoreCase(callType);
 
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
+        try {
+            JSONObject supObj = new JSONObject();
+            supObj.put("callId", callId);
+            supObj.put("callAction", "SUPPRESS_RING");
+            MainActivity.dispatchPushToWebIfAlive(isVideo ? "INCOMING_VIDEO_CALL" : "INCOMING_VOICE_CALL", supObj.toString());
+        } catch (Exception ignored) {}
         VisitorRingManager.startRinging(this);
 
         TextView tvBadge = findViewById(R.id.tvCallTypeBadge);
@@ -204,6 +208,7 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     private void forceCloseFromRemoteHangup() {
         if (!callClosed.compareAndSet(false, true)) return;
+        SessionStore.clearActiveIncomingCall(this);
         VisitorRingManager.stopAllRingingAndNotification(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
@@ -213,6 +218,7 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     private void answerCallAndOpenApp() {
         if (!callClosed.compareAndSet(false, true)) return;
+        SessionStore.clearActiveIncomingCall(this);
         VisitorRingManager.stopAllRingingAndNotification(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(AppConfig.NOTIF_ID_VISITOR + 1);
@@ -249,6 +255,7 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     private void declineCallNow(String declineMessage) {
         if (!callClosed.compareAndSet(false, true)) return;
+        SessionStore.clearActiveIncomingCall(this);
         // 1. Cut off ringtone, vibration & notification IMMEDIATELY on tap!
         VisitorRingManager.stopAllRingingAndNotification(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -267,6 +274,33 @@ public class IncomingCallActivity extends AppCompatActivity {
 
         Toast.makeText(appCtx, msgNow.isEmpty() ? "📵 Call disconnected" : ("💬 Sent & Hung Up: " + msgNow), Toast.LENGTH_SHORT).show();
         finishAndRemoveTask();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!callClosed.get()) {
+            Toast.makeText(this, "Tap Receive, Hang Up, or Message to respond to the call.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!callClosed.get()) {
+            try {
+                Intent relaunch = new Intent(this, IncomingCallActivity.class);
+                relaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                relaunch.putExtra("callId", callId);
+                relaunch.putExtra("callType", callType);
+                relaunch.putExtra("callerKey", callerKey);
+                relaunch.putExtra("callerName", callerName);
+                relaunch.putExtra("callerRole", callerRole);
+                relaunch.putExtra("callerFlat", callerFlat);
+                startActivity(relaunch);
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
