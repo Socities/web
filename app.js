@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzVHHoNzN0IDGNHhN7huDTTg5AzrS3XFnwLTy52x51J1EqJTKHrKUuqIDaCzaLqFpc/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzNtnXwqL8KXpXQ4IVfgkt4LkCkelIWi7j60HIA7A7Zuy7zxYgaOFf5WYDWSLQSBO4H/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "18.9.1";
+const CLIENT_WEB_VERSION = "19.0";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v189_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v190_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1416,6 +1416,7 @@ async function enterPortal() {
       initE2eeKeyAndCommWatch();
       initFunCharacterEngine();
       initSocietyAdsEngine();
+      if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
       syncBiometricHeaderButton();
       maybePromptInitialBiometricSetup();
     }, 1600);
@@ -1523,6 +1524,7 @@ async function enterPortal() {
     syncBiometricHeaderButton();
     initFunCharacterEngine();
     initSocietyAdsEngine();
+    if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
     setTimeout(() => maybePromptInitialBiometricSetup(), 1400);
     return;
   }
@@ -1588,6 +1590,7 @@ async function acknowledgePendencyModal() {
     syncBiometricHeaderButton();
     initFunCharacterEngine();
     initSocietyAdsEngine();
+    if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
     setTimeout(() => maybePromptInitialBiometricSetup(), 1200);
     return;
   }
@@ -1626,7 +1629,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -1668,6 +1671,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     renderActiveTab();
     if (typeof initSocietyAdsEngine === "function") initSocietyAdsEngine();
     if (typeof initFunCharacterEngine === "function") initFunCharacterEngine();
+    if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
 
     if (forceRefresh && btn) {
       btn.textContent = "✓ Synced!";
@@ -1849,6 +1853,10 @@ function buildTabs() {
   if (u.role === "Admin" || STATE.dashData?.canViewPropertyStatusPage) {
     tabs.push({ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" });
   }
+  if (hasRight("Head", u)) {
+    const festCnt = (STATE.dashData?.festivalCalendarItems || []).length;
+    tabs.push({ id: "festivalCalendar", label: festCnt > 0 ? `🎉 Festival Calendar (${festCnt})` : "🎉 Festival Calendar" });
+  }
   if (u.role === "Member" || hasRight("Head", u)) {
     const pendPropCnt = hasRight("Head", u) ? (STATE.dashData?.managePropertyAds || []).filter(a => a.status === "Pending Approval").length : 0;
     tabs.push({ id: "propertyMarket", label: pendPropCnt > 0 ? `🏘️ Property Rent / Sell (${pendPropCnt} Pending)` : "🏘️ Property Rent / Sell" });
@@ -1895,7 +1903,7 @@ function renderActiveTab() {
       if (!STATE.allSheetsData) loadAllSheetsRaw(false);
       else renderAllSheetsGrid();
       break;
-    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
+    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardFestivalBannerHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
@@ -1903,10 +1911,11 @@ function renderActiveTab() {
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
     case "complaintsHub": el.innerHTML = viewComplaintsHub(); break;
-    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? renderDashboardPropertyAdsHtml() : "") + viewStaffHub(); break;
+    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? (renderDashboardFestivalBannerHtml() + renderDashboardPropertyAdsHtml()) : "") + viewStaffHub(); break;
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
+    case "festivalCalendar": el.innerHTML = viewFestivalCalendarTab(); renderFestivalCalendarGrid(); break;
     case "propertyStatusPage": el.innerHTML = viewPropertyStatusPage(); renderPropertyStatusPageContent(); break;
     case "propertyMarket": el.innerHTML = viewPropertyMarketplaceTab(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
@@ -2373,6 +2382,7 @@ function viewOverview() {
 
   return `
     ${renderLiveDashMetaBarHtml()}
+    ${renderDashboardFestivalBannerHtml()}
     ${renderMyReceiptMonthPromptsHtml()}
     ${myPendencyFlashBanner}
     ${renderDashboardWelfareNoticesHtml()}
@@ -7456,11 +7466,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v108")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v108", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v109")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v109", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v108", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v109", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7548,7 +7558,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v108", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v109", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9548,7 +9558,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10885,7 +10895,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12825,7 +12835,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v18.9</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.0</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19843,6 +19853,7 @@ function computeDashLiveSig(d) {
     pspCnt: (d.propertyStatusDirectory || []).map(x => `${x.flatNo}:${x.statusBucket}`).join(","),
     commGrpSig: (d.myCommGroups || []).map(g => `${g.groupId}:${g.name}:${g.isBlockedByAdmin ? 1 : 0}:${(g.members || []).length}`).join(","),
     commBlkSig: Object.keys(d.peerBlockMap || {}).length + ":" + (d.allCommGroups || []).map(g => `${g.groupId}:${g.isBlockedByAdmin ? 1 : 0}`).join(","),
+    festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19895,7 +19906,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v189_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -19907,6 +19918,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
           try { applySiteSettings(res.publicSettings); } catch (e) {}
         }
         buildTabs();
+        if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
         if (!FORM_HEAVY_TABS.has(STATE.activeTab)) {
           const scrollY = window.scrollY;
           renderActiveTab();
@@ -25930,6 +25942,7 @@ function stopV15VisualEngines() {
   if (SOC_AD_SCHED_TIMER) { clearTimeout(SOC_AD_SCHED_TIMER); SOC_AD_SCHED_TIMER = null; }
   closeSocietyAdOverlay();
   $("funCharStage")?.classList.add("hidden");
+  if (typeof stopFestivalDecorationEngine === "function") stopFestivalDecorationEngine();
 }
 
 /* ---------- 8. ADMIN CMS V15.0 CONTROL PANELS (AUTO PAY TOGGLE, FUN CHARACTERS & SOCIETY ADS) ---------- */
@@ -28955,7 +28968,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v18.9)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.0)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -34270,4 +34283,723 @@ async function deleteCommGroupAction(groupId) {
     await pollSecureChatNow(false);
     closeMobileCommChat();
   }
+}
+/* ==================== V19.0: INDIA & WORLD FESTIVAL CALENDAR, AUTO-RESOURCES & 12:00 AM–11:59 PM DASHBOARD DECORATION ==================== */
+
+let FEST_CAL_YEAR = new Date().getFullYear();
+let FEST_CAL_MONTH = new Date().getMonth();
+let FEST_SELECTED_DATE = "";
+let FEST_EDIT_ID = "";
+let FEST_PREGEN_RESOURCES = null;
+let FEST_PREVIEW_ITEM = null;
+let FEST_USER_EFFECTS_MUTED = false;
+let FEST_MIDNIGHT_START_TIMER = null;
+let FEST_MIDNIGHT_STOP_TIMER = null;
+
+const INDIA_WORLD_FESTIVAL_DIRECTORY = [
+  { name: "Diwali (Deepavali)", region: "India", themeKey: "diwali", prompt: "Glowing oil diyas, golden fireworks, rangoli & marigold toran" },
+  { name: "Holi", region: "India", themeKey: "holi", prompt: "Vibrant gulal colors, pichkari splashes & rainbow bunting" },
+  { name: "Makar Sankranti / Pongal", region: "India", themeKey: "harvest", prompt: "Colorful flying kites, golden sun & harvest celebration" },
+  { name: "Lohri", region: "India", themeKey: "harvest", prompt: "Warm festive bonfire, kites & golden wheat motifs" },
+  { name: "Republic Day (India)", region: "India", themeKey: "patriotic_india", prompt: "Waving Indian tricolor flag, Ashoka Chakra & marigold bunting" },
+  { name: "Independence Day (India)", region: "India", themeKey: "patriotic_india", prompt: "Indian tricolor balloons, flag & patriotic celebration" },
+  { name: "Gandhi Jayanti", region: "India", themeKey: "patriotic_india", prompt: "Peaceful tricolor ribbon & tribute flowers" },
+  { name: "Basant Panchami", region: "India", themeKey: "traditional_india", prompt: "Yellow marigold flowers, spring sunshine & sacred lotus" },
+  { name: "Maha Shivratri", region: "India", themeKey: "traditional_india", prompt: "Temple bells, marigold toran & glowing diyas" },
+  { name: "Ram Navami", region: "India", themeKey: "traditional_india", prompt: "Auspicious saffron marigold toran, diyas & lotus petals" },
+  { name: "Hanuman Jayanti", region: "India", themeKey: "traditional_india", prompt: "Sacred orange marigold garland & glowing lamps" },
+  { name: "Mahavir Jayanti", region: "India", themeKey: "traditional_india", prompt: "Peaceful golden lotus, diyas & harmony" },
+  { name: "Buddha Purnima", region: "India", themeKey: "traditional_india", prompt: "Serene lotus blossoms, glowing lamps & peace" },
+  { name: "Baisakhi / Vishu / Gudi Padwa", region: "India", themeKey: "harvest", prompt: "Golden harvest, festive kites & marigold toran" },
+  { name: "Raksha Bandhan", region: "India", themeKey: "rakhi", prompt: "Ornate Rakhi medallion, rose petals & warm sparkles" },
+  { name: "Janmashtami", region: "India", themeKey: "traditional_india", prompt: "Peacock feather, marigold toran & temple lights" },
+  { name: "Ganesh Chaturthi", region: "India", themeKey: "traditional_india", prompt: "Marigold mango-leaf toran, glowing diyas & lotus" },
+  { name: "Onam", region: "India", themeKey: "harvest", prompt: "Floral pookalam rangoli, golden harvest & marigold" },
+  { name: "Navratri / Durga Puja", region: "India", themeKey: "traditional_india", prompt: "Festive marigold garland, temple bells & glowing diyas" },
+  { name: "Dussehra / Vijayadashami", region: "India", themeKey: "traditional_india", prompt: "Victory glow, marigold toran & golden fireworks" },
+  { name: "Karwa Chauth", region: "India", themeKey: "traditional_india", prompt: "Golden crescent moon, glowing diyas & rose petals" },
+  { name: "Dhanteras", region: "India", themeKey: "diwali", prompt: "Golden coins, glowing diyas & auspicious toran" },
+  { name: "Bhai Dooj", region: "India", themeKey: "rakhi", prompt: "Festive diyas, marigold flowers & warm wishes" },
+  { name: "Chhath Puja", region: "India", themeKey: "traditional_india", prompt: "Golden rising sun, glowing diyas & lotus blossoms" },
+  { name: "Guru Nanak Jayanti (Gurpurab)", region: "India", themeKey: "traditional_india", prompt: "Radiant golden rays, glowing candles & lotus petals" },
+  { name: "Eid-ul-Fitr", region: "World", themeKey: "eid", prompt: "Golden crescent moon, Moroccan lanterns & twinkling stars" },
+  { name: "Eid-ul-Adha", region: "World", themeKey: "eid", prompt: "Glowing crescent moon, stars & golden lanterns" },
+  { name: "Christmas", region: "World", themeKey: "christmas", prompt: "Twinkling fairy lights, decorated Christmas tree, snowflakes & gifts" },
+  { name: "New Year's Day", region: "World", themeKey: "new_year", prompt: "Midnight golden fireworks, balloons & sparkling confetti" },
+  { name: "Lunar / Chinese New Year", region: "World", themeKey: "diwali", prompt: "Red & gold hanging lanterns, fireworks & festive luck" },
+  { name: "Valentine's Day", region: "World", themeKey: "love_care", prompt: "Floating hearts, roses & warm rose-gold sparkles" },
+  { name: "International Women's Day", region: "World", themeKey: "love_care", prompt: "Blooming flowers, gratitude & celebration" },
+  { name: "Easter", region: "World", themeKey: "nature_peace", prompt: "Spring flowers, pastel bunting & cheerful sunshine" },
+  { name: "Earth Day", region: "World", themeKey: "nature_peace", prompt: "Green leaves, glowing Earth & harmony" },
+  { name: "Mother's Day", region: "World", themeKey: "love_care", prompt: "Warm flowers, hearts & appreciation" },
+  { name: "Father's Day", region: "World", themeKey: "love_care", prompt: "Celebration stars, warm wishes & balloons" },
+  { name: "International Yoga Day", region: "World", themeKey: "nature_peace", prompt: "Peaceful sunrise lotus, meditation & green serenity" },
+  { name: "Halloween", region: "World", themeKey: "halloween", prompt: "Glowing pumpkins, gliding bats & twilight stars" },
+  { name: "Thanksgiving", region: "World", themeKey: "harvest", prompt: "Autumn golden leaves, warm harvest & gratitude" }
+];
+
+function getFestivalHeroSvgHtml(themeKey) {
+  const tk = String(themeKey || "world_festive");
+  if (tk === "diwali") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><defs><radialGradient id="fgFlame" cx="50%" cy="60%" r="50%"><stop offset="0%" stop-color="#fef08a"/><stop offset="60%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></radialGradient></defs><path d="M32 10 C38 20 40 28 32 34 C24 28 26 20 32 10 Z" fill="url(#fgFlame)"/><path d="M12 36 Q32 58 52 36 Q32 42 12 36 Z" fill="#b45309" stroke="#fde047" stroke-width="2"/><circle cx="18" cy="18" r="2.2" fill="#fef08a"/><circle cx="48" cy="16" r="2" fill="#fef08a"/><circle cx="52" cy="28" r="1.8" fill="#fde047"/></svg>`;
+  }
+  if (tk === "patriotic_india") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><rect x="8" y="14" width="48" height="12" rx="2" fill="#ff9933"/><rect x="8" y="26" width="48" height="12" fill="#ffffff"/><rect x="8" y="38" width="48" height="12" rx="2" fill="#138808"/><circle cx="32" cy="32" r="5" fill="none" stroke="#1e3a8a" stroke-width="1.8"/><circle cx="32" cy="32" r="1.4" fill="#1e3a8a"/></svg>`;
+  }
+  if (tk === "christmas") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><polygon points="32,8 18,28 24,28 14,44 22,44 12,54 52,54 42,44 50,44 40,28 46,28" fill="#16a34a" stroke="#bbf7d0" stroke-width="1.5"/><rect x="28" y="54" width="8" height="6" fill="#78350f"/><circle cx="32" cy="10" r="3.5" fill="#fde047"/><circle cx="26" cy="34" r="2.6" fill="#ef4444"/><circle cx="38" cy="40" r="2.6" fill="#fde047"/><circle cx="30" cy="48" r="2.6" fill="#38bdf8"/></svg>`;
+  }
+  if (tk === "eid") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><path d="M38 14 A18 18 0 1 0 50 44 A14 14 0 1 1 38 14 Z" fill="#fde047"/><polygon points="46,16 48,21 53,21 49,24 50,29 46,26 42,29 43,24 39,21 44,21" fill="#fef08a"/><circle cx="22" cy="16" r="1.8" fill="#fef08a"/></svg>`;
+  }
+  if (tk === "holi") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><circle cx="24" cy="26" r="13" fill="#ec4899" opacity="0.9"/><circle cx="40" cy="26" r="13" fill="#38bdf8" opacity="0.88"/><circle cx="32" cy="40" r="13" fill="#facc15" opacity="0.9"/><circle cx="14" cy="44" r="5" fill="#4ade80"/><circle cx="50" cy="44" r="4.5" fill="#a855f7"/></svg>`;
+  }
+  if (tk === "harvest") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><polygon points="32,8 52,26 32,48 12,26" fill="#f97316" stroke="#fef08a" stroke-width="2"/><polygon points="32,8 52,26 32,26" fill="#38bdf8"/><polygon points="12,26 32,48 32,26" fill="#eab308"/><path d="M32 48 Q26 54 34 60" fill="none" stroke="#ffffff" stroke-width="2"/></svg>`;
+  }
+  if (tk === "rakhi") {
+    return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><line x1="4" y1="32" x2="60" y2="32" stroke="#fde047" stroke-width="4" stroke-dasharray="4 2"/><circle cx="32" cy="32" r="15" fill="#dc2626" stroke="#fde047" stroke-width="3"/><circle cx="32" cy="32" r="7" fill="#fef08a"/><circle cx="32" cy="32" r="3" fill="#be123c"/></svg>`;
+  }
+  return `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><circle cx="32" cy="32" r="18" fill="rgba(253,224,71,0.22)" stroke="#fde047" stroke-width="2"/><polygon points="32,12 36,24 49,24 38,32 42,45 32,37 22,45 26,32 15,24 28,24" fill="#fde047"/></svg>`;
+}
+
+function getEffectiveActiveFestivalItem() {
+  if (FEST_PREVIEW_ITEM) return FEST_PREVIEW_ITEM;
+  const item = STATE.dashData?.activeFestivalToday || null;
+  if (!item || !item.enabled) return null;
+  const meta = STATE.dashData?.festivalWindowMeta || {};
+  const nowMs = Date.now();
+  if (meta.todayStartIstMs && meta.todayEndIstMs) {
+    if (nowMs < meta.todayStartIstMs || nowMs > meta.todayEndIstMs) return null;
+  } else {
+    const todayLocal = getLocalTodayIso();
+    if (item.date && item.date !== todayLocal) return null;
+  }
+  return item;
+}
+
+function renderDashboardFestivalBannerHtml() {
+  const fest = getEffectiveActiveFestivalItem();
+  if (!fest) return "";
+  const res = fest.resources || {};
+  const bg = res.bannerGradient || "linear-gradient(135deg,#7c2d12 0%,#b45309 50%,#d97706 100%)";
+  const uName = STATE.user?.name || "Resident";
+  const socBrand = getSocietyBrand();
+  const freeImgs = Array.isArray(res.freeImages) ? res.freeImages.slice(0, 4) : [];
+
+  return `
+    <div class="fest-dash-banner" style="background:${bg};">
+      <div class="fest-dash-banner-grid">
+        <div style="display:flex;align-items:center;gap:0.9rem;min-width:0;flex:1;">
+          <div class="fest-svg-hero">${getFestivalHeroSvgHtml(res.themeKey || fest.themeKey)}</div>
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+              <span class="badge" style="background:rgba(255,255,255,0.22);color:#fef08a;font-weight:900;font-size:0.7rem;">✨ ${esc(fest.region || "Festival")} Celebration${FEST_PREVIEW_ITEM ? " • LIVE PREVIEW" : ""}</span>
+              <span style="font-size:0.72rem;opacity:0.88;font-weight:700;">${esc(socBrand.siteTitle || "SOCITIES by Dixit")}</span>
+            </div>
+            <h2 style="margin:0.28rem 0 0.2rem;font-size:1.3rem;color:#ffffff;text-shadow:0 2px 8px rgba(0,0,0,0.3);">
+              🎉 Happy ${esc(fest.name)}, ${esc(uName)}!
+            </h2>
+            <div style="font-size:0.85rem;color:rgba(255,255,255,0.94);line-height:1.45;font-weight:600;">
+              ${esc(fest.greeting || res.greeting || "Wishing joy, peace, and prosperity to your family!")}
+            </div>
+            ${freeImgs.length ? `
+              <div class="fest-free-thumbs">
+                ${freeImgs.map(im => `<img class="fest-free-thumb" loading="lazy" src="${esc(im.url)}" alt="${esc(im.title || fest.name)}" title="${esc(im.title || fest.name)} (${esc(im.source || "Free")})" onerror="this.style.display='none'" onclick="openImageLightboxModal('${esc(im.url)}', '${esc(fest.name)}')" />`).join("")}
+              </div>` : ""}
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-end;flex-shrink:0;">
+          <button type="button" class="btn" style="background:rgba(15,23,42,0.45);color:#ffffff;border:1px solid rgba(255,255,255,0.35);padding:0.32rem 0.72rem;font-size:0.74rem;font-weight:800;" onclick="toggleFestivalEffectsMute()">
+            ${FEST_USER_EFFECTS_MUTED ? "✨ Show Animations" : "⏸ Pause Animations"}
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleFestivalEffectsMute() {
+  FEST_USER_EFFECTS_MUTED = !FEST_USER_EFFECTS_MUTED;
+  initFestivalDecorationEngine();
+  if (STATE.activeTab === "overview" || STATE.activeTab === "secEntry" || STATE.activeTab === "staffHub") {
+    renderActiveTab();
+  }
+}
+
+function stopFestivalDecorationEngine() {
+  if (FEST_MIDNIGHT_START_TIMER) { clearTimeout(FEST_MIDNIGHT_START_TIMER); FEST_MIDNIGHT_START_TIMER = null; }
+  if (FEST_MIDNIGHT_STOP_TIMER) { clearTimeout(FEST_MIDNIGHT_STOP_TIMER); FEST_MIDNIGHT_STOP_TIMER = null; }
+  const gEl = $("festivalTopGarland");
+  const sEl = $("festivalDecoStage");
+  const pEl = $("festivalPreviewBar");
+  if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
+  if (sEl) { sEl.innerHTML = ""; sEl.classList.add("hidden"); }
+  if (pEl && !FEST_PREVIEW_ITEM) { pEl.innerHTML = ""; pEl.classList.add("hidden"); }
+}
+
+function scheduleFestivalMidnightAutoTimers() {
+  if (FEST_MIDNIGHT_START_TIMER) { clearTimeout(FEST_MIDNIGHT_START_TIMER); FEST_MIDNIGHT_START_TIMER = null; }
+  if (FEST_MIDNIGHT_STOP_TIMER) { clearTimeout(FEST_MIDNIGHT_STOP_TIMER); FEST_MIDNIGHT_STOP_TIMER = null; }
+  const meta = STATE.dashData?.festivalWindowMeta || {};
+  const nowMs = Date.now();
+
+  if (STATE.dashData?.activeFestivalToday && meta.todayEndIstMs && meta.todayEndIstMs > nowMs) {
+    const msLeft = meta.todayEndIstMs - nowMs;
+    if (msLeft <= 86400000) {
+      FEST_MIDNIGHT_STOP_TIMER = setTimeout(() => {
+        if (STATE.dashData) STATE.dashData.activeFestivalToday = null;
+        stopFestivalDecorationEngine();
+        if (STATE.activeTab === "overview" || STATE.activeTab === "secEntry" || STATE.activeTab === "staffHub") {
+          renderActiveTab();
+        }
+      }, msLeft + 1000);
+    }
+  }
+
+  if (STATE.dashData?.upcomingFestivalTomorrow && meta.tomorrowStartIstMs && meta.tomorrowStartIstMs > nowMs) {
+    const msToMidnight = meta.tomorrowStartIstMs - nowMs;
+    if (msToMidnight <= 86400000) {
+      FEST_MIDNIGHT_START_TIMER = setTimeout(() => {
+        if (typeof runSilentLiveDashboardSync === "function") {
+          runSilentLiveDashboardSync(true);
+        }
+      }, msToMidnight + 1200);
+    }
+  }
+}
+
+function initFestivalDecorationEngine() {
+  scheduleFestivalMidnightAutoTimers();
+  const fest = getEffectiveActiveFestivalItem();
+  const gEl = $("festivalTopGarland");
+  const sEl = $("festivalDecoStage");
+  const pEl = $("festivalPreviewBar");
+
+  if (pEl) {
+    if (FEST_PREVIEW_ITEM) {
+      pEl.innerHTML = `<span>🎉 Previewing: ${esc(FEST_PREVIEW_ITEM.name)}</span><button type="button" class="btn btn-danger" style="padding:0.2rem 0.65rem;font-size:0.74rem;border-radius:999px;" onclick="exitFestivalLivePreview()">✕ Exit Preview</button>`;
+      pEl.classList.remove("hidden");
+    } else {
+      pEl.innerHTML = "";
+      pEl.classList.add("hidden");
+    }
+  }
+
+  if (!fest || !STATE.token || !STATE.user || FEST_USER_EFFECTS_MUTED) {
+    if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
+    if (sEl) { sEl.innerHTML = ""; sEl.classList.add("hidden"); }
+    return;
+  }
+
+  const res = fest.resources || {};
+  if (gEl) {
+    const style = res.garlandStyle || "rainbow_bunting";
+    const count = Math.min(22, Math.max(10, Math.floor(window.innerWidth / 58)));
+    const pieces = [];
+    for (let i = 0; i < count; i++) {
+      const delay = ((i % 5) * 0.25).toFixed(2);
+      if (style === "fairy_lights") {
+        const cols = ["#ef4444", "#fde047", "#22c55e", "#38bdf8", "#f472b6"];
+        const c = cols[i % cols.length];
+        pieces.push(`<span class="fest-garland-bulb" style="background:${c};box-shadow:0 0 10px ${c};animation-delay:${delay}s;"></span>`);
+      } else if (style === "tricolor_bunting") {
+        const cols = ["#ff9933", "#ffffff", "#138808"];
+        pieces.push(`<span class="fest-garland-flag" style="border-top-color:${cols[i % 3]};animation-delay:${delay}s;"></span>`);
+      } else if (style === "rainbow_bunting") {
+        const cols = ["#ec4899", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"];
+        pieces.push(`<span class="fest-garland-flag" style="border-top-color:${cols[i % 5]};animation-delay:${delay}s;"></span>`);
+      } else if (style === "marigold_diya" || style === "marigold_toran") {
+        const ico = i % 3 === 1 ? (style === "marigold_diya" ? "🪔" : "🍃") : "🌼";
+        pieces.push(`<span class="fest-garland-item" style="animation-delay:${delay}s;">${ico}</span>`);
+      } else if (style === "golden_lanterns") {
+        pieces.push(`<span class="fest-garland-item" style="animation-delay:${delay}s;">${i % 2 === 0 ? "🏮" : "⭐"}</span>`);
+      } else if (style === "kite_garland") {
+        pieces.push(`<span class="fest-garland-item" style="animation-delay:${delay}s;">${i % 2 === 0 ? "🪁" : "☀️"}</span>`);
+      } else {
+        const ico = (res.clipartEmojis && res.clipartEmojis[i % res.clipartEmojis.length]) || "✨";
+        pieces.push(`<span class="fest-garland-item" style="animation-delay:${delay}s;">${ico}</span>`);
+      }
+    }
+    gEl.innerHTML = pieces.join("");
+    gEl.classList.remove("hidden");
+  }
+
+  if (sEl) {
+    const emojis = (Array.isArray(res.clipartEmojis) && res.clipartEmojis.length) ? res.clipartEmojis : ["🎉", "✨", "🌟"];
+    const pType = res.particleType || "fireworks_confetti";
+    const animCls = (pType === "flying_kites")
+      ? "anim-glide"
+      : ((pType === "fireworks_diyas" || pType === "floating_hearts" || pType === "stars_lanterns") ? "anim-rise" : "anim-fall");
+    const total = window.innerWidth <= 640 ? 11 : 16;
+    const nodes = [];
+    for (let i = 0; i < total; i++) {
+      const ico = emojis[i % emojis.length];
+      const dur = (7.5 + (i % 5) * 2.1).toFixed(1);
+      const delay = ((i * 0.72) % 8.5).toFixed(2);
+      const size = (1.1 + (i % 4) * 0.32).toFixed(2);
+      const posAttr = animCls === "anim-glide"
+        ? `top:${12 + (i * 7) % 72}%;`
+        : `left:${(i * 9.3 + 3) % 94}%;`;
+      nodes.push(`<span class="fest-float-clipart ${animCls}" style="${posAttr}font-size:${size}rem;animation-duration:${dur}s;animation-delay:${delay}s;">${ico}</span>`);
+    }
+    sEl.innerHTML = nodes.join("");
+    sEl.classList.remove("hidden");
+  }
+}
+
+/* ---------- HEAD & ADMIN FESTIVAL CALENDAR MANAGEMENT TAB ---------- */
+function viewFestivalCalendarTab() {
+  if (!hasRight("Head")) {
+    return `<div class="card" style="text-align:center;padding:2rem;"><h3>🔒 Restricted</h3><p class="muted-text">Only Society Head &amp; Admin can mark the Festival Calendar and manage Dashboard Festival Decorations.</p></div>`;
+  }
+  const svc = STATE.dashData?.festivalServiceConfig || { enabled: true, targetScope: "ALL", targetRoles: [], targetUsers: [] };
+  const items = STATE.dashData?.festivalCalendarItems || [];
+  const allUsers = getAllPortalTargetUsersV15();
+  const selSvcRoles = new Set((svc.targetRoles || []).map(x => String(x).toLowerCase()));
+  const selSvcUsers = new Set((svc.targetUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const todayIst = STATE.dashData?.festivalWindowMeta?.todayIst || getLocalTodayIso();
+  if (!FEST_SELECTED_DATE) FEST_SELECTED_DATE = todayIst;
+
+  return `
+    <!-- 1. HEAD & ADMIN MASTER SERVICE RIGHTS -->
+    <div class="card" style="border-left:5px solid #d97706;background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <div>
+          <h3 style="margin:0;color:#92400e;">🎉 Festival Dashboard Decoration Service — Head &amp; Admin Control</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.82rem;">
+            Auto-runs <b>12:00 AM to 11:59 PM (IST)</b> on every marked festival date. Enable or disable for <b>Everyone</b>, <b>Portal Role(s)</b>, or <b>Specific User(s)</b>.
+          </p>
+        </div>
+        <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.76rem;border-color:#d97706;color:#92400e;font-weight:800;" onclick="seedDefaultFestivalsAction()">⚡ Auto-Load ${FEST_CAL_YEAR} India &amp; World Festivals</button>
+      </div>
+
+      <form onsubmit="saveFestivalServiceConfigForm(event)">
+        <div class="fancy-toggle-row" style="border-color:#fcd34d;background:#ffffff;margin-bottom:0.65rem;">
+          <div>
+            <strong style="font-size:0.9rem;color:#92400e;">Enable Automatic Festival Dashboard Decorations (12:00 AM – 11:59 PM)</strong>
+            <div class="muted-text" style="font-size:0.78rem;">When ON, dashboards automatically decorate with pre-generated themes, garlands, moving cliparts &amp; free festival resources on marked dates.</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="festSvcEnabled" ${svc.enabled ? "checked" : ""} />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+
+        <div class="grid grid-2" style="gap:0.65rem;align-items:start;">
+          <div>
+            <label for="festSvcScope">🎯 Apply Decoration Service To *</label>
+            <select id="festSvcScope" onchange="onFestSvcScopeChange()" style="margin:0;">
+              <option value="ALL" ${svc.targetScope === "ALL" ? "selected" : ""}>🌐 All Users (Everyone)</option>
+              <option value="ROLES" ${svc.targetScope === "ROLES" ? "selected" : ""}>🛡️ Specific Portal Role(s)</option>
+              <option value="USERS" ${svc.targetScope === "USERS" ? "selected" : ""}>👤 Specific Individual User(s)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;height:100%;">
+            <button id="festSvcSaveBtn" type="submit" class="btn btn-success" style="width:100%;">✓ Save Service Rights</button>
+          </div>
+        </div>
+
+        <div id="festSvcRolesWrap" class="${svc.targetScope === "ROLES" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #fcd34d;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+          <strong style="font-size:0.8rem;display:block;margin-bottom:0.4rem;">Select Portal Role(s):</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0.35rem;font-size:0.82rem;">
+            ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Admin","⚙️ Admin"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+              `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="fest-svc-role-chk" value="${v}" ${selSvcRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> ${l}</label>`
+            ).join("")}
+          </div>
+        </div>
+
+        <div id="festSvcUsersWrap" class="${svc.targetScope === "USERS" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #fcd34d;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+          <input id="festSvcUserSearch" placeholder="🔍 Search user by flat, name, or role..." oninput="filterFestUsersList('#festSvcUsersList', this.value)" style="margin-bottom:0.4rem;font-size:0.8rem;" />
+          <div id="festSvcUsersList" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:0.28rem;">
+            ${allUsers.map(u => {
+              const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+              return `<label class="fest-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.4rem;margin:0;font-size:0.8rem;cursor:pointer;">
+                <input type="checkbox" class="fest-svc-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selSvcUsers.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                <span>${esc(u.label)}</span>
+              </label>`;
+            }).join("")}
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- 2. INTERACTIVE FESTIVAL CALENDAR + MARK / PRE-GENERATE RESOURCES FORM -->
+    <div class="grid grid-2" style="gap:1rem;align-items:start;margin-bottom:1rem;">
+      <div class="card" style="margin:0;">
+        <div class="flex-between" style="align-items:center;gap:0.5rem;">
+          <button type="button" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.8rem;" onclick="stepFestivalCalMonth(-1)">‹ Prev</button>
+          <strong id="festCalMonthTitle" style="font-size:1rem;color:#1e1b4b;"></strong>
+          <button type="button" class="btn btn-outline" style="padding:0.25rem 0.65rem;font-size:0.8rem;" onclick="stepFestivalCalMonth(1)">Next ›</button>
+        </div>
+        <div id="festCalGridSlot"></div>
+        <small class="muted-text" style="display:block;margin-top:0.55rem;font-size:0.75rem;">👆 Tap any date to mark a festival or edit an existing festival on that day.</small>
+      </div>
+
+      <div class="card" style="margin:0;border-left:5px solid #0f766e;">
+        <h3 id="festFormHeading" style="margin:0 0 0.6rem;color:#0f766e;">📅 Mark Festival &amp; Auto-Generate Resources</h3>
+        <form onsubmit="saveFestivalCalendarItemForm(event)">
+          <input type="hidden" id="festEditId" value="" />
+          <div class="grid grid-2" style="gap:0.55rem;">
+            <div>
+              <label for="festDateInp">Festival Date *</label>
+              <input id="festDateInp" type="date" required value="${esc(FEST_SELECTED_DATE)}" />
+            </div>
+            <div>
+              <label for="festPresetSel">Quick Pick (India &amp; World)</label>
+              <select id="festPresetSel" onchange="onFestPresetPicked(this.value)">
+                <option value="">-- Custom / Pick Preset --</option>
+                ${INDIA_WORLD_FESTIVAL_DIRECTORY.map((f, idx) => `<option value="${idx}">${f.region === "India" ? "🇮🇳" : "🌍"} ${esc(f.name)}</option>`).join("")}
+              </select>
+            </div>
+            <div>
+              <label for="festNameInp">Festival Name *</label>
+              <input id="festNameInp" required maxlength="90" placeholder="e.g., Diwali, Holi, Christmas..." />
+            </div>
+            <div>
+              <label for="festRegionSel">Region</label>
+              <select id="festRegionSel">
+                <option value="India">🇮🇳 India</option>
+                <option value="World">🌍 World / International</option>
+                <option value="Society">🏢 Society Special Day</option>
+              </select>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="festPromptInp">✨ Festival Theme &amp; Decoration Prompt (Guides Auto Resource Gathering &amp; Clipart Generation)</label>
+              <input id="festPromptInp" maxlength="300" placeholder="e.g., Glowing golden diyas, marigold toran, fireworks & warm festive lights..." />
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label for="festGreetInp">Greeting Banner Message (Auto-Filled if Blank)</label>
+              <input id="festGreetInp" maxlength="260" placeholder="Wishing every family peace, joy, and prosperity!" />
+            </div>
+            <div>
+              <label for="festItemScope">Audience for This Festival</label>
+              <select id="festItemScope" onchange="onFestItemScopeChange()">
+                <option value="INHERIT">Use Master Service Rights Above</option>
+                <option value="ALL">🌐 Everyone (All Portals)</option>
+                <option value="ROLES">🛡️ Specific Portal Role(s)</option>
+                <option value="USERS">👤 Specific User(s)</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:center;padding-top:1.1rem;">
+              <label style="display:flex;align-items:center;gap:0.4rem;margin:0;cursor:pointer;font-weight:800;font-size:0.84rem;">
+                <input type="checkbox" id="festItemEnabled" checked style="width:17px;height:17px;margin:0;" /> Enabled (12:00 AM–11:59 PM)
+              </label>
+            </div>
+          </div>
+
+          <div id="festItemRolesWrap" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem;margin-top:0.45rem;">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.3rem;font-size:0.78rem;">
+              ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Admin","⚙️ Admin"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                `<label style="display:flex;align-items:center;gap:0.3rem;margin:0;cursor:pointer;"><input type="checkbox" class="fest-item-role-chk" value="${v}" style="width:15px;height:15px;margin:0;" /> ${l}</label>`
+              ).join("")}
+            </div>
+          </div>
+
+          <div id="festItemUsersWrap" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem;margin-top:0.45rem;">
+            <input placeholder="🔍 Search user..." oninput="filterFestUsersList('#festItemUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.78rem;" />
+            <div id="festItemUsersList" style="max-height:135px;overflow-y:auto;display:flex;flex-direction:column;gap:0.24rem;">
+              ${allUsers.map(u => `<label class="fest-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.78rem;cursor:pointer;">
+                <input type="checkbox" class="fest-item-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" style="width:14px;height:14px;margin:0;" />
+                <span>${esc(u.label)}</span>
+              </label>`).join("")}
+            </div>
+          </div>
+
+          <div id="festPregenPreviewSlot" style="margin-top:0.65rem;"></div>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem;">
+            <button id="festGatherBtn" type="button" class="btn btn-outline" style="border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="gatherFestivalResourcesNow()">✨ Gather Free Resources &amp; Pre-Generate</button>
+            <button id="festSaveItemBtn" type="submit" class="btn btn-success">💾 Save Festival to Calendar</button>
+            <button type="button" class="btn btn-outline" onclick="resetFestivalForm()">↺ Clear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 3. MARKED FESTIVALS SCHEDULE TABLE -->
+    <div class="card">
+      <h3 style="margin:0 0 0.65rem;">🗓️ Marked Festivals Schedule (${items.length}) — Auto-Runs 12:00 AM to 11:59 PM IST</h3>
+      ${items.length ? `
+        <div class="dash-scroll-table"><table>
+          <thead><tr><th>Date</th><th>Festival &amp; Theme</th><th>Pre-Generated Resources</th><th>Status &amp; Audience</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${items.map(it => {
+              const freeCnt = (it.resources?.freeImages || []).length;
+              const isToday = it.date === todayIst;
+              return `
+                <tr style="${isToday ? "background:#fffbeb;" : ""}">
+                  <td style="white-space:nowrap;"><b>${esc(it.date)}</b>${isToday ? `<br><span class="badge" style="background:#dcfce7;color:#166534;font-size:0.68rem;">LIVE TODAY</span>` : ""}</td>
+                  <td><b>${esc(it.name)}</b> <span class="badge" style="font-size:0.68rem;">${esc(it.region)}</span><br><small class="muted-text">${esc(it.resources?.themeTitle || it.themeKey)}</small></td>
+                  <td><span style="font-size:1rem;">${(it.resources?.clipartEmojis || ["🎉"]).join(" ")}</span><br><small class="muted-text">${freeCnt} free web clipart(s) + SVG theme</small></td>
+                  <td>
+                    <span class="badge" style="background:${it.enabled ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${it.enabled ? "✅ Enabled" : "⛔ Disabled"}</span>
+                    <br><small class="muted-text">Scope: ${esc(it.targetScope)}</small>
+                  </td>
+                  <td style="white-space:nowrap;">
+                    <button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.74rem;border-color:#d97706;color:#92400e;font-weight:800;" onclick="previewFestivalItemLive('${esc(it.festivalId)}')">👁️ Live Preview</button>
+                    <button type="button" class="btn btn-outline" style="padding:0.22rem 0.52rem;font-size:0.74rem;" onclick="loadFestivalIntoForm('${esc(it.festivalId)}')">✏️ Edit</button>
+                    <button type="button" class="btn btn-danger" style="padding:0.22rem 0.5rem;font-size:0.74rem;" onclick="deleteFestivalCalendarAction('${esc(it.festivalId)}')">🗑️</button>
+                  </td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>` : `<p class="muted-text">No festivals marked yet. Click <b>⚡ Auto-Load ${FEST_CAL_YEAR} India &amp; World Festivals</b> above or tap any date on the calendar!</p>`}
+    </div>`;
+}
+
+function renderFestivalCalendarGrid() {
+  const slot = $("festCalGridSlot");
+  const titleEl = $("festCalMonthTitle");
+  if (!slot) return;
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  if (titleEl) titleEl.textContent = `${monthNames[FEST_CAL_MONTH]} ${FEST_CAL_YEAR}`;
+
+  const items = STATE.dashData?.festivalCalendarItems || [];
+  const byDate = {};
+  items.forEach(it => { byDate[it.date] = it; });
+
+  const firstDow = new Date(FEST_CAL_YEAR, FEST_CAL_MONTH, 1).getDay();
+  const daysInMonth = new Date(FEST_CAL_YEAR, FEST_CAL_MONTH + 1, 0).getDate();
+  const todayIst = STATE.dashData?.festivalWindowMeta?.todayIst || getLocalTodayIso();
+  const pad = n => String(n).padStart(2, "0");
+
+  const cells = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d => `<div class="fest-cal-dow">${d}</div>`);
+  for (let i = 0; i < firstDow; i++) cells.push(`<div class="fest-cal-cell is-empty"></div>`);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${FEST_CAL_YEAR}-${pad(FEST_CAL_MONTH + 1)}-${pad(d)}`;
+    const fest = byDate[iso];
+    const cls = [
+      "fest-cal-cell",
+      iso === todayIst ? "is-today" : "",
+      fest ? "has-festival" : "",
+      iso === FEST_SELECTED_DATE ? "is-selected" : ""
+    ].filter(Boolean).join(" ");
+    cells.push(`
+      <div class="${cls}" onclick="onFestivalCalDateClick('${iso}')">
+        <span class="fest-cal-daynum">${d}</span>
+        ${fest ? `<span class="fest-cal-tag" title="${esc(fest.name)}">${esc((fest.resources?.clipartEmojis?.[0] || "🎉") + " " + fest.name)}</span>` : ""}
+      </div>`);
+  }
+  slot.innerHTML = `<div class="fest-cal-grid">${cells.join("")}</div>`;
+}
+
+function stepFestivalCalMonth(delta) {
+  FEST_CAL_MONTH += delta;
+  if (FEST_CAL_MONTH < 0) { FEST_CAL_MONTH = 11; FEST_CAL_YEAR--; }
+  else if (FEST_CAL_MONTH > 11) { FEST_CAL_MONTH = 0; FEST_CAL_YEAR++; }
+  renderFestivalCalendarGrid();
+}
+
+function onFestivalCalDateClick(isoDate) {
+  FEST_SELECTED_DATE = isoDate;
+  const hit = (STATE.dashData?.festivalCalendarItems || []).find(x => x.date === isoDate);
+  if (hit) {
+    loadFestivalIntoForm(hit.festivalId);
+  } else {
+    resetFestivalForm();
+    if ($("festDateInp")) $("festDateInp").value = isoDate;
+  }
+  renderFestivalCalendarGrid();
+}
+
+function onFestPresetPicked(idxStr) {
+  if (idxStr === "") return;
+  const p = INDIA_WORLD_FESTIVAL_DIRECTORY[Number(idxStr)];
+  if (!p) return;
+  if ($("festNameInp")) $("festNameInp").value = p.name;
+  if ($("festRegionSel")) $("festRegionSel").value = p.region;
+  if ($("festPromptInp")) $("festPromptInp").value = p.prompt;
+  FEST_PREGEN_RESOURCES = null;
+  if ($("festPregenPreviewSlot")) $("festPregenPreviewSlot").innerHTML = "";
+}
+
+function resetFestivalForm() {
+  FEST_EDIT_ID = "";
+  FEST_PREGEN_RESOURCES = null;
+  if ($("festEditId")) $("festEditId").value = "";
+  if ($("festFormHeading")) $("festFormHeading").textContent = "📅 Mark Festival & Auto-Generate Resources";
+  if ($("festPresetSel")) $("festPresetSel").value = "";
+  if ($("festNameInp")) $("festNameInp").value = "";
+  if ($("festPromptInp")) $("festPromptInp").value = "";
+  if ($("festGreetInp")) $("festGreetInp").value = "";
+  if ($("festItemEnabled")) $("festItemEnabled").checked = true;
+  if ($("festItemScope")) $("festItemScope").value = "INHERIT";
+  onFestItemScopeChange();
+  if ($("festPregenPreviewSlot")) $("festPregenPreviewSlot").innerHTML = "";
+}
+
+function loadFestivalIntoForm(festivalId) {
+  const it = (STATE.dashData?.festivalCalendarItems || []).find(x => x.festivalId === festivalId);
+  if (!it) return;
+  FEST_EDIT_ID = it.festivalId;
+  FEST_SELECTED_DATE = it.date;
+  FEST_PREGEN_RESOURCES = it.resources || null;
+  if ($("festEditId")) $("festEditId").value = it.festivalId;
+  if ($("festFormHeading")) $("festFormHeading").textContent = `✏️ Edit Marked Festival — ${it.name}`;
+  if ($("festDateInp")) $("festDateInp").value = it.date;
+  if ($("festNameInp")) $("festNameInp").value = it.name;
+  if ($("festRegionSel")) $("festRegionSel").value = it.region || "India";
+  if ($("festPromptInp")) $("festPromptInp").value = it.prompt || "";
+  if ($("festGreetInp")) $("festGreetInp").value = it.greeting || "";
+  if ($("festItemEnabled")) $("festItemEnabled").checked = it.enabled !== false;
+  if ($("festItemScope")) $("festItemScope").value = it.targetScope || "INHERIT";
+
+  const rSet = new Set((it.targetRoles || []).map(x => String(x).toLowerCase()));
+  document.querySelectorAll(".fest-item-role-chk").forEach(c => { c.checked = rSet.has(c.value.toLowerCase()); });
+  const uSet = new Set((it.targetUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  document.querySelectorAll(".fest-item-user-chk").forEach(c => {
+    try { const o = JSON.parse(c.value); c.checked = uSet.has(`${o.role}|${o.loginId}|${o.name}`.toLowerCase()); } catch (e) {}
+  });
+  onFestItemScopeChange();
+  renderFestivalPregenPreviewBox(it.resources, it.name);
+}
+
+function renderFestivalPregenPreviewBox(res, name) {
+  const slot = $("festPregenPreviewSlot");
+  if (!slot || !res) return;
+  const imgs = Array.isArray(res.freeImages) ? res.freeImages : [];
+  slot.innerHTML = `
+    <div style="border-radius:12px;padding:0.7rem;color:#ffffff;background:${res.bannerGradient || "#1e1b4b"};">
+      <div style="display:flex;align-items:center;gap:0.65rem;">
+        <div style="width:48px;height:48px;border-radius:10px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          ${getFestivalHeroSvgHtml(res.themeKey)}
+        </div>
+        <div style="min-width:0;">
+          <div style="font-weight:900;font-size:0.86rem;">✨ Pre-Generated: ${esc(res.themeTitle || name || "Festive Theme")}</div>
+          <div style="font-size:0.75rem;opacity:0.92;">Moving Cliparts: ${(res.clipartEmojis || []).join(" ")} • Garland: ${esc(res.garlandStyle || "bunting")} • ${imgs.length} free web image(s)</div>
+        </div>
+      </div>
+      ${imgs.length ? `<div class="fest-free-thumbs" style="margin-top:0.5rem;">${imgs.map(im => `<img class="fest-free-thumb" style="width:42px;height:42px;" src="${esc(im.url)}" onerror="this.style.display='none'" />`).join("")}</div>` : ""}
+    </div>`;
+}
+
+async function gatherFestivalResourcesNow() {
+  const name = ($("festNameInp")?.value || "").trim();
+  if (!name) return alert("Enter or pick a Festival Name first.");
+  const btn = $("festGatherBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Gathering Free Resources..."; }
+  try {
+    const res = await apiCall({
+      action: "gatherFestivalResourcesPreview",
+      name,
+      prompt: ($("festPromptInp")?.value || "").trim(),
+      greeting: ($("festGreetInp")?.value || "").trim()
+    });
+    if (!res || !res.ok) return alert(res?.error || "Could not gather resources.");
+    FEST_PREGEN_RESOURCES = res.resources;
+    if ($("festGreetInp") && !$("festGreetInp").value.trim() && res.resources?.greeting) {
+      $("festGreetInp").value = res.resources.greeting;
+    }
+    renderFestivalPregenPreviewBox(res.resources, name);
+    showLiveFlashToast("✨ Festival Resources Ready", res.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✨ Gather Free Resources & Pre-Generate"; }
+  }
+}
+
+async function saveFestivalCalendarItemForm(e) {
+  e.preventDefault();
+  const date = ($("festDateInp")?.value || "").trim();
+  const name = ($("festNameInp")?.value || "").trim();
+  if (!date || !name) return alert("Date and Festival Name are required.");
+  const targetScope = ($("festItemScope")?.value || "INHERIT").trim();
+  const targetRoles = [...document.querySelectorAll(".fest-item-role-chk:checked")].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(".fest-item-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  const btn = $("festSaveItemBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Gathering & Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveFestivalCalendarItem",
+      festivalId: ($("festEditId")?.value || "").trim(),
+      date,
+      name,
+      region: ($("festRegionSel")?.value || "India").trim(),
+      prompt: ($("festPromptInp")?.value || "").trim(),
+      greeting: ($("festGreetInp")?.value || "").trim(),
+      enabled: Boolean($("festItemEnabled")?.checked),
+      targetScope,
+      targetRoles,
+      targetUsers,
+      resources: FEST_PREGEN_RESOURCES
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      resetFestivalForm();
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "💾 Save Festival to Calendar"; }
+  }
+}
+
+async function saveFestivalServiceConfigForm(e) {
+  e.preventDefault();
+  const enabled = Boolean($("festSvcEnabled")?.checked);
+  const targetScope = ($("festSvcScope")?.value || "ALL").trim();
+  const targetRoles = [...document.querySelectorAll(".fest-svc-role-chk:checked")].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(".fest-svc-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  const btn = $("festSvcSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveFestivalServiceConfig", enabled, targetScope, targetRoles, targetUsers });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Service Rights"; }
+  }
+}
+
+async function seedDefaultFestivalsAction() {
+  if (!confirm(`Auto-populate major India & World festivals for ${FEST_CAL_YEAR} with pre-generated themes & cliparts?`)) return;
+  const res = await apiCall({ action: "seedDefaultFestivalCalendar", year: FEST_CAL_YEAR });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function deleteFestivalCalendarAction(festivalId) {
+  if (!confirm("Remove this festival from the calendar?")) return;
+  const res = await apiCall({ action: "deleteFestivalCalendarItem", festivalId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+function previewFestivalItemLive(festivalId) {
+  const it = (STATE.dashData?.festivalCalendarItems || []).find(x => x.festivalId === festivalId);
+  if (!it) return;
+  FEST_USER_EFFECTS_MUTED = false;
+  FEST_PREVIEW_ITEM = it;
+  switchPortalTab("overview");
+  initFestivalDecorationEngine();
+}
+
+function exitFestivalLivePreview() {
+  FEST_PREVIEW_ITEM = null;
+  initFestivalDecorationEngine();
+  renderActiveTab();
+}
+
+function onFestSvcScopeChange() {
+  const sc = $("festSvcScope")?.value || "ALL";
+  $("festSvcRolesWrap")?.classList.toggle("hidden", sc !== "ROLES");
+  $("festSvcUsersWrap")?.classList.toggle("hidden", sc !== "USERS");
+}
+
+function onFestItemScopeChange() {
+  const sc = $("festItemScope")?.value || "INHERIT";
+  $("festItemRolesWrap")?.classList.toggle("hidden", sc !== "ROLES");
+  $("festItemUsersWrap")?.classList.toggle("hidden", sc !== "USERS");
+}
+
+function filterFestUsersList(selStr, q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll(`${selStr} .fest-u-row`).forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
 }

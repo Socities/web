@@ -1,5 +1,5 @@
 {
-  "webVersion": "18.9.1",
+  "webVersion": "19.0",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v18.9.1: Fixed Admin Dixit Connect empty user list (u.canChat || u.canCall filter fix in Code.gs + allCommUsers fallback in app.js), and blocked all non-Admin users from blocking Admin users or adding Admin users to any chat group across both UI and backend."
+  "releaseNotes": "v19.0: Added India & World Festival Calendar for Head & Admin with automatic free resource gathering (Wikimedia Commons) + pre-generated prompt-driven themes, garlands, animated SVG cliparts & moving dashboard particles, granular Enable/Disable rights for Specific User(s), Portal Role(s), or All, live preview, and exact 12:00 AM\u201311:59 PM IST auto-start/stop while preserving all v18.9.1 features."
 }

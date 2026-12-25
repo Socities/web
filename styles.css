@@ -10026,3 +10026,272 @@ textarea:not([readonly]):not([disabled]),
 .dc-hdr-btn-disabled {
   opacity: 0.38 !important;
 }
+
+/* ==================== V19.0: FESTIVAL CALENDAR & AUTOMATIC DASHBOARD DECORATIONS (12:00 AM – 11:59 PM) ==================== */
+
+.fest-top-garland {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  z-index: 1040;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  overflow: hidden;
+}
+
+.fest-top-garland.hidden { display: none !important; }
+
+.fest-garland-item {
+  font-size: 1.15rem;
+  line-height: 1;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25));
+  animation: festSway 2.8s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+
+.fest-garland-bulb {
+  width: 11px;
+  height: 16px;
+  border-radius: 50% 50% 45% 45%;
+  margin-top: 3px;
+  animation: festTwinkle 1.4s ease-in-out infinite alternate;
+}
+
+.fest-garland-flag {
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 18px solid #f59e0b;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.22));
+  animation: festSway 2.6s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+
+@keyframes festSway {
+  0% { transform: rotate(-6deg); }
+  100% { transform: rotate(6deg); }
+}
+
+@keyframes festTwinkle {
+  0% { opacity: 0.45; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.12); }
+}
+
+.fest-deco-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1035;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fest-deco-stage.hidden { display: none !important; }
+
+.fest-float-clipart {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+}
+
+.fest-float-clipart.anim-fall {
+  top: -48px;
+  animation: festFallDown linear infinite;
+}
+
+.fest-float-clipart.anim-rise {
+  bottom: -48px;
+  animation: festRiseUp linear infinite;
+}
+
+.fest-float-clipart.anim-glide {
+  left: -60px;
+  animation: festGlideAcross linear infinite;
+}
+
+@keyframes festFallDown {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.92; }
+  88% { opacity: 0.85; }
+  100% { transform: translateY(108vh) translateX(42px) rotate(360deg); opacity: 0; }
+}
+
+@keyframes festRiseUp {
+  0% { transform: translateY(0) translateX(0) scale(0.85); opacity: 0; }
+  14% { opacity: 0.92; }
+  86% { opacity: 0.85; }
+  100% { transform: translateY(-108vh) translateX(-32px) scale(1.12); opacity: 0; }
+}
+
+@keyframes festGlideAcross {
+  0% { transform: translateX(0) translateY(0) rotate(-8deg); opacity: 0; }
+  12% { opacity: 0.95; }
+  50% { transform: translateX(52vw) translateY(-28px) rotate(6deg); opacity: 0.95; }
+  88% { opacity: 0.9; }
+  100% { transform: translateX(112vw) translateY(-10px) rotate(-6deg); opacity: 0; }
+}
+
+.fest-dash-banner {
+  position: relative;
+  border-radius: 18px;
+  padding: 1.05rem 1.2rem;
+  color: #ffffff;
+  margin-bottom: 1.05rem;
+  overflow: hidden;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.fest-dash-banner-grid {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.fest-svg-hero {
+  width: 78px;
+  height: 78px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  animation: festHeroPulse 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes festHeroPulse {
+  0% { transform: scale(0.97) rotate(-2deg); }
+  100% { transform: scale(1.04) rotate(2deg); }
+}
+
+.fest-free-thumbs {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.fest-free-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+}
+
+.fest-preview-bar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1500;
+  background: #0f172a;
+  color: #fde047;
+  border: 2px solid #f59e0b;
+  border-radius: 999px;
+  padding: 0.48rem 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.fest-preview-bar.hidden { display: none !important; }
+
+.fest-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.fest-cal-dow {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #475569;
+  padding: 0.25rem 0;
+  text-transform: uppercase;
+}
+
+.fest-cal-cell {
+  min-height: 68px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.32rem 0.38rem;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease;
+}
+
+.fest-cal-cell:hover {
+  border-color: #d97706;
+  background: #fffbeb;
+  transform: translateY(-1px);
+}
+
+.fest-cal-cell.is-empty {
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+.fest-cal-cell.is-today {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+}
+
+.fest-cal-cell.has-festival {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+}
+
+.fest-cal-cell.is-selected {
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.25);
+}
+
+.fest-cal-daynum {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+.fest-cal-tag {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.2);
+  border-radius: 6px;
+  padding: 1px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .fest-cal-cell { min-height: 54px; padding: 0.22rem; }
+  .fest-cal-tag { font-size: 0.58rem; }
+}
