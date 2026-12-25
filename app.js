@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzNtnXwqL8KXpXQ4IVfgkt4LkCkelIWi7j60HIA7A7Zuy7zxYgaOFf5WYDWSLQSBO4H/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbwyohlwViGTyaAgayifkkenS2QaAlMYqp9kxlSZgN2Fd1jsBi1gwutaPYy1NbnESI2b/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.0";
+const CLIENT_WEB_VERSION = "19.0.3";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -7466,11 +7466,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v109")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v109", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v112")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v112", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v109", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v112", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7558,7 +7558,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v109", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v112", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -34295,6 +34295,7 @@ let FEST_PREVIEW_ITEM = null;
 let FEST_USER_EFFECTS_MUTED = false;
 let FEST_MIDNIGHT_START_TIMER = null;
 let FEST_MIDNIGHT_STOP_TIMER = null;
+let FEST_ACTIVE_RENDER_SIG = "";
 
 const INDIA_WORLD_FESTIVAL_DIRECTORY = [
   { name: "Diwali (Deepavali)", region: "India", themeKey: "diwali", prompt: "Glowing oil diyas, golden fireworks, rangoli & marigold toran" },
@@ -34391,17 +34392,19 @@ function renderDashboardFestivalBannerHtml() {
   return `
     <div class="fest-dash-banner" style="background:${bg};">
       <div class="fest-dash-banner-grid">
-        <div style="display:flex;align-items:center;gap:0.9rem;min-width:0;flex:1;">
-          <div class="fest-svg-hero">${getFestivalHeroSvgHtml(res.themeKey || fest.themeKey)}</div>
-          <div style="min-width:0;">
-            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <span class="badge" style="background:rgba(255,255,255,0.22);color:#fef08a;font-weight:900;font-size:0.7rem;">✨ ${esc(fest.region || "Festival")} Celebration${FEST_PREVIEW_ITEM ? " • LIVE PREVIEW" : ""}</span>
-              <span style="font-size:0.72rem;opacity:0.88;font-weight:700;">${esc(socBrand.siteTitle || "SOCITIES by Dixit")}</span>
+        <div class="fest-dash-main">
+          <div class="fest-dash-head-row">
+            <div class="fest-svg-hero">${getFestivalHeroSvgHtml(res.themeKey || fest.themeKey)}</div>
+            <div class="fest-dash-head-text">
+              <div class="fest-dash-meta-row">
+                <span class="badge fest-dash-region-badge">✨ ${esc(fest.region || "Festival")} Celebration${FEST_PREVIEW_ITEM ? " • LIVE PREVIEW" : ""}</span>
+                <span class="fest-dash-soc-title">${esc(socBrand.siteTitle || "SOCITIES by Dixit")}</span>
+              </div>
+              <h2 class="fest-dash-heading">🎉 Happy ${esc(fest.name)}, ${esc(uName)}!</h2>
             </div>
-            <h2 style="margin:0.28rem 0 0.2rem;font-size:1.3rem;color:#ffffff;text-shadow:0 2px 8px rgba(0,0,0,0.3);">
-              🎉 Happy ${esc(fest.name)}, ${esc(uName)}!
-            </h2>
-            <div style="font-size:0.85rem;color:rgba(255,255,255,0.94);line-height:1.45;font-weight:600;">
+          </div>
+          <div class="fest-dash-body">
+            <div class="fest-dash-greeting">
               ${esc(fest.greeting || res.greeting || "Wishing joy, peace, and prosperity to your family!")}
             </div>
             ${freeImgs.length ? `
@@ -34410,8 +34413,8 @@ function renderDashboardFestivalBannerHtml() {
               </div>` : ""}
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-end;flex-shrink:0;">
-          <button type="button" class="btn" style="background:rgba(15,23,42,0.45);color:#ffffff;border:1px solid rgba(255,255,255,0.35);padding:0.32rem 0.72rem;font-size:0.74rem;font-weight:800;" onclick="toggleFestivalEffectsMute()">
+        <div class="fest-dash-actions">
+          <button type="button" class="btn fest-pause-btn" onclick="toggleFestivalEffectsMute()">
             ${FEST_USER_EFFECTS_MUTED ? "✨ Show Animations" : "⏸ Pause Animations"}
           </button>
         </div>
@@ -34419,8 +34422,36 @@ function renderDashboardFestivalBannerHtml() {
     </div>`;
 }
 
+function dismissFestivalClipart(el, ev) {
+  if (!el || el.dataset.popped === "1") return;
+  el.dataset.popped = "1";
+  if (ev) {
+    ev.stopPropagation();
+    if (ev.cancelable) ev.preventDefault();
+  }
+  try {
+    const r = el.getBoundingClientRect();
+    el.style.animation = "none";
+    el.style.left = `${Math.round(r.left)}px`;
+    el.style.top = `${Math.round(r.top)}px`;
+    el.style.bottom = "auto";
+    el.style.right = "auto";
+    el.style.transform = "scale(1)";
+    el.style.opacity = "1";
+    // Force layout flush so the pop-out transition plays smoothly from the exact tapped spot
+    void el.offsetWidth;
+    el.classList.add("is-popped");
+  } catch (e) {
+    el.classList.add("is-popped");
+  }
+  setTimeout(() => {
+    try { el.remove(); } catch (e) {}
+  }, 240);
+}
+
 function toggleFestivalEffectsMute() {
   FEST_USER_EFFECTS_MUTED = !FEST_USER_EFFECTS_MUTED;
+  FEST_ACTIVE_RENDER_SIG = "";
   initFestivalDecorationEngine();
   if (STATE.activeTab === "overview" || STATE.activeTab === "secEntry" || STATE.activeTab === "staffHub") {
     renderActiveTab();
@@ -34428,6 +34459,7 @@ function toggleFestivalEffectsMute() {
 }
 
 function stopFestivalDecorationEngine() {
+  FEST_ACTIVE_RENDER_SIG = "";
   if (FEST_MIDNIGHT_START_TIMER) { clearTimeout(FEST_MIDNIGHT_START_TIMER); FEST_MIDNIGHT_START_TIMER = null; }
   if (FEST_MIDNIGHT_STOP_TIMER) { clearTimeout(FEST_MIDNIGHT_STOP_TIMER); FEST_MIDNIGHT_STOP_TIMER = null; }
   const gEl = $("festivalTopGarland");
@@ -34487,10 +34519,17 @@ function initFestivalDecorationEngine() {
   }
 
   if (!fest || !STATE.token || !STATE.user || FEST_USER_EFFECTS_MUTED) {
+    FEST_ACTIVE_RENDER_SIG = "";
     if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
     if (sEl) { sEl.innerHTML = ""; sEl.classList.add("hidden"); }
     return;
   }
+
+  const nextRenderSig = `${fest.festivalId || fest.name}|${fest.updatedAt || ""}|${FEST_PREVIEW_ITEM ? "PREV" : "LIVE"}`;
+  if (FEST_ACTIVE_RENDER_SIG === nextRenderSig && gEl && !gEl.classList.contains("hidden")) {
+    return; // Keep already-running animations & preserve any cliparts the user tapped to dismiss!
+  }
+  FEST_ACTIVE_RENDER_SIG = nextRenderSig;
 
   const res = fest.resources || {};
   if (gEl) {
@@ -34541,7 +34580,7 @@ function initFestivalDecorationEngine() {
       const posAttr = animCls === "anim-glide"
         ? `top:${12 + (i * 7) % 72}%;`
         : `left:${(i * 9.3 + 3) % 94}%;`;
-      nodes.push(`<span class="fest-float-clipart ${animCls}" style="${posAttr}font-size:${size}rem;animation-duration:${dur}s;animation-delay:${delay}s;">${ico}</span>`);
+      nodes.push(`<span class="fest-float-clipart ${animCls}" role="button" title="Tap to dismiss" style="${posAttr}font-size:${size}rem;animation-duration:${dur}s;animation-delay:${delay}s;" ontouchstart="dismissFestivalClipart(this, event)" onpointerdown="dismissFestivalClipart(this, event)" onclick="dismissFestivalClipart(this, event)">${ico}</span>`);
     }
     sEl.innerHTML = nodes.join("");
     sEl.classList.remove("hidden");

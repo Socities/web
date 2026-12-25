@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.0",
+  "webVersion": "19.0.3",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.0: Added India & World Festival Calendar for Head & Admin with automatic free resource gathering (Wikimedia Commons) + pre-generated prompt-driven themes, garlands, animated SVG cliparts & moving dashboard particles, granular Enable/Disable rights for Specific User(s), Portal Role(s), or All, live preview, and exact 12:00 AM\u201311:59 PM IST auto-start/stop while preserving all v18.9.1 features."
+  "releaseNotes": "v19.0.3: Fixed mobile Festival Banner alignment (icon + heading row on top, full-width greeting below, dedicated Pause Animations footer row with zero overlap) and made every moving festival clipart disappear cleanly on touch/tap without blocking page scroll."
 }
