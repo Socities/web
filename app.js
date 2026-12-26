@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyADJjYJc4VY0PoA3zme8H9DOHTwMB1PNxmaJw8JAnY31YJ4kN3zVAArdAIefGUYQ27/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzvhBAHm3EjmCBgOahRsgig5gsldiQs1myaycif4_D02nXJsN5AUGpzBCtfY_ajKAiq/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.2";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.7";
-const CLIENT_NATIVE_FALLBACK_CODE = 38;
+const CLIENT_WEB_VERSION = "19.3";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.8";
+const CLIENT_NATIVE_FALLBACK_CODE = 39;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -739,11 +739,11 @@ async function init() {
     if (scannedQr) {
       sessionStorage.setItem("gvh_pending_veh_qr", scannedQr);
       const isAndroidExtBrowser = /android/i.test(navigator.userAgent || "") && !isInsideNativeMobileApp() && !skipIntent;
-      if (isAndroidExtBrowser && !sessionStorage.getItem("gvh_qr_intent_tried_" + scannedQr)) {
-        sessionStorage.setItem("gvh_qr_intent_tried_" + scannedQr, "1");
+      if (isAndroidExtBrowser && !sessionStorage.getItem("gvh_qr_deeplink_tried_" + scannedQr)) {
+        sessionStorage.setItem("gvh_qr_deeplink_tried_" + scannedQr, "1");
         const fallbackUrl = `${window.location.origin}${window.location.pathname}?vehQr=${encodeURIComponent(scannedQr)}&noApp=1`;
-        const intentUri = `intent://socities.github.io/web/?vehQr=${encodeURIComponent(scannedQr)}#Intent;scheme=https;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
-        window.location.href = intentUri;
+        const intentUri = `intent://veh?vehQr=${encodeURIComponent(scannedQr)}#Intent;scheme=dixitsociety;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
+        window.location.replace(intentUri);
       }
       if (window.history && window.history.replaceState) {
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -1199,7 +1199,7 @@ function openAuthModal(tab = "login") {
       const isAndroidMob = /android/i.test(navigator.userAgent || "");
       const fbUrl = `${window.location.origin}${window.location.pathname}?vehQr=${encodeURIComponent(pendingQr)}&noApp=1`;
       appLnk.href = isAndroidMob
-        ? `intent://socities.github.io/web/?vehQr=${encodeURIComponent(pendingQr)}#Intent;scheme=https;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fbUrl)};end`
+        ? `intent://veh?vehQr=${encodeURIComponent(pendingQr)}#Intent;scheme=dixitsociety;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fbUrl)};end`
         : `dixitsociety://veh?vehQr=${encodeURIComponent(pendingQr)}`;
       appLnk.classList.toggle("hidden", isInsideNativeMobileApp());
     }
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v192_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v193_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1629,7 +1629,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7467,11 +7467,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v115")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v115", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v116")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v116", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v115", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v116", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7559,7 +7559,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v115", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v116", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9559,7 +9559,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10249,7 +10249,7 @@ function viewResidentPrivateVehicleAndQr() {
                 if (shName) parts.push(esc(v.ownerName));
                 return parts.length
                   ? `<div style="font-size:0.75rem;color:#64748b;margin-top:2px;">${parts.join(" • ")}</div>`
-                  : `<div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;font-weight:700;">🔒 Name &amp; Flat No. Hidden on Sticker</div>`;
+                  : ``;
               })()}
               <div class="vsc-qr-box">
                 <img src="${esc(qrImgSrc)}" alt="QR for ${esc(v.regNo)}" style="width:152px;height:152px;display:block;" />
@@ -10773,14 +10773,15 @@ async function processPendingVehicleQrScan() {
 
     const revealScannedVehicleResult = () => {
       if (!res || !res.ok || !res.vehicle) {
-        if ($("svModalIcon")) $("svModalIcon").textContent = "⚠️";
-        if ($("svModalTitle")) $("svModalTitle").textContent = "Vehicle Not Found";
-        if ($("svModalSub")) $("svModalSub").textContent = "QR Verification";
+        const isDenied = Boolean(res?.accessDenied);
+        if ($("svModalIcon")) $("svModalIcon").textContent = isDenied ? "🔒" : "⚠️";
+        if ($("svModalTitle")) $("svModalTitle").textContent = isDenied ? "QR Access Restricted" : "Vehicle Not Found";
+        if ($("svModalSub")) $("svModalSub").textContent = isDenied ? "Permission Controlled by Admin" : "QR Verification";
         if (body) {
           body.innerHTML = `
             <div style="text-align:center;padding:1rem;">
-              <div style="font-size:2rem;margin-bottom:0.4rem;">⚠️</div>
-              <h4 style="margin:0;color:#991b1b;">Vehicle Not Found</h4>
+              <div style="font-size:2.1rem;margin-bottom:0.4rem;">${isDenied ? "🔒" : "⚠️"}</div>
+              <h4 style="margin:0;color:#991b1b;">${isDenied ? "Viewing Restricted by Admin" : "Vehicle Not Found"}</h4>
               <p class="muted-text" style="font-size:0.84rem;margin:0.4rem 0 0.9rem;">${esc(res?.error || "This parking sticker QR code is no longer active.")}</p>
               <button type="button" class="btn btn-outline full-width" onclick="closeScannedVehicleModal()">Close</button>
             </div>`;
@@ -10924,7 +10925,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12875,7 +12876,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.2</b> yet.
+        Your web portal is on <b>v2.1.8</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19947,7 +19948,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -29048,7 +29049,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.2)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.3)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -29388,7 +29389,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.7" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.8" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -29396,7 +29397,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.7" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.8" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -29437,9 +29438,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 38),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 39),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 38),
+      minIosBuild: Number($("avMinIosBuild")?.value || 39),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -35572,7 +35573,7 @@ function renderResidentVehicleStickerPrivacyControlsHtml() {
     ? "🔒 Admin has locked Parking QR Sticker Name & Flat No. visibility."
     : ((sp.adminNameMode !== "AUTO" || sp.adminFlatMode !== "AUTO")
       ? `⚠️ Admin override active (${sp.adminNameMode !== "AUTO" ? "Name: " + sp.adminNameMode : ""}${sp.adminNameMode !== "AUTO" && sp.adminFlatMode !== "AUTO" ? " • " : ""}${sp.adminFlatMode !== "AUTO" ? "Flat No.: " + sp.adminFlatMode : ""}).`
-      : "Choose whether to show or hide your Name and Flat No. / Property No. on your Parking QR Sticker & when scanned.");
+      : "Choose whether to show or hide your Name and Flat No. / Property No. on the QR Sticker & PNG ONLY (your Name & Flat No. remain visible in Vehicle Search).");
 
   return `
     <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:0.72rem 0.85rem;margin-bottom:0.85rem;">
@@ -35582,7 +35583,7 @@ function renderResidentVehicleStickerPrivacyControlsHtml() {
         <div class="fancy-toggle-row" style="margin:0;padding:0.48rem 0.68rem;background:#ffffff;border-color:#e2e8f0;">
           <div>
             <strong style="font-size:0.81rem;color:#0f172a;">👤 Show My Name</strong>
-            <div class="muted-text" style="font-size:0.71rem;">On QR sticker, PNG &amp; scan</div>
+            <div class="muted-text" style="font-size:0.71rem;">On QR Sticker &amp; PNG only</div>
           </div>
           <label class="fancy-switch">
             <input type="checkbox" id="vspShowNameChk" ${sp.showName ? "checked" : ""} ${disName ? "disabled" : ""} onchange="saveMyVehicleStickerPrivacyNow()" />
@@ -35592,7 +35593,7 @@ function renderResidentVehicleStickerPrivacyControlsHtml() {
         <div class="fancy-toggle-row" style="margin:0;padding:0.48rem 0.68rem;background:#ffffff;border-color:#e2e8f0;">
           <div>
             <strong style="font-size:0.81rem;color:#0f172a;">🏠 Show My Flat / Property No.</strong>
-            <div class="muted-text" style="font-size:0.71rem;">On QR sticker, PNG &amp; scan</div>
+            <div class="muted-text" style="font-size:0.71rem;">On QR Sticker &amp; PNG only</div>
           </div>
           <label class="fancy-switch">
             <input type="checkbox" id="vspShowFlatChk" ${sp.showFlatNo ? "checked" : ""} ${disFlat ? "disabled" : ""} onchange="saveMyVehicleStickerPrivacyNow()" />
@@ -35700,8 +35701,92 @@ function renderAdminVehicleStickerPrivacyPanelHtml() {
                 </span>`).join("")}
             </div>` : ""}
         </div>
+        ${renderAdminVehicleQrScanAccessSectionHtml()}
       </details>
     </div>`;
+}
+
+function renderAdminVehicleQrScanAccessSectionHtml() {
+  const qCfg = STATE.dashData?.vehicleQrScanAccessConfig || { mode: "ALL", roles: [], users: [] };
+  const allUsers = getAllPortalTargetUsersV15();
+  const selRoles = new Set((qCfg.roles || []).map(r => String(r).toLowerCase()));
+  const selUsers = new Set((qCfg.users || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const showCust = qCfg.mode === "ALLOW_CUSTOM" || qCfg.mode === "BLOCK_CUSTOM";
+
+  return `
+    <form onsubmit="saveAdminVehicleQrScanAccessForm(event)" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1.5px solid #cbd5e1;">
+      <strong style="font-size:0.85rem;color:#0f766e;display:block;margin-bottom:0.35rem;">📷 Camera QR Scan Result Visibility Rights (Admin Control — Individual User(s), Portal Role(s) &amp; All)</strong>
+      <p class="muted-text" style="font-size:0.76rem;margin:0 0 0.5rem;">
+        Control which logged-in users can view Vehicle Search results when scanning a Vehicle Parking QR sticker with a device camera (Admin is always allowed).
+      </p>
+      <select id="admVqrAccessModeSel" onchange="onAdmVqrAccessModeChange()" style="max-width:480px;margin-bottom:0.5rem;">
+        <option value="ALL" ${qCfg.mode === "ALL" ? "selected" : ""}>🌐 Allow All Logged-In Users (Everyone)</option>
+        <option value="ALLOW_CUSTOM" ${qCfg.mode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Allow ONLY Selected Portal Role(s) &amp;/or Individual User(s)</option>
+        <option value="BLOCK_CUSTOM" ${qCfg.mode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Disallow Selected Portal Role(s) &amp;/or Individual User(s)</option>
+        <option value="ADMIN_ONLY" ${qCfg.mode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Admin Only (Disallow Everyone Else)</option>
+      </select>
+
+      <div id="admVqrAccessCustomWrap" class="${showCust ? "" : "hidden"}" style="margin-bottom:0.55rem;">
+        <div class="grid grid-2" style="gap:0.6rem;">
+          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+            <strong style="font-size:0.79rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (1 or More):</strong>
+            <div style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.8rem;">
+              ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="adm-vqr-role-chk" value="${v}" ${selRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`
+              ).join("")}
+            </div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+            <strong style="font-size:0.79rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (1 or More):</strong>
+            <input placeholder="🔍 Search user..." oninput="filterAdmVqrUsersList(this.value)" style="margin-bottom:0.35rem;font-size:0.76rem;" />
+            <div id="admVqrUsersList" style="max-height:145px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+              ${allUsers.map(u => {
+                const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                return `<label class="adm-vqr-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.76rem;cursor:pointer;">
+                  <input type="checkbox" class="adm-vqr-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selUsers.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                  <span>${esc(u.label)}</span>
+                </label>`;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="admVqrSaveBtn" type="submit" class="btn btn-success" style="padding:0.38rem 0.9rem;font-size:0.79rem;">✓ Save QR Scan Access Rights</button>
+    </form>`;
+}
+
+function onAdmVqrAccessModeChange() {
+  const m = $("admVqrAccessModeSel")?.value || "ALL";
+  $("admVqrAccessCustomWrap")?.classList.toggle("hidden", m !== "ALLOW_CUSTOM" && m !== "BLOCK_CUSTOM");
+}
+
+function filterAdmVqrUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#admVqrUsersList .adm-vqr-u-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function saveAdminVehicleQrScanAccessForm(e) {
+  e.preventDefault();
+  const mode = ($("admVqrAccessModeSel")?.value || "ALL").trim();
+  const roles = [...document.querySelectorAll(".adm-vqr-role-chk:checked")].map(c => c.value);
+  const users = [...document.querySelectorAll(".adm-vqr-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+  if ((mode === "ALLOW_CUSTOM" || mode === "BLOCK_CUSTOM") && !roles.length && !users.length) {
+    return alert("Please select at least one Portal Role or Individual User.");
+  }
+  const btn = $("admVqrSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveVehicleQrScanAccessConfig", mode, roles, users });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save QR Scan Access Rights"; }
+  }
 }
 
 async function saveAdminVehicleStickerPolicyForm(e) {

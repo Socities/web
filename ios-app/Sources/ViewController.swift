@@ -10,6 +10,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private let synthesizer = AVSpeechSynthesizer()
     private var savedApnsToken: String = ""
     private var pendingVehQrToken: String = ""
+    private var webPageLoadedOnce: Bool = false
     private var secureField: UITextField?
     private var screenshotAllowed: Bool = false
     private var captureShieldView: UIView?
@@ -58,8 +59,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             udBoot.removeObject(forKey: "gvh_expires_at")
         }
 
-        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.7"
-        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "38") ?? 38
+        let iosShortVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.8"
+        let iosBuildNum = Int((Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "39") ?? 39
         let bridgeScript = """
         window.GvhIos = {
           getAppVersionName: function() {
@@ -245,7 +246,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func loadPortalFresh() {
         let ts = Int(Date().timeIntervalSince1970 * 1000)
-        var urlStr = "\(portalBaseUrl)?appVer=2.1.7&platform=ios&t=\(ts)"
+        var urlStr = "\(portalBaseUrl)?appVer=2.1.8&platform=ios&t=\(ts)"
         if !pendingVehQrToken.isEmpty, let enc = pendingVehQrToken.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlStr += "&vehQr=\(enc)"
             pendingVehQrToken = ""
@@ -270,13 +271,22 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     func handleIncomingVehicleQr(_ token: String) {
         let clean = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if clean.isEmpty { return }
-        if webView == nil {
+        if webView == nil || !webPageLoadedOnce {
             pendingVehQrToken = clean
             return
         }
         let escTok = clean.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "'", with: "\\'")
         DispatchQueue.main.async {
             self.webView?.evaluateJavaScript("window.handleScannedVehicleQr && window.handleScannedVehicleQr('\(escTok)');", completionHandler: nil)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webPageLoadedOnce = true
+        if !pendingVehQrToken.isEmpty {
+            let tok = pendingVehQrToken
+            pendingVehQrToken = ""
+            handleIncomingVehicleQr(tok)
         }
     }
 

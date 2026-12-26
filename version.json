@@ -1,11 +1,11 @@
 {
-  "webVersion": "19.2",
-  "androidVersion": "2.1.7",
-  "androidVersionCode": 38,
-  "iosVersion": "2.1.7",
-  "iosBuild": 38,
+  "webVersion": "19.3",
+  "androidVersion": "2.1.8",
+  "androidVersionCode": 39,
+  "iosVersion": "2.1.8",
+  "iosBuild": 39,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.2: Fixed hidden contact number leak on Vehicle QR Scan, Vehicle Lookup, Securities dashboard & KYSM Roster (strictly visible only to Admin unless Admin enables for specific User(s), Portal Role(s), or All while keeping Dixit Connect Chat & Call active), and added Vehicle Parking QR Sticker Privacy controls allowing residents to show/hide their Name and Flat No. / Property No. on stickers, PNG downloads & QR scans with Admin Allow/Disallow & per-user override rights."
+  "releaseNotes": "v19.3 / v2.1.8: QR Sticker Name & Flat/Property No. hide toggles now apply strictly to the printed/previewed QR Sticker only while keeping Name & Flat No. visible in Vehicle Search windows; added Admin Vehicle QR Scan visibility rights (Individual User(s), Portal Role(s), All, Admin Only); and upgraded camera QR deep-linking across Android (dixitsociety:// Intent + assetlinks.json + cold/warm WebView buffer), iOS (dixitsociety:// + didFinish buffer), and Web PWA (launch_handler) so installed apps open directly to Vehicle Result (if logged in) or Login Page (if logged out), falling back cleanly to the Web Page if not installed."
 }

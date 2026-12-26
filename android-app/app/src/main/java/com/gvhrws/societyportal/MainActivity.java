@@ -88,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private String pendingPushType = "";
     private String pendingPushPayload = "";
+    private String pendingVehQrToken = "";
     private boolean pageLoadedOnce = false;
     private Boolean lastAppliedScreenshotAllowed = null;
     private UserPresentReceiver unlockPendencyReceiver = null;
@@ -240,7 +241,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -328,6 +329,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 pushFcmTokenToWeb();
                 flushPendingPushToWeb();
+                flushPendingVehQrToWeb();
             }
         });
 
@@ -445,7 +447,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -746,21 +748,41 @@ public class MainActivity extends AppCompatActivity {
 
     private String extractVehQrFromIntent(Intent intent) {
         try {
-            if (intent != null && intent.getData() != null) {
-                String q = intent.getData().getQueryParameter("vehQr");
+            if (intent == null) return null;
+            String extraTok = intent.getStringExtra("vehQr");
+            if (extraTok != null && !extraTok.trim().isEmpty()) return extraTok.trim();
+            if (intent.getData() != null) {
+                Uri data = intent.getData();
+                String q = data.getQueryParameter("vehQr");
                 if (q != null && !q.trim().isEmpty()) return q.trim();
+                String seg = data.getLastPathSegment();
+                if (seg != null && seg.toUpperCase().startsWith("VQR1-")) return seg.trim();
             }
         } catch (Exception ignored) {}
         return null;
     }
 
     private void deliverVehicleQrToWeb(String qrToken) {
-        if (qrToken == null || qrToken.isEmpty() || webView == null) return;
-        String safeTok = qrToken.replace("\\", "\\\\").replace("'", "\\'");
+        if (qrToken == null || qrToken.trim().isEmpty()) return;
+        String clean = qrToken.trim();
+        if (webView == null || !pageLoadedOnce) {
+            pendingVehQrToken = clean;
+            return;
+        }
+        pendingVehQrToken = "";
+        String safeTok = clean.replace("\\", "\\\\").replace("'", "\\'");
         runOnUiThread(() -> webView.evaluateJavascript(
             "window.handleScannedVehicleQr && window.handleScannedVehicleQr('" + safeTok + "');",
             null
         ));
+    }
+
+    private void flushPendingVehQrToWeb() {
+        if (pendingVehQrToken != null && !pendingVehQrToken.isEmpty() && pageLoadedOnce) {
+            String tok = pendingVehQrToken;
+            pendingVehQrToken = "";
+            deliverVehicleQrToWeb(tok);
+        }
     }
 
     @Override
@@ -964,7 +986,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1265,7 +1287,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.7";
+                return "2.1.8";
             }
         }
 
@@ -1278,7 +1300,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 38;
+                return 39;
             }
         }
 
