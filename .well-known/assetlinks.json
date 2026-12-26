@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gvhrws.societyportal",
+      "sha256_cert_fingerprints": [
+        "C8:8F:79:33:2E:62:A2:B2:29:45:B5:EF:E1:05:FF:89:A0:F9:C5:98:59:4D:F2:8F:55:D3:35:BB:57:43:F2:B8"
+      ]
+    }
+  }
+]
