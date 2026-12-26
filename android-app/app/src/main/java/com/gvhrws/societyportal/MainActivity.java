@@ -89,6 +89,7 @@ public class MainActivity extends AppCompatActivity {
     private String pendingPushType = "";
     private String pendingPushPayload = "";
     private boolean pageLoadedOnce = false;
+    private Boolean lastAppliedScreenshotAllowed = null;
     private UserPresentReceiver unlockPendencyReceiver = null;
     private File pendingUpdateApkFile = null;
     private boolean waitingForInstallPermission = false;
@@ -206,7 +207,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         activeInstance = new WeakReference<>(this);
         // Hardware-level screenshot & screen-recording protection ON by default for ALL users (including Admin)
-        applyScreenshotProtection(SessionStore.isLoggedIn(this) && SessionStore.isScreenshotAllowed(this));
+        boolean initShotAllowed = SessionStore.isLoggedIn(this) && !"Admin".equalsIgnoreCase(SessionStore.getRole(this)) && SessionStore.isScreenshotAllowed(this);
+        applyScreenshotProtection(initShotAllowed);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 setShowWhenLocked(true);
@@ -238,7 +240,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -443,7 +445,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis();
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -909,7 +911,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         activeInstance = new WeakReference<>(this);
-        applyScreenshotProtection(SessionStore.isLoggedIn(this) && SessionStore.isScreenshotAllowed(this));
+        boolean initShotAllowed = SessionStore.isLoggedIn(this) && !"Admin".equalsIgnoreCase(SessionStore.getRole(this)) && SessionStore.isScreenshotAllowed(this);
+        applyScreenshotProtection(initShotAllowed);
         long now = System.currentTimeMillis();
         if (now - lastTokenSyncMs > 30000L) {
             lastTokenSyncMs = now;
@@ -961,7 +964,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.6&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.7&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1227,18 +1230,26 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyScreenshotProtection(boolean allowed) {
         try {
-            if (allowed) {
+            // Admin accounts are strictly blocked from screenshots at the Android hardware compositor level
+            boolean effectiveAllowed = allowed && SessionStore.isLoggedIn(this) && !"Admin".equalsIgnoreCase(SessionStore.getRole(this));
+            Boolean prev = lastAppliedScreenshotAllowed;
+            lastAppliedScreenshotAllowed = effectiveAllowed;
+            if (effectiveAllowed) {
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             } else {
-                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
             }
-            // Force SurfaceFlinger / WindowManager to apply FLAG_SECURE changes immediately at runtime on Android 10-15!
             View decor = getWindow().getDecorView();
             if (decor != null && decor.isAttachedToWindow()) {
                 try {
                     getWindowManager().updateViewLayout(decor, getWindow().getAttributes());
                 } catch (Exception ignored) {}
                 decor.invalidate();
+                // On Android 12-15 (Samsung OneUI / Realme / Oppo / Pixel), transitioning from allowed -> blocked
+                // requires recreating the Activity surface so SurfaceFlinger locks FLAG_SECURE immediately!
+                if (prev != null && prev && !effectiveAllowed && !isFinishing() && !isDestroyed()) {
+                    recreate();
+                }
             }
         } catch (Exception ignored) {}
     }
@@ -1254,7 +1265,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.6";
+                return "2.1.7";
             }
         }
 
@@ -1267,7 +1278,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 37;
+                return 38;
             }
         }
 

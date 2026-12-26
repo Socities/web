@@ -31,7 +31,7 @@ public class IncomingVisitorActivity extends AppCompatActivity {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
         }
-        if (!SessionStore.isScreenshotAllowed(this)) {
+        if (!SessionStore.isScreenshotAllowed(this) || "Admin".equalsIgnoreCase(SessionStore.getRole(this))) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
         getWindow().addFlags(

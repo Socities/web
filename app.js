@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxjA2HAYWpX0IqB68mel92Iy8kUB-YheVcmQ19HZEy4bb_gS4WasjoeQ1FrD8mBtpYX/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzhoXJUKR_rjT6btKW60bDKfrAQrVnaEENeVv15FUoA1ZtZOHpv4_doyPB2wdPV9hoa/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.1";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
-const CLIENT_NATIVE_FALLBACK_CODE = 37;
+const CLIENT_WEB_VERSION = "19.1.1";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.7";
+const CLIENT_NATIVE_FALLBACK_CODE = 38;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -7467,11 +7467,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v113")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v113", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v114")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v114", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v113", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v114", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7559,7 +7559,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v113", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v114", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -12847,7 +12847,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.1</b> yet.
+        Your web portal is on <b>v2.1.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.1</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -28740,6 +28740,44 @@ function initGlobalCopyAndScreenshotProtection() {
       flashScreenshotShieldNotice();
     }
   });
+
+  // 4. V19.1.1 Web/Desktop Snipping Tool & External Capture Privacy Curtain:
+  //    Instantly blurs & shields portal content when OS Snipping Tool (Win+Shift+S / macOS capture) steals window focus!
+  let _filePickerActiveUntil = 0;
+  document.addEventListener("click", e => {
+    const tgt = e.target;
+    if (tgt && (tgt.tagName === "INPUT" && tgt.type === "file" || tgt.closest?.("label")?.querySelector?.("input[type='file']"))) {
+      _filePickerActiveUntil = Date.now() + 8000;
+    }
+  }, true);
+
+  const setWebPrivacyCurtain = active => {
+    const sh = $("screenshotShieldOverlay");
+    if (active && !STATE.canTakeScreenshot && STATE.token) {
+      document.body?.classList.add("screenshot-curtain-active");
+      if (sh) sh.classList.remove("hidden");
+    } else {
+      document.body?.classList.remove("screenshot-curtain-active");
+      if (sh && !V162_SHIELD_TIMER) sh.classList.add("hidden");
+    }
+  };
+
+  window.addEventListener("blur", () => {
+    if (!STATE.canTakeScreenshot && STATE.token && Date.now() > _filePickerActiveUntil) {
+      setWebPrivacyCurtain(true);
+    }
+  });
+  window.addEventListener("focus", () => setWebPrivacyCurtain(false));
+  window.addEventListener("pointerdown", () => {
+    if (document.body?.classList.contains("screenshot-curtain-active")) setWebPrivacyCurtain(false);
+  }, true);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !STATE.canTakeScreenshot && STATE.token) {
+      setWebPrivacyCurtain(true);
+    } else if (!document.hidden) {
+      setWebPrivacyCurtain(false);
+    }
+  });
 }
 
 /* ---------- ADMIN SCREENSHOT PERMISSION CONTROL PANEL (ALLOW / DISALLOW SELECTED USERS) ---------- */
@@ -28835,11 +28873,11 @@ function buildAdminScreenshotPermissionCardHtml() {
           <button id="sspSaveBtn" type="button" class="btn btn-success" onclick="saveScreenshotPermissionsAction()">✓ Save Screenshot Rules</button>
         </div>
       </div>
-      <div style="margin-top:0.65rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:0.55rem 0.7rem;">
-        <div class="flex-between" style="gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">
-          <strong style="font-size:0.8rem;color:#0f172a;">Allow / Disallow Selected Users (${uniqueUsers.length} Total Users):</strong>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-            <select id="sspRoleFilter" onchange="filterSspList()" style="width:auto;padding:0.26rem 0.5rem;font-size:0.78rem;margin:0;">
+      <div style="margin-top:0.65rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem 0.75rem;">
+        <div class="flex-between" style="gap:0.55rem;flex-wrap:wrap;margin-bottom:0.65rem;padding-bottom:0.55rem;border-bottom:1px solid #e2e8f0;align-items:center;">
+          <strong style="font-size:0.82rem;color:#0f172a;">Allow / Disallow Selected Users (${uniqueUsers.length} Total Users):</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;flex:0 1 auto;">
+            <select id="sspRoleFilter" onchange="filterSspList()" style="width:auto;min-width:140px;padding:0.3rem 0.55rem;font-size:0.78rem;margin:0;">
               <option value="ALL">All Users (${uniqueUsers.length})</option>
               <option value="Member">🏠 Members (${cntByRole.Member})</option>
               <option value="Tenant">🔑 Tenants (${cntByRole.Tenant})</option>
@@ -28847,10 +28885,10 @@ function buildAdminScreenshotPermissionCardHtml() {
               <option value="Staff">👷 Staff (${cntByRole.Staff})</option>
               <option value="Securities">🛡️ Securities (${cntByRole.Securities})</option>
             </select>
-            <input id="sspSearchInput" type="text" placeholder="Search flat, name, role..." style="max-width:210px;padding:0.26rem 0.52rem;font-size:0.78rem;margin:0;" oninput="filterSspList()" />
+            <input id="sspSearchInput" type="text" placeholder="Search flat, name, role..." style="width:190px;max-width:100%;padding:0.3rem 0.55rem;font-size:0.78rem;margin:0;" oninput="filterSspList()" />
           </div>
         </div>
-        <div style="max-height:240px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.28rem 0.65rem;">
+        <div style="max-height:250px;overflow-y:auto;padding-top:0.15rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:0.35rem 0.7rem;">
           ${uniqueUsers.map(u => {
             const rL = u.role.toLowerCase();
             const isAllowedRow = allowedKeys.has(`${rL}::${String(u.loginId || "").toLowerCase()}`)
@@ -29322,7 +29360,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.6" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.7" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -29330,7 +29368,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.6" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.7" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -29371,9 +29409,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 37),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 38),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 37),
+      minIosBuild: Number($("avMinIosBuild")?.value || 38),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()
@@ -34493,6 +34531,7 @@ function stopFestivalDecorationEngine() {
   const gEl = $("festivalTopGarland");
   const sEl = $("festivalDecoStage");
   const pEl = $("festivalPreviewBar");
+  document.body?.classList.remove("has-festival-garland");
   if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
   if (sEl) { sEl.innerHTML = ""; sEl.classList.add("hidden"); }
   if (pEl && !FEST_PREVIEW_ITEM) { pEl.innerHTML = ""; pEl.classList.add("hidden"); }
@@ -34548,7 +34587,8 @@ function initFestivalDecorationEngine() {
 
   if (!fest || !STATE.token || !STATE.user || FEST_USER_EFFECTS_MUTED) {
     FEST_ACTIVE_RENDER_SIG = "";
-    if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
+    document.body?.classList.remove("has-festival-garland");
+  if (gEl) { gEl.innerHTML = ""; gEl.classList.add("hidden"); }
     if (sEl) { sEl.innerHTML = ""; sEl.classList.add("hidden"); }
     return;
   }
@@ -34590,6 +34630,7 @@ function initFestivalDecorationEngine() {
     }
     gEl.innerHTML = pieces.join("");
     gEl.classList.remove("hidden");
+    document.body?.classList.add("has-festival-garland");
   }
 
   if (sEl) {

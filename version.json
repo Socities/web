@@ -1,11 +1,11 @@
 {
-  "webVersion": "19.1",
-  "androidVersion": "2.1.6",
-  "androidVersionCode": 37,
-  "iosVersion": "2.1.6",
-  "iosBuild": 37,
+  "webVersion": "19.1.1",
+  "androidVersion": "2.1.7",
+  "androidVersionCode": 38,
+  "iosVersion": "2.1.7",
+  "iosBuild": 38,
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.1: Staff salary payments made by Head or Admin now automatically clear matching unpaid Upcoming Expenses from user dashboards; payments exceeding monthly salary reflect on user dashboards with Head & Admin Show/Disable rights (Individual User(s), Portal Role(s), or All); added User 'Show My Contact Number Everywhere' privacy toggle across the entire project (except Admin) plus Admin Contact Privacy & Override Manager, preserving all v19.0.3 features."
+  "releaseNotes": "v19.1.1 / v2.1.7: Fixed Excess Staff Salary detection by cross-referencing Staff_Master, Base Salary, and Upcoming_Expenses Regular Salary + Bonus; hardened Screenshot Protection on both Web/Desktop (instant blur/blackout curtain on Snipping Tool focus loss) and Android v2.1.7 (non-bypassable Admin FLAG_SECURE + runtime Activity surface recreation); fixed Admin Screenshot panel overlap and mobile alignment of Previous Committee Pendency and all .acct-card-header banners."
 }
