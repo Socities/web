@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzhoXJUKR_rjT6btKW60bDKfrAQrVnaEENeVv15FUoA1ZtZOHpv4_doyPB2wdPV9hoa/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyADJjYJc4VY0PoA3zme8H9DOHTwMB1PNxmaJw8JAnY31YJ4kN3zVAArdAIefGUYQ27/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.1.1";
+const CLIENT_WEB_VERSION = "19.2";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.7";
 const CLIENT_NATIVE_FALLBACK_CODE = 38;
 let BOOT_URL_APP_VER = "";
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v191_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v192_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1629,7 +1629,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7467,11 +7467,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v114")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v114", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v115")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v115", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v114", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v115", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7559,7 +7559,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v114", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v115", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9559,7 +9559,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10161,6 +10161,7 @@ function viewVehicleSearch() {
   const gateCnt = list.length - residentCnt;
 
   return `
+    ${STATE.user?.role === "Admin" ? renderAdminVehicleStickerPrivacyPanelHtml() : ""}
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
         <div>
@@ -10239,7 +10240,17 @@ function viewResidentPrivateVehicleAndQr() {
             <div class="vsc-body">
               <div class="vsc-reg-plate">${esc(v.regNo)}</div>
               <div style="font-size:0.84rem;font-weight:800;color:#1e293b;">${esc(v.model)}${v.fuel ? ` • ${esc(v.fuel)}` : ""}</div>
-              <div style="font-size:0.75rem;color:#64748b;margin-top:2px;">Flat ${esc(v.flatNo)} • ${esc(v.ownerName)}</div>
+              ${(() => {
+                const stP = STATE.dashData?.myVehicleStickerPrivacy || { showName: true, showFlatNo: true };
+                const shFlat = v.stickerShowFlatNo !== undefined ? Boolean(v.stickerShowFlatNo) : Boolean(stP.showFlatNo);
+                const shName = v.stickerShowName !== undefined ? Boolean(v.stickerShowName) : Boolean(stP.showName);
+                const parts = [];
+                if (shFlat) parts.push(`Flat ${esc(v.flatNo)}`);
+                if (shName) parts.push(esc(v.ownerName));
+                return parts.length
+                  ? `<div style="font-size:0.75rem;color:#64748b;margin-top:2px;">${parts.join(" • ")}</div>`
+                  : `<div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;font-weight:700;">🔒 Name &amp; Flat No. Hidden on Sticker</div>`;
+              })()}
               <div class="vsc-qr-box">
                 <img src="${esc(qrImgSrc)}" alt="QR for ${esc(v.regNo)}" style="width:152px;height:152px;display:block;" />
               </div>
@@ -10301,6 +10312,7 @@ function viewResidentPrivateVehicleAndQr() {
           <button type="button" class="btn btn-outline" style="padding:0.32rem 0.7rem;font-size:0.78rem;" onclick="refreshVehicleDirectory(this, false)">🔄 Sync My Vehicles</button>
         </div>
       </div>
+      ${renderResidentVehicleStickerPrivacyControlsHtml()}
       ${stickerCardsHtml}
     </div>`;
 }
@@ -10330,7 +10342,9 @@ function renderVehicleOwnerActionCardHtml(v) {
         <span class="badge" style="background:${isTenant ? "#ccfbf1;color:#0f766e" : "#e0e7ff;color:#312e81"};font-weight:800;">
           ${icon} ${esc(v.vehicleType || "Vehicle")} &bull; ${esc(v.roleLabel || v.source)}
         </span>
-        <span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>
+        ${v.flatNoHidden
+          ? `<span class="badge" style="background:#f1f5f9;color:#475569;font-size:0.78rem;font-weight:800;">🔒 Flat Hidden</span>`
+          : `<span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.8rem;font-weight:800;">🏠 Flat ${esc(v.flatNo || "—")}</span>`}
         ${isSelf ? `<span class="badge" style="background:#dcfce7;color:#166534;">✓ Your Vehicle</span>` : ""}
       </div>
 
@@ -10345,7 +10359,7 @@ function renderVehicleOwnerActionCardHtml(v) {
           <div class="sv-detail-grid" style="margin-bottom:0;">
             <div class="sv-detail-tile">
               <div class="sv-detail-lbl">Registered Owner</div>
-              <div class="sv-detail-val">${esc(v.ownerName)}</div>
+              <div class="sv-detail-val">${v.ownerNameHidden ? `<span style="color:#64748b;font-weight:700;">🔒 Hidden by Owner</span>` : esc(v.ownerName)}</div>
             </div>
             <div class="sv-detail-tile">
               <div class="sv-detail-lbl">Vehicle Type &amp; Fuel</div>
@@ -10361,7 +10375,7 @@ function renderVehicleOwnerActionCardHtml(v) {
                <span class="sv-dial-num">📞 ${esc(digits)}</span>
                <span class="sv-dial-sub">Tap to Copy &amp; Open Mobile Dialer</span>
              </button>`
-          : `<div class="sv-no-phone-pill">📵 Mobile not listed (${esc(v.source)})</div>`}
+          : `<div class="sv-no-phone-pill">${v.mobileHidden ? "🔒 Contact Number Hidden (Visible to Admin Only)" : `📵 Mobile not listed (${esc(v.source)})`}</div>`}
         ${hasCommTarget ? `
           <button type="button" class="btn sv-dc-action-btn sv-dc-chat" onclick="startCommFromVehicleCard('${esc(ownerKey)}','chat')">
             <span class="sv-dc-ico">💬</span>
@@ -10427,7 +10441,9 @@ function renderVehicleSearchTable() {
     const myCommAcc = STATE.dashData?.myCommAccess || {};
     const phoneBtn = digits
       ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(v.ownerName)}')">📞 ${esc(digits)}</button>`
-      : `<small class="muted-text">${isKysm ? "Not provided" : "Gate Visitor"}</small>`;
+      : (v.mobileHidden
+          ? `<span class="badge" style="background:#f1f5f9;color:#475569;font-size:0.72rem;">🔒 Contact Hidden</span>`
+          : `<small class="muted-text">${isKysm ? "Not provided" : "Gate Visitor"}</small>`);
     const canShowQr = !isSecOrStaff && isKysm && v.qrToken;
     const qrBtn = canShowQr
       ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.55rem;font-size:0.74rem;" onclick="openAdminVehicleStickerModal(${idx})">🏷️ QR Sticker</button>`
@@ -10567,9 +10583,15 @@ function drawParkingStickerOnCanvas(canvas, vehicle) {
     ctx.font = "900 42px 'Segoe UI', Arial, sans-serif";
     ctx.fillText(String(vehicle.regNo || "—"), lx + 22, 330);
 
+    const stPrv = STATE.dashData?.myVehicleStickerPrivacy || {};
+    const shFlat = vehicle.stickerShowFlatNo !== undefined ? Boolean(vehicle.stickerShowFlatNo) : (stPrv.showFlatNo !== false);
+    const shName = vehicle.stickerShowName !== undefined ? Boolean(vehicle.stickerShowName) : (stPrv.showName !== false);
+    const lineParts = [];
+    if (shFlat && vehicle.flatNo) lineParts.push(`FLAT NO. ${String(vehicle.flatNo).toUpperCase()}`);
+    if (shName && vehicle.ownerName) lineParts.push(String(vehicle.ownerName).toUpperCase().slice(0, 22));
     ctx.fillStyle = cDark;
-    ctx.font = "900 32px 'Segoe UI', Arial, sans-serif";
-    ctx.fillText(`FLAT NO. ${String(vehicle.flatNo || "—").toUpperCase()}`, lx, 412);
+    ctx.font = `900 ${lineParts.length > 1 ? 25 : 32}px 'Segoe UI', Arial, sans-serif`;
+    ctx.fillText(lineParts.length ? lineParts.join("  •  ") : "VERIFIED SOCIETY RESIDENT", lx, 412);
 
     ctx.fillStyle = "#334155";
     ctx.font = "700 24px 'Segoe UI', Arial, sans-serif";
@@ -10597,9 +10619,15 @@ function drawParkingStickerOnCanvas(canvas, vehicle) {
     ctx.font = "900 40px 'Segoe UI', Arial, sans-serif";
     ctx.fillText(String(vehicle.regNo || "—"), W / 2, 692);
 
+    const stPrvB = STATE.dashData?.myVehicleStickerPrivacy || {};
+    const shFlatB = vehicle.stickerShowFlatNo !== undefined ? Boolean(vehicle.stickerShowFlatNo) : (stPrvB.showFlatNo !== false);
+    const shNameB = vehicle.stickerShowName !== undefined ? Boolean(vehicle.stickerShowName) : (stPrvB.showName !== false);
+    const bikeIdLine = [`${icon} ${vType.toUpperCase()}`];
+    if (shFlatB && vehicle.flatNo) bikeIdLine.push(`FLAT ${String(vehicle.flatNo).toUpperCase()}`);
+    if (shNameB && vehicle.ownerName) bikeIdLine.push(String(vehicle.ownerName).toUpperCase().slice(0, 18));
     ctx.fillStyle = cDark;
-    ctx.font = "900 34px 'Segoe UI', Arial, sans-serif";
-    ctx.fillText(`${icon} ${vType.toUpperCase()}  •  FLAT ${String(vehicle.flatNo || "—").toUpperCase()}`, W / 2, 772);
+    ctx.font = `900 ${bikeIdLine.length > 2 ? 26 : 32}px 'Segoe UI', Arial, sans-serif`;
+    ctx.fillText(bikeIdLine.join("  •  "), W / 2, 772);
 
     ctx.fillStyle = "#334155";
     ctx.font = "700 24px 'Segoe UI', Arial, sans-serif";
@@ -10772,7 +10800,7 @@ async function processPendingVehicleQrScan() {
       }
       if ($("svModalIcon")) $("svModalIcon").textContent = icon;
       if ($("svModalTitle")) $("svModalTitle").textContent = `${v.regNo} (${v.vehicleType || "Vehicle"})`;
-      if ($("svModalSub")) $("svModalSub").textContent = `${isTenant ? "Tenant Registered Vehicle" : "Member / Owner Registered Vehicle"} • Flat ${v.flatNo}`;
+      if ($("svModalSub")) $("svModalSub").textContent = `${isTenant ? "Tenant Registered Vehicle" : "Member / Owner Registered Vehicle"}${(!v.flatNoHidden && v.flatNo) ? (" • Flat " + v.flatNo) : ""}`;
 
       if (body) {
         body.innerHTML = `
@@ -10896,7 +10924,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12847,7 +12875,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.1</b> yet.
+        Your web portal is on <b>v2.1.7</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.2</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19866,7 +19894,7 @@ function computeDashLiveSig(d) {
     commGrpSig: (d.myCommGroups || []).map(g => `${g.groupId}:${g.name}:${g.isBlockedByAdmin ? 1 : 0}:${(g.members || []).length}`).join(","),
     commBlkSig: Object.keys(d.peerBlockMap || {}).length + ":" + (d.allCommGroups || []).map(g => `${g.groupId}:${g.isBlockedByAdmin ? 1 : 0}`).join(","),
     festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
-    exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || ""),
+    exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || "") + "|" + (d.myVehicleStickerPrivacy?.showName ? 1 : 0) + (d.myVehicleStickerPrivacy?.showFlatNo ? 1 : 0) + (d.myVehicleStickerPrivacy?.canUserEdit ? 1 : 0),
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19919,7 +19947,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v192_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -29020,7 +29048,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.1)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.2)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -35385,26 +35413,59 @@ function renderContactPrivacyBannerOrAdminPanelHtml() {
         </form>
 
         <div style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid #cbd5e1;">
-          <strong style="font-size:0.84rem;color:#1e1b4b;display:block;margin-bottom:0.45rem;">2. Show / Disable Any Specific User's Contact Number (Override User Setting)</strong>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
-            <select id="admCpOwnerSel" style="flex:1;min-width:220px;margin:0;">
-              <option value="">-- Select User --</option>
-              ${allCommList.map(x => `<option value="${esc(x.userKey)}">${esc(x.displayName)}</option>`).join("")}
+          <strong style="font-size:0.84rem;color:#1e1b4b;display:block;margin-bottom:0.45rem;">2. Enable / Disable Any Specific User's Contact Number (For Individual User(s), Portal Role(s), All, or Admin Only)</strong>
+          <div class="grid grid-2" style="gap:0.55rem;margin-bottom:0.5rem;">
+            <select id="admCpOwnerSel" style="margin:0;">
+              <option value="">-- Select Contact Owner --</option>
+              ${allCommList.map(x => {
+                const isHid = Boolean(cfg.userHideMap?.[String(x.userKey || "").toLowerCase()]);
+                return `<option value="${esc(x.userKey)}">${esc(x.displayName)}${isHid ? " [🔒 Hidden by User]" : ""}</option>`;
+              }).join("")}
             </select>
-            <select id="admCpOverrideModeSel" style="width:210px;margin:0;">
-              <option value="FORCE_SHOW">👁️ Force Show Everywhere</option>
-              <option value="FORCE_HIDE">🚫 Force Hide Everywhere</option>
+            <select id="admCpOverrideModeSel" onchange="onAdmCpOwnerOverrideModeChange()" style="margin:0;">
+              <option value="CUSTOM">🎯 Enable for Selected User(s) &amp;/or Portal Role(s)</option>
+              <option value="ALL">🌐 Enable for All Users (Everyone)</option>
+              <option value="ADMIN_ONLY">🔒 Disable for Everyone (Admin Only)</option>
               <option value="AUTO">↺ Reset to User Choice</option>
             </select>
-            <button type="button" class="btn btn-outline" style="border-color:#1e1b4b;color:#1e1b4b;font-weight:800;padding:0.42rem 0.85rem;" onclick="applyAdminUserContactOverrideAction()">Apply</button>
           </div>
-          ${overrideEntries.length ? `
-            <div style="margin-top:0.55rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
-              ${overrideEntries.map(([k, v]) => `
-                <span class="badge" style="background:${v === "FORCE_HIDE" ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};font-size:0.74rem;display:inline-flex;align-items:center;gap:0.35rem;">
-                  ${esc(k)} (${v === "FORCE_HIDE" ? "Hidden" : "Visible"})
+
+          <div id="admCpOwnerCustomWrap" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;margin-bottom:0.55rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div>
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Allow Portal Role(s) to View This Number:</strong>
+                <div style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.8rem;">
+                  ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                    `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="adm-cp-ow-role-chk" value="${v}" style="width:15px;height:15px;margin:0;" /> ${l}</label>`
+                  ).join("")}
+                </div>
+              </div>
+              <div>
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Allow Individual User(s) to View This Number:</strong>
+                <input placeholder="🔍 Search viewer..." oninput="filterAdmCpOwnerViewers(this.value)" style="margin-bottom:0.35rem;font-size:0.76rem;" />
+                <div id="admCpOwnerViewersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(x => `<label class="adm-cp-ow-u-row" data-hay="${esc((x.label + " " + x.role + " " + x.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.76rem;cursor:pointer;">
+                    <input type="checkbox" class="adm-cp-ow-user-chk" value="${esc(JSON.stringify({ role: x.role, loginId: x.loginId, flatNo: x.flatNo, name: x.name }))}" style="width:14px;height:14px;margin:0;" />
+                    <span>${esc(x.label)}</span>
+                  </label>`).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-outline" style="border-color:#1e1b4b;color:#1e1b4b;font-weight:800;padding:0.42rem 0.9rem;" onclick="applyAdminUserContactOverrideAction()">✓ Apply User Contact Rule</button>
+
+          ${Object.keys(cfg.adminOwnerRules || {}).length ? `
+            <div style="margin-top:0.6rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+              ${Object.entries(cfg.adminOwnerRules || {}).map(([k, r]) => {
+                const desc = r.mode === "ALL" ? "Enabled: All"
+                  : (r.mode === "ADMIN_ONLY" ? "Admin Only"
+                    : `Enabled: ${(r.allowedRoles || []).length} Role(s), ${(r.allowedUsers || []).length} User(s)`);
+                return `<span class="badge" style="background:${r.mode === "ADMIN_ONLY" ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};font-size:0.73rem;display:inline-flex;align-items:center;gap:0.35rem;">
+                  ${esc(r.ownerLabel || k)} (${esc(desc)})
                   <button type="button" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:inherit;padding:0;" onclick="resetAdminUserContactOverride('${esc(k)}')">&times;</button>
-                </span>`).join("")}
+                </span>`;
+              }).join("")}
             </div>` : ""}
         </div>
       </details>
@@ -35459,16 +35520,225 @@ async function saveAdminContactPrivacyPolicyForm(e) {
   }
 }
 
+function onAdmCpOwnerOverrideModeChange() {
+  const m = $("admCpOverrideModeSel")?.value || "CUSTOM";
+  $("admCpOwnerCustomWrap")?.classList.toggle("hidden", m !== "CUSTOM");
+}
+
+function filterAdmCpOwnerViewers(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#admCpOwnerViewersList .adm-cp-ow-u-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
 async function applyAdminUserContactOverrideAction() {
-  const ownerKey = ($("admCpOwnerSel")?.value || "").trim();
+  const sel = $("admCpOwnerSel");
+  const ownerKey = (sel?.value || "").trim();
+  const ownerLabel = sel?.options?.[sel.selectedIndex]?.text?.replace(/\s*\[🔒 Hidden by User\]$/, "") || ownerKey;
   const overrideMode = ($("admCpOverrideModeSel")?.value || "AUTO").trim();
   if (!ownerKey) return alert("Please select a user.");
-  const res = await apiCall({ action: "adminSetUserContactOverride", ownerKey, overrideMode });
+  const allowedRoles = [...document.querySelectorAll(".adm-cp-ow-role-chk:checked")].map(c => c.value);
+  const allowedUsers = [...document.querySelectorAll(".adm-cp-ow-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+  if (overrideMode === "CUSTOM" && !allowedRoles.length && !allowedUsers.length) {
+    return alert("Select at least one Portal Role or Individual User who can view this contact number.");
+  }
+  const res = await apiCall({
+    action: "adminSetUserContactOverride",
+    ownerKey,
+    ownerLabel,
+    overrideMode,
+    allowedRoles,
+    allowedUsers
+  });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
 }
 
 async function resetAdminUserContactOverride(ownerKey) {
   const res = await apiCall({ action: "adminSetUserContactOverride", ownerKey, overrideMode: "AUTO" });
+  if (res && res.ok) await refreshDashboard(true);
+}
+/* ==================== V19.2: VEHICLE PARKING QR STICKER PRIVACY (NAME & FLAT NO. — USER + ADMIN CONTROLS) ==================== */
+
+function renderResidentVehicleStickerPrivacyControlsHtml() {
+  const sp = STATE.dashData?.myVehicleStickerPrivacy || { showName: true, showFlatNo: true, canUserEdit: true, adminNameMode: "AUTO", adminFlatMode: "AUTO" };
+  const disAll = !sp.canUserEdit;
+  const disName = disAll || sp.adminNameMode !== "AUTO";
+  const disFlat = disAll || sp.adminFlatMode !== "AUTO";
+  const lockMsg = disAll
+    ? "🔒 Admin has locked Parking QR Sticker Name & Flat No. visibility."
+    : ((sp.adminNameMode !== "AUTO" || sp.adminFlatMode !== "AUTO")
+      ? `⚠️ Admin override active (${sp.adminNameMode !== "AUTO" ? "Name: " + sp.adminNameMode : ""}${sp.adminNameMode !== "AUTO" && sp.adminFlatMode !== "AUTO" ? " • " : ""}${sp.adminFlatMode !== "AUTO" ? "Flat No.: " + sp.adminFlatMode : ""}).`
+      : "Choose whether to show or hide your Name and Flat No. / Property No. on your Parking QR Sticker & when scanned.");
+
+  return `
+    <div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:0.72rem 0.85rem;margin-bottom:0.85rem;">
+      <div style="font-weight:800;font-size:0.86rem;color:#1e1b4b;margin-bottom:0.2rem;">🏷️ Parking QR Sticker Display Privacy</div>
+      <div class="muted-text" style="font-size:0.76rem;margin-bottom:0.55rem;">${esc(lockMsg)}</div>
+      <div class="grid grid-2" style="gap:0.55rem;">
+        <div class="fancy-toggle-row" style="margin:0;padding:0.48rem 0.68rem;background:#ffffff;border-color:#e2e8f0;">
+          <div>
+            <strong style="font-size:0.81rem;color:#0f172a;">👤 Show My Name</strong>
+            <div class="muted-text" style="font-size:0.71rem;">On QR sticker, PNG &amp; scan</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="vspShowNameChk" ${sp.showName ? "checked" : ""} ${disName ? "disabled" : ""} onchange="saveMyVehicleStickerPrivacyNow()" />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+        <div class="fancy-toggle-row" style="margin:0;padding:0.48rem 0.68rem;background:#ffffff;border-color:#e2e8f0;">
+          <div>
+            <strong style="font-size:0.81rem;color:#0f172a;">🏠 Show My Flat / Property No.</strong>
+            <div class="muted-text" style="font-size:0.71rem;">On QR sticker, PNG &amp; scan</div>
+          </div>
+          <label class="fancy-switch">
+            <input type="checkbox" id="vspShowFlatChk" ${sp.showFlatNo ? "checked" : ""} ${disFlat ? "disabled" : ""} onchange="saveMyVehicleStickerPrivacyNow()" />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>`;
+}
+
+async function saveMyVehicleStickerPrivacyNow() {
+  const nChk = $("vspShowNameChk");
+  const fChk = $("vspShowFlatChk");
+  const showName = Boolean(nChk?.checked);
+  const showFlatNo = Boolean(fChk?.checked);
+  if (nChk) nChk.disabled = true;
+  if (fChk) fChk.disabled = true;
+  try {
+    const res = await apiCall({ action: "saveMyVehicleStickerPrivacy", showName, showFlatNo });
+    if (!res || !res.ok) {
+      alert(res?.error || "Could not update QR sticker privacy.");
+      await refreshDashboard(true);
+      return;
+    }
+    if (STATE.dashData) {
+      STATE.dashData.myVehicleStickerPrivacy = res.myVehicleStickerPrivacy || { showName, showFlatNo, canUserEdit: true, adminNameMode: "AUTO", adminFlatMode: "AUTO" };
+      (STATE.dashData.myRegisteredVehicles || []).forEach(v => {
+        v.stickerShowName = STATE.dashData.myVehicleStickerPrivacy.showName;
+        v.stickerShowFlatNo = STATE.dashData.myVehicleStickerPrivacy.showFlatNo;
+      });
+    }
+    showLiveFlashToast("🏷️ QR Sticker Updated", res.message);
+    renderActiveTab();
+  } finally {
+    if (nChk) nChk.disabled = false;
+    if (fChk) fChk.disabled = false;
+  }
+}
+
+function renderAdminVehicleStickerPrivacyPanelHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const cfg = STATE.dashData?.vehicleStickerPrivacyConfig || { allowUsersToCustomize: true, defaultShowName: true, defaultShowFlatNo: true, adminOverrides: {} };
+  const residents = getAllPortalTargetUsersV15().filter(u => u.role === "Member" || u.role === "Tenant");
+  const ovEntries = Object.entries(cfg.adminOverrides || {});
+
+  return `
+    <div class="card" style="border-left:5px solid #4338ca;background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);margin-bottom:0.95rem;">
+      <details>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Vehicle Parking QR Sticker Privacy Control (Admin Rights)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              User Self-Control: <b>${cfg.allowUsersToCustomize ? "✅ Allowed" : "🔒 Disallowed"}</b> • Per-User Overrides: <b>${ovEntries.length}</b> • Allow or disallow showing Name &amp; Flat No. on QR Stickers
+            </div>
+          </div>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage QR Sticker Privacy ▾</span>
+        </summary>
+
+        <form onsubmit="saveAdminVehicleStickerPolicyForm(event)" style="margin-top:0.8rem;padding-top:0.7rem;border-top:1px solid #cbd5e1;">
+          <div class="fancy-toggle-row" style="background:#ffffff;border-color:#c7d2fe;margin-bottom:0.55rem;">
+            <div>
+              <strong style="font-size:0.84rem;color:#1e1b4b;">Allow Users to Show / Hide Their Name &amp; Flat No. on QR Stickers</strong>
+              <div class="muted-text" style="font-size:0.75rem;">Turn OFF to disallow residents from changing their QR sticker Name &amp; Flat visibility (uses Admin defaults below).</div>
+            </div>
+            <label class="fancy-switch">
+              <input type="checkbox" id="admVspAllowUsersChk" ${cfg.allowUsersToCustomize ? "checked" : ""} />
+              <span class="fancy-slider"></span>
+            </label>
+          </div>
+          <div style="display:flex;gap:1.1rem;flex-wrap:wrap;align-items:center;margin-bottom:0.6rem;font-size:0.82rem;font-weight:700;">
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" id="admVspDefNameChk" ${cfg.defaultShowName ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> Default: Show Name</label>
+            <label style="display:inline-flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" id="admVspDefFlatChk" ${cfg.defaultShowFlatNo ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> Default: Show Flat No. / Property No.</label>
+            <button id="admVspSaveBtn" type="submit" class="btn btn-success" style="padding:0.36rem 0.85rem;font-size:0.78rem;">✓ Save QR Policy</button>
+          </div>
+        </form>
+
+        <div style="margin-top:0.75rem;padding-top:0.7rem;border-top:1px solid #cbd5e1;">
+          <strong style="font-size:0.83rem;color:#1e1b4b;display:block;margin-bottom:0.4rem;">Per-Resident Override (Allow or Disallow Name / Flat No. on QR Sticker):</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <select id="admVspOwnerSel" style="flex:1;min-width:210px;margin:0;">
+              <option value="">-- Select Member / Tenant --</option>
+              ${residents.map(u => {
+                const k = u.role === "Tenant" ? `Tenant::${u.name}::${u.flatNo}` : `Member::${u.flatNo}`;
+                return `<option value="${esc(k)}">${esc(u.label)}</option>`;
+              }).join("")}
+            </select>
+            <select id="admVspNameModeSel" style="width:185px;margin:0;">
+              <option value="AUTO">Name: User Choice</option>
+              <option value="ALLOW">Name: ✅ Allow (Show)</option>
+              <option value="DISALLOW">Name: 🚫 Disallow (Hide)</option>
+            </select>
+            <select id="admVspFlatModeSel" style="width:185px;margin:0;">
+              <option value="AUTO">Flat No.: User Choice</option>
+              <option value="ALLOW">Flat No.: ✅ Allow (Show)</option>
+              <option value="DISALLOW">Flat No.: 🚫 Disallow (Hide)</option>
+            </select>
+            <button type="button" class="btn btn-outline" style="border-color:#1e1b4b;color:#1e1b4b;font-weight:800;padding:0.4rem 0.8rem;" onclick="applyAdminVehicleStickerOverrideAction()">Apply</button>
+          </div>
+          ${ovEntries.length ? `
+            <div style="margin-top:0.55rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+              ${ovEntries.map(([k, v]) => `
+                <span class="badge" style="background:#e0e7ff;color:#1e1b4b;font-size:0.73rem;display:inline-flex;align-items:center;gap:0.35rem;">
+                  ${esc(v.ownerLabel || k)} (Name:${esc(v.showName)} | Flat:${esc(v.showFlatNo)})
+                  <button type="button" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:#991b1b;padding:0;" onclick="resetAdminVehicleStickerOverride('${esc(k)}')">&times;</button>
+                </span>`).join("")}
+            </div>` : ""}
+        </div>
+      </details>
+    </div>`;
+}
+
+async function saveAdminVehicleStickerPolicyForm(e) {
+  e.preventDefault();
+  const btn = $("admVspSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "adminSaveVehicleStickerPrivacyConfig",
+      allowUsersToCustomize: Boolean($("admVspAllowUsersChk")?.checked),
+      defaultShowName: Boolean($("admVspDefNameChk")?.checked),
+      defaultShowFlatNo: Boolean($("admVspDefFlatChk")?.checked)
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save QR Policy"; }
+  }
+}
+
+async function applyAdminVehicleStickerOverrideAction() {
+  const sel = $("admVspOwnerSel");
+  const ownerKey = (sel?.value || "").trim();
+  const ownerLabel = sel?.options?.[sel.selectedIndex]?.text || ownerKey;
+  if (!ownerKey) return alert("Select a resident first.");
+  const res = await apiCall({
+    action: "adminSetUserVehicleStickerOverride",
+    ownerKey,
+    ownerLabel,
+    showNameMode: $("admVspNameModeSel")?.value || "AUTO",
+    showFlatNoMode: $("admVspFlatModeSel")?.value || "AUTO"
+  });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function resetAdminVehicleStickerOverride(ownerKey) {
+  const res = await apiCall({ action: "adminSetUserVehicleStickerOverride", ownerKey, showNameMode: "AUTO", showFlatNoMode: "AUTO" });
   if (res && res.ok) await refreshDashboard(true);
 }

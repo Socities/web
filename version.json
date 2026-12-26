@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.1.1",
+  "webVersion": "19.2",
   "androidVersion": "2.1.7",
   "androidVersionCode": 38,
   "iosVersion": "2.1.7",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.1.1 / v2.1.7: Fixed Excess Staff Salary detection by cross-referencing Staff_Master, Base Salary, and Upcoming_Expenses Regular Salary + Bonus; hardened Screenshot Protection on both Web/Desktop (instant blur/blackout curtain on Snipping Tool focus loss) and Android v2.1.7 (non-bypassable Admin FLAG_SECURE + runtime Activity surface recreation); fixed Admin Screenshot panel overlap and mobile alignment of Previous Committee Pendency and all .acct-card-header banners."
+  "releaseNotes": "v19.2: Fixed hidden contact number leak on Vehicle QR Scan, Vehicle Lookup, Securities dashboard & KYSM Roster (strictly visible only to Admin unless Admin enables for specific User(s), Portal Role(s), or All while keeping Dixit Connect Chat & Call active), and added Vehicle Parking QR Sticker Privacy controls allowing residents to show/hide their Name and Flat No. / Property No. on stickers, PNG downloads & QR scans with Admin Allow/Disallow & per-user override rights."
 }
