@@ -232,6 +232,7 @@ public class MainActivity extends AppCompatActivity {
         GvhFirebaseMessagingService.ensureChannels(this);
 
         webView = findViewById(R.id.portalWebView);
+        webView.setBackgroundColor(0xFF0F172A);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         loadingBar = findViewById(R.id.webLoadingBar);
         externalBackBar = findViewById(R.id.externalBackBar);
@@ -241,7 +242,7 @@ public class MainActivity extends AppCompatActivity {
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else if (webView != null) {
-                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis());
+                    webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.9&t=" + System.currentTimeMillis());
                 }
             });
         }
@@ -254,12 +255,8 @@ public class MainActivity extends AppCompatActivity {
         ws.setGeolocationEnabled(true);
         try { ws.setGeolocationDatabasePath(getFilesDir().getPath()); } catch (Exception ignored) {}
         boolean onlineNow = isNetworkAvailable();
-        if (onlineNow) {
-            webView.clearCache(true);
-            ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        } else {
-            ws.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
-        }
+        // V19.3.1: Keep versioned JS/CSS assets cached for instant <250ms startup (no white-screen re-download on every open!)
+        ws.setCacheMode(onlineNow ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
@@ -447,7 +444,7 @@ public class MainActivity extends AppCompatActivity {
         requestRequiredPermissions();
         fetchFirebaseToken();
 
-        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis();
+        String startUrl = AppConfig.PORTAL_URL + "?appVer=2.1.9";
         String pushType = getIntent() != null ? getIntent().getStringExtra("pushType") : null;
         String pushPayload = getIntent() != null ? getIntent().getStringExtra("pendencyJson") : null;
         if (pushType != null && !pushType.isEmpty()) {
@@ -986,7 +983,7 @@ public class MainActivity extends AppCompatActivity {
             if (webView.canGoBack()) {
                 webView.goBack();
             } else {
-                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.8&t=" + System.currentTimeMillis());
+                webView.loadUrl(AppConfig.PORTAL_URL + "?appVer=2.1.9&t=" + System.currentTimeMillis());
             }
             return;
         }
@@ -1267,11 +1264,7 @@ public class MainActivity extends AppCompatActivity {
                     getWindowManager().updateViewLayout(decor, getWindow().getAttributes());
                 } catch (Exception ignored) {}
                 decor.invalidate();
-                // On Android 12-15 (Samsung OneUI / Realme / Oppo / Pixel), transitioning from allowed -> blocked
-                // requires recreating the Activity surface so SurfaceFlinger locks FLAG_SECURE immediately!
-                if (prev != null && prev && !effectiveAllowed && !isFinishing() && !isDestroyed()) {
-                    recreate();
-                }
+                // Never call recreate() here — destroying the Activity causes a white-screen + splash reload loop!
             }
         } catch (Exception ignored) {}
     }
@@ -1287,7 +1280,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "2.1.8";
+                return "2.1.9";
             }
         }
 
@@ -1300,7 +1293,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return pi.versionCode;
             } catch (Exception e) {
-                return 39;
+                return 40;
             }
         }
 

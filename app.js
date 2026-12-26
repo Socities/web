@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzvhBAHm3EjmCBgOahRsgig5gsldiQs1myaycif4_D02nXJsN5AUGpzBCtfY_ajKAiq/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxEItHd90e9YF7OWnrznpSJ9BkNluWpyPeZY63GSt0aLbD7sqfy3NJa8Wt7dNQGiJ8S/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,9 +24,9 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.3";
-const CLIENT_NATIVE_FALLBACK_VER = "2.1.8";
-const CLIENT_NATIVE_FALLBACK_CODE = 39;
+const CLIENT_WEB_VERSION = "19.3.1";
+const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
+const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
 try { BOOT_URL_APP_VER = String(new URLSearchParams(window.location.search).get("appVer") || "").trim(); } catch (e) {}
 const ANDROID_APK_DOWNLOAD_URL = "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk";
@@ -738,13 +738,7 @@ async function init() {
     const skipIntent = bootParams.get("noApp") === "1";
     if (scannedQr) {
       sessionStorage.setItem("gvh_pending_veh_qr", scannedQr);
-      const isAndroidExtBrowser = /android/i.test(navigator.userAgent || "") && !isInsideNativeMobileApp() && !skipIntent;
-      if (isAndroidExtBrowser && !sessionStorage.getItem("gvh_qr_deeplink_tried_" + scannedQr)) {
-        sessionStorage.setItem("gvh_qr_deeplink_tried_" + scannedQr, "1");
-        const fallbackUrl = `${window.location.origin}${window.location.pathname}?vehQr=${encodeURIComponent(scannedQr)}&noApp=1`;
-        const intentUri = `intent://veh?vehQr=${encodeURIComponent(scannedQr)}#Intent;scheme=dixitsociety;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fallbackUrl)};end`;
-        window.location.replace(intentUri);
-      }
+      // Deep-link launch is already executed on frame 0 in index.html <head> (no duplicate redirect)
       if (window.history && window.history.replaceState) {
         window.history.replaceState({}, document.title, window.location.pathname);
       }
@@ -1196,9 +1190,10 @@ function openAuthModal(tab = "login") {
     qrBanner.classList.toggle("hidden", !pendingQr);
     const appLnk = $("qrOpenInAppLink");
     if (appLnk && pendingQr) {
-      const isAndroidMob = /android/i.test(navigator.userAgent || "");
+      const uaNow = String(navigator.userAgent || "");
+      const isPureChromeAnd = /android/i.test(uaNow) && /Chrome\//i.test(uaNow) && !/SamsungBrowser|OPR\/|Opera|UCBrowser|MiuiBrowser|VivoBrowser|HeyTapBrowser|EdgA|Firefox/i.test(uaNow);
       const fbUrl = `${window.location.origin}${window.location.pathname}?vehQr=${encodeURIComponent(pendingQr)}&noApp=1`;
-      appLnk.href = isAndroidMob
+      appLnk.href = isPureChromeAnd
         ? `intent://veh?vehQr=${encodeURIComponent(pendingQr)}#Intent;scheme=dixitsociety;package=com.gvhrws.societyportal;S.browser_fallback_url=${encodeURIComponent(fbUrl)};end`
         : `dixitsociety://veh?vehQr=${encodeURIComponent(pendingQr)}`;
       appLnk.classList.toggle("hidden", isInsideNativeMobileApp());
@@ -7467,11 +7462,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v116")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v116", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v117")) return;
+    // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
+    if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
+    const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
+    if (qrModalOpen) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v117", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v116", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v117", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7559,7 +7558,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v116", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v117", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -10730,6 +10729,7 @@ function printActiveParkingSticker() {
 window.handleScannedVehicleQr = function(qrToken) {
   const tok = String(qrToken || "").trim();
   if (!tok) return;
+  dismissSocitiesSplash();
   sessionStorage.setItem("gvh_pending_veh_qr", tok);
   if (STATE.token && STATE.user) {
     processPendingVehicleQrScan();
@@ -10741,16 +10741,18 @@ window.handleScannedVehicleQr = function(qrToken) {
 async function processPendingVehicleQrScan() {
   const qrToken = String(sessionStorage.getItem("gvh_pending_veh_qr") || "").trim();
   if (!qrToken) return;
+  dismissSocitiesSplash();
   if (!STATE.token || !STATE.user) {
     openAuthModal("login");
     return;
   }
   sessionStorage.removeItem("gvh_pending_veh_qr");
 
-  // Wait briefly for dashData if login just happened so societyAdsConfig is available accurately
+  // Start QR lookup IMMEDIATELY in parallel with any background dashboard sync (zero 4-second stall!)
+  const qrLookupPromise = apiCall({ action: "lookupVehicleByQrToken", vehQr: qrToken });
   if (!STATE.dashData?.societyAdsConfig && STATE.dashPromise) {
     try {
-      await Promise.race([STATE.dashPromise, new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([STATE.dashPromise, new Promise(r => setTimeout(r, 500))]);
     } catch (e) {}
   }
 
@@ -10769,7 +10771,7 @@ async function processPendingVehicleQrScan() {
   }
 
   try {
-    const res = await apiCall({ action: "lookupVehicleByQrToken", vehQr: qrToken });
+    const res = await qrLookupPromise;
 
     const revealScannedVehicleResult = () => {
       if (!res || !res.ok || !res.vehicle) {
@@ -12876,7 +12878,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.8</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.3</b> yet.
+        Your web portal is on <b>v2.1.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.3</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -21441,9 +21443,17 @@ let SOCITIES_SPLASH_DONE = false;
 function initSocitiesSplashScreen() {
   const el = $("socitiesSplashOverlay");
   if (!el) return;
+  // V19.3.1: Skip splash animation immediately when opening from a scanned Vehicle QR code!
+  const hasQrBoot = document.documentElement.classList.contains("qr-fast-boot") || Boolean(sessionStorage.getItem("gvh_pending_veh_qr"));
+  if (hasQrBoot) {
+    SOCITIES_SPLASH_DONE = true;
+    el.classList.add("is-gone");
+    return;
+  }
   SOCITIES_SPLASH_DONE = false;
-  // Auto-dismiss smoothly after animation completes (~2.45s) while data loads in background
-  setTimeout(() => dismissSocitiesSplash(), 2450);
+  // Faster smooth dismiss (~1.1s for returning logged-in users, ~2.1s for first landing)
+  const splashMs = (localStorage.getItem("gvh_token") && localStorage.getItem("gvh_user")) ? 1050 : 2100;
+  setTimeout(() => dismissSocitiesSplash(), splashMs);
 }
 
 function dismissSocitiesSplash() {
@@ -28688,7 +28698,20 @@ function applyScreenshotProtectionPolicy(allowed) {
 function initGlobalCopyAndScreenshotProtection() {
   if (V162_SECURITY_INIT) return;
   V162_SECURITY_INIT = true;
-  applyScreenshotProtectionPolicy(false);
+  // Preserve cached screenshot allowance on boot so Android never flips true -> false -> true!
+  let initialAllowShot = false;
+  try {
+    const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
+    if (savedU && savedU.role && savedU.role !== "Admin") {
+      const cKey = "gvh_dash_v193_" + savedU.role + "_" + savedU.loginId;
+      const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
+      if (cRaw) {
+        const cObj = JSON.parse(cRaw);
+        if (cObj && cObj.canTakeScreenshot === true) initialAllowShot = true;
+      }
+    }
+  } catch (e) {}
+  applyScreenshotProtectionPolicy(initialAllowShot);
 
   // 1. Block text selection, drag, right-click copy menu everywhere EXCEPT editable textboxes
   document.addEventListener("selectstart", e => {
@@ -29389,7 +29412,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinAndVer">Required Android Version</label>
-          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.8" required />
+          <input id="avMinAndVer" value="${esc(p.minAndroidVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.9" required />
         </div>
         <div>
           <label for="avMinAndCode">Android Build Code (versionCode)</label>
@@ -29397,7 +29420,7 @@ function buildAdminAppVersionControlCardHtml() {
         </div>
         <div>
           <label for="avMinIosVer">Required iOS Version</label>
-          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.8" required />
+          <input id="avMinIosVer" value="${esc(p.minIosVersion || CLIENT_NATIVE_FALLBACK_VER)}" placeholder="e.g., 2.1.9" required />
         </div>
         <div>
           <label for="avMinIosBuild">iOS Build Number</label>
@@ -29438,9 +29461,9 @@ async function saveAppVersionPolicyAction(e) {
       enforceMandatoryUpdate: Boolean($("avEnforceChk")?.checked),
       minWebVersion: ($("avMinWeb")?.value || "").trim(),
       minAndroidVersion: ($("avMinAndVer")?.value || "").trim(),
-      minAndroidVersionCode: Number($("avMinAndCode")?.value || 39),
+      minAndroidVersionCode: Number($("avMinAndCode")?.value || 40),
       minIosVersion: ($("avMinIosVer")?.value || "").trim(),
-      minIosBuild: Number($("avMinIosBuild")?.value || 39),
+      minIosBuild: Number($("avMinIosBuild")?.value || 40),
       androidApkUrl: ($("avAndUrl")?.value || "").trim(),
       iosUpdateUrl: ($("avIosUrl")?.value || "").trim(),
       releaseNotes: ($("avNotes")?.value || "").trim()

@@ -4,7 +4,8 @@
         <item name="colorPrimary">#B45309</item>
         <item name="colorPrimaryDark">#92400E</item>
         <item name="colorAccent">#EA580C</item>
-        <item name="android:statusBarColor">#92400E</item>
+        <item name="android:statusBarColor">#0F172A</item>
+        <item name="android:windowBackground">#0F172A</item>
     </style>
 
     <style name="Theme.GvhSociety.IncomingCall" parent="Theme.AppCompat.NoActionBar">
