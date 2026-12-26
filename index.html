@@ -25,7 +25,7 @@
   <link rel="dns-prefetch" href="https://script.googleusercontent.com" />
   <link rel="dns-prefetch" href="https://www.gstatic.com" />
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com" />
-  <link rel="stylesheet" href="styles.css?v=20261219v112" />
+  <link rel="stylesheet" href="styles.css?v=20261219v113" />
   <script src="https://www.gstatic.com/charts/loader.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js" defer></script>
@@ -35,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer
           onerror="const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';document.head.appendChild(s);"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
-  <script src="app.js?v=20261219v112" defer></script>
+  <script src="app.js?v=20261219v113" defer></script>
 </head>
 <body>
 
@@ -1590,6 +1590,16 @@
           <div>
             <label for="mpOccupation">Occupation / Profession</label>
             <input id="mpOccupation" placeholder="e.g., Engineer, Business, Homemaker" />
+          </div>
+          <div id="mpContactPrivacyRow" style="grid-column:1/-1;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:11px;padding:0.65rem 0.78rem;display:flex;align-items:center;justify-content:space-between;gap:0.65rem;">
+            <div style="min-width:0;">
+              <strong style="font-size:0.84rem;color:#0f172a;display:block;">📞 Show My Contact Number Everywhere</strong>
+              <small id="mpContactPrivacyHint" class="muted-text" style="font-size:0.75rem;display:block;margin-top:2px;">Turn OFF to hide your mobile number across Contact Directory, Dixit Connect, Vehicle Lookup &amp; Property pages (Admin can still view).</small>
+            </div>
+            <label class="fancy-switch" style="flex-shrink:0;">
+              <input type="checkbox" id="mpShowMyContactChk" checked />
+              <span class="fancy-slider"></span>
+            </label>
           </div>
           <div style="grid-column:1/-1;">
             <label for="mpEmergency">Emergency Contact (Name &amp; Phone)</label>

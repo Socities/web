@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbwyohlwViGTyaAgayifkkenS2QaAlMYqp9kxlSZgN2Fd1jsBi1gwutaPYy1NbnESI2b/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxjA2HAYWpX0IqB68mel92Iy8kUB-YheVcmQ19HZEy4bb_gS4WasjoeQ1FrD8mBtpYX/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.0.3";
+const CLIENT_WEB_VERSION = "19.1";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.6";
 const CLIENT_NATIVE_FALLBACK_CODE = 37;
 let BOOT_URL_APP_VER = "";
@@ -1350,7 +1350,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v190_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v191_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1629,7 +1629,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -1903,7 +1903,7 @@ function renderActiveTab() {
       if (!STATE.allSheetsData) loadAllSheetsRaw(false);
       else renderAllSheetsGrid();
       break;
-    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardFestivalBannerHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
+    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardFestivalBannerHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
@@ -1911,7 +1911,7 @@ function renderActiveTab() {
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
     case "complaintsHub": el.innerHTML = viewComplaintsHub(); break;
-    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? (renderDashboardFestivalBannerHtml() + renderDashboardPropertyAdsHtml()) : "") + viewStaffHub(); break;
+    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? (renderDashboardFestivalBannerHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml()) : "") + viewStaffHub(); break;
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
@@ -2387,6 +2387,7 @@ function viewOverview() {
     ${myPendencyFlashBanner}
     ${renderDashboardWelfareNoticesHtml()}
     ${renderDashboardPropertyAdsHtml()}
+    ${renderDashboardExcessSalaryAlertsHtml()}
     ${renderDashboardStaffReceiverCardHtml()}
     ${renderCommitteeComplaintsDashHtml()}
     ${renderMemberPropertyStatusOverviewCardHtml()}
@@ -7466,11 +7467,11 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v112")) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v112", "1");
+    if (sessionStorage.getItem("gvh_sw_reloaded_v113")) return;
+    sessionStorage.setItem("gvh_sw_reloaded_v113", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v112", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v113", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7558,7 +7559,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v112", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v113", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9558,7 +9559,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10895,7 +10896,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -10929,6 +10930,7 @@ function viewContactDirectory() {
   const tenCnt = list.filter(c => c.role === "Tenant").length;
 
   return `
+    ${renderContactPrivacyBannerOrAdminPanelHtml()}
     <div class="card">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
         <div>
@@ -10996,9 +10998,19 @@ function renderContactDirectoryTable() {
     const isTenant = c.role === "Tenant";
     const roleStyle = isTenant ? "background:#dbeafe;color:#1e40af;" : "background:#fef3c7;color:#92400e;";
     const digits = String(c.mobile || "").replace(/\D/g, "");
+    const isAdmView = STATE.user?.role === "Admin";
+    const admTag = isAdmView
+      ? (c.adminMobileOverride === "FORCE_HIDE"
+          ? `<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:0.66rem;">🔒 Forced Hidden by Admin</span>`
+          : (c.adminMobileOverride === "FORCE_SHOW"
+              ? `<br><span class="badge" style="background:#dcfce7;color:#166534;font-size:0.66rem;">👁️ Forced Visible by Admin</span>`
+              : (c.userHidMobile ? `<br><span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.66rem;">🔒 Hidden by User (Admin View)</span>` : "")))
+      : "";
     const phoneHtml = digits
-      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(c.name)}')">📞 ${esc(digits)}</button>`
-      : `<small class="muted-text">Not available</small>`;
+      ? `<button type="button" class="dial-copy-btn" onclick="copyAndDialPhone('${esc(digits)}', '${esc(c.name)}')">📞 ${esc(digits)}</button>${admTag}`
+      : (c.mobileHidden
+          ? `<span class="badge" style="background:#f1f5f9;color:#475569;font-size:0.72rem;">🔒 Contact Hidden</span>`
+          : `<small class="muted-text">Not available</small>`);
     const detailHtml = isTenant
       ? `<small class="muted-text">Owner: ${esc(c.ownerName || "—")}</small>`
       : (c.positionBadge
@@ -12835,7 +12847,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.0</b> yet.
+        Your web portal is on <b>v2.1.6</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.1</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19854,6 +19866,7 @@ function computeDashLiveSig(d) {
     commGrpSig: (d.myCommGroups || []).map(g => `${g.groupId}:${g.name}:${g.isBlockedByAdmin ? 1 : 0}:${(g.members || []).length}`).join(","),
     commBlkSig: Object.keys(d.peerBlockMap || {}).length + ":" + (d.allCommGroups || []).map(g => `${g.groupId}:${g.isBlockedByAdmin ? 1 : 0}`).join(","),
     festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
+    exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || ""),
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19906,7 +19919,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v190_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v191_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -23543,6 +23556,7 @@ function viewStaffHub() {
           <button type="button" class="btn" style="background:#1e3a8a;color:#fff;width:100%;" onclick="openStaffAttRecordModal('${esc(sm.myStaffProfile.staffId)}')">👁️ Open My Attendance Popup Window</button>
         </div>
       </div>` : "")}
+      ${hasRight("Head", u) ? renderHeadAdminExcessSalaryControlHtml() : ""}
       <div class="card">
         <h3>💸 Staff Salary Payment History (${salLogs.length})</h3>
         <div class="dash-scroll-table">
@@ -28968,7 +28982,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.0)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.1)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -29397,6 +29411,19 @@ function openMyProfileModal() {
   if ($("mpOccupation")) $("mpOccupation").value = prof.occupation || stf.position || "";
   if ($("mpEmergency")) $("mpEmergency").value = prof.emergencyContact || "";
   if ($("mpBioAddress")) $("mpBioAddress").value = prof.bioAddress || stf.address || "";
+  const isAdmMp = u.role === "Admin";
+  $("mpContactPrivacyRow")?.classList.toggle("hidden", isAdmMp);
+  if (!isAdmMp && $("mpShowMyContactChk")) {
+    $("mpShowMyContactChk").checked = STATE.dashData?.myContactNumberVisible !== false;
+    const admOv = STATE.dashData?.myContactAdminOverride || "AUTO";
+    if ($("mpContactPrivacyHint")) {
+      $("mpContactPrivacyHint").textContent = admOv === "FORCE_HIDE"
+        ? "⚠️ Admin has currently set your contact number to HIDDEN across the portal."
+        : (admOv === "FORCE_SHOW"
+          ? "⚠️ Admin has currently set your contact number to VISIBLE across the portal."
+          : "Turn OFF to hide your mobile number across Contact Directory, Dixit Connect, Vehicle Lookup & Property pages (Society Admin can still view).");
+    }
+  }
 
   const prev = $("mpPhotoPreview");
   const headerImg = $("portalUserAvatar")?.querySelector("img");
@@ -29478,6 +29505,7 @@ async function submitMyUserProfile(e) {
       occupation: ($("mpOccupation")?.value || "").trim(),
       emergencyContact: ($("mpEmergency")?.value || "").trim(),
       bioAddress: ($("mpBioAddress")?.value || "").trim(),
+      showMyContactNumber: STATE.user?.role !== "Admin" ? Boolean($("mpShowMyContactChk")?.checked) : undefined,
       photo: MY_PROFILE_PENDING_PHOTO,
       removePhoto: MY_PROFILE_REMOVE_PHOTO
     });
@@ -35041,4 +35069,365 @@ function filterFestUsersList(selStr, q) {
   document.querySelectorAll(`${selStr} .fest-u-row`).forEach(r => {
     r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
   });
+}
+/* ==================== V19.1: EXCESS STAFF SALARY DASHBOARD & CONTACT NUMBER PRIVACY CONTROLS ==================== */
+
+function renderDashboardExcessSalaryAlertsHtml() {
+  const list = STATE.dashData?.excessSalaryDashAlerts || [];
+  if (!list.length) return "";
+  return `
+    <div class="card" style="border-left:5px solid #d97706;background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem;">
+        <div>
+          <h3 style="margin:0;color:#92400e;">💰 Staff Salary Paid Above Monthly Salary (${list.length})</h3>
+          <small class="muted-text">Transparent record of staff salary payments exceeding regular monthly salary.</small>
+        </div>
+        <span class="badge" style="background:#fef3c7;color:#92400e;font-weight:800;">Head / Admin Payment Notice</span>
+      </div>
+      <div class="dash-scroll-table">
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Staff</th>
+              <th>Monthly Salary</th>
+              <th>Net Paid</th>
+              <th>Extra Paid</th>
+              <th>Paid By / Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(x => `
+              <tr>
+                <td><b>${esc(x.month)}</b></td>
+                <td><b>${esc(x.staffName)}</b><br><small class="muted-text">${esc(x.position)}</small></td>
+                <td>₹${Number(x.monthlySalary || 0).toLocaleString("en-IN")}</td>
+                <td style="font-weight:900;color:#15803d;">₹${Number(x.netPaid || 0).toLocaleString("en-IN")}</td>
+                <td><span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:900;">+₹${Number(x.excessAmount || 0).toLocaleString("en-IN")}</span></td>
+                <td><small>${esc(x.paymentMode)}<br>By ${esc(x.paidBy)}${x.remarks ? `<br><i>${esc(x.remarks)}</i>` : ""}</small></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderHeadAdminExcessSalaryControlHtml() {
+  const cfg = STATE.dashData?.excessSalaryDashConfig || { enabled: true, targetScope: "ALL", targetRoles: [], targetUsers: [] };
+  const allExcess = STATE.dashData?.allExcessSalaryPayments || [];
+  const allUsers = getAllPortalTargetUsersV15();
+  const selRoles = new Set((cfg.targetRoles || []).map(r => String(r).toLowerCase()));
+  const selUsers = new Set((cfg.targetUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+
+  return `
+    <div class="card" style="border-left:5px solid #b45309;background:linear-gradient(135deg,#fffbeb 0%,#ffffff 100%);margin-bottom:1rem;">
+      <details open>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#92400e;">💰 Excess Staff Salary (&gt; Monthly Salary) — Dashboard Reflection Control (Head &amp; Admin)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              Salary paid by Head/Admin automatically clears unpaid Upcoming Expenses. If Net Paid exceeds Monthly Salary, control who sees it on their Dashboard below.
+            </div>
+          </div>
+          <span class="badge" style="background:${cfg.enabled ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};font-weight:800;">
+            ${cfg.enabled ? "✅ Enabled" : "⛔ Disabled"} • ${allExcess.length} Excess Payment(s)
+          </span>
+        </summary>
+
+        <form onsubmit="saveExcessSalaryDashConfigForm(event)" style="margin-top:0.8rem;padding-top:0.7rem;border-top:1px solid #fde68a;">
+          <div class="fancy-toggle-row" style="border-color:#fcd34d;background:#ffffff;margin-bottom:0.6rem;">
+            <div>
+              <strong style="font-size:0.86rem;color:#92400e;">Show Excess Staff Salary Payments (&gt; Monthly Salary) on User Dashboards</strong>
+              <div class="muted-text" style="font-size:0.76rem;">Toggle ON/OFF for Individual User(s), Portal Role(s), or All Users.</div>
+            </div>
+            <label class="fancy-switch">
+              <input type="checkbox" id="exSalEnabledChk" ${cfg.enabled ? "checked" : ""} />
+              <span class="fancy-slider"></span>
+            </label>
+          </div>
+
+          <div class="grid grid-2" style="gap:0.6rem;align-items:end;">
+            <div>
+              <label for="exSalScopeSel">🎯 Show On Dashboards Of *</label>
+              <select id="exSalScopeSel" onchange="onExSalScopeChange()" style="margin:0;">
+                <option value="ALL" ${cfg.targetScope === "ALL" ? "selected" : ""}>🌐 All Users (Everyone)</option>
+                <option value="ROLES" ${cfg.targetScope === "ROLES" ? "selected" : ""}>🛡️ Specific Portal Role(s)</option>
+                <option value="USERS" ${cfg.targetScope === "USERS" ? "selected" : ""}>👤 Specific Individual User(s)</option>
+              </select>
+            </div>
+            <div>
+              <button id="exSalSaveBtn" type="submit" class="btn btn-success" style="width:100%;">✓ Save Excess Salary Visibility</button>
+            </div>
+          </div>
+
+          <div id="exSalRolesWrap" class="${cfg.targetScope === "ROLES" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #fcd34d;border-radius:10px;padding:0.6rem;margin-top:0.55rem;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:0.35rem;font-size:0.82rem;">
+              ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Admin","⚙️ Admin"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="exsal-role-chk" value="${v}" ${selRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> ${l}</label>`
+              ).join("")}
+            </div>
+          </div>
+
+          <div id="exSalUsersWrap" class="${cfg.targetScope === "USERS" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #fcd34d;border-radius:10px;padding:0.6rem;margin-top:0.55rem;">
+            <input placeholder="🔍 Search user by flat, name, or role..." oninput="filterExSalUsersList(this.value)" style="margin-bottom:0.4rem;font-size:0.8rem;" />
+            <div id="exSalUsersList" style="max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:0.25rem;">
+              ${allUsers.map(u => {
+                const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                return `<label class="exsal-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.38rem;margin:0;font-size:0.8rem;cursor:pointer;">
+                  <input type="checkbox" class="exsal-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selUsers.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                  <span>${esc(u.label)}</span>
+                </label>`;
+              }).join("")}
+            </div>
+          </div>
+        </form>
+
+        ${allExcess.length ? `
+          <div class="dash-scroll-table" style="margin-top:0.75rem;">
+            <table>
+              <thead><tr><th>Month</th><th>Staff</th><th>Monthly vs Paid</th><th>Extra</th><th>Dashboard Status</th></tr></thead>
+              <tbody>
+                ${allExcess.map(x => `
+                  <tr>
+                    <td><b>${esc(x.month)}</b></td>
+                    <td><b>${esc(x.staffName)}</b> (${esc(x.position)})</td>
+                    <td>₹${Number(x.monthlySalary).toLocaleString("en-IN")} → <b style="color:#15803d;">₹${Number(x.netPaid).toLocaleString("en-IN")}</b></td>
+                    <td><span class="badge" style="background:#fee2e2;color:#991b1b;">+₹${Number(x.excessAmount).toLocaleString("en-IN")}</span></td>
+                    <td>
+                      <button type="button" class="btn ${x.isHidden ? "btn-success" : "btn-outline"}" style="padding:0.22rem 0.58rem;font-size:0.73rem;" onclick="toggleExcessSalaryItemAction('${esc(x.salaryId)}', ${!x.isHidden})">
+                        ${x.isHidden ? "👁️ Show on Dash" : "🙈 Hide from Dash"}
+                      </button>
+                    </td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>` : ""}
+      </details>
+    </div>`;
+}
+
+function onExSalScopeChange() {
+  const sc = $("exSalScopeSel")?.value || "ALL";
+  $("exSalRolesWrap")?.classList.toggle("hidden", sc !== "ROLES");
+  $("exSalUsersWrap")?.classList.toggle("hidden", sc !== "USERS");
+}
+
+function filterExSalUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#exSalUsersList .exsal-u-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function saveExcessSalaryDashConfigForm(e) {
+  e.preventDefault();
+  const enabled = Boolean($("exSalEnabledChk")?.checked);
+  const targetScope = ($("exSalScopeSel")?.value || "ALL").trim();
+  const targetRoles = [...document.querySelectorAll(".exsal-role-chk:checked")].map(c => c.value);
+  const targetUsers = [...document.querySelectorAll(".exsal-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  const btn = $("exSalSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveExcessSalaryDashConfig", enabled, targetScope, targetRoles, targetUsers });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Excess Salary Visibility"; }
+  }
+}
+
+async function toggleExcessSalaryItemAction(salaryId, hide) {
+  const res = await apiCall({ action: "toggleExcessSalaryItemVisibility", salaryId, hide });
+  if (res && res.ok) {
+    showLiveFlashToast(hide ? "🙈 Hidden" : "👁️ Visible", res.message);
+    await refreshDashboard(true);
+  } else {
+    alert(res?.error || "Could not update visibility.");
+  }
+}
+
+/* ---------- CONTACT NUMBER PRIVACY BANNER (NON-ADMIN USERS) & ADMIN MANAGER ---------- */
+function renderContactPrivacyBannerOrAdminPanelHtml() {
+  const u = STATE.user || {};
+  if (u.role !== "Admin") {
+    const isVis = STATE.dashData?.myContactNumberVisible !== false;
+    const admOv = STATE.dashData?.myContactAdminOverride || "AUTO";
+    const lockNote = admOv === "FORCE_HIDE"
+      ? `<span class="badge" style="background:#fee2e2;color:#991b1b;font-size:0.72rem;">⚠️ Admin forced your contact number HIDDEN</span>`
+      : (admOv === "FORCE_SHOW" ? `<span class="badge" style="background:#dcfce7;color:#166534;font-size:0.72rem;">⚠️ Admin forced your contact number VISIBLE</span>` : "");
+    return `
+      <div class="card" style="border-left:5px solid ${isVis ? "#0f766e" : "#dc2626"};background:${isVis ? "#f0fdfa" : "#fef2f2"};margin-bottom:0.9rem;padding:0.8rem 1rem;">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.65rem;align-items:center;">
+          <div style="flex:1;min-width:220px;">
+            <strong style="font-size:0.92rem;color:#0f172a;">
+              ${isVis ? "📞 Your Contact Number is VISIBLE Everywhere" : "🔒 Your Contact Number is HIDDEN Everywhere"}
+            </strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              You can enable or disable showing your contact number across Contact Directory, Dixit Connect, Vehicle Lookup, Property Ads &amp; Property Status (Society Admin can always view).
+            </div>
+            ${lockNote ? `<div style="margin-top:4px;">${lockNote}</div>` : ""}
+          </div>
+          <label class="fancy-switch" title="Enable / Disable Showing My Contact Number Everywhere">
+            <input type="checkbox" id="cdMyContactVisToggle" ${isVis ? "checked" : ""} onchange="toggleMyContactVisibilityNow(this.checked)" />
+            <span class="fancy-slider"></span>
+          </label>
+        </div>
+      </div>`;
+  }
+
+  const cfg = STATE.dashData?.contactPrivacyConfig || { viewerPolicyMode: "ALL", viewerRoles: [], viewerUsers: [], userHideMap: {}, adminOwnerOverrides: {} };
+  const allUsers = getAllPortalTargetUsersV15();
+  const selRoles = new Set((cfg.viewerRoles || []).map(r => String(r).toLowerCase()));
+  const selUsers = new Set((cfg.viewerUsers || []).map(x => `${x.role}|${x.loginId}|${x.name}`.toLowerCase()));
+  const showCustom = cfg.viewerPolicyMode === "ALLOW_CUSTOM" || cfg.viewerPolicyMode === "BLOCK_CUSTOM";
+  const allCommList = (STATE.dashData?.allCommUsers && STATE.dashData.allCommUsers.length)
+    ? STATE.dashData.allCommUsers.filter(x => !x.isSelf)
+    : allUsers.map(x => ({
+        userKey: x.role === "Member" ? `Member::${x.flatNo}` : (x.role === "Tenant" ? `Tenant::${x.name}::${x.flatNo}` : `${x.role}::${x.loginId}`),
+        displayName: x.label
+      }));
+  const hiddenByUsers = Object.keys(cfg.userHideMap || {}).filter(k => cfg.userHideMap[k]);
+  const overrideEntries = Object.entries(cfg.adminOwnerOverrides || {});
+
+  return `
+    <div class="card" style="border-left:5px solid #1e1b4b;background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);margin-bottom:0.95rem;">
+      <details>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Contact Number Visibility Manager (Admin Rights — Individual Users, Portal Roles &amp; All)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              Policy: <b>${esc(cfg.viewerPolicyMode)}</b> • User-Hidden: <b>${hiddenByUsers.length}</b> • Admin Overrides: <b>${overrideEntries.length}</b> • Admin always sees all numbers
+            </div>
+          </div>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage Contact Privacy ▾</span>
+        </summary>
+
+        <form onsubmit="saveAdminContactPrivacyPolicyForm(event)" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid #cbd5e1;">
+          <label for="admCpPolicyMode" style="font-weight:800;color:#1e1b4b;">1. Project-Wide Contact Number Viewer Rights</label>
+          <select id="admCpPolicyMode" onchange="onAdmCpPolicyModeChange()" style="max-width:480px;">
+            <option value="ALL" ${cfg.viewerPolicyMode === "ALL" ? "selected" : ""}>🌐 Enable for All Portals (Users control their own number)</option>
+            <option value="ALLOW_CUSTOM" ${cfg.viewerPolicyMode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Enable ONLY for Selected Portal Role(s) / Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${cfg.viewerPolicyMode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Disable for Selected Portal Role(s) / Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${cfg.viewerPolicyMode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Disable for Everyone (Only Admin Can See Contact Numbers)</option>
+          </select>
+
+          <div id="admCpCustomWrap" class="${showCustom ? "" : "hidden"}" style="margin-top:0.55rem;">
+            <div class="grid grid-2" style="gap:0.65rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;">
+                <strong style="font-size:0.8rem;display:block;margin-bottom:0.4rem;">🛡️ Portal Roles:</strong>
+                <div style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.82rem;">
+                  ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                    `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="adm-cp-role-chk" value="${v}" ${selRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:16px;height:16px;margin:0;" /> ${l}</label>`
+                  ).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;">
+                <strong style="font-size:0.8rem;display:block;margin-bottom:0.35rem;">👤 Specific Individual User(s):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterAdmCpUsersList(this.value)" style="margin-bottom:0.4rem;font-size:0.78rem;" />
+                <div id="admCpUsersList" style="max-height:155px;overflow-y:auto;display:flex;flex-direction:column;gap:0.25rem;">
+                  ${allUsers.map(x => {
+                    const k = `${x.role}|${x.loginId}|${x.name}`.toLowerCase();
+                    return `<label class="adm-cp-u-row" data-hay="${esc((x.label + " " + x.role + " " + x.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.78rem;cursor:pointer;">
+                      <input type="checkbox" class="adm-cp-user-chk" value="${esc(JSON.stringify({ role: x.role, loginId: x.loginId, flatNo: x.flatNo, name: x.name }))}" ${selUsers.has(k) ? "checked" : ""} style="width:15px;height:15px;margin:0;" />
+                      <span>${esc(x.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="admCpSavePolicyBtn" type="submit" class="btn btn-success" style="margin-top:0.65rem;padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Contact Visibility Policy</button>
+        </form>
+
+        <div style="margin-top:0.9rem;padding-top:0.75rem;border-top:1px solid #cbd5e1;">
+          <strong style="font-size:0.84rem;color:#1e1b4b;display:block;margin-bottom:0.45rem;">2. Show / Disable Any Specific User's Contact Number (Override User Setting)</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+            <select id="admCpOwnerSel" style="flex:1;min-width:220px;margin:0;">
+              <option value="">-- Select User --</option>
+              ${allCommList.map(x => `<option value="${esc(x.userKey)}">${esc(x.displayName)}</option>`).join("")}
+            </select>
+            <select id="admCpOverrideModeSel" style="width:210px;margin:0;">
+              <option value="FORCE_SHOW">👁️ Force Show Everywhere</option>
+              <option value="FORCE_HIDE">🚫 Force Hide Everywhere</option>
+              <option value="AUTO">↺ Reset to User Choice</option>
+            </select>
+            <button type="button" class="btn btn-outline" style="border-color:#1e1b4b;color:#1e1b4b;font-weight:800;padding:0.42rem 0.85rem;" onclick="applyAdminUserContactOverrideAction()">Apply</button>
+          </div>
+          ${overrideEntries.length ? `
+            <div style="margin-top:0.55rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+              ${overrideEntries.map(([k, v]) => `
+                <span class="badge" style="background:${v === "FORCE_HIDE" ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};font-size:0.74rem;display:inline-flex;align-items:center;gap:0.35rem;">
+                  ${esc(k)} (${v === "FORCE_HIDE" ? "Hidden" : "Visible"})
+                  <button type="button" style="border:none;background:transparent;cursor:pointer;font-weight:900;color:inherit;padding:0;" onclick="resetAdminUserContactOverride('${esc(k)}')">&times;</button>
+                </span>`).join("")}
+            </div>` : ""}
+        </div>
+      </details>
+    </div>`;
+}
+
+async function toggleMyContactVisibilityNow(visible) {
+  const chk = $("cdMyContactVisToggle");
+  if (chk) chk.disabled = true;
+  try {
+    const res = await apiCall({ action: "saveMyContactVisibility", visible: Boolean(visible) });
+    if (!res || !res.ok) {
+      if (chk) chk.checked = !visible;
+      return alert(res?.error || "Could not update contact visibility.");
+    }
+    if (STATE.dashData) STATE.dashData.myContactNumberVisible = Boolean(visible);
+    showLiveFlashToast(visible ? "📞 Contact Visible" : "🔒 Contact Hidden", res.message);
+    renderActiveTab();
+  } finally {
+    if (chk) chk.disabled = false;
+  }
+}
+
+function onAdmCpPolicyModeChange() {
+  const m = $("admCpPolicyMode")?.value || "ALL";
+  $("admCpCustomWrap")?.classList.toggle("hidden", m !== "ALLOW_CUSTOM" && m !== "BLOCK_CUSTOM");
+}
+
+function filterAdmCpUsersList(q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll("#admCpUsersList .adm-cp-u-row").forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function saveAdminContactPrivacyPolicyForm(e) {
+  e.preventDefault();
+  const viewerPolicyMode = ($("admCpPolicyMode")?.value || "ALL").trim();
+  const viewerRoles = [...document.querySelectorAll(".adm-cp-role-chk:checked")].map(c => c.value);
+  const viewerUsers = [...document.querySelectorAll(".adm-cp-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+
+  const btn = $("admCpSavePolicyBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "adminSaveContactPrivacyConfig", viewerPolicyMode, viewerRoles, viewerUsers });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Contact Visibility Policy"; }
+  }
+}
+
+async function applyAdminUserContactOverrideAction() {
+  const ownerKey = ($("admCpOwnerSel")?.value || "").trim();
+  const overrideMode = ($("admCpOverrideModeSel")?.value || "AUTO").trim();
+  if (!ownerKey) return alert("Please select a user.");
+  const res = await apiCall({ action: "adminSetUserContactOverride", ownerKey, overrideMode });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
+}
+
+async function resetAdminUserContactOverride(ownerKey) {
+  const res = await apiCall({ action: "adminSetUserContactOverride", ownerKey, overrideMode: "AUTO" });
+  if (res && res.ok) await refreshDashboard(true);
 }

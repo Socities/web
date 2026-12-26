@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.0.3",
+  "webVersion": "19.1",
   "androidVersion": "2.1.6",
   "androidVersionCode": 37,
   "iosVersion": "2.1.6",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.0.3: Fixed mobile Festival Banner alignment (icon + heading row on top, full-width greeting below, dedicated Pause Animations footer row with zero overlap) and made every moving festival clipart disappear cleanly on touch/tap without blocking page scroll."
+  "releaseNotes": "v19.1: Staff salary payments made by Head or Admin now automatically clear matching unpaid Upcoming Expenses from user dashboards; payments exceeding monthly salary reflect on user dashboards with Head & Admin Show/Disable rights (Individual User(s), Portal Role(s), or All); added User 'Show My Contact Number Everywhere' privacy toggle across the entire project (except Admin) plus Admin Contact Privacy & Override Manager, preserving all v19.0.3 features."
 }
