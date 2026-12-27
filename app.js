@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxEItHd90e9YF7OWnrznpSJ9BkNluWpyPeZY63GSt0aLbD7sqfy3NJa8Wt7dNQGiJ8S/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzMLXsLp3Mbm3fKjthMJtEVrwEcrT_XlUfv7SWxpTsaTqgiouX6M-8lwhdr0hnX0FQY/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.3.1";
+const CLIENT_WEB_VERSION = "19.4";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v193_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v194_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -2213,14 +2213,18 @@ function viewOverview() {
 
   const bankInAfter = Number(a.bankReceiptsAfter || 0) + Number(a.bankDepositsAfter || 0);
   const bankOutAfter = Number(a.bankExpensesAfter || 0) + Number(a.bankWithdrawalsAfter || 0);
-  const bankFlashBanner = `
+  const isBankHidden = Boolean(a.bankBalanceHidden || STATE.dashData?.canViewBankBalance === false);
+  const liveFeedMeta = a.liveBankFeedMeta || null;
+  const bankFlashBanner = isBankHidden ? "" : `
     <div class="bank-flash-banner">
       <div>
-        <span class="bank-live-pill">🏦 LIVE SOCIETY BANK BALANCE</span>
+        <span class="bank-live-pill">${liveFeedMeta ? (liveFeedMeta.sourceMode === "LIVE_API" ? `🟢 LIVE BANK PORTAL API • ${esc(liveFeedMeta.bankName)}` : `📧 LIVE BANK EMAIL FEED • ${esc(liveFeedMeta.bankName)}`) : "🏦 LIVE SOCIETY BANK BALANCE"}</span>
         <div style="font-size:0.86rem;opacity:0.92;margin-top:0.4rem;">
-          ${a.hasSharedBank
-            ? `Verified Base: <b>₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")}</b> (${esc(a.bankUpdatedBy)} • ${esc(a.bankUpdatedAt)})${(bankInAfter > 0 || bankOutAfter > 0) ? ` &nbsp;|&nbsp; Auto-Synced: <b>+₹${bankInAfter.toLocaleString("en-IN")}</b> In / <b>−₹${bankOutAfter.toLocaleString("en-IN")}</b> Out` : ""}${a.bankNote ? ` • ${esc(a.bankNote)}` : ""}`
-            : "Synced live from Society Accounts (Update anytime from Account Entries)"}
+          ${liveFeedMeta
+            ? `Fetched directly from <b>${esc(liveFeedMeta.bankName)}${liveFeedMeta.accountLast4 ? " (••" + esc(liveFeedMeta.accountLast4) + ")" : ""}</b> • Synced: <b>${esc(liveFeedMeta.lastSyncedAt || "Just now")}</b>`
+            : (a.hasSharedBank
+              ? `Verified Base: <b>₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")}</b> (${esc(a.bankUpdatedBy)} • ${esc(a.bankUpdatedAt)})${(bankInAfter > 0 || bankOutAfter > 0) ? ` &nbsp;|&nbsp; Auto-Synced: <b>+₹${bankInAfter.toLocaleString("en-IN")}</b> In / <b>−₹${bankOutAfter.toLocaleString("en-IN")}</b> Out` : ""}${a.bankNote ? ` • ${esc(a.bankNote)}` : ""}`
+              : "Synced live from Society Accounts (Update anytime from Account Entries)")}
         </div>
       </div>
       <div style="text-align:right;">
@@ -2395,11 +2399,12 @@ function viewOverview() {
     ${eventSpotlight}
     ${renderDashboardTimedMaintAndGuidesHtml()}
     <div class="dash-kpi-grid">
+      ${isBankHidden ? "" : `
       <div class="dash-kpi-card kpi-bank">
-        <div class="dash-kpi-label">🏦 Society Bank Account</div>
+        <div class="dash-kpi-label">🏦 Society Bank Account ${liveFeedMeta ? `<span class="badge" style="background:#dcfce7;color:#166534;font-size:0.64rem;margin-left:3px;">LIVE</span>` : ""}</div>
         <div class="dash-kpi-value">₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</div>
-        <div class="dash-kpi-sub">Base ₹${Number(a.publishedBankBalance ?? a.openingBalance ?? 0).toLocaleString("en-IN")} + In ₹${bankInAfter.toLocaleString("en-IN")}${Number(a.bankWithdrawalsAfter || 0) > 0 ? ` − Handover ₹${Number(a.bankWithdrawalsAfter).toLocaleString("en-IN")}` : ""}${Number(a.bankExpensesAfter || 0) > 0 ? ` − Bank Exp ₹${Number(a.bankExpensesAfter).toLocaleString("en-IN")}` : ""}</div>
-      </div>
+        <div class="dash-kpi-sub">${liveFeedMeta ? `${esc(liveFeedMeta.bankName)} • Synced ${esc(liveFeedMeta.lastSyncedAt || "Live")}` : `Base ₹${Number(a.publishedBankBalance ?? a.openingBalance ?? 0).toLocaleString("en-IN")} + In ₹${bankInAfter.toLocaleString("en-IN")}${Number(a.bankWithdrawalsAfter || 0) > 0 ? ` − Handover ₹${Number(a.bankWithdrawalsAfter).toLocaleString("en-IN")}` : ""}${Number(a.bankExpensesAfter || 0) > 0 ? ` − Bank Exp ₹${Number(a.bankExpensesAfter).toLocaleString("en-IN")}` : ""}`}</div>
+      </div>`}
       <div class="dash-kpi-card kpi-cash">
         <div class="dash-kpi-label">💵 Society Cash in Hand</div>
         <div class="dash-kpi-value">₹${Number(a.totalCashInHand || 0).toLocaleString("en-IN")}</div>
@@ -2423,7 +2428,7 @@ function viewOverview() {
       <div class="dash-kpi-card kpi-net">
         <div class="dash-kpi-label">🏛️ Total Fund Available</div>
         <div class="dash-kpi-value">₹${Number(a.totalFundAvailable || 0).toLocaleString("en-IN")}</div>
-        <div class="dash-kpi-sub">Bank ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")} + Cash ₹${Number(a.totalCashInHand || 0).toLocaleString("en-IN")}${Number(a.generalCashNetAfter || 0) !== 0 ? ` ${Number(a.generalCashNetAfter) > 0 ? "+" : "−"} Gen.Cash ₹${Math.abs(Number(a.generalCashNetAfter)).toLocaleString("en-IN")}` : ""} • +Pend = ₹${Number(a.projectedFundWithPending || 0).toLocaleString("en-IN")}</div>
+        <div class="dash-kpi-sub">${isBankHidden ? `Cash Held ₹${Number(a.totalCashInHand || 0).toLocaleString("en-IN")}` : `Bank ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")} + Cash ₹${Number(a.totalCashInHand || 0).toLocaleString("en-IN")}${Number(a.generalCashNetAfter || 0) !== 0 ? ` ${Number(a.generalCashNetAfter) > 0 ? "+" : "−"} Gen.Cash ₹${Math.abs(Number(a.generalCashNetAfter)).toLocaleString("en-IN")}` : ""}`} • +Pend = ₹${Number(a.projectedFundWithPending || 0).toLocaleString("en-IN")}</div>
       </div>
     </div>
 
@@ -2560,7 +2565,7 @@ function viewAccounts() {
     <div class="grid grid-4" style="margin-bottom:1.25rem;">
       <div class="stat-box"><h4>Total Fund Received</h4><p style="color:#16a34a;">₹${Number(a.totalReceived || 0).toLocaleString("en-IN")}</p></div>
       <div class="stat-box"><h4>Total Expenses</h4><p style="color:#dc2626;">₹${Number(a.totalExpenses || 0).toLocaleString("en-IN")}</p></div>
-      <div class="stat-box"><h4>Total Fund Available (incl. Bank)</h4><p>₹${Number(a.totalFundAvailable || 0).toLocaleString("en-IN")}</p></div>
+      <div class="stat-box"><h4>Total Fund Available${a.bankBalanceHidden ? "" : " (incl. Bank)"}</h4><p>₹${Number(a.totalFundAvailable || 0).toLocaleString("en-IN")}</p></div>
       <div class="stat-box">
         <h4>Net ${isProfit ? "Surplus (Profit)" : "Deficit (Loss)"}</h4>
         <p style="color:${isProfit ? "#16a34a" : "#dc2626"};">
@@ -2570,18 +2575,8 @@ function viewAccounts() {
       </div>
     </div>
     ${isResident ? `<div class="card" style="background:#fffbeb;border:1px solid #fde68a;"><strong>My Flat (${esc(STATE.user.flatNo)}):</strong> Paid: <b>₹${Number(a.myTotalPaid || 0).toLocaleString("en-IN")}</b> | Old Pendency: <b style="color:#dc2626;">₹${Number(a.myPendingOld || 0).toLocaleString("en-IN")}</b> &nbsp; <small class="muted-text">(Download your own flat's PDF receipts from the <b>My Receipts</b> tab)</small></div>` : ""}
-    <div class="card">
-      <h3>📥 Download Dynamic Excel Financial Statement (.xlsx)</h3>
-      <p class="muted-text" style="font-size:0.82rem;margin-bottom:0.5rem;">Generates 5 formula-linked worksheets: Summary, Receipts, Payments, Bank Reconciliation &amp; Pending Maintenance.</p>
-      <div class="grid grid-4" style="margin-top:0.5rem;">
-        <div><label>Filter Mode</label><select id="expFilterMode" onchange="toggleExportInputs()"><option value="date">Date Range</option><option value="month">Month Wise</option><option value="year">Year Wise</option></select></div>
-        <div id="expDateWrap"><label>From Date</label><input type="date" id="expFrom" /></div>
-        <div id="expDateWrap2"><label>To Date</label><input type="date" id="expTo" /></div>
-        <div id="expMonthWrap" class="hidden"><label>Select Month</label><input type="month" id="expMonth" /></div>
-        <div id="expYearWrap" class="hidden"><label>Select Year</label><input type="number" id="expYear" value="${new Date().getFullYear()}" min="2020" max="2035" /></div>
-      </div>
-      <button class="btn btn-success" type="button" onclick="exportAccountsExcel()">📥 Download Dynamic Excel Statement</button>
-    </div>
+    ${STATE.user?.role === "Admin" ? renderAdminExcelExportPolicyAndQueueHtml() : ""}
+    ${renderAccountsDynamicExcelExportCardHtml()}
     <div class="card">
       <div class="flex-between" style="margin-bottom:0.5rem;">
         <h3>All Society Maintenance &amp; Receipts — Members &amp; Tenants (${allReceives.length})</h3>
@@ -2743,6 +2738,7 @@ function viewAccountEntry() {
             = <b style="color:#1e40af;">Live Society Bank: ₹${Number(a.bankBalance || 0).toLocaleString("en-IN")}</b>
           </small>
         </form>
+        ${STATE.user?.role === "Admin" ? renderAdminLiveBankFeedAndVisibilityPanelHtml() : ""}
       </div>
     </div>
 
@@ -4581,7 +4577,10 @@ function viewAdminCms() {
 
 function viewAdminApprovals() {
   const list = STATE.dashData.pendingSignups || [], aw = STATE.dashData.awaitingOwnerSignups || [];
+  const pendXlsReqs = (STATE.dashData?.excelExportRequests || []).filter(r => r.status === "Pending");
+  const xlsQueueHtml = pendXlsReqs.length ? renderAdminExcelRequestsTableCardHtml(pendXlsReqs, true) : "";
   return `
+    ${xlsQueueHtml}
     <div class="card"><h3>✅ Ready for Final Admin Approval</h3>
       <table><thead><tr><th>Role</th><th>Flat No.</th><th>Name</th><th>Mobile</th><th>Actions</th></tr></thead><tbody>
         ${list.length ? list.map(r => `<tr><td><span class="badge">${esc(r["Requested Role"])}</span></td><td><b>${esc(r["Login ID / Flat No"])}</b></td><td>${esc(r["Full Name"])}</td><td>${esc(r.Mobile)}</td><td><button class="btn btn-success" type="button" onclick="decideSignup('${esc(r["Request ID"])}','Approved',this)">Approve</button> <button class="btn btn-danger" type="button" onclick="decideSignup('${esc(r["Request ID"])}','Rejected',this)">Reject</button></td></tr>`).join("") : "<tr><td colspan='5'>No pending signups.</td></tr>"}
@@ -4970,7 +4969,24 @@ function exportFilteredReport(type) {
   saveExcelWorkbook(wb, fn);
 }
 
-function exportAccountsExcel() {
+async function exportAccountsExcel(approvedReqId = "") {
+  const exAcc = STATE.dashData?.excelExportAccess || { canSeeButton: true, requiresApproval: false };
+  if (STATE.user?.role !== "Admin") {
+    if (!exAcc.canSeeButton) {
+      return alert("🔒 Export Excel Statement is currently disabled for your account by Admin.");
+    }
+    if (exAcc.requiresApproval) {
+      const targetReqId = approvedReqId || exAcc.activeApprovedRequest?.requestId || "";
+      if (!targetReqId) {
+        return alert("🔒 Admin approval is required before downloading the Excel statement. Please tap 'Request Approval' first.");
+      }
+      const chkRes = await apiCall({ action: "consumeApprovedExcelDownload", requestId: targetReqId });
+      if (!chkRes || !chkRes.ok) {
+        return alert(chkRes?.error || "Your approved download session could not be verified.");
+      }
+      setTimeout(() => refreshDashboard(true).catch(() => {}), 800);
+    }
+  }
   const mode = $("expFilterMode")?.value || "date";
   const fv = $("expFrom")?.value || "", tv = $("expTo")?.value || "";
   const mv = $("expMonth")?.value || "", yv = String($("expYear")?.value || "").trim();
@@ -5334,7 +5350,8 @@ function exportAccountsExcel() {
   sumAoA.push(["Cash Book Closing Balance (Inflow − Expenses)", fxNum(bookBalVal, `B8-B${totExpRow}`), "Total Funds Inflow − Total Expenses"]);
 
   const bankRow = bookBalRow + 1;
-  sumAoA.push(["Current Balance in Society Bank Account", bankVal, a.hasSharedBank ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} (${a.bankUpdatedBy}, ${a.bankUpdatedAt}) auto-synced` : "Society bank account balance"]);
+  const isBankHidXls = Boolean(a.bankBalanceHidden || STATE.dashData?.canViewBankBalance === false);
+  sumAoA.push(["Current Balance in Society Bank Account", isBankHidXls ? "Hidden by Admin" : bankVal, isBankHidXls ? "Restricted by Admin Bank Balance Visibility Policy" : (a.liveBankFeedMeta ? `Live Feed: ${a.liveBankFeedMeta.bankName} (${a.liveBankFeedMeta.lastSyncedAt})` : (a.hasSharedBank ? `Base ₹${Number(a.publishedBankBalance || 0).toLocaleString("en-IN")} (${a.bankUpdatedBy}, ${a.bankUpdatedAt}) auto-synced` : "Society bank account balance"))]);
 
   const cashRow = bankRow + 1;
   sumAoA.push(["Society Cash Held by Members", cashVal, "See 'Handovers & Cash Ledger' sheet for complete breakdown"]);
@@ -7462,15 +7479,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v117")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v118")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v117", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v118", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v117", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v118", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7558,7 +7575,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v117", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v118", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9558,7 +9575,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10927,7 +10944,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12878,7 +12895,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.3</b> yet.
+        Your web portal is on <b>v2.1.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.4</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19898,6 +19915,7 @@ function computeDashLiveSig(d) {
     commBlkSig: Object.keys(d.peerBlockMap || {}).length + ":" + (d.allCommGroups || []).map(g => `${g.groupId}:${g.isBlockedByAdmin ? 1 : 0}`).join(","),
     festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
     exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || "") + "|" + (d.myVehicleStickerPrivacy?.showName ? 1 : 0) + (d.myVehicleStickerPrivacy?.showFlatNo ? 1 : 0) + (d.myVehicleStickerPrivacy?.canUserEdit ? 1 : 0),
+    bankXlsSig: `${d.canViewBankBalance ? 1 : 0}:${d.accounts?.bankBalance ?? "H"}:${d.excelExportAccess?.canSeeButton ? 1 : 0}:${d.excelExportAccess?.requiresApproval ? 1 : 0}:${d.excelExportAccess?.activeApprovedRequest?.requestId || ""}:${(d.excelExportRequests || []).filter(r => r.status === "Pending").length}`,
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19950,7 +19968,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v193_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -21903,7 +21921,9 @@ function computeTabRequestCounts() {
   // 5. Admin Approvals & Passwords: clear immediately once resolved
   if (u.role === "Admin") {
     const sigCnt = (d.pendingSignups || []).length;
-    if (sigCnt > 0) counts.adminApprovals = sigCnt;
+    const xlsPendCnt = (d.excelExportRequests || []).filter(r => r.status === "Pending").length;
+    if (sigCnt + xlsPendCnt > 0) counts.adminApprovals = sigCnt + xlsPendCnt;
+    if (xlsPendCnt > 0) counts.accounts = (counts.accounts || 0) + xlsPendCnt;
     const pwCnt = (d.passwordResetRequests || []).filter(r => r.status === "Pending").length;
     if (pwCnt > 0) counts.passwords = pwCnt;
   }
@@ -28703,7 +28723,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v193_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v194_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -29072,7 +29092,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.3)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.4)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -35849,4 +35869,520 @@ async function applyAdminVehicleStickerOverrideAction() {
 async function resetAdminVehicleStickerOverride(ownerKey) {
   const res = await apiCall({ action: "adminSetUserVehicleStickerOverride", ownerKey, showNameMode: "AUTO", showFlatNoMode: "AUTO" });
   if (res && res.ok) await refreshDashboard(true);
+}
+/* ==================== V19.4: LIVE SOCIETY BANK BALANCE FEED, BANK VISIBILITY & EXCEL EXPORT ACCESS CONTROLS ==================== */
+
+function renderAdminLiveBankFeedAndVisibilityPanelHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const cfg = STATE.dashData?.bankLiveFeedConfig || {
+    sourceMode: "MANUAL", bankName: "", accountLast4: "", apiUrl: "", httpMethod: "GET",
+    authHeaderName: "Authorization", hasAuthSecret: false, postBodyJson: "",
+    balanceJsonPath: "data.availBalance",
+    gmailQuery: "(\"available balance\" OR \"Avl Bal\" OR \"closing balance\") (bank OR alert)",
+    autoSyncMinutes: 0, liveBankBalance: null, liveBankSyncedAt: "", liveBankSyncStatus: "", liveBankSyncError: ""
+  };
+  const vis = STATE.dashData?.bankBalanceVisibilityConfig || { mode: "ALL", roles: [], users: [] };
+  const allUsers = getAllPortalTargetUsersV15();
+  const selVisRoles = new Set((vis.roles || []).map(r => String(r).toLowerCase()));
+  const selVisUsers = new Set((vis.users || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const showVisCust = vis.mode === "ALLOW_CUSTOM" || vis.mode === "BLOCK_CUSTOM";
+
+  const srcBadge = cfg.sourceMode === "MANUAL"
+    ? `<span class="badge" style="background:#e2e8f0;color:#334155;">✍️ Manual Entry Active</span>`
+    : (cfg.sourceMode === "LIVE_API"
+      ? `<span class="badge" style="background:#dcfce7;color:#166534;">🟢 Live Bank API Active</span>`
+      : `<span class="badge" style="background:#dbeafe;color:#1e40af;">📧 Live Bank Email Sync Active</span>`);
+
+  return `
+    <div style="margin-top:1rem;padding-top:0.9rem;border-top:2px dashed #cbd5e1;">
+      <!-- 1. LIVE BANK PORTAL FEED VS MANUAL MODE -->
+      <details ${cfg.sourceMode !== "MANUAL" ? "open" : ""} style="background:#f8fafc;border:1.5px solid #93c5fd;border-radius:12px;padding:0.75rem 0.88rem;margin-bottom:0.85rem;">
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.9rem;color:#1e3a8a;">🔌 Live Bank Portal Feed vs. Manual Mode (Admin Only)</strong>
+            <div class="muted-text" style="font-size:0.76rem;margin-top:2px;">
+              Switch anytime between existing Manual Entry, Live Bank Portal API / Connected Banking JSON, or Zero-Cost Automatic Bank Alert Email Sync.
+            </div>
+          </div>
+          ${srcBadge}
+        </summary>
+
+        <form onsubmit="saveAdminBankLiveFeedForm(event)" style="margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid #cbd5e1;">
+          <div class="grid grid-3" style="gap:0.6rem;">
+            <div>
+              <label for="blfSourceMode">Bank Balance Data Source *</label>
+              <select id="blfSourceMode" onchange="onBlfSourceModeChange()">
+                <option value="MANUAL" ${cfg.sourceMode === "MANUAL" ? "selected" : ""}>✍️ Manual Entry (Use Form Above)</option>
+                <option value="LIVE_API" ${cfg.sourceMode === "LIVE_API" ? "selected" : ""}>🌐 Live Bank API / Connected Banking / Webhook</option>
+                <option value="LIVE_GMAIL" ${cfg.sourceMode === "LIVE_GMAIL" ? "selected" : ""}>📧 Auto-Sync from Bank Alert Emails (Gmail)</option>
+              </select>
+            </div>
+            <div>
+              <label for="blfBankName">Bank Name</label>
+              <input id="blfBankName" value="${esc(cfg.bankName || "")}" placeholder="e.g., SBI, HDFC Bank, ICICI Bank" />
+            </div>
+            <div>
+              <label for="blfAcctLast4">Account Last 4 Digits (Optional)</label>
+              <input id="blfAcctLast4" maxlength="4" value="${esc(cfg.accountLast4 || "")}" placeholder="e.g., 4821" />
+            </div>
+          </div>
+
+          <div id="blfApiFieldsWrap" class="${cfg.sourceMode === "LIVE_API" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+            <div class="grid grid-2" style="gap:0.55rem;">
+              <div style="grid-column:1/-1;">
+                <label for="blfApiUrl">Bank Balance API / Connected Banking / Aggregator Endpoint URL (HTTPS) *</label>
+                <input id="blfApiUrl" type="url" value="${esc(cfg.apiUrl || "")}" placeholder="https://api.yourbank-or-connected-banking.com/v1/account/balance" />
+              </div>
+              <div>
+                <label for="blfHttpMethod">HTTP Method</label>
+                <select id="blfHttpMethod">
+                  <option value="GET" ${cfg.httpMethod !== "POST" ? "selected" : ""}>GET</option>
+                  <option value="POST" ${cfg.httpMethod === "POST" ? "selected" : ""}>POST</option>
+                </select>
+              </div>
+              <div>
+                <label for="blfJsonPath">Balance JSON Field Path (Dot Notation)</label>
+                <input id="blfJsonPath" value="${esc(cfg.balanceJsonPath || "data.availBalance")}" placeholder="e.g., data.availBalance or balance" />
+              </div>
+              <div>
+                <label for="blfAuthHdrName">Auth Header Name</label>
+                <input id="blfAuthHdrName" value="${esc(cfg.authHeaderName || "Authorization")}" placeholder="Authorization or x-api-key" />
+              </div>
+              <div>
+                <label for="blfAuthHdrVal">API Token / Secret ${cfg.hasAuthSecret ? "(✓ Saved in Secure Vault — Leave blank to keep)" : ""}</label>
+                <input id="blfAuthHdrVal" type="password" placeholder="${cfg.hasAuthSecret ? "•••••••• (Stored securely in ScriptProperties)" : "Bearer YOUR_API_TOKEN"}" />
+              </div>
+              <div style="grid-column:1/-1;">
+                <label for="blfPostBody">Optional POST JSON Body (Only if Method = POST)</label>
+                <input id="blfPostBody" value="${esc(cfg.postBodyJson || "")}" placeholder='{"accountNumber":"00001234567890"}' />
+              </div>
+            </div>
+          </div>
+
+          <div id="blfGmailFieldsWrap" class="${cfg.sourceMode === "LIVE_GMAIL" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.65rem;margin-top:0.55rem;">
+            <label for="blfGmailQuery">Gmail Search Filter for Society Bank Balance Alert Emails</label>
+            <input id="blfGmailQuery" value="${esc(cfg.gmailQuery || "")}" placeholder='from:(alerts@hdfcbank.net OR sbi.co.in) ("available balance" OR "Avl Bal")' />
+            <small class="muted-text" style="display:block;font-size:0.74rem;margin-top:3px;">
+              Zero-cost live sync: automatically reads the latest bank alert email in the Google account hosting Code.gs and extracts the latest Available Balance.
+            </small>
+          </div>
+
+          <div id="blfAutoSyncRow" class="${cfg.sourceMode === "MANUAL" ? "hidden" : ""}" style="margin-top:0.55rem;display:flex;gap:0.6rem;flex-wrap:wrap;align-items:flex-end;">
+            <div style="min-width:210px;">
+              <label for="blfAutoSyncMins">Auto-Sync Schedule</label>
+              <select id="blfAutoSyncMins" style="margin:0;">
+                <option value="0" ${Number(cfg.autoSyncMinutes || 0) === 0 ? "selected" : ""}>Manual Refresh Only</option>
+                <option value="15" ${Number(cfg.autoSyncMinutes) === 15 ? "selected" : ""}>Every 15 Minutes</option>
+                <option value="30" ${Number(cfg.autoSyncMinutes) === 30 ? "selected" : ""}>Every 30 Minutes</option>
+                <option value="60" ${Number(cfg.autoSyncMinutes) === 60 ? "selected" : ""}>Every 1 Hour</option>
+              </select>
+            </div>
+            <button id="blfSyncNowBtn" type="button" class="btn btn-outline" style="border-color:#0f766e;color:#0f766e;font-weight:800;padding:0.46rem 0.85rem;" onclick="triggerLiveBankSyncNow()">🔄 Sync Live Balance Now</button>
+          </div>
+
+          ${cfg.liveBankSyncedAt || cfg.liveBankSyncError ? `
+            <div style="margin-top:0.55rem;font-size:0.78rem;padding:0.45rem 0.65rem;border-radius:8px;background:${cfg.liveBankSyncError ? "#fef2f2;color:#991b1b" : "#f0fdf4;color:#166534"};">
+              ${cfg.liveBankSyncError
+                ? `⚠️ Last Sync Error: <b>${esc(cfg.liveBankSyncError)}</b>`
+                : `✅ Last Live Sync: <b>₹${Number(cfg.liveBankBalance || 0).toLocaleString("en-IN")}</b> at <b>${esc(cfg.liveBankSyncedAt)}</b>`}
+            </div>` : ""}
+
+          <div style="margin-top:0.65rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button id="blfSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Bank Feed Settings</button>
+          </div>
+        </form>
+      </details>
+
+      <!-- 2. SOCIETY BANK BALANCE VISIBILITY RIGHTS (ADMIN CONTROL) -->
+      <details style="background:#f8fafc;border:1.5px solid #c7d2fe;border-radius:12px;padding:0.75rem 0.88rem;">
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.9rem;color:#1e1b4b;">👁️ Society Bank Balance Visibility Control (Admin Rights)</strong>
+            <div class="muted-text" style="font-size:0.76rem;margin-top:2px;">
+              Show or hide Society Bank Balance for <b>Individual User(s)</b>, <b>One or More Portal Role(s)</b>, or <b>All Users</b> (Admin always sees it).
+            </div>
+          </div>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">Policy: ${esc(vis.mode)} ▾</span>
+        </summary>
+
+        <form onsubmit="saveAdminBankVisibilityForm(event)" style="margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid #cbd5e1;">
+          <label for="bvisModeSel">Who Can See Live Society Bank Balance?</label>
+          <select id="bvisModeSel" onchange="onBvisModeChange()" style="max-width:480px;margin-bottom:0.55rem;">
+            <option value="ALL" ${vis.mode === "ALL" ? "selected" : ""}>🌐 Show to Everyone (All Portal Roles)</option>
+            <option value="ALLOW_CUSTOM" ${vis.mode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${vis.mode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Hide from Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${vis.mode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Hide from Everyone (Visible Only to Admin)</option>
+          </select>
+
+          <div id="bvisCustomWrap" class="${showVisCust ? "" : "hidden"}" style="margin-bottom:0.55rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.79rem;display:block;margin-bottom:0.35rem;">🛡️ Select Portal Role(s) (1 or More):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.8rem;">
+                  ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                    `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="bvis-role-chk" value="${v}" ${selVisRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`
+                  ).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.79rem;display:block;margin-bottom:0.3rem;">👤 Select Individual User(s) (1 or More):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#bvisUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.76rem;" />
+                <div id="bvisUsersList" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.76rem;cursor:pointer;">
+                      <input type="checkbox" class="bvis-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selVisUsers.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="bvisSaveBtn" type="submit" class="btn btn-success" style="padding:0.4rem 0.9rem;font-size:0.8rem;">✓ Save Bank Balance Visibility Rights</button>
+        </form>
+      </details>
+    </div>`;
+}
+
+function onBlfSourceModeChange() {
+  const sm = $("blfSourceMode")?.value || "MANUAL";
+  $("blfApiFieldsWrap")?.classList.toggle("hidden", sm !== "LIVE_API");
+  $("blfGmailFieldsWrap")?.classList.toggle("hidden", sm !== "LIVE_GMAIL");
+  $("blfAutoSyncRow")?.classList.toggle("hidden", sm === "MANUAL");
+}
+
+function onBvisModeChange() {
+  const m = $("bvisModeSel")?.value || "ALL";
+  $("bvisCustomWrap")?.classList.toggle("hidden", m !== "ALLOW_CUSTOM" && m !== "BLOCK_CUSTOM");
+}
+
+function filterV194UserRows(sel, q) {
+  const ql = String(q || "").trim().toLowerCase();
+  document.querySelectorAll(`${sel} .v194-u-row`).forEach(r => {
+    r.style.display = (!ql || (r.dataset.hay || "").includes(ql)) ? "flex" : "none";
+  });
+}
+
+async function saveAdminBankLiveFeedForm(e) {
+  e.preventDefault();
+  const sourceMode = ($("blfSourceMode")?.value || "MANUAL").trim();
+  const btn = $("blfSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveBankLiveFeedConfig",
+      sourceMode,
+      bankName: ($("blfBankName")?.value || "").trim(),
+      accountLast4: ($("blfAcctLast4")?.value || "").trim(),
+      apiUrl: ($("blfApiUrl")?.value || "").trim(),
+      httpMethod: ($("blfHttpMethod")?.value || "GET").trim(),
+      authHeaderName: ($("blfAuthHdrName")?.value || "Authorization").trim(),
+      authHeaderValue: ($("blfAuthHdrVal")?.value || "").trim(),
+      postBodyJson: ($("blfPostBody")?.value || "").trim(),
+      balanceJsonPath: ($("blfJsonPath")?.value || "data.availBalance").trim(),
+      gmailQuery: ($("blfGmailQuery")?.value || "").trim(),
+      autoSyncMinutes: Number($("blfAutoSyncMins")?.value || 0),
+      syncNow: sourceMode !== "MANUAL"
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Bank Feed Settings"; }
+  }
+}
+
+async function triggerLiveBankSyncNow() {
+  const btn = $("blfSyncNowBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Fetching Live Balance..."; }
+  try {
+    const res = await apiCall({ action: "syncLiveBankBalanceNow" });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Sync Live Balance Now"; }
+  }
+}
+
+async function saveAdminBankVisibilityForm(e) {
+  e.preventDefault();
+  const mode = ($("bvisModeSel")?.value || "ALL").trim();
+  const roles = [...document.querySelectorAll(".bvis-role-chk:checked")].map(c => c.value);
+  const users = [...document.querySelectorAll(".bvis-user-chk:checked")].map(c => {
+    try { return JSON.parse(c.value); } catch (err) { return null; }
+  }).filter(Boolean);
+  if ((mode === "ALLOW_CUSTOM" || mode === "BLOCK_CUSTOM") && !roles.length && !users.length) {
+    return alert("Please select at least one Portal Role or Individual User.");
+  }
+  const btn = $("bvisSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({ action: "saveBankBalanceVisibilityConfig", mode, roles, users });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Bank Balance Visibility Rights"; }
+  }
+}
+
+/* ---------- EXPORT EXCEL STATEMENT BUTTON & ADMIN VISIBILITY / APPROVAL MANAGER ---------- */
+
+function renderAccountsDynamicExcelExportCardHtml() {
+  const isAdmin = STATE.user?.role === "Admin";
+  const acc = STATE.dashData?.excelExportAccess || { canSeeButton: true, requiresApproval: false, activeApprovedRequest: null, activePendingRequest: null };
+  if (!isAdmin && !acc.canSeeButton) {
+    return "";
+  }
+
+  let actionBtnHtml = `<button class="btn btn-success" type="button" onclick="exportAccountsExcel()">📥 Download Dynamic Excel Statement</button>`;
+  if (!isAdmin && acc.requiresApproval) {
+    if (acc.activeApprovedRequest) {
+      actionBtnHtml = `
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.5rem;">
+          <button class="btn btn-success" type="button" onclick="exportAccountsExcel('${esc(acc.activeApprovedRequest.requestId)}')">✅ Approved by Admin — 📥 Download Excel Statement Now</button>
+          <span class="badge" style="background:#dcfce7;color:#166534;">Approved (${esc(acc.activeApprovedRequest.filterSummary || "Statement")})</span>
+        </div>`;
+    } else if (acc.activePendingRequest) {
+      actionBtnHtml = `
+        <div style="margin-top:0.5rem;padding:0.6rem 0.8rem;border-radius:10px;background:#fffbeb;border:1.5px solid #fcd34d;color:#92400e;font-size:0.83rem;font-weight:700;">
+          ⏳ Excel Statement Download Request Pending Admin Approval (${esc(acc.activePendingRequest.filterSummary || "All Dates")}). You will be notified as soon as Admin approves.
+        </div>`;
+    } else {
+      actionBtnHtml = `
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.5rem;">
+          <button id="xlsReqApprovalBtn" class="btn" style="background:#b45309;color:#ffffff;font-weight:800;" type="button" onclick="requestExcelStatementDownloadAction()">🔒 Request Admin Approval to Download Excel</button>
+          <small class="muted-text">Admin requires approval before downloading this Excel statement.</small>
+        </div>`;
+    }
+  }
+
+  return `
+    <div class="card">
+      <h3>📥 Download Dynamic Excel Financial Statement (.xlsx)</h3>
+      <p class="muted-text" style="font-size:0.82rem;margin-bottom:0.5rem;">Generates 6 formula-linked worksheets: Summary, Receipts, Payments, Handovers &amp; Cash Ledger, Bank Reconciliation &amp; Pending Maintenance.</p>
+      <div class="grid grid-4" style="margin-top:0.5rem;">
+        <div><label>Filter Mode</label><select id="expFilterMode" onchange="toggleExportInputs()"><option value="date">Date Range</option><option value="month">Month Wise</option><option value="year">Year Wise</option></select></div>
+        <div id="expDateWrap"><label>From Date</label><input type="date" id="expFrom" /></div>
+        <div id="expDateWrap2"><label>To Date</label><input type="date" id="expTo" /></div>
+        <div id="expMonthWrap" class="hidden"><label>Select Month</label><input type="month" id="expMonth" /></div>
+        <div id="expYearWrap" class="hidden"><label>Select Year</label><input type="number" id="expYear" value="${new Date().getFullYear()}" min="2020" max="2035" /></div>
+      </div>
+      ${actionBtnHtml}
+    </div>`;
+}
+
+async function requestExcelStatementDownloadAction() {
+  const mode = $("expFilterMode")?.value || "date";
+  const fv = $("expFrom")?.value || "", tv = $("expTo")?.value || "";
+  const mv = $("expMonth")?.value || "", yv = String($("expYear")?.value || "").trim();
+  const filterSummary = mode === "date"
+    ? ((fv || tv) ? `${fv || "Start"} to ${tv || "Today"}` : "All Dates")
+    : (mode === "month" ? (`Month: ${mv || "All"}`) : (`Year: ${yv || "All"}`));
+
+  const reason = prompt("Optional reason for downloading the Excel Financial Statement:", "Personal / society record verification");
+  if (reason === null) return;
+  const btn = $("xlsReqApprovalBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Sending Request..."; }
+  try {
+    const res = await apiCall({
+      action: "requestExcelStatementDownload",
+      filterMode: mode,
+      filterSummary,
+      reason: reason.trim()
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔒 Request Admin Approval to Download Excel"; }
+  }
+}
+
+function renderAdminExcelRequestsTableCardHtml(reqsList, isCompact = false) {
+  const pendingCnt = (reqsList || []).filter(r => r.status === "Pending").length;
+  return `
+    <div class="card" style="border-left:5px solid #d97706;${isCompact ? "margin-bottom:0.9rem;" : "margin-top:0.8rem;"}">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.45rem;margin-bottom:0.6rem;">
+        <h3 style="margin:0;color:#92400e;">📥 Excel Statement Download Approval Requests (${pendingCnt} Pending)</h3>
+      </div>
+      <div class="dash-scroll-table">
+        <table>
+          <thead><tr><th>Requested By</th><th>Filter Scope &amp; Reason</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            ${reqsList.length ? reqsList.map(r => {
+              const stCol = r.status === "Approved" ? "#dcfce7;color:#166534"
+                : (r.status === "Downloaded" ? "#dbeafe;color:#1e40af"
+                  : (r.status === "Rejected" ? "#fee2e2;color:#991b1b" : "#fef3c7;color:#92400e"));
+              return `
+                <tr>
+                  <td><b>${esc(r.userName)}</b><br><small class="muted-text">${esc(r.userRole)}${r.flatNo ? " • Flat " + esc(r.flatNo) : ""}</small></td>
+                  <td><b>${esc(r.filterSummary)}</b>${r.reason ? `<br><small class="muted-text">${esc(r.reason)}</small>` : ""}</td>
+                  <td><span class="badge" style="background:${stCol};font-weight:800;">${esc(r.status)}</span></td>
+                  <td style="white-space:nowrap;">
+                    ${r.status === "Pending" ? `
+                      <button type="button" class="btn btn-success" style="padding:0.24rem 0.58rem;font-size:0.74rem;" onclick="reviewExcelStatementReqAction('${esc(r.requestId)}','Approved')">✅ Approve</button>
+                      <button type="button" class="btn btn-danger" style="padding:0.24rem 0.58rem;font-size:0.74rem;" onclick="reviewExcelStatementReqAction('${esc(r.requestId)}','Rejected')">✕ Reject</button>
+                    ` : `<small class="muted-text">${esc(r.reviewedBy || "—")}</small>`}
+                  </td>
+                </tr>`;
+            }).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">No Excel statement download requests yet.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderAdminExcelExportPolicyAndQueueHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const cfg = STATE.dashData?.excelExportPolicyConfig || {
+    visibilityMode: "ALL", visibilityRoles: [], visibilityUsers: [],
+    approvalMode: "DIRECT_ALL", approvalRoles: [], approvalUsers: []
+  };
+  const reqs = STATE.dashData?.excelExportRequests || [];
+  const pendCnt = reqs.filter(r => r.status === "Pending").length;
+  const allUsers = getAllPortalTargetUsersV15();
+
+  const selVisR = new Set((cfg.visibilityRoles || []).map(x => String(x).toLowerCase()));
+  const selVisU = new Set((cfg.visibilityUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const selAppR = new Set((cfg.approvalRoles || []).map(x => String(x).toLowerCase()));
+  const selAppU = new Set((cfg.approvalUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+
+  const showVisC = cfg.visibilityMode === "ALLOW_CUSTOM" || cfg.visibilityMode === "BLOCK_CUSTOM";
+  const showAppC = cfg.approvalMode === "APPROVAL_CUSTOM" || cfg.approvalMode === "DIRECT_CUSTOM";
+  const roleOptions = [["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]];
+
+  return `
+    <div class="card" style="border-left:5px solid #0f766e;background:linear-gradient(135deg,#f0fdfa 0%,#ffffff 100%);margin-bottom:0.95rem;">
+      <details ${pendCnt > 0 ? "open" : ""}>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#0f766e;">🔐 Export Excel Statement — Visibility &amp; Download Approval Control (Admin Rights)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              Button: <b>${esc(cfg.visibilityMode)}</b> • Download Mode: <b>${esc(cfg.approvalMode)}</b> • Pending Requests: <b>${pendCnt}</b>
+            </div>
+          </div>
+          <span class="badge" style="background:${pendCnt > 0 ? "#fef3c7;color:#92400e" : "#ccfbf1;color:#0f766e"};font-weight:800;">
+            ${pendCnt > 0 ? `🔔 ${pendCnt} Pending` : "⚙️ Configure Excel Rights ▾"}
+          </span>
+        </summary>
+
+        <form onsubmit="saveAdminExcelExportPolicyForm(event)" style="margin-top:0.8rem;padding-top:0.7rem;border-top:1px solid #99f6e4;">
+          <!-- STEP 1: SHOW / HIDE EXPORT EXCEL BUTTON -->
+          <label for="xlsVisModeSel" style="font-weight:800;color:#0f766e;">1. Show / Hide "Export Excel Statement" Button</label>
+          <select id="xlsVisModeSel" onchange="onXlsPolicyModeChange()" style="max-width:500px;margin-bottom:0.5rem;">
+            <option value="ALL" ${cfg.visibilityMode === "ALL" ? "selected" : ""}>🌐 Show Button to All Users (Everyone)</option>
+            <option value="ALLOW_CUSTOM" ${cfg.visibilityMode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show Button ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${cfg.visibilityMode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Hide Button from Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${cfg.visibilityMode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Hide Button from Everyone (Admin Only)</option>
+          </select>
+
+          <div id="xlsVisCustomWrap" class="${showVisC ? "" : "hidden"}" style="margin-bottom:0.7rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (Button Visibility):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.28rem;font-size:0.79rem;">
+                  ${roleOptions.map(([v,l]) => `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="xlsv-role-chk" value="${v}" ${selVisR.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (Button Visibility):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#xlsVisUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.75rem;" />
+                <div id="xlsVisUsersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.75rem;cursor:pointer;">
+                      <input type="checkbox" class="xlsv-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selVisU.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2: DIRECT DOWNLOAD VS ADMIN APPROVAL REQUIRED -->
+          <label for="xlsAppModeSel" style="font-weight:800;color:#1e1b4b;margin-top:0.4rem;">2. When Button Is Visible — Direct Download vs. Admin Approval Required</label>
+          <select id="xlsAppModeSel" onchange="onXlsPolicyModeChange()" style="max-width:520px;margin-bottom:0.5rem;">
+            <option value="DIRECT_ALL" ${cfg.approvalMode === "DIRECT_ALL" ? "selected" : ""}>⚡ Allow Direct Download for Everyone Who Sees the Button</option>
+            <option value="APPROVAL_ALL" ${cfg.approvalMode === "APPROVAL_ALL" ? "selected" : ""}>🔒 Require Admin Approval for Everyone (Except Admin)</option>
+            <option value="APPROVAL_CUSTOM" ${cfg.approvalMode === "APPROVAL_CUSTOM" ? "selected" : ""}>📝 Require Admin Approval ONLY for Selected Role(s) &amp;/or User(s) (Others Direct)</option>
+            <option value="DIRECT_CUSTOM" ${cfg.approvalMode === "DIRECT_CUSTOM" ? "selected" : ""}>✅ Allow Direct Download ONLY for Selected Role(s) &amp;/or User(s) (Others Need Approval)</option>
+          </select>
+
+          <div id="xlsAppCustomWrap" class="${showAppC ? "" : "hidden"}" style="margin-bottom:0.65rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (Approval / Direct Rule):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.28rem;font-size:0.79rem;">
+                  ${roleOptions.map(([v,l]) => `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="xlsa-role-chk" value="${v}" ${selAppR.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (Approval / Direct Rule):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#xlsAppUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.75rem;" />
+                <div id="xlsAppUsersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.75rem;cursor:pointer;">
+                      <input type="checkbox" class="xlsa-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selAppU.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="xlsPolSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Excel Export Visibility &amp; Approval Rules</button>
+        </form>
+
+        ${reqs.length ? renderAdminExcelRequestsTableCardHtml(reqs, false) : ""}
+      </details>
+    </div>`;
+}
+
+function onXlsPolicyModeChange() {
+  const vm = $("xlsVisModeSel")?.value || "ALL";
+  const am = $("xlsAppModeSel")?.value || "DIRECT_ALL";
+  $("xlsVisCustomWrap")?.classList.toggle("hidden", vm !== "ALLOW_CUSTOM" && vm !== "BLOCK_CUSTOM");
+  $("xlsAppCustomWrap")?.classList.toggle("hidden", am !== "APPROVAL_CUSTOM" && am !== "DIRECT_CUSTOM");
+}
+
+async function saveAdminExcelExportPolicyForm(e) {
+  e.preventDefault();
+  const visibilityMode = ($("xlsVisModeSel")?.value || "ALL").trim();
+  const approvalMode = ($("xlsAppModeSel")?.value || "DIRECT_ALL").trim();
+  const getChks = cls => [...document.querySelectorAll(cls)].map(c => c.value);
+  const getUserChks = cls => [...document.querySelectorAll(cls)].map(c => { try { return JSON.parse(c.value); } catch (err) { return null; } }).filter(Boolean);
+
+  const visibilityRoles = getChks(".xlsv-role-chk:checked");
+  const visibilityUsers = getUserChks(".xlsv-user-chk:checked");
+  const approvalRoles = getChks(".xlsa-role-chk:checked");
+  const approvalUsers = getUserChks(".xlsa-user-chk:checked");
+
+  const btn = $("xlsPolSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveExcelExportPolicyConfig",
+      visibilityMode, visibilityRoles, visibilityUsers,
+      approvalMode, approvalRoles, approvalUsers
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Excel Export Visibility & Approval Rules"; }
+  }
+}
+
+async function reviewExcelStatementReqAction(requestId, decision) {
+  let remark = "";
+  if (decision === "Rejected") {
+    const r = prompt("Optional reason for rejecting this Excel download request:", "");
+    if (r === null) return;
+    remark = r.trim();
+  }
+  const res = await apiCall({ action: "reviewExcelStatementRequest", requestId, decision, remark });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) await refreshDashboard(true);
 }

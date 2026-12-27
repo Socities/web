@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.3.1",
+  "webVersion": "19.4",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.3.1 / v2.1.9: Eliminated 4-5x splash/white-screen flickering loop (removed Activity recreate() in applyScreenshotProtection, stopped clearing WebView cache on every open, set dark #0F172A native window background, preserved cached screenshot state on boot, deferred SW reload during QR scans), skipped 2.45s splash on QR scan & switched lookupVehicleByQrToken to RAM cache for instant results, and upgraded QR deep-link router to support Chrome AND non-Chrome Android browsers (Opera/Samsung/Vivo/Realme/Firefox) + iOS."
+  "releaseNotes": "v19.4: Added Admin-controlled Live Society Bank Balance Feed (Live Bank API / Connected Banking / Webhook JSON + Zero-Cost Automatic Bank Alert Email Sync via GmailApp alongside existing Manual Entry) with strict Admin Show/Hide Bank Balance visibility rights (Individual User(s), Portal Role(s), All, Admin Only), plus Admin Export Excel Statement button visibility and Direct vs. Approval-Required download workflow (Excel_Export_Requests) while preserving all v19.3.1 features."
 }
