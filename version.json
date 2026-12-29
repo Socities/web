@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.9",
+  "webVersion": "19.5.10",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.9: Fixed Bank Statement Credit/Debit totals matching identically (e.g., Balance C/F / Closing Balance / summary rows inflating one side to match the other, or misclassified polarity) using comprehensive carry-forward/total-row filtering, B/F opening-balance seeding, per-row running-balance verification (Opening + Cr - Dr = Closing), forced one-time v19.5.9 auto-heal of stored statements, and visible column-mapping diagnostics while keeping all v19.5.8 features identical."
+  "releaseNotes": "v19.5.10: Fixed dropped real bank transactions (such as \u20b9168 interest/closing-period credits) and truncated statement Tenure To date (which had excluded post-Dec-10 App Receipts & Expenses) by adding running-balance protection to the summary/C/F row filter, extracting the official Statement Period (e.g. 12-DEC-2025 To 21-DEC-2026) from header rows and skipped C/F dates, and auto-healing Tenure + Bank Credits/Debits cleanly once per statement while keeping all other v19.5.9 features identical."
 }
