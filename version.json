@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.5",
+  "webVersion": "19.5.6",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.5: Fixed identical Bank Credit/Debit parsing edge cases (excluded combined Dr/Cr headers, skipped total/period rows, added running-balance Cr/Dr verification and smart statement-tab priority + auto-reparse on Re-Compare), and included Initial Old Committee Opening Balance / Verified Bank Base inside App Inflow during Bank Statement Reconciliation with clear Old Comm. + Receipts breakdown."
+  "releaseNotes": "v19.5.6: Fixed stale App Inflow on Dashboard & Society Bank Statement page by live-computing Project Accounting Inflow (automatically including Old Committee Opening Balance / Verified Base + Bank Receipts + Bank Deposits) and Outflow on every Dashboard and statement details load without requiring manual Re-Compare, keeping all other v19.5.5 features identical."
 }

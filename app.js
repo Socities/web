@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbx1IGuH-pnwVxiGBhCZ317CMBZq1GhRfh4uMhmKOYmsGdmIKVEFMgjkLWp3aIYsbWg/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbw9I4oYWx9sB5a3BZyjyLLLkP70xJzRCXDznDolkoTHTd4w-EIG_2sOM6FEyKKZ0jZR/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.5";
+const CLIENT_WEB_VERSION = "19.5.6";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v195_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v1956_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v124")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v125")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v124", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v125", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v124", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v125", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v124", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v125", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10951,7 +10951,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19923,7 +19923,7 @@ function computeDashLiveSig(d) {
     festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
     exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || "") + "|" + (d.myVehicleStickerPrivacy?.showName ? 1 : 0) + (d.myVehicleStickerPrivacy?.showFlatNo ? 1 : 0) + (d.myVehicleStickerPrivacy?.canUserEdit ? 1 : 0),
     bankXlsSig: `${d.canViewBankBalance ? 1 : 0}:${d.accounts?.bankBalance ?? "H"}:${d.excelExportAccess?.canSeeButton ? 1 : 0}:${d.excelExportAccess?.requiresApproval ? 1 : 0}:${d.excelExportAccess?.activeApprovedRequest?.requestId || ""}:${(d.excelExportRequests || []).filter(r => r.status === "Pending").length}`,
-    bstSig: `${d.canViewBankStatementPage ? 1 : 0}:${d.canViewBankDiscrepancy ? 1 : 0}:${d.latestBankDiscrepancy?.statementId || ""}:${d.latestBankDiscrepancy?.status || ""}:${(d.societyBankStatements || []).length}`,
+    bstSig: `${d.canViewBankStatementPage ? 1 : 0}:${d.canViewBankDiscrepancy ? 1 : 0}:${d.latestBankDiscrepancy?.statementId || ""}:${d.latestBankDiscrepancy?.status || ""}:${d.latestBankDiscrepancy?.bankTotalCredits || 0}:${d.latestBankDiscrepancy?.bankTotalDebits || 0}:${d.latestBankDiscrepancy?.projectTotalCredits || 0}:${d.latestBankDiscrepancy?.projectOpeningCredits || 0}:${d.latestBankDiscrepancy?.projectTotalDebits || 0}:${(d.societyBankStatements || []).length}`,
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19976,7 +19976,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28731,7 +28731,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v195_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v1956_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -37023,8 +37023,17 @@ async function initBankStatementDetailsIfSelected() {
     const res = await apiCall({ action: "getSocietyBankStatementDetails", statementId: reqId });
     if (res && res.ok) {
       BST_DETAILS_CACHE[reqId] = { transactions: res.transactions || [], reconciliation: res.reconciliation || {} };
+      const targetStmt = (STATE.dashData?.societyBankStatements || []).find(x => x.statementId === reqId);
+      if (targetStmt && res.reconciliation) {
+        targetStmt.reconciliation = Object.assign({}, targetStmt.reconciliation || {}, res.reconciliation);
+      }
       if (STATE.activeTab === "bankStatements" && BST_SELECTED_ID === reqId) {
-        renderSelectedStatementTxRows();
+        const slot = $("bstSelectedDetailSlot");
+        if (slot && targetStmt) {
+          slot.innerHTML = renderSelectedBankStatementDetailHtml(targetStmt);
+        } else {
+          renderSelectedStatementTxRows();
+        }
       }
     }
   } finally {
