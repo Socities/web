@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxCGSE2Lc0pCouFIvIaYrsDOZQ5NA1GHrOhtv7aVcoWHWtbPMF-MXAqIASsLwSCYNqI/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbx0xCVh_uARmOX8O_8FvYR0d7TXVJuNELHoW3swMtrZzcR2QZoEUPmNviDHK4Fww_uG/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.7";
+const CLIENT_WEB_VERSION = "19.5.8";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v126")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v127")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v126", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v127", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v126", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v127", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v126", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v127", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -37085,7 +37085,7 @@ function copyExternalBankRelayScriptNow() {
   const safeSec = typedSec.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const scriptSrc = [
     'const RELAY_SECRET = "' + safeSec + '";',
-    'function doPost(e){try{const p=JSON.parse((e&&e.postData&&e.postData.contents)||"{}");if(!RELAY_SECRET||RELAY_SECRET==="CHANGE_ME_STRONG_SECRET_KEY"||String(p.secret||"").trim()!==RELAY_SECRET){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Unauthorized: Relay Secret Key mismatch."})).setMimeType(ContentService.MimeType.JSON);}const q=String(p.query||"has:attachment filename:(pdf OR xlsx OR xls OR csv) (statement OR passbook OR bank)").trim();const a4=String(p.accountLast4||"").replace(/\\D/g,"").slice(-4);const maxF=Math.max(1,Math.min(5,Number(p.maxFiles||5)));const known=new Set((Array.isArray(p.knownKeys)?p.knownKeys:[]).map(k=>String(k||"").toLowerCase()));const ths=GmailApp.search(q,0,12);const files=[];let skippedCount=0;for(let ti=0;ti<ths.length&&files.length<maxF;ti++){const msgs=ths[ti].getMessages();for(let mi=msgs.length-1;mi>=0&&files.length<maxF;mi--){const m=msgs[mi],mid=m.getId(),subj=String(m.getSubject()||""),plain=String(m.getPlainBody()||"");if(a4&&!(subj+" "+plain).includes(a4))continue;const atts=m.getAttachments({includeInlineImages:false,includeAttachments:true})||[];for(let ai=0;ai<atts.length&&files.length<maxF;ai++){const att=atts[ai],fn=String(att.getName()||"").trim();if(!/\\.(pdf|xlsx|xls|csv)$/i.test(fn))continue;const dk=("ext::"+mid+"::"+fn).toLowerCase();if(known.has(dk)){skippedCount++;continue;}known.add(dk);const b=att.copyBlob(),by=b.getBytes();if(by.length>14*1024*1024)continue;files.push({dedupKey:dk,fileName:fn,mimeType:b.getContentType()||"application/octet-stream",subject:subj.slice(0,120),base64:Utilities.base64Encode(by)});}}}let ownerEmail="";try{ownerEmail=Session.getEffectiveUser().getEmail()||"";}catch(x){}return ContentService.createTextOutput(JSON.stringify({ok:true,ownerEmail,skippedCount,files})).setMimeType(ContentService.MimeType.JSON);}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Relay error: "+err.message})).setMimeType(ContentService.MimeType.JSON);}}',
+    'function doPost(e){try{const t0=Date.now(),p=JSON.parse((e&&e.postData&&e.postData.contents)||"{}");if(!RELAY_SECRET||RELAY_SECRET==="CHANGE_ME_STRONG_SECRET_KEY"||String(p.secret||"").trim()!==RELAY_SECRET){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Unauthorized: Relay Secret Key mismatch."})).setMimeType(ContentService.MimeType.JSON);}const q=String(p.query||"has:attachment filename:(pdf OR xlsx OR xls OR csv) (statement OR passbook OR bank)").trim();const a4=String(p.accountLast4||"").replace(/\\D/g,"").slice(-4);const maxF=Math.max(1,Math.min(3,Number(p.maxFiles||2)));const known=new Set((Array.isArray(p.knownKeys)?p.knownKeys:[]).map(k=>String(k||"").toLowerCase()));const ths=GmailApp.search(q,0,8);const files=[];let skippedCount=0,totB=0,hasMore=false;outer:for(let ti=0;ti<ths.length;ti++){const msgs=ths[ti].getMessages();for(let mi=msgs.length-1;mi>=0;mi--){const m=msgs[mi],mid=m.getId(),subj=String(m.getSubject()||"");if(a4&&!(subj+" "+String(m.getPlainBody()||"")).includes(a4))continue;const atts=m.getAttachments({includeInlineImages:false,includeAttachments:true})||[];for(let ai=0;ai<atts.length;ai++){const att=atts[ai],fn=String(att.getName()||"").trim();if(!/\\.(pdf|xlsx|xls|csv)$/i.test(fn))continue;const dk=("ext::"+mid+"::"+fn).toLowerCase();if(known.has(dk)){skippedCount++;continue;}if(files.length>=maxF||(files.length>0&&(Date.now()-t0>20000||totB>8*1024*1024))){hasMore=true;break outer;}const b=att.copyBlob(),by=b.getBytes();if(by.length>10*1024*1024)continue;known.add(dk);totB+=by.length;files.push({dedupKey:dk,fileName:fn,mimeType:b.getContentType()||"application/octet-stream",subject:subj.slice(0,120),base64:Utilities.base64Encode(by)});}}}let ownerEmail="";try{ownerEmail=Session.getEffectiveUser().getEmail()||"";}catch(x){}return ContentService.createTextOutput(JSON.stringify({ok:true,ownerEmail,skippedCount,hasMore,files})).setMimeType(ContentService.MimeType.JSON);}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Relay error: "+err.message})).setMimeType(ContentService.MimeType.JSON);}}',
     'function doGet(){return ContentService.createTextOutput(JSON.stringify({ok:true,status:"READY"})).setMimeType(ContentService.MimeType.JSON);}'
   ].join("\n");
   try {
@@ -37195,13 +37195,18 @@ async function triggerAutoFetchBankStatementsNow() {
       gmailQuery: ($("bstEmQuery")?.value || "").trim(),
       bankName: ($("bstEmBankName")?.value || "").trim(),
       accountLast4: ($("bstEmAcct4")?.value || "").trim(),
-      _timeoutMs: 120000
+      _timeoutMs: 180000
     });
-    alert(res.ok ? res.message : res.error);
     if (res.ok) {
+      alert(res.message);
       BST_DETAILS_CACHE = {};
       if (res.importedList?.[0]?.statementId) BST_SELECTED_ID = res.importedList[0].statementId;
       await refreshDashboard(true);
+    } else if (res.isTimeout) {
+      alert("⏳ Email scan took longer than expected (large PDF/Excel attachment or broad Gmail query). Refreshing Archive to check if any statement finished — you can also narrow Lookback Days or add your bank sender in Gmail Attachment Query and click Retry.");
+      await refreshDashboard(true);
+    } else {
+      alert(res.error || "Email fetch failed.");
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "📧 Auto-Find & Reconcile Now"; }

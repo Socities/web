@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.7",
+  "webVersion": "19.5.8",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.7: Added automatic self-healing of stored Bank Statement Credits/Debits directly on Dashboard load (re-parsing original Drive files if stored Credits equal Debits with non-zero closing balance), added balance-equation verification & Excel tab selector on Re-Parse Original, displayed Cr./Dr. entry counts & Closing Balance on Dashboard alert, and guarded numeric parsers against date strings while keeping all other v19.5.6 features identical."
+  "releaseNotes": "v19.5.8: Fixed 'Server took longer than expected to wake up' timeout during Email Auto-Find & Reconcile and Dashboard loads by batching email statement imports (max 2 files / 40s server budget with cached sheet reuse and 8MB/20s relay payload guard), raising client email fetch timeout to 180s with automatic Archive refresh on timeout, and preventing one-time Dashboard bank statement auto-heal from re-running on every load."
 }
