@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzEiHTKAlhFicjSSBgkO0wMFkGJqXC_LVuf1pv4Z8p3CYgKM6LvdF9JtQdROfsUrxKg/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxVKV-T0BHBAUCC9j2Z8Bo28P6ngwrBUotVMC9_S9R-zUMB6Qd_RBXpRa-3MiL_XG--/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.10";
+const CLIENT_WEB_VERSION = "19.5.11";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v19510_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v19511_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v19510_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v19511_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v129")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v130")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v129", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v130", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v129", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v130", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v129", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v130", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v19510_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v19511_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10951,7 +10951,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v19510_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19511_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19976,7 +19976,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v19510_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19511_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28731,7 +28731,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v19510_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v19511_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -37377,7 +37377,7 @@ function parseClientMatrixToBankTx(matrix) {
         balance: bal
       });
     }
-    const fixed = verifyAndFixClientBankTxDrCr(out, seededOpenBal);
+    const fixed = verifyAndFixClientBankTxDrCr(out, seededOpenBal, Boolean(iDr > -1 && iCr > -1));
     fixed._colMapNote = out._colMapNote;
     fixed._detectedTenureFrom = headerTenureFrom || minSeenDate || "";
     fixed._detectedTenureTo = headerTenureTo || maxSeenDate || "";
@@ -37552,25 +37552,22 @@ function isNonTransactionBankSummaryTextClient(descStr, rowJoined) {
   const r = String(rowJoined || d).replace(/\s+/g, " ").trim();
   const hasRealRail = /\b(?:upi|neft|imps|rtgs|chq|cheque|atm|pos|ach|ecs|nach|clg|cash\s*dep|cash\s*wdl|salary|maintenance|flat\s*no|interest|int\.?\s*pd|int\.?\s*cr|sb\s*int|credit\s*int|qtrly\s*int|dividend|refund|reversal|charges?|gst|fee|tds|sms)\b/i.test(d);
   if (hasRealRail) return false;
-  if (/^(?:to\s+|by\s+)?(?:opening\s+|closing\s+|available\s+|ledger\s+|net\s+)?(?:bal(?:ance)?\s*)?(?:b\/f|c\/f|b\/d|c\/d|brought\s*forward|carried\s*forward|brought\s*down|carried\s*down)\s*:?$/i.test(d)) {
+  if (/^(?:to\s+|by\s+)?(?:opening\s+|closing\s+|available\s+|ledger\s+|net\s+)?(?:bal(?:ance)?\s*)?(?:b\/f|c\/f|b\/d|c\/d|brought\s*forward|carried\s*forward|brought\s*down|carried\s*down)\b/i.test(d)) {
     return true;
   }
-  if (/^(?:opening|closing|available|ledger|net|closing\s*available)\s*bal(?:ance)?\s*:?$/i.test(d)) {
+  if (/^(?:opening|closing|available|ledger|net|closing\s*available)\s*bal(?:ance)?\b/i.test(d)) {
     return true;
   }
-  if (/^(?:grand\s*|sub\s*|statement\s*|page\s*|column\s*)?totals?(?:\s*(?:amount|debits?|credits?|dr\.?\/cr\.?))?\s*:?$/i.test(d)) {
+  if (/^(?:grand\s*|sub\s*|statement\s*|page\s*|column\s*)?totals?(?:\s*(?:amt|amount|debits?|credits?|dr\.?\/cr\.?))?\b/i.test(d)) {
     return true;
   }
-  if (/^(?:end\s*of\s*statement|statement\s*summary)\s*:?$/i.test(d)) {
-    return true;
-  }
-  if (!d && /\b(?:grand\s*total|sub\s*total|statement\s*total|total\s*debits?|total\s*credits?|closing\s*bal(?:ance)?|opening\s*bal(?:ance)?|bal(?:ance)?\s*c\/[fd]|carried\s*forward|brought\s*forward)\b/i.test(r)) {
+  if (/\b(?:b\/f|c\/f|b\/d|c\/d|brought\s*forward|carried\s*forward|closing\s*bal(?:ance)?|opening\s*bal(?:ance)?|total\s*debit\s*amt|total\s*credit\s*amt|total\s*debits?|total\s*credits?|grand\s*total|sub\s*total|statement\s*total|end\s*of\s*statement|statement\s*summary)\b/i.test(d || r)) {
     return true;
   }
   return false;
 }
 
-function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
+function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal, isExplicitSeparateCols) {
   const raw = Array.isArray(txList) ? txList : [];
   if (!raw.length) return raw;
 
@@ -37578,6 +37575,7 @@ function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
   const lastDt = String(raw[raw.length - 1]?.date || "");
   const isReverse = Boolean(firstDt && lastDt && firstDt > lastDt);
   const ordered = isReverse ? raw.slice().reverse() : raw;
+  const skippedLabels = [];
 
   let runBal = (seededOpeningBal !== undefined && seededOpeningBal !== null && !isNaN(Number(seededOpeningBal)))
     ? Number(seededOpeningBal)
@@ -37587,13 +37585,14 @@ function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
     const dr = Number(t.debit || 0);
     const cr = Number(t.credit || 0);
     const bal = Number(t.balance || 0);
-    const isExactSummary = isNonTransactionBankSummaryTextClient(t.description, t.description);
+    const isSummary = isNonTransactionBankSummaryTextClient(t.description, t.description);
     const validPosTransition = runBal !== null && bal > 0 && (
       (cr > 0 && dr === 0 && Math.abs((runBal + cr) - bal) < 1.5) ||
       (dr > 0 && cr === 0 && Math.abs((runBal - dr) - bal) < 1.5)
     );
-    if (isExactSummary && !validPosTransition) {
+    if (isSummary && !validPosTransition) {
       t._dropRow = true;
+      skippedLabels.push(`${t.date} ${String(t.description || "Summary").slice(0, 24)} (${dr > 0 ? "Dr ₹" + dr : "Cr ₹" + cr})`);
       continue;
     }
     if (bal > 0 || (runBal !== null && dr > 0 && Math.abs(runBal - dr) < 1)) {
@@ -37615,13 +37614,15 @@ function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
     const lDr = Number(last.debit || 0);
     const lCr = Number(last.credit || 0);
     const dLow = String(last.description || "").toLowerCase();
-    const hasRail = /\b(?:upi|neft|imps|rtgs|chq|cheque|atm|cash|transfer|withdraw|deposit|payment|paid|interest|int\.|to\s+[a-z]{3,})\b/i.test(dLow);
-    if (!hasRail && lBal === 0 && pBal > 0 && ((Math.abs(lDr - pBal) < 1 && lCr === 0) || (Math.abs(lCr - pBal) < 1 && lDr === 0))) {
+    const hasBankRail = /\b(?:upi|neft|imps|rtgs|chq|cheque|atm|pos|ach|ecs|nach|clg|cash\s*dep|cash\s*wdl|salary|maintenance|interest|int\.|dividend|refund|charges?|gst|fee|tds|sms)\b/i.test(dLow);
+    if (!hasBankRail && lBal === 0 && pBal > 0 && ((Math.abs(lDr - pBal) < 1 && lCr === 0) || (Math.abs(lCr - pBal) < 1 && lDr === 0))) {
+      skippedLabels.push(`${last.date} ${String(last.description || "Closing/C/F").slice(0, 24)} (${lDr > 0 ? "Dr ₹" + lDr : "Cr ₹" + lCr})`);
       const targetIdx = raw.indexOf(last);
       if (targetIdx > -1) raw.splice(targetIdx, 1);
       ord1.pop();
     }
   }
+
   let prevBal = (seededOpeningBal !== undefined && seededOpeningBal !== null && !isNaN(Number(seededOpeningBal)))
     ? Number(seededOpeningBal)
     : null;
@@ -37671,7 +37672,7 @@ function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
     ord2.forEach(t => { const tmp = t.debit; t.debit = t.credit; t.credit = tmp; });
     const tmpH = normalHits; normalHits = swappedHits; swappedHits = tmpH;
   }
-  if (checked >= 3 && normalHits >= checked * 0.7) {
+  if (!isExplicitSeparateCols && checked >= 3 && normalHits >= checked * 0.7) {
     for (let i = 1; i < ord2.length; i++) {
       const pb = Number(ord2[i - 1].balance || 0);
       const cb = Number(ord2[i].balance || 0);
@@ -37684,6 +37685,7 @@ function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
       }
     }
   }
+  if (skippedLabels.length) raw._skippedNote = "Skipped non-tx: " + skippedLabels.slice(0, 3).join("; ");
   return raw;
 }
 

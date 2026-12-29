@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.10",
+  "webVersion": "19.5.11",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.10: Fixed dropped real bank transactions (such as \u20b9168 interest/closing-period credits) and truncated statement Tenure To date (which had excluded post-Dec-10 App Receipts & Expenses) by adding running-balance protection to the summary/C/F row filter, extracting the official Statement Period (e.g. 12-DEC-2025 To 21-DEC-2026) from header rows and skipped C/F dates, and auto-healing Tenure + Bank Credits/Debits cleanly once per statement while keeping all other v19.5.9 features identical."
+  "releaseNotes": "v19.5.11: Fixed critical server-side Excel sheet-scoring bug (bestScore=-1 rejecting valid sheets when penalized, causing fallback to stale v19.5.9 data and truncated tenure), switched server Excel reading to getDisplayValues() to prevent date timezone shifts, fixed 'to <word>' regex so 'To Balance C/F' / 'Closing Balance' carry-forward rows are cleanly stripped while protecting real positive-balance transactions (+\u20b9168), preserved full statement Period tenure so App Inflow reflects \u20b960,250 (Old Comm. \u20b950,000 + Rec \u20b910,250), and kept all other v19.5.10 features identical."
 }
