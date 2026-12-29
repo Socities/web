@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbxzYc5LsIoy3tGy7M6i8uexoEG-D7aNv0csK48Ur_njWH-1Ke4ZaDApYkxvm7aUJIM7/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzVivPs5Q4QghLQudhEQhFC_oxuiWETYsVHVd_2OU_UsER-YQA_22qc22WoFS2MpvV9/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.12";
+const CLIENT_WEB_VERSION = "19.5.13";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v131")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v132")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v131", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v132", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v131", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v132", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v131", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v132", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -36430,14 +36430,14 @@ function renderDashboardBankDiscrepancyHtml() {
 
       <div class="bst-kpi-strip">
         <div class="bst-kpi-box">
-          <div class="bst-kpi-lbl">Bank Credits vs. App Inflow</div>
-          <div class="bst-kpi-val" style="font-size:0.92rem;">₹${Number(d.bankTotalCredits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalCredits || 0).toLocaleString("en-IN")}</div>
+          <div class="bst-kpi-lbl">Bank Credits (Cr.) vs. App Inflow</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;color:#16a34a;">₹${Number(d.bankTotalCredits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalCredits || 0).toLocaleString("en-IN")}</div>
           <small style="font-weight:800;color:${Math.abs(d.creditDiff) >= 1 ? "#dc2626" : "#16a34a"};">Diff: ${crDiffSign}₹${Math.abs(Number(d.creditDiff || 0)).toLocaleString("en-IN")}</small>
-          ${Number(d.projectOpeningCredits || 0) > 0 ? `<div class="muted-text" style="font-size:0.69rem;margin-top:2px;">Incl. Old Comm. ₹${Number(d.projectOpeningCredits).toLocaleString("en-IN")} + Rec ₹${Number(d.projectRegularCredits || 0).toLocaleString("en-IN")}</div>` : ""}
+          ${Number(d.projectOpeningCredits || 0) > 0 ? `<div class="muted-text" style="font-size:0.7rem;margin-top:2px;">Incl. Old Comm. ₹${Number(d.projectOpeningCredits).toLocaleString("en-IN")} + Rec ₹${Number(d.projectRegularCredits || 0).toLocaleString("en-IN")}</div>` : ""}
         </div>
         <div class="bst-kpi-box">
-          <div class="bst-kpi-lbl">Bank Debits vs. App Outflow</div>
-          <div class="bst-kpi-val" style="font-size:0.92rem;">₹${Number(d.bankTotalDebits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalDebits || 0).toLocaleString("en-IN")}</div>
+          <div class="bst-kpi-lbl">Bank Debits (Dr.) vs. App Outflow</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;color:#dc2626;">₹${Number(d.bankTotalDebits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalDebits || 0).toLocaleString("en-IN")}</div>
           <small style="font-weight:800;color:${Math.abs(d.debitDiff) >= 1 ? "#dc2626" : "#16a34a"};">Diff: ${drDiffSign}₹${Math.abs(Number(d.debitDiff || 0)).toLocaleString("en-IN")}</small>
         </div>
         <div class="bst-kpi-box">
