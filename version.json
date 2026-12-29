@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.2",
+  "webVersion": "19.5.3",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.2: Fixed inaccurate Credit/Debit parsing (e.g., \u20b917 read from date column when single-column OCR rows aliased all column headers to index 0) by enforcing distinct header column indices, preferring structured multi-column sheets over raw OCR tabs, adding 3-column [DEBITS, CREDITS, BALANCE] + OCR dot-thousands support in PDF/text parsing, and adding a 1-click 'Re-Parse Original' button."
+  "releaseNotes": "v19.5.3: Added dedicated Cr., Dr., and Both filter controls (segmented pills + dropdown + live Cr./Dr. totals) on the Society Bank Statement view filtering both the Discrepancy tables and Extracted Statement Transactions simultaneously, keeping all v19.5.2 features identical."
 }

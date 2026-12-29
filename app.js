@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzDiKjlh93Zply1LubbK9Z8kyt2GySnUiyWuxhhvrnSx2fBiTj8CynIItxQFSYYxsfr/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzUZPF0TAIkdQCgQDH7tP_Fr4IFXXSHGOfrYE2uRnIETT-KaqkAKw8WICuhAsIvpJ5F/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.2";
+const CLIENT_WEB_VERSION = "19.5.3";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v121")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v122")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v121", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v122", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v121", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v122", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v121", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v122", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -36399,6 +36399,7 @@ async function reviewExcelStatementReqAction(requestId, decision) {
 let BST_SELECTED_ID = "";
 let BST_DETAILS_CACHE = {};
 let BST_LOADING_ID = "";
+let BST_TX_TYPE_FILTER = "BOTH"; // "BOTH" | "CR" | "DR"
 
 function renderDashboardBankDiscrepancyHtml() {
   if (STATE.dashData?.canViewBankDiscrepancy === false) return "";
@@ -36727,8 +36728,16 @@ function renderSelectedBankStatementDetailHtml(stmt) {
   const txs = det?.transactions || null;
   const isDisc = Boolean(rc.hasDiscrepancy);
   const canManage = hasRight(["Head", "Account"]);
-  const unmBank = Array.isArray(rc.unmatchedBankEntries) ? rc.unmatchedBankEntries : [];
-  const unmProj = Array.isArray(rc.unmatchedProjectEntries) ? rc.unmatchedProjectEntries : [];
+  const typeF = ["BOTH", "CR", "DR"].includes(String(BST_TX_TYPE_FILTER || "BOTH").toUpperCase())
+    ? String(BST_TX_TYPE_FILTER || "BOTH").toUpperCase()
+    : "BOTH";
+  const dirMatches = dir => typeF === "BOTH" || String(dir || "").toUpperCase() === typeF;
+
+  const allUnmBank = Array.isArray(rc.unmatchedBankEntries) ? rc.unmatchedBankEntries : [];
+  const allUnmProj = Array.isArray(rc.unmatchedProjectEntries) ? rc.unmatchedProjectEntries : [];
+  const unmBank = allUnmBank.filter(x => dirMatches(x.direction));
+  const unmProj = allUnmProj.filter(x => dirMatches(x.direction));
+  const txPack = txs !== null ? buildSelectedStatementTxBundle(txs, "", "ALL", typeF) : null;
 
   return `
     <div class="card" style="border-left:5px solid ${isDisc ? "#dc2626" : "#16a34a"};">
@@ -36759,26 +36768,41 @@ function renderSelectedBankStatementDetailHtml(stmt) {
           <div class="bst-kpi-val" style="font-size:0.95rem;">₹${Number(stmt.openingBalance || 0).toLocaleString("en-IN")} → ₹${Number(stmt.closingBalance || 0).toLocaleString("en-IN")}</div>
         </div>
         <div class="bst-kpi-box">
-          <div class="bst-kpi-lbl">Bank Credits vs. App Inflow</div>
+          <div class="bst-kpi-lbl">Bank Credits (Cr.) vs. App Inflow</div>
           <div class="bst-kpi-val" style="font-size:0.95rem;color:#16a34a;">₹${Number(rc.bankTotalCredits || stmt.totalCredits || 0).toLocaleString("en-IN")} vs ₹${Number(rc.projectTotalCredits || 0).toLocaleString("en-IN")}</div>
           <small style="font-weight:800;color:${Math.abs(rc.creditDiff || 0) >= 1 ? "#dc2626" : "#16a34a"};">Variance: ₹${Number(rc.creditDiff || 0).toLocaleString("en-IN")}</small>
         </div>
         <div class="bst-kpi-box">
-          <div class="bst-kpi-lbl">Bank Debits vs. App Outflow</div>
+          <div class="bst-kpi-lbl">Bank Debits (Dr.) vs. App Outflow</div>
           <div class="bst-kpi-val" style="font-size:0.95rem;color:#dc2626;">₹${Number(rc.bankTotalDebits || stmt.totalDebits || 0).toLocaleString("en-IN")} vs ₹${Number(rc.projectTotalDebits || 0).toLocaleString("en-IN")}</div>
           <small style="font-weight:800;color:${Math.abs(rc.debitDiff || 0) >= 1 ? "#dc2626" : "#16a34a"};">Variance: ₹${Number(rc.debitDiff || 0).toLocaleString("en-IN")}</small>
         </div>
         <div class="bst-kpi-box">
           <div class="bst-kpi-lbl">Reconciliation Status</div>
           <div class="bst-kpi-val" style="font-size:0.95rem;color:${isDisc ? "#dc2626" : "#16a34a"};">${esc(rc.status || "—")}</div>
-          <small class="muted-text">${Number(rc.matchedCount || 0)} Matched • ${unmBank.length} Bank-Only • ${unmProj.length} App-Only</small>
+          <small class="muted-text">${Number(rc.matchedCount || 0)} Matched • ${allUnmBank.length} Bank-Only • ${allUnmProj.length} App-Only</small>
         </div>
       </div>
 
-      ${(unmBank.length || unmProj.length) ? `
+      <!-- V19.5.3: Dedicated Cr. / Dr. / Both Statement Type Filter Bar -->
+      <div class="bst-type-filter-bar">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong style="font-size:0.84rem;color:#0f172a;">🔎 Filter Statement Entries:</strong>
+          <div class="bst-type-seg" role="group" aria-label="Filter by Cr., Dr., or Both">
+            <button type="button" class="bst-seg-btn ${typeF === "BOTH" ? "is-active-both" : ""}" onclick="setBankStatementTypeFilter('BOTH')">Both (Cr. &amp; Dr.)</button>
+            <button type="button" class="bst-seg-btn ${typeF === "CR" ? "is-active-cr" : ""}" onclick="setBankStatementTypeFilter('CR')">Cr. (Credits)</button>
+            <button type="button" class="bst-seg-btn ${typeF === "DR" ? "is-active-dr" : ""}" onclick="setBankStatementTypeFilter('DR')">Dr. (Debits)</button>
+          </div>
+        </div>
+        <div id="bstLiveFilterSummary" style="font-size:0.8rem;font-weight:700;color:#334155;">
+          ${txPack ? txPack.summaryHtml : `<span class="muted-text">Filter active: <b>${typeF === "BOTH" ? "Both (Cr. &amp; Dr.)" : (typeF === "CR" ? "Cr. Only" : "Dr. Only")}</b></span>`}
+        </div>
+      </div>
+
+      ${(allUnmBank.length || allUnmProj.length) ? `
         <div class="grid grid-2" style="gap:0.85rem;margin:0.85rem 0;">
           <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:0.75rem;">
-            <strong style="color:#991b1b;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Bank Statement, Missing in Project Accounting (${unmBank.length})</strong>
+            <strong style="color:#991b1b;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Bank Statement, Missing in Project Accounting (${unmBank.length}${typeF !== "BOTH" ? ` ${typeF === "CR" ? "Cr." : "Dr."}` : ""})</strong>
             <div class="dash-scroll-table" style="max-height:280px;">
               <table>
                 <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Narration / Ref</th></tr></thead>
@@ -36786,17 +36810,17 @@ function renderSelectedBankStatementDetailHtml(stmt) {
                   ${unmBank.length ? unmBank.map(x => `
                     <tr>
                       <td style="white-space:nowrap;">${esc(x.date)}</td>
-                      <td><span class="badge" style="background:${x.direction === "CR" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${esc(x.direction)}</span></td>
+                      <td><span class="badge" style="background:${x.direction === "CR" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${x.direction === "CR" ? "Cr." : "Dr."}</span></td>
                       <td style="font-weight:800;">₹${Number(x.amount || 0).toLocaleString("en-IN")}</td>
                       <td><small>${esc(x.description || "—")}${x.refNo ? `<br>Ref: ${esc(x.refNo)}` : ""}</small></td>
-                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">None — all bank rows accounted for!</td></tr>`}
+                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">No unmatched ${typeF === "BOTH" ? "" : (typeF === "CR" ? "Cr. " : "Dr. ")}bank entries!</td></tr>`}
                 </tbody>
               </table>
             </div>
           </div>
 
           <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:0.75rem;">
-            <strong style="color:#92400e;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Project Accounting, Missing in Bank Statement (${unmProj.length})</strong>
+            <strong style="color:#92400e;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Project Accounting, Missing in Bank Statement (${unmProj.length}${typeF !== "BOTH" ? ` ${typeF === "CR" ? "Cr." : "Dr."}` : ""})</strong>
             <div class="dash-scroll-table" style="max-height:280px;">
               <table>
                 <thead><tr><th>Date</th><th>Source</th><th>Amount</th><th>Details</th></tr></thead>
@@ -36804,10 +36828,10 @@ function renderSelectedBankStatementDetailHtml(stmt) {
                   ${unmProj.length ? unmProj.map(x => `
                     <tr>
                       <td style="white-space:nowrap;">${esc(x.date)}</td>
-                      <td><span class="badge">${esc(x.source)} (${esc(x.direction)})</span></td>
+                      <td><span class="badge">${esc(x.source)} (${x.direction === "CR" ? "Cr." : "Dr."})</span></td>
                       <td style="font-weight:800;">₹${Number(x.amount || 0).toLocaleString("en-IN")}</td>
                       <td><small>${esc(x.description || "—")}${x.refNo ? `<br>Ref: ${esc(x.refNo)}` : ""}</small></td>
-                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">None — all app bank entries match bank statement!</td></tr>`}
+                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">No unmatched ${typeF === "BOTH" ? "" : (typeF === "CR" ? "Cr. " : "Dr. ")}project entries!</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -36817,24 +36841,27 @@ function renderSelectedBankStatementDetailHtml(stmt) {
       <div style="margin-top:0.85rem;">
         <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
           <strong style="font-size:0.9rem;color:#0f172a;">📋 Extracted Bank Statement Transactions (${stmt.txCount})</strong>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-            <input id="bstTxSearch" placeholder="🔍 Search narration, date, ref..." oninput="renderSelectedStatementTxRows()" style="width:210px;margin:0;font-size:0.8rem;" />
-            <select id="bstTxFilter" onchange="renderSelectedStatementTxRows()" style="width:155px;margin:0;font-size:0.8rem;">
-              <option value="ALL">All Entries</option>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+            <input id="bstTxSearch" placeholder="🔍 Search narration, date, ref..." oninput="renderSelectedStatementTxRows()" style="width:200px;margin:0;font-size:0.8rem;" />
+            <select id="bstTxTypeSelect" onchange="setBankStatementTypeFilter(this.value)" style="width:130px;margin:0;font-size:0.8rem;font-weight:700;">
+              <option value="BOTH" ${typeF === "BOTH" ? "selected" : ""}>Both (Cr. &amp; Dr.)</option>
+              <option value="CR" ${typeF === "CR" ? "selected" : ""}>Cr. Only</option>
+              <option value="DR" ${typeF === "DR" ? "selected" : ""}>Dr. Only</option>
+            </select>
+            <select id="bstTxFilter" onchange="renderSelectedStatementTxRows()" style="width:145px;margin:0;font-size:0.8rem;">
+              <option value="ALL">All Match Status</option>
               <option value="UNMATCHED">Unmatched Only</option>
               <option value="MATCHED">Matched Only</option>
-              <option value="CR">Credits Only</option>
-              <option value="DR">Debits Only</option>
             </select>
           </div>
         </div>
         <div class="dash-scroll-table" style="max-height:420px;">
           <table>
-            <thead><tr><th>Date</th><th>Narration / Particulars</th><th>Ref No.</th><th>Debit (−)</th><th>Credit (+)</th><th>Balance</th><th>Match</th></tr></thead>
+            <thead><tr><th>Date</th><th>Type</th><th>Narration / Particulars</th><th>Ref No.</th><th>Dr. (−)</th><th>Cr. (+)</th><th>Balance</th><th>Match</th></tr></thead>
             <tbody id="bstTxTbody">
-              ${txs === null
-                ? `<tr><td colspan="7" style="text-align:center;padding:1.2rem;" class="muted-text">⏳ Loading full bank statement transactions...</td></tr>`
-                : buildSelectedStatementTxRowsHtml(txs)}
+              ${txPack === null
+                ? `<tr><td colspan="8" style="text-align:center;padding:1.2rem;" class="muted-text">⏳ Loading full bank statement transactions...</td></tr>`
+                : txPack.rowsHtml}
             </tbody>
           </table>
         </div>
@@ -36842,37 +36869,84 @@ function renderSelectedBankStatementDetailHtml(stmt) {
     </div>`;
 }
 
-function buildSelectedStatementTxRowsHtml(txs) {
-  const q = ($("bstTxSearch")?.value || "").trim().toLowerCase();
-  const f = ($("bstTxFilter")?.value || "ALL").trim().toUpperCase();
-  const filtered = (txs || []).filter(t => {
-    if (f === "UNMATCHED" && t.matchStatus !== "Unmatched") return false;
-    if (f === "MATCHED" && t.matchStatus !== "Matched") return false;
-    if (f === "CR" && !(Number(t.credit || 0) > 0)) return false;
-    if (f === "DR" && !(Number(t.debit || 0) > 0)) return false;
+function setBankStatementTypeFilter(mode) {
+  const m = String(mode || "BOTH").trim().toUpperCase();
+  BST_TX_TYPE_FILTER = ["BOTH", "CR", "DR"].includes(m) ? m : "BOTH";
+  const prevSearch = $("bstTxSearch")?.value || "";
+  const prevMatch = $("bstTxFilter")?.value || "ALL";
+  const stmt = (STATE.dashData?.societyBankStatements || []).find(x => x.statementId === BST_SELECTED_ID);
+  const slot = $("bstSelectedDetailSlot");
+  if (stmt && slot) {
+    slot.innerHTML = renderSelectedBankStatementDetailHtml(stmt);
+    if ($("bstTxSearch")) $("bstTxSearch").value = prevSearch;
+    if ($("bstTxFilter")) $("bstTxFilter").value = prevMatch;
+    if (BST_DETAILS_CACHE[BST_SELECTED_ID]) {
+      renderSelectedStatementTxRows();
+    } else {
+      initBankStatementDetailsIfSelected();
+    }
+  }
+}
+
+function buildSelectedStatementTxBundle(txs, qIn, matchFIn, typeFIn) {
+  const q = String(qIn || "").trim().toLowerCase();
+  const matchF = String(matchFIn || "ALL").trim().toUpperCase();
+  const typeF = String(typeFIn || BST_TX_TYPE_FILTER || "BOTH").trim().toUpperCase();
+
+  const allList = Array.isArray(txs) ? txs : [];
+  const filtered = allList.filter(t => {
+    const isCr = Number(t.credit || 0) > 0;
+    const isDr = Number(t.debit || 0) > 0;
+    if (typeF === "CR" && !isCr) return false;
+    if (typeF === "DR" && !isDr) return false;
+    if (matchF === "UNMATCHED" && t.matchStatus !== "Unmatched") return false;
+    if (matchF === "MATCHED" && t.matchStatus !== "Matched") return false;
     if (q) {
-      const hay = `${t.date} ${t.description} ${t.refNo} ${t.debit} ${t.credit} ${t.matchStatus}`.toLowerCase();
+      const typeLbl = isCr ? "cr credit" : "dr debit";
+      const hay = `${t.date} ${typeLbl} ${t.description} ${t.refNo} ${t.debit} ${t.credit} ${t.matchStatus}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
-  return filtered.length ? filtered.map(t => `
-    <tr style="${t.matchStatus === "Unmatched" ? "background:#fff7ed;" : ""}">
-      <td style="white-space:nowrap;">${esc(t.date)}</td>
-      <td><small>${esc(t.description || "—")}</small></td>
-      <td><small class="muted-text">${esc(t.refNo || "—")}</small></td>
-      <td style="color:#dc2626;font-weight:700;white-space:nowrap;">${t.debit > 0 ? "₹" + Number(t.debit).toLocaleString("en-IN") : "—"}</td>
-      <td style="color:#16a34a;font-weight:700;white-space:nowrap;">${t.credit > 0 ? "₹" + Number(t.credit).toLocaleString("en-IN") : "—"}</td>
-      <td style="font-weight:700;white-space:nowrap;">${t.balance > 0 ? "₹" + Number(t.balance).toLocaleString("en-IN") : "—"}</td>
-      <td><span class="badge" style="background:${t.matchStatus === "Matched" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};font-size:0.7rem;">${esc(t.matchStatus || "—")}</span></td>
-    </tr>`).join("") : `<tr><td colspan="7" style="text-align:center;padding:1rem;" class="muted-text">No transactions match your filter.</td></tr>`;
+
+  const sumCr = Math.round(filtered.reduce((s, t) => s + Number(t.credit || 0), 0) * 100) / 100;
+  const sumDr = Math.round(filtered.reduce((s, t) => s + Number(t.debit || 0), 0) * 100) / 100;
+  const summaryHtml = `Showing <b>${filtered.length}</b> / ${allList.length} • <span style="color:#16a34a;">Cr. ₹${sumCr.toLocaleString("en-IN")}</span> • <span style="color:#dc2626;">Dr. ₹${sumDr.toLocaleString("en-IN")}</span>`;
+
+  const rowsHtml = filtered.length ? filtered.map(t => {
+    const isCr = Number(t.credit || 0) > 0;
+    const isDr = Number(t.debit || 0) > 0;
+    const typePill = isCr && isDr
+      ? `<span class="badge" style="background:#e0e7ff;color:#312e81;font-size:0.7rem;">Cr./Dr.</span>`
+      : (isCr
+        ? `<span class="badge" style="background:#dcfce7;color:#166534;font-size:0.7rem;font-weight:800;">Cr.</span>`
+        : `<span class="badge" style="background:#fee2e2;color:#991b1b;font-size:0.7rem;font-weight:800;">Dr.</span>`);
+    return `
+      <tr style="${t.matchStatus === "Unmatched" ? "background:#fff7ed;" : ""}">
+        <td style="white-space:nowrap;">${esc(t.date)}</td>
+        <td style="white-space:nowrap;">${typePill}</td>
+        <td><small>${esc(t.description || "—")}</small></td>
+        <td><small class="muted-text">${esc(t.refNo || "—")}</small></td>
+        <td style="color:#dc2626;font-weight:700;white-space:nowrap;">${isDr ? "₹" + Number(t.debit).toLocaleString("en-IN") : "—"}</td>
+        <td style="color:#16a34a;font-weight:700;white-space:nowrap;">${isCr ? "₹" + Number(t.credit).toLocaleString("en-IN") : "—"}</td>
+        <td style="font-weight:700;white-space:nowrap;">${t.balance > 0 ? "₹" + Number(t.balance).toLocaleString("en-IN") : "—"}</td>
+        <td><span class="badge" style="background:${t.matchStatus === "Matched" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};font-size:0.7rem;">${esc(t.matchStatus || "—")}</span></td>
+      </tr>`;
+  }).join("") : `<tr><td colspan="8" style="text-align:center;padding:1rem;" class="muted-text">No ${typeF === "BOTH" ? "" : (typeF === "CR" ? "Cr. " : "Dr. ")}transactions match your filter.</td></tr>`;
+
+  return { rowsHtml, summaryHtml };
 }
 
 function renderSelectedStatementTxRows() {
   const tbody = $("bstTxTbody");
   const det = BST_DETAILS_CACHE[BST_SELECTED_ID];
   if (!tbody || !det) return;
-  tbody.innerHTML = buildSelectedStatementTxRowsHtml(det.transactions || []);
+  const q = $("bstTxSearch")?.value || "";
+  const matchF = $("bstTxFilter")?.value || "ALL";
+  const pack = buildSelectedStatementTxBundle(det.transactions || [], q, matchF, BST_TX_TYPE_FILTER);
+  tbody.innerHTML = pack.rowsHtml;
+  const sumEl = $("bstLiveFilterSummary");
+  if (sumEl) sumEl.innerHTML = pack.summaryHtml;
 }
 
 async function initBankStatementDetailsIfSelected() {

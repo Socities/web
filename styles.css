@@ -10582,3 +10582,58 @@ body.has-festival-garland header {
   margin-top: 2px;
   color: #0f172a;
 }
+
+.bst-type-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.58rem 0.78rem;
+  margin: 0.75rem 0;
+}
+
+.bst-type-seg {
+  display: inline-flex;
+  background: #e2e8f0;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.bst-seg-btn {
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.32rem 0.72rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bst-seg-btn:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.bst-seg-btn.is-active-both {
+  background: #1e1b4b;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(30, 27, 75, 0.25);
+}
+
+.bst-seg-btn.is-active-cr {
+  background: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.28);
+}
+
+.bst-seg-btn.is-active-dr {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
+}
