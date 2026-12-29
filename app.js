@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbx0xCVh_uARmOX8O_8FvYR0d7TXVJuNELHoW3swMtrZzcR2QZoEUPmNviDHK4Fww_uG/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbz05NuilpO4SeKDAmmygePsOlSWZPtEw6FeWUH57sR0fGRbo-y6t47MF9nR6xmz7Lv2/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.8";
+const CLIENT_WEB_VERSION = "19.5.9";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v1957_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v1959_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v1959_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v127")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v128")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v127", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v128", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v127", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v128", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v127", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v128", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v1959_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10951,7 +10951,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1959_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19976,7 +19976,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1959_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28731,7 +28731,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v1957_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v1959_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -37289,15 +37289,21 @@ function parseClientMatrixToBankTx(matrix) {
   }
 
   const out = [];
+  let seededOpenBal = null;
   if (hdrIdx > -1) {
+    const hdrRow = Array.isArray(matrix[hdrIdx]) ? matrix[hdrIdx] : [];
+    const colLbl = idx => idx > -1 ? `${String.fromCharCode(65 + (idx % 26))}:"${String(hdrRow[idx] ?? "").replace(/\s+/g, " ").trim().slice(0, 20)}"` : "—";
+    out._colMapNote = `Date=${colLbl(iDate)}, Dr=${colLbl(iDr)}, Cr=${colLbl(iCr)}, Bal=${colLbl(iBal)}`;
     for (let r = hdrIdx + 1; r < matrix.length; r++) {
       const row = Array.isArray(matrix[r]) ? matrix[r] : [];
       const dt = parseClientBankDateYmd(row[iDate]);
       if (!dt) continue;
       const descStr = String(iDesc > -1 ? (row[iDesc] ?? "") : "").replace(/\s+/g, " ").trim();
       const rowJoined = Array.from(row, c => String(c ?? "").trim()).join(" ");
-      if (/^(?:total|grand\s*total|sub\s*total|closing\s*balance|opening\s*balance|b\/f|c\/f|brought\s*forward|carried\s*forward)\b/i.test(descStr) ||
-          /\b(?:grand\s*total|sub\s*total|statement\s*total|page\s*total|total\s*debits?|total\s*credits?|closing\s*balance|opening\s*balance)\b/i.test(rowJoined)) {
+      if (isNonTransactionBankSummaryTextClient(descStr, rowJoined)) {
+        if (seededOpenBal === null && /\b(?:b\/f|b\/d|brought\s*forward|opening\s*bal(?:ance)?)\b/i.test(rowJoined) && iBal > -1) {
+          seededOpenBal = parseClientBankNum(row[iBal]);
+        }
         continue;
       }
       let debit = iDr > -1 ? parseClientBankNum(row[iDr]) : 0;
@@ -37328,7 +37334,9 @@ function parseClientMatrixToBankTx(matrix) {
         balance: iBal > -1 ? parseClientBankNum(row[iBal]) : 0
       });
     }
-    return verifyAndFixClientBankTxDrCr(out);
+    const fixed = verifyAndFixClientBankTxDrCr(out, seededOpenBal);
+    fixed._colMapNote = out._colMapNote;
+    return fixed;
   }
 
   // Fallback for single-column / OCR-dumped Excel sheets: parse concatenated lines properly!
@@ -37487,19 +37495,73 @@ async function parsePdfBytesWithPdfJsClient(uint8Bytes, password = "") {
   }
 }
 
-function verifyAndFixClientBankTxDrCr(txList) {
-  const list = Array.isArray(txList) ? txList : [];
-  if (!list.length) return list;
+function isNonTransactionBankSummaryTextClient(descStr, rowJoined) {
+  const d = String(descStr || "").replace(/\s+/g, " ").trim();
+  const r = String(rowJoined || d).replace(/\s+/g, " ").trim();
+  const hasRealRail = /\b(?:upi|neft|imps|rtgs|chq|cheque|atm|pos|ach|ecs|nach|clg|cash\s*dep|cash\s*wdl|salary|maintenance|flat\s*no|interest\s*paid|int\.?\s*pd)\b/i.test(d);
+  if (hasRealRail) return false;
+  if (/^(?:total|totals|grand\s*total|sub\s*total|closing|opening|balance|b\/f|c\/f|b\/d|c\/d|brought\s*forward|carried\s*forward)\s*:?$/i.test(d)) {
+    return true;
+  }
+  if (/\b(?:b\/f|c\/f|b\/d|c\/d|brought\s*forward|carried\s*forward|opening\s*bal(?:ance)?|closing\s*bal(?:ance)?|bal(?:ance)?\s*(?:b\/f|c\/f|b\/d|c\/d|brought|carried)|to\s+bal(?:ance)?\s*c\/[fd]|by\s+bal(?:ance)?\s*c\/[fd]|grand\s*total|sub\s*total|statement\s*total|page\s*total|total\s*debits?|total\s*credits?|net\s*balance|end\s*of\s*statement|statement\s*summary)\b/i.test(r)) {
+    return true;
+  }
+  return false;
+}
 
-  let prevBal = null;
-  list.forEach(t => {
+function verifyAndFixClientBankTxDrCr(txList, seededOpeningBal) {
+  const raw = Array.isArray(txList) ? txList : [];
+  if (!raw.length) return raw;
+
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const t = raw[i];
+    if (isNonTransactionBankSummaryTextClient(t.description, t.description)) {
+      raw.splice(i, 1);
+    }
+  }
+  if (!raw.length) return raw;
+
+  const firstDt = String(raw[0]?.date || "");
+  const lastDt = String(raw[raw.length - 1]?.date || "");
+  const isReverse = Boolean(firstDt && lastDt && firstDt > lastDt);
+  const ordered = isReverse ? raw.slice().reverse() : raw;
+
+  if (ordered.length >= 2) {
+    const last = ordered[ordered.length - 1];
+    const prev = ordered[ordered.length - 2];
+    const lBal = Number(last.balance || 0);
+    const pBal = Number(prev.balance || 0);
+    const lDr = Number(last.debit || 0);
+    const lCr = Number(last.credit || 0);
+    const dLow = String(last.description || "").toLowerCase();
+    const hasRail = /\b(?:upi|neft|imps|rtgs|chq|cheque|atm|cash|transfer|withdraw|deposit|payment|paid|to\s+[a-z]{3,})\b/i.test(dLow);
+    if (!hasRail && lBal === 0 && pBal > 0 && ((Math.abs(lDr - pBal) < 1 && lCr === 0) || (Math.abs(lCr - pBal) < 1 && lDr === 0))) {
+      const targetIdx = raw.indexOf(last);
+      if (targetIdx > -1) raw.splice(targetIdx, 1);
+      ordered.pop();
+    }
+  }
+
+  let prevBal = (seededOpeningBal !== undefined && seededOpeningBal !== null && !isNaN(Number(seededOpeningBal)))
+    ? Number(seededOpeningBal)
+    : null;
+  for (let i = 0; i < ordered.length; i++) {
+    const t = ordered[i];
     const dr = Number(t.debit || 0);
     const cr = Number(t.credit || 0);
     const bal = Number(t.balance || 0);
+    const hasBal = bal > 0 || (i > 0 && prevBal !== null && Math.abs(prevBal - dr) < 1);
     if (dr > 0 && cr > 0) {
-      if (prevBal !== null && bal > 0) {
-        if (Math.abs((prevBal + cr) - bal) < 1.5 && Math.abs((prevBal - dr) - bal) >= 1.5) t.debit = 0;
-        else if (Math.abs((prevBal - dr) - bal) < 1.5 && Math.abs((prevBal + cr) - bal) >= 1.5) t.credit = 0;
+      if (prevBal !== null && hasBal) {
+        const delta = Math.round((bal - prevBal) * 100) / 100;
+        if (Math.abs(delta) < 0.05 && Math.abs(cr - dr) > 1 && i === ordered.length - 1) {
+          t._dropRow = true;
+          continue;
+        }
+        if (delta > 0.01 && Math.abs(cr - delta) < 1.5) t.debit = 0;
+        else if (delta < -0.01 && Math.abs(dr - Math.abs(delta)) < 1.5) t.credit = 0;
+        else if (delta > 0.01 && Math.abs(dr - delta) < 1.5) { t.credit = dr; t.debit = 0; }
+        else if (delta < -0.01 && Math.abs(cr - Math.abs(delta)) < 1.5) { t.debit = cr; t.credit = 0; }
         else if (Math.abs(dr - cr) < 0.01) { if (bal >= prevBal) t.debit = 0; else t.credit = 0; }
       } else if (Math.abs(dr - cr) < 0.01) {
         const dLow = String(t.description || "").toLowerCase();
@@ -37507,29 +37569,42 @@ function verifyAndFixClientBankTxDrCr(txList) {
         else t.credit = 0;
       }
     }
-    if (bal > 0) prevBal = bal;
-  });
+    if (hasBal) prevBal = bal;
+  }
+  for (let i = raw.length - 1; i >= 0; i--) {
+    if (raw[i]._dropRow) raw.splice(i, 1);
+  }
 
-  const firstDt = String(list[0]?.date || "");
-  const lastDt = String(list[list.length - 1]?.date || "");
-  const isChronological = !firstDt || !lastDt || lastDt >= firstDt;
-  if (isChronological) {
-    let checked = 0, normalHits = 0, swappedHits = 0;
-    for (let i = 1; i < list.length; i++) {
-      const pb = Number(list[i - 1].balance || 0);
-      const cb = Number(list[i].balance || 0);
-      const dr = Number(list[i].debit || 0);
-      const cr = Number(list[i].credit || 0);
-      if (pb <= 0 || cb <= 0 || (dr === 0 && cr === 0)) continue;
-      checked++;
-      if (Math.abs((pb + cr - dr) - cb) < 1.5) normalHits++;
-      if (Math.abs((pb + dr - cr) - cb) < 1.5) swappedHits++;
-    }
-    if (checked >= 5 && swappedHits > checked * 0.7 && normalHits < checked * 0.25) {
-      list.forEach(t => { const tmp = t.debit; t.debit = t.credit; t.credit = tmp; });
+  const ord2 = isReverse ? raw.slice().reverse() : raw;
+  let checked = 0, normalHits = 0, swappedHits = 0;
+  for (let i = 1; i < ord2.length; i++) {
+    const pb = Number(ord2[i - 1].balance || 0);
+    const cb = Number(ord2[i].balance || 0);
+    const dr = Number(ord2[i].debit || 0);
+    const cr = Number(ord2[i].credit || 0);
+    if ((pb <= 0 && cb <= 0) || (dr === 0 && cr === 0)) continue;
+    checked++;
+    if (Math.abs((pb + cr - dr) - cb) < 1.5) normalHits++;
+    if (Math.abs((pb + dr - cr) - cb) < 1.5) swappedHits++;
+  }
+  if (checked >= 3 && swappedHits > checked * 0.65 && normalHits < checked * 0.3) {
+    ord2.forEach(t => { const tmp = t.debit; t.debit = t.credit; t.credit = tmp; });
+    const tmpH = normalHits; normalHits = swappedHits; swappedHits = tmpH;
+  }
+  if (checked >= 3 && normalHits >= checked * 0.7) {
+    for (let i = 1; i < ord2.length; i++) {
+      const pb = Number(ord2[i - 1].balance || 0);
+      const cb = Number(ord2[i].balance || 0);
+      const dr = Number(ord2[i].debit || 0);
+      const cr = Number(ord2[i].credit || 0);
+      if ((pb <= 0 && cb <= 0) || (dr === 0 && cr === 0)) continue;
+      if (Math.abs((pb + cr - dr) - cb) >= 1.5 && Math.abs((pb + dr - cr) - cb) < 1.0) {
+        ord2[i].debit = cr;
+        ord2[i].credit = dr;
+      }
     }
   }
-  return list;
+  return raw;
 }
 
 function parseExcelWorkbookBestStatementTx(wb, forcedSheetName = "") {
@@ -37553,7 +37628,7 @@ function parseExcelWorkbookBestStatementTx(wb, forcedSheetName = "") {
     const fBal = Number(fTx.balance || 0), lBal = Number(lTx.balance || 0);
     const estOpen = fBal > 0 ? Math.round((fBal - Number(fTx.credit || 0) + Number(fTx.debit || 0)) * 100) / 100 : 0;
     const balMatches = (lBal > 0 || estOpen > 0) && Math.abs((estOpen + sumCr - sumDr) - lBal) < 5;
-    const suspEqual = (sumCr > 0 && Math.abs(sumCr - sumDr) < 1 && lBal > 5);
+    const suspEqual = (sumCr > 0 && Math.abs(sumCr - sumDr) < 1 && !balMatches);
     const score = cand.length
       + (isStmt ? 4000 : 0)
       + (maxCols >= 5 ? 5000 : 0)
@@ -37562,13 +37637,14 @@ function parseExcelWorkbookBestStatementTx(wb, forcedSheetName = "") {
       - (isRawOcr ? 5000 : 0)
       - (dupDrCr > cand.length * 0.2 ? 8000 : 0)
       - (suspEqual ? 7000 : 0);
-    candidates.push({ sName, cand, sumCr, sumDr, estOpen, lBal, balMatches, score });
+    candidates.push({ sName, cand, colMapNote: cand._colMapNote || "", sumCr, sumDr, estOpen, lBal, balMatches, score });
   }
   candidates.sort((a, b) => b.score - a.score);
   const top = candidates[0] || null;
   return {
     transactions: top ? top.cand : [],
     sheetName: top ? top.sName : "",
+    colMapNote: top ? top.colMapNote : "",
     candidates
   };
 }
@@ -37596,7 +37672,7 @@ async function submitUploadBankStatementForm(e) {
       const wb = window.XLSX.read(u8, { type: "array" });
       const picked = parseExcelWorkbookBestStatementTx(wb);
       parsedTx = picked.transactions || [];
-      if (picked.sheetName) parsedSheetNote = `Excel Tab: "${picked.sheetName}"`;
+      if (picked.sheetName) parsedSheetNote = `Excel Tab: "${picked.sheetName}"${picked.colMapNote ? " (" + picked.colMapNote + ")" : ""}`;
     }
 
     if (prog) prog.textContent = `⏳ Uploading original file & comparing ${parsedTx.length} transactions with Project Accounting...`;
@@ -37717,18 +37793,19 @@ async function reparseOriginalStatementFromDrive(statementId) {
       let chosen = allPicked;
       if ((allPicked.candidates || []).length > 1) {
         const menu = allPicked.candidates.map((c, idx) =>
-          `${idx + 1}. "${c.sName}" — ${c.cand.length} rows | Cr ₹${c.sumCr.toLocaleString("en-IN")} | Dr ₹${c.sumDr.toLocaleString("en-IN")} | Closing ₹${c.lBal.toLocaleString("en-IN")}`
+          `${idx + 1}. "${c.sName}" — ${c.cand.length} rows | Cr ₹${c.sumCr.toLocaleString("en-IN")} | Dr ₹${c.sumDr.toLocaleString("en-IN")} | Bal ₹${c.lBal.toLocaleString("en-IN")}${c.colMapNote ? " [" + c.colMapNote + "]" : ""}`
         ).join("\n");
         const ans = prompt(`Multiple statement tabs found in Excel. Enter tab number (1-${allPicked.candidates.length}) or press OK for #1:\n\n${menu}`, "1");
         if (ans === null) return;
         const pickIdx = Math.max(0, Math.min(allPicked.candidates.length - 1, (parseInt(ans, 10) || 1) - 1));
         chosen = {
           transactions: allPicked.candidates[pickIdx].cand,
-          sheetName: allPicked.candidates[pickIdx].sName
+          sheetName: allPicked.candidates[pickIdx].sName,
+          colMapNote: allPicked.candidates[pickIdx].colMapNote || ""
         };
       }
       txs = chosen.transactions || [];
-      reparseNote = chosen.sheetName ? `Excel Tab: "${chosen.sheetName}"` : "";
+      reparseNote = chosen.sheetName ? `Excel Tab: "${chosen.sheetName}"${chosen.colMapNote ? " (" + chosen.colMapNote + ")" : ""}` : "";
     }
     if (!txs.length) return alert("Could not extract transactions from the original file.");
     const res = await apiCall({ action: "saveReparsedBankStatementTx", statementId, parsedTransactions: txs, notes: reparseNote, _timeoutMs: 90000 });

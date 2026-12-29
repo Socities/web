@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.8",
+  "webVersion": "19.5.9",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.8: Fixed 'Server took longer than expected to wake up' timeout during Email Auto-Find & Reconcile and Dashboard loads by batching email statement imports (max 2 files / 40s server budget with cached sheet reuse and 8MB/20s relay payload guard), raising client email fetch timeout to 180s with automatic Archive refresh on timeout, and preventing one-time Dashboard bank statement auto-heal from re-running on every load."
+  "releaseNotes": "v19.5.9: Fixed Bank Statement Credit/Debit totals matching identically (e.g., Balance C/F / Closing Balance / summary rows inflating one side to match the other, or misclassified polarity) using comprehensive carry-forward/total-row filtering, B/F opening-balance seeding, per-row running-balance verification (Opening + Cr - Dr = Closing), forced one-time v19.5.9 auto-heal of stored statements, and visible column-mapping diagnostics while keeping all v19.5.8 features identical."
 }
