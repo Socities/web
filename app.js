@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbw9I4oYWx9sB5a3BZyjyLLLkP70xJzRCXDznDolkoTHTd4w-EIG_2sOM6FEyKKZ0jZR/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbxCGSE2Lc0pCouFIvIaYrsDOZQ5NA1GHrOhtv7aVcoWHWtbPMF-MXAqIASsLwSCYNqI/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.6";
+const CLIENT_WEB_VERSION = "19.5.7";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v1956_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v1957_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v125")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v126")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v125", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v126", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v125", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v126", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v125", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v126", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10951,7 +10951,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19976,7 +19976,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v1956_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v1957_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28731,7 +28731,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v1956_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v1957_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -36420,7 +36420,7 @@ function renderDashboardBankDiscrepancyHtml() {
           <div style="font-weight:900;font-size:0.96rem;color:#0f172a;margin-top:0.3rem;">
             🏦 ${esc(d.bankName || "Society Bank")} Statement (${esc(d.tenureFrom || "—")} to ${esc(d.tenureTo || "—")})
           </div>
-          <small class="muted-text">Source: ${esc(d.source)} • ${esc(d.fileName)} • ${d.txCount} statement entries</small>
+          <small class="muted-text">Source: ${esc(d.source)} • ${esc(d.fileName)} • ${d.txCount} entries${(d.creditCount || d.debitCount) ? ` (${d.creditCount} Cr. / ${d.debitCount} Dr.)` : ""} • Closing Bal: <b>₹${Number(d.closingBalance || 0).toLocaleString("en-IN")}</b></small>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
           ${canOpenPage ? `<button type="button" class="btn btn-outline" style="padding:0.34rem 0.72rem;font-size:0.78rem;border-color:#1e1b4b;color:#1e1b4b;font-weight:800;" onclick="BST_SELECTED_ID='${esc(d.statementId)}';switchPortalTab('bankStatements')">👁️ View Statement &amp; Discrepancy</button>` : ""}
@@ -37238,7 +37238,13 @@ function parseClientBankDateYmd(rawVal) {
 
 function parseClientBankNum(v) {
   if (typeof v === "number") return isNaN(v) ? 0 : Math.round(Math.abs(v) * 100) / 100;
-  const s = String(v || "").replace(/,/g, "").replace(/[()]/g, "").replace(/(?:rs\.?|inr|₹|\bcr\b|\bdr\b)/gi, "").trim();
+  if (v instanceof Date) return 0;
+  const rawStr = String(v || "").trim();
+  if (!rawStr) return 0;
+  if (/^\d{1,2}[\-\/\.](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|\d{1,2})[\-\/\.]\d{2,4}$/i.test(rawStr) || /^\d{4}[\-\/]\d{2}[\-\/]\d{2}$/.test(rawStr)) {
+    return 0;
+  }
+  const s = rawStr.replace(/,/g, "").replace(/[()]/g, "").replace(/(?:rs\.?|inr|₹|\bcr\b|\bdr\b)/gi, "").trim();
   if (!s || s === "-" || s === "--") return 0;
   const m = s.match(/-?\d+(?:\.\d+)?/);
   return m ? Math.round(Math.abs(parseFloat(m[0])) * 100) / 100 : 0;
@@ -37499,26 +37505,32 @@ function verifyAndFixClientBankTxDrCr(txList) {
     if (bal > 0) prevBal = bal;
   });
 
-  let checked = 0, normalHits = 0, swappedHits = 0;
-  for (let i = 1; i < list.length; i++) {
-    const pb = Number(list[i - 1].balance || 0);
-    const cb = Number(list[i].balance || 0);
-    const dr = Number(list[i].debit || 0);
-    const cr = Number(list[i].credit || 0);
-    if (pb <= 0 || cb <= 0 || (dr === 0 && cr === 0)) continue;
-    checked++;
-    if (Math.abs((pb + cr - dr) - cb) < 1.5) normalHits++;
-    if (Math.abs((pb + dr - cr) - cb) < 1.5) swappedHits++;
-  }
-  if (checked >= 5 && swappedHits > checked * 0.7 && normalHits < checked * 0.25) {
-    list.forEach(t => { const tmp = t.debit; t.debit = t.credit; t.credit = tmp; });
+  const firstDt = String(list[0]?.date || "");
+  const lastDt = String(list[list.length - 1]?.date || "");
+  const isChronological = !firstDt || !lastDt || lastDt >= firstDt;
+  if (isChronological) {
+    let checked = 0, normalHits = 0, swappedHits = 0;
+    for (let i = 1; i < list.length; i++) {
+      const pb = Number(list[i - 1].balance || 0);
+      const cb = Number(list[i].balance || 0);
+      const dr = Number(list[i].debit || 0);
+      const cr = Number(list[i].credit || 0);
+      if (pb <= 0 || cb <= 0 || (dr === 0 && cr === 0)) continue;
+      checked++;
+      if (Math.abs((pb + cr - dr) - cb) < 1.5) normalHits++;
+      if (Math.abs((pb + dr - cr) - cb) < 1.5) swappedHits++;
+    }
+    if (checked >= 5 && swappedHits > checked * 0.7 && normalHits < checked * 0.25) {
+      list.forEach(t => { const tmp = t.debit; t.debit = t.credit; t.credit = tmp; });
+    }
   }
   return list;
 }
 
-function parseExcelWorkbookBestStatementTx(wb) {
-  let bestTx = [], bestSheet = "", bestScore = -999999;
+function parseExcelWorkbookBestStatementTx(wb, forcedSheetName = "") {
+  const candidates = [];
   for (const sName of (wb?.SheetNames || [])) {
+    if (forcedSheetName && sName !== forcedSheetName) continue;
     const ws = wb.Sheets?.[sName];
     if (!ws) continue;
     const mat = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
@@ -37530,24 +37542,30 @@ function parseExcelWorkbookBestStatementTx(wb) {
     const isRawOcr = /raw|ocr|text|dump|backup/.test(sLow);
     const maxCols = mat.slice(0, 25).reduce((mx, r) => Math.max(mx, Array.isArray(r) ? r.filter(c => String(c ?? "").trim()).length : 0), 0);
     const dupDrCr = cand.filter(t => t.debit > 0 && t.credit > 0).length;
-    const sumCr = cand.reduce((s, t) => s + Number(t.credit || 0), 0);
-    const sumDr = cand.reduce((s, t) => s + Number(t.debit || 0), 0);
-    const lastBal = Number(cand[cand.length - 1]?.balance || 0);
-    const suspEqual = (sumCr > 0 && Math.abs(sumCr - sumDr) < 1 && lastBal > 5);
+    const sumCr = Math.round(cand.reduce((s, t) => s + Number(t.credit || 0), 0) * 100) / 100;
+    const sumDr = Math.round(cand.reduce((s, t) => s + Number(t.debit || 0), 0) * 100) / 100;
+    const fTx = cand[0] || {}, lTx = cand[cand.length - 1] || {};
+    const fBal = Number(fTx.balance || 0), lBal = Number(lTx.balance || 0);
+    const estOpen = fBal > 0 ? Math.round((fBal - Number(fTx.credit || 0) + Number(fTx.debit || 0)) * 100) / 100 : 0;
+    const balMatches = (lBal > 0 || estOpen > 0) && Math.abs((estOpen + sumCr - sumDr) - lBal) < 5;
+    const suspEqual = (sumCr > 0 && Math.abs(sumCr - sumDr) < 1 && lBal > 5);
     const score = cand.length
       + (isStmt ? 4000 : 0)
       + (maxCols >= 5 ? 5000 : 0)
+      + (balMatches ? 3500 : 0)
       - (isSummary ? 4500 : 0)
       - (isRawOcr ? 5000 : 0)
       - (dupDrCr > cand.length * 0.2 ? 8000 : 0)
-      - (suspEqual ? 6000 : 0);
-    if (score > bestScore) {
-      bestScore = score;
-      bestTx = cand;
-      bestSheet = sName;
-    }
+      - (suspEqual ? 7000 : 0);
+    candidates.push({ sName, cand, sumCr, sumDr, estOpen, lBal, balMatches, score });
   }
-  return { transactions: bestTx, sheetName: bestSheet };
+  candidates.sort((a, b) => b.score - a.score);
+  const top = candidates[0] || null;
+  return {
+    transactions: top ? top.cand : [],
+    sheetName: top ? top.sName : "",
+    candidates
+  };
 }
 
 async function submitUploadBankStatementForm(e) {
@@ -37684,16 +37702,31 @@ async function reparseOriginalStatementFromDrive(statementId) {
     const u8 = b64ToBuf(dl.base64);
     const fnLow = String(dl.fileName || "").toLowerCase();
     let txs = [];
+    let reparseNote = "";
     if (fnLow.endsWith(".pdf")) {
       const pwd = prompt("If this PDF is password-protected, enter password (otherwise leave blank):", "") || "";
       txs = await parsePdfBytesWithPdfJsClient(u8, pwd.trim());
     } else if (typeof window.XLSX !== "undefined") {
       const wb = window.XLSX.read(u8, { type: "array" });
-      const picked = parseExcelWorkbookBestStatementTx(wb);
-      txs = picked.transactions || [];
+      const allPicked = parseExcelWorkbookBestStatementTx(wb);
+      let chosen = allPicked;
+      if ((allPicked.candidates || []).length > 1) {
+        const menu = allPicked.candidates.map((c, idx) =>
+          `${idx + 1}. "${c.sName}" — ${c.cand.length} rows | Cr ₹${c.sumCr.toLocaleString("en-IN")} | Dr ₹${c.sumDr.toLocaleString("en-IN")} | Closing ₹${c.lBal.toLocaleString("en-IN")}`
+        ).join("\n");
+        const ans = prompt(`Multiple statement tabs found in Excel. Enter tab number (1-${allPicked.candidates.length}) or press OK for #1:\n\n${menu}`, "1");
+        if (ans === null) return;
+        const pickIdx = Math.max(0, Math.min(allPicked.candidates.length - 1, (parseInt(ans, 10) || 1) - 1));
+        chosen = {
+          transactions: allPicked.candidates[pickIdx].cand,
+          sheetName: allPicked.candidates[pickIdx].sName
+        };
+      }
+      txs = chosen.transactions || [];
+      reparseNote = chosen.sheetName ? `Excel Tab: "${chosen.sheetName}"` : "";
     }
     if (!txs.length) return alert("Could not extract transactions from the original file.");
-    const res = await apiCall({ action: "saveReparsedBankStatementTx", statementId, parsedTransactions: txs, _timeoutMs: 90000 });
+    const res = await apiCall({ action: "saveReparsedBankStatementTx", statementId, parsedTransactions: txs, notes: reparseNote, _timeoutMs: 90000 });
     alert(res.ok ? res.message : res.error);
     if (res.ok) {
       delete BST_DETAILS_CACHE[statementId];
