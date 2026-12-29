@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyFnq5OdjPxD1fdybxRlbAw8obHnyNEupCjyNEKuF9w4McRtdQHj1naT7QxjyT5MYKN/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbykKMlgs1sTpbRD3wnkTGpAVxk-0vN2aqzrgUMYvSZOxQRAjkyr6YWZRN1f08EVV7p-/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
