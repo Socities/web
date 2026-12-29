@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.4",
+  "webVersion": "19.5.5",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.4: Added 'Same Email (Portal Owner Gmail)' vs. 'Different Email Address' option in Auto-Find Bank Statement from Email, supporting both Auto-Forward to Portal Gmail (with 1-click portal email copy & sender scoping) and Direct External Gmail Relay via bundled BankEmailRelay.gs (with ScriptProperties secret vault), keeping all v19.5.3 features identical."
+  "releaseNotes": "v19.5.5: Fixed identical Bank Credit/Debit parsing edge cases (excluded combined Dr/Cr headers, skipped total/period rows, added running-balance Cr/Dr verification and smart statement-tab priority + auto-reparse on Re-Compare), and included Initial Old Committee Opening Balance / Verified Bank Base inside App Inflow during Bank Statement Reconciliation with clear Old Comm. + Receipts breakdown."
 }
