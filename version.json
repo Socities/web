@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.11",
+  "webVersion": "19.5.12",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.11: Fixed critical server-side Excel sheet-scoring bug (bestScore=-1 rejecting valid sheets when penalized, causing fallback to stale v19.5.9 data and truncated tenure), switched server Excel reading to getDisplayValues() to prevent date timezone shifts, fixed 'to <word>' regex so 'To Balance C/F' / 'Closing Balance' carry-forward rows are cleanly stripped while protecting real positive-balance transactions (+\u20b9168), preserved full statement Period tenure so App Inflow reflects \u20b960,250 (Old Comm. \u20b950,000 + Rec \u20b910,250), and kept all other v19.5.10 features identical."
+  "releaseNotes": "v19.5.12: Built directly on v19.5.10 \u2014 removed wrongful deletion of real final debit/closing-period rows so statements that close at \u20b90.00 accurately sum ALL 326 real entries (Total Credits \u20b94,77,128.00 and Total Debits \u20b94,77,128.00), fixed zero-closing balance-equation verification & server bestScore=-999999 with getDisplayValues(), and preserved full statement Period tenure so App Inflow stays \u20b960,250 (Incl. Old Comm. \u20b950,000 + Rec \u20b910,250) and App Outflow stays \u20b925,500."
 }
