@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzr87pQPlJ4GoB4XfQaFnee4sW7VsiMNV11VbBgWk5FIcpV6rRc8k9gE-eenJ33vV7I/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzoraD8whWgZN74U6PCr6LbCOJH5c2WRcVQ6X-M-M6P7UqXezAtNOlX_qplW2sQ7UTS/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5";
+const CLIENT_WEB_VERSION = "19.5.1";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v119")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v120")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v119", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v120", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v119", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v120", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v119", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v120", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -37003,7 +37003,7 @@ function parseClientBankDateYmd(rawVal) {
     if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
   const s = String(rawVal || "").trim().replace(/\s+/g, " ");
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}[\-\/]\d{2}[\-\/]\d{2}/.test(s)) return s.slice(0, 10).replace(/\//g, "-");
   const monMap = { jan:"01", feb:"02", mar:"03", apr:"04", may:"05", jun:"06", jul:"07", aug:"08", sep:"09", sept:"09", oct:"10", nov:"11", dec:"12" };
   let m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3,4})[\s\-\/,]+(\d{2,4})/);
   if (m && monMap[m[2].toLowerCase()]) {
@@ -37030,40 +37030,47 @@ function parseClientBankNum(v) {
 function parseClientMatrixToBankTx(matrix) {
   if (!Array.isArray(matrix) || !matrix.length) return [];
   let hdrIdx = -1, iDate = -1, iDesc = -1, iRef = -1, iDr = -1, iCr = -1, iAmt = -1, iType = -1, iBal = -1;
-  for (let r = 0; r < Math.min(35, matrix.length); r++) {
-    const cells = (matrix[r] || []).map(c => String(c || "").trim().toLowerCase());
-    const dIdx = cells.findIndex(c => /txn\s*date|tran\s*date|value\s*date|posting\s*date|^date$/.test(c) || (c.includes("date") && !c.includes("statement")));
-    const drIdx = cells.findIndex(c => /debit|withdrawal|withdraw|dr\b|paid\s*out/.test(c));
-    const crIdx = cells.findIndex(c => /credit|deposit|cr\b|paid\s*in/.test(c));
-    const amtIdx = cells.findIndex(c => /amount|txn\s*amt/.test(c));
+  for (let r = 0; r < Math.min(45, matrix.length); r++) {
+    const rawRow = Array.isArray(matrix[r]) ? matrix[r] : [];
+    // Array.from converts sparse SheetJS holes into dense strings so findIndex never receives undefined!
+    const cells = Array.from(rawRow, c => String(c ?? "").replace(/\s+/g, " ").trim().toLowerCase());
+    if (!cells.some(Boolean)) continue;
+    const dIdx = cells.findIndex(c => {
+      const s = String(c || "");
+      return /txn\s*date|tran(?:saction)?\s*date|value\s*date|posting\s*date|^date$/.test(s) ||
+        (s.includes("date") && !s.includes("statement") && !s.includes("birth") && !s.includes("generated"));
+    });
+    const drIdx = cells.findIndex(c => /debit|withdrawal|withdraw|\bdr\b|\(dr\)|paid\s*out/.test(String(c || "")));
+    const crIdx = cells.findIndex(c => /credit|deposit|\bcr\b|\(cr\)|paid\s*in/.test(String(c || "")));
+    const amtIdx = cells.findIndex(c => /amount|txn\s*amt|tran\s*amt/.test(String(c || "")));
     if (dIdx > -1 && (drIdx > -1 || crIdx > -1 || amtIdx > -1)) {
       hdrIdx = r; iDate = dIdx; iDr = drIdx; iCr = crIdx; iAmt = amtIdx;
-      iDesc = cells.findIndex(c => /narration|particular|description|details|remark/.test(c));
-      iRef = cells.findIndex(c => /ref|chq|cheque|utr|instrument|txn\s*id/.test(c));
-      iType = cells.findIndex(c => /dr\/cr|cr\/dr|type|d\/c/.test(c));
-      iBal = cells.findIndex(c => /balance|closing|running/.test(c));
+      iDesc = cells.findIndex(c => /narration|particular|description|details|remark|transaction\s*desc/.test(String(c || "")));
+      iRef = cells.findIndex(c => /ref|chq|cheque|utr|instrument|txn\s*id|trans\s*id/.test(String(c || "")));
+      iType = cells.findIndex(c => /dr\/cr|cr\/dr|type|d\/c/.test(String(c || "")));
+      iBal = cells.findIndex(c => /balance|closing|running/.test(String(c || "")));
       break;
     }
   }
   const out = [];
   if (hdrIdx > -1) {
     for (let r = hdrIdx + 1; r < matrix.length; r++) {
-      const row = matrix[r] || [];
+      const row = Array.isArray(matrix[r]) ? matrix[r] : [];
       const dt = parseClientBankDateYmd(row[iDate]);
       if (!dt) continue;
       let debit = iDr > -1 ? parseClientBankNum(row[iDr]) : 0;
       let credit = iCr > -1 ? parseClientBankNum(row[iCr]) : 0;
       if (debit === 0 && credit === 0 && iAmt > -1) {
-        const rawA = String(row[iAmt] || "").trim();
+        const rawA = String(row[iAmt] ?? "").trim();
         const av = parseClientBankNum(rawA);
-        const tv = iType > -1 ? String(row[iType] || "").toLowerCase() : rawA.toLowerCase();
+        const tv = iType > -1 ? String(row[iType] ?? "").toLowerCase() : rawA.toLowerCase();
         if (av > 0) { if (/\bcr\b|credit|dep/.test(tv)) credit = av; else debit = av; }
       }
       if (debit <= 0 && credit <= 0) continue;
       out.push({
         date: dt,
-        description: String(iDesc > -1 ? (row[iDesc] || "") : "").trim().slice(0, 180),
-        refNo: String(iRef > -1 ? (row[iRef] || "") : "").trim().slice(0, 60),
+        description: String(iDesc > -1 ? (row[iDesc] ?? "") : "").replace(/\s+/g, " ").trim().slice(0, 180),
+        refNo: String(iRef > -1 ? (row[iRef] ?? "") : "").replace(/\s+/g, " ").trim().slice(0, 60),
         debit, credit,
         balance: iBal > -1 ? parseClientBankNum(row[iBal]) : 0
       });
@@ -37175,11 +37182,22 @@ async function submitUploadBankStatementForm(e) {
       parsedTx = await parsePdfBytesWithPdfJsClient(u8, ($("bstUpPdfPwd")?.value || "").trim());
     } else if (typeof window.XLSX !== "undefined") {
       const wb = window.XLSX.read(u8, { type: "array" });
-      for (const sName of wb.SheetNames) {
-        const mat = window.XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, raw: true });
-        parsedTx = parseClientMatrixToBankTx(mat);
-        if (parsedTx.length) break;
+      let bestTx = [];
+      let bestIsSummary = true;
+      for (const sName of (wb.SheetNames || [])) {
+        const ws = wb.Sheets?.[sName];
+        if (!ws) continue;
+        // defval: "" prevents sparse arrays with undefined holes in SheetJS!
+        const mat = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+        const cand = parseClientMatrixToBankTx(mat);
+        if (!cand.length) continue;
+        const isSum = /summary|overview|dashboard|chart|pivot/i.test(String(sName || ""));
+        if (!bestTx.length || (bestIsSummary && !isSum) || (bestIsSummary === isSum && cand.length > bestTx.length)) {
+          bestTx = cand;
+          bestIsSummary = isSum;
+        }
       }
+      parsedTx = bestTx;
     }
 
     if (prog) prog.textContent = `⏳ Uploading original file & comparing ${parsedTx.length} transactions with Project Accounting...`;
