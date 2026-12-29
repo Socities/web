@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.4",
+  "webVersion": "19.5",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.4: Added Admin-controlled Live Society Bank Balance Feed (Live Bank API / Connected Banking / Webhook JSON + Zero-Cost Automatic Bank Alert Email Sync via GmailApp alongside existing Manual Entry) with strict Admin Show/Hide Bank Balance visibility rights (Individual User(s), Portal Role(s), All, Admin Only), plus Admin Export Excel Statement button visibility and Direct vs. Approval-Required download workflow (Excel_Export_Requests) while preserving all v19.3.1 features."
+  "releaseNotes": "v19.5: Added 'Society Bank Statement' page with auto-finding attached bank statements from Gmail (by defined date range or last N days + scheduled auto-fetch) and manual PDF/Excel upload by Account, Head, or Admin; automatic tenure-based reconciliation comparing Bank Statement vs. Project Accounting with Dashboard Discrepancy alerts, authentic original file download, and Admin granular Show/Hide visibility rights for both the page and Dashboard discrepancy (Individual User(s), Portal Role(s), All, Admin Only)."
 }

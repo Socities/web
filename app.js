@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzMLXsLp3Mbm3fKjthMJtEVrwEcrT_XlUfv7SWxpTsaTqgiouX6M-8lwhdr0hnX0FQY/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzr87pQPlJ4GoB4XfQaFnee4sW7VsiMNV11VbBgWk5FIcpV6rRc8k9gE-eenJ33vV7I/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.4";
+const CLIENT_WEB_VERSION = "19.5";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v194_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v195_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -1771,6 +1771,7 @@ function buildTabs() {
       ...(secVis.showRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
       { id: "contactDirectory", label: "📞 Contact Directory" },
       { id: "staffHub", label: "👷 Staff Portal (Attendance & Salary)" },
+      ...(STATE.dashData?.canViewBankStatementPage ? [{ id: "bankStatements", label: "🏦 Society Bank Statement" }] : []),
       ...(STATE.dashData?.canViewPropertyStatusPage ? [{ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" }] : []),
       { id: "vehicleSearch", label: "🚗 Vehicle Search" }
     ];
@@ -1788,6 +1789,7 @@ function buildTabs() {
       { id: "staffHub", label: "👷 My Attendance (IN/OUT) & Salary" },
       { id: "maintenanceHub", label: "🛠️ Maintenance & Guidelines" },
       ...(staffShowRules ? [{ id: "rulesHandbook", label: "📘 Rules & Handbook" }] : []),
+      ...(STATE.dashData?.canViewBankStatementPage ? [{ id: "bankStatements", label: "🏦 Society Bank Statement" }] : []),
       ...(STATE.dashData?.canViewPropertyStatusPage ? [{ id: "propertyStatusPage", label: "🏢 Property Status (Resident / Closed / Unused)" }] : [])
     ];
     const orderedStaffTabs = applyCustomUserTabOrder(staffTabs, "staffHub");
@@ -1818,6 +1820,9 @@ function buildTabs() {
     tabs.push({ id: "receiptsReport", label: `📊 My Receipts (Flat ${u.flatNo})` });
   }
   tabs.push({ id: "accounts", label: "Accounts & Excel Export" });
+  if (u.role === "Admin" || STATE.dashData?.canViewBankStatementPage) {
+    tabs.push({ id: "bankStatements", label: "🏦 Society Bank Statement" });
+  }
   if (u.role !== "Tenant" && u.role !== "Member") {
     tabs.push({ id: "receiptsReport", label: "📊 Receipts Query & Report" });
   }
@@ -1898,7 +1903,7 @@ function renderActiveTab() {
       if (!STATE.allSheetsData) loadAllSheetsRaw(false);
       else renderAllSheetsGrid();
       break;
-    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardFestivalBannerHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
+    case "secEntry": el.innerHTML = renderLiveDashMetaBarHtml() + renderDashboardFestivalBannerHtml() + renderDashboardStaffReceiverCardHtml() + renderDashboardWelfareNoticesHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml() + renderDashboardBankDiscrepancyHtml() + viewSecuritiesEntry(); initLiveDashMetaBar(); break;
     case "secLog": el.innerHTML = viewSecuritiesLog(); break;
     case "rulesHandbook": el.innerHTML = viewRulesHandbook(); initHandbookAudioVoices(); break;
     case "secureComm": el.innerHTML = viewSecureComm(); initSecureCommTab(); break;
@@ -1906,11 +1911,12 @@ function renderActiveTab() {
     case "electionPortal": el.innerHTML = viewElectionPortal(); initElectionPortalTab(); break;
     case "maintenanceHub": el.innerHTML = viewMaintenanceHub(); break;
     case "complaintsHub": el.innerHTML = viewComplaintsHub(); break;
-    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? (renderDashboardFestivalBannerHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml()) : "") + viewStaffHub(); break;
+    case "staffHub": el.innerHTML = (STATE.user?.role === "Staff" ? (renderDashboardFestivalBannerHtml() + renderDashboardPropertyAdsHtml() + renderDashboardExcessSalaryAlertsHtml() + renderDashboardBankDiscrepancyHtml()) : "") + viewStaffHub(); break;
     case "pocketClaims": el.innerHTML = viewPocketClaimsTab(); break;
     case "residentManager": el.innerHTML = viewResidentManager(); renderResidentManagerContent(); autoLoadResidentHistoryIfNeeded(); break;
     case "contactDirectory": el.innerHTML = viewContactDirectory(); renderContactDirectoryTable(); autoRefreshContactsIfNeeded(); break;
     case "festivalCalendar": el.innerHTML = viewFestivalCalendarTab(); renderFestivalCalendarGrid(); break;
+    case "bankStatements": el.innerHTML = viewBankStatementsPage(); initBankStatementDetailsIfSelected(); break;
     case "propertyStatusPage": el.innerHTML = viewPropertyStatusPage(); renderPropertyStatusPageContent(); break;
     case "propertyMarket": el.innerHTML = viewPropertyMarketplaceTab(); break;
     case "vehicleSearch": el.innerHTML = viewVehicleSearch(); renderVehicleSearchTable(); autoRefreshVehiclesIfNeeded(); break;
@@ -2394,6 +2400,7 @@ function viewOverview() {
     ${ownerKysmFlashBanner}
     ${maintHomeStrip}
     ${bankFlashBanner}
+    ${renderDashboardBankDiscrepancyHtml()}
     ${buildHomeElectionBannerHtml()}
     ${spotlight}
     ${eventSpotlight}
@@ -7479,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v118")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v119")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v118", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v119", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v118", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v119", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7575,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v118", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v119", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9575,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10944,7 +10951,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -12895,7 +12902,7 @@ function viewSecureComm() {
     return `<div class="card" style="border-left:5px solid #d97706;">
       <h3>⚠️ Update Required on Google Apps Script (Code.gs)</h3>
       <p style="margin:0.45rem 0;color:#334155;font-size:0.9rem;">
-        Your web portal is on <b>v2.1.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.4</b> yet.
+        Your web portal is on <b>v2.1.9</b>, but your Google Apps Script backend (<code>Code.gs</code>) has not been redeployed to <b>v19.5</b> yet.
       </p>
       <button type="button" class="btn btn-success" onclick="refreshDashboard(true)">🔄 Refresh Now</button>
     </div>`;
@@ -19916,6 +19923,7 @@ function computeDashLiveSig(d) {
     festSig: `${d.festivalServiceConfig?.enabled ? 1 : 0}:${d.activeFestivalToday?.festivalId || ""}:${d.activeFestivalToday?.updatedAt || ""}:${(d.festivalCalendarItems || []).length}`,
     exSalSig: (d.excessSalaryDashAlerts || []).map(x => `${x.salaryId}:${x.netPaid}`).join(",") + "|" + (d.myContactNumberVisible ? 1 : 0) + "|" + (d.myContactAdminOverride || "") + "|" + (d.myVehicleStickerPrivacy?.showName ? 1 : 0) + (d.myVehicleStickerPrivacy?.showFlatNo ? 1 : 0) + (d.myVehicleStickerPrivacy?.canUserEdit ? 1 : 0),
     bankXlsSig: `${d.canViewBankBalance ? 1 : 0}:${d.accounts?.bankBalance ?? "H"}:${d.excelExportAccess?.canSeeButton ? 1 : 0}:${d.excelExportAccess?.requiresApproval ? 1 : 0}:${d.excelExportAccess?.activeApprovedRequest?.requestId || ""}:${(d.excelExportRequests || []).filter(r => r.status === "Pending").length}`,
+    bstSig: `${d.canViewBankStatementPage ? 1 : 0}:${d.canViewBankDiscrepancy ? 1 : 0}:${d.latestBankDiscrepancy?.statementId || ""}:${d.latestBankDiscrepancy?.status || ""}:${(d.societyBankStatements || []).length}`,
     pgOn: d.paymentGatewayConfig?.enabled ? 1 : 0
   });
 }
@@ -19968,7 +19976,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v194_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v195_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28723,7 +28731,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v194_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v195_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -29092,7 +29100,7 @@ function buildAdminSheetSpeedOptimizerCardHtml() {
     <div class="card" style="border-left:5px solid #059669;background:#ecfdf5;margin-top:1.1rem;">
       <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;align-items:center;">
         <div style="flex:1;min-width:240px;">
-          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.4)</h3>
+          <h3 style="margin:0;color:#065f46;">⚡ Google Sheet Speed &amp; Cache Optimizer (v19.5)</h3>
           <p class="muted-text" style="margin:0.22rem 0 0;font-size:0.81rem;color:#064e3b;">
             Active engines: <b>Per-Execution Matrix Memoization</b>, <b>Zero-Read 180s Delta Sync</b>, and <b>5-Min Write-Invalidated Chunked RAM Cache (720 KB)</b>. Click below anytime to trim bloated empty sheet rows, prune expired sessions, and pre-warm cache.
           </p>
@@ -36385,4 +36393,890 @@ async function reviewExcelStatementReqAction(requestId, decision) {
   const res = await apiCall({ action: "reviewExcelStatementRequest", requestId, decision, remark });
   alert(res.ok ? res.message : res.error);
   if (res.ok) await refreshDashboard(true);
+}
+/* ==================== V19.5: SOCIETY BANK STATEMENT PAGE, AUTO-EMAIL FETCH, PDF/EXCEL PARSER & RECONCILIATION ==================== */
+
+let BST_SELECTED_ID = "";
+let BST_DETAILS_CACHE = {};
+let BST_LOADING_ID = "";
+
+function renderDashboardBankDiscrepancyHtml() {
+  if (STATE.dashData?.canViewBankDiscrepancy === false) return "";
+  const d = STATE.dashData?.latestBankDiscrepancy;
+  if (!d || !d.statementId) return "";
+  const isDisc = Boolean(d.hasDiscrepancy);
+  const canOpenPage = STATE.user?.role === "Admin" || Boolean(STATE.dashData?.canViewBankStatementPage);
+  const crDiffSign = d.creditDiff > 0 ? "+" : (d.creditDiff < 0 ? "−" : "");
+  const drDiffSign = d.debitDiff > 0 ? "+" : (d.debitDiff < 0 ? "−" : "");
+
+  return `
+    <div class="bst-disc-dash-card ${isDisc ? "has-disc" : "is-matched"}">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;align-items:center;">
+        <div>
+          <span class="badge" style="background:${isDisc ? "#fee2e2;color:#991b1b" : "#dcfce7;color:#166534"};font-weight:900;font-size:0.75rem;">
+            ${isDisc ? "⚖️ BANK STATEMENT vs. ACCOUNTING DISCREPANCY ALERT" : "✅ BANK STATEMENT RECONCILED WITH ACCOUNTING"}
+          </span>
+          <div style="font-weight:900;font-size:0.96rem;color:#0f172a;margin-top:0.3rem;">
+            🏦 ${esc(d.bankName || "Society Bank")} Statement (${esc(d.tenureFrom || "—")} to ${esc(d.tenureTo || "—")})
+          </div>
+          <small class="muted-text">Source: ${esc(d.source)} • ${esc(d.fileName)} • ${d.txCount} statement entries</small>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          ${canOpenPage ? `<button type="button" class="btn btn-outline" style="padding:0.34rem 0.72rem;font-size:0.78rem;border-color:#1e1b4b;color:#1e1b4b;font-weight:800;" onclick="BST_SELECTED_ID='${esc(d.statementId)}';switchPortalTab('bankStatements')">👁️ View Statement &amp; Discrepancy</button>` : ""}
+          ${canOpenPage ? `<button type="button" class="btn btn-success" style="padding:0.34rem 0.72rem;font-size:0.78rem;" onclick="downloadOriginalBankStatementFile('${esc(d.statementId)}')">📥 Original Statement</button>` : ""}
+        </div>
+      </div>
+
+      <div class="bst-kpi-strip">
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Bank Credits vs. App Inflow</div>
+          <div class="bst-kpi-val" style="font-size:0.92rem;">₹${Number(d.bankTotalCredits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalCredits || 0).toLocaleString("en-IN")}</div>
+          <small style="font-weight:800;color:${Math.abs(d.creditDiff) >= 1 ? "#dc2626" : "#16a34a"};">Diff: ${crDiffSign}₹${Math.abs(Number(d.creditDiff || 0)).toLocaleString("en-IN")}</small>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Bank Debits vs. App Outflow</div>
+          <div class="bst-kpi-val" style="font-size:0.92rem;">₹${Number(d.bankTotalDebits || 0).toLocaleString("en-IN")} vs ₹${Number(d.projectTotalDebits || 0).toLocaleString("en-IN")}</div>
+          <small style="font-weight:800;color:${Math.abs(d.debitDiff) >= 1 ? "#dc2626" : "#16a34a"};">Diff: ${drDiffSign}₹${Math.abs(Number(d.debitDiff || 0)).toLocaleString("en-IN")}</small>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Missing in Project Accounting</div>
+          <div class="bst-kpi-val" style="color:${d.unmatchedBankCount > 0 ? "#dc2626" : "#16a34a"};">${d.unmatchedBankCount} Entry(s)</div>
+          <small class="muted-text">In Bank Statement only</small>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Missing in Bank Statement</div>
+          <div class="bst-kpi-val" style="color:${d.unmatchedProjectCount > 0 ? "#d97706" : "#16a34a"};">${d.unmatchedProjectCount} Entry(s)</div>
+          <small class="muted-text">In App Accounting only</small>
+        </div>
+      </div>
+    </div>`;
+}
+
+function viewBankStatementsPage() {
+  const isAdmin = STATE.user?.role === "Admin";
+  const canManage = hasRight(["Head", "Account"]);
+  const canView = isAdmin || Boolean(STATE.dashData?.canViewBankStatementPage);
+  if (!canView) {
+    return `<div class="card" style="text-align:center;padding:2.2rem;"><h3>🔒 Restricted</h3><p class="muted-text">Admin has not enabled the "Society Bank Statement" page for your account or portal role.</p></div>`;
+  }
+
+  const list = STATE.dashData?.societyBankStatements || [];
+  if (!BST_SELECTED_ID && list.length) BST_SELECTED_ID = list[0].statementId;
+  if (BST_SELECTED_ID && !list.some(x => x.statementId === BST_SELECTED_ID)) {
+    BST_SELECTED_ID = list[0]?.statementId || "";
+  }
+  const activeStmt = list.find(x => x.statementId === BST_SELECTED_ID) || null;
+
+  return `
+    ${isAdmin ? renderAdminBankStatementVisibilityPanelHtml() : ""}
+    ${canManage ? renderBankStatementUploadAndEmailFetchPanelHtml() : ""}
+
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.65rem;">
+        <div>
+          <h3 style="margin:0;color:#0f172a;">🏦 Society Bank Statements Archive (${list.length})</h3>
+          <p class="muted-text" style="margin:0.2rem 0 0;font-size:0.82rem;">Select any statement to inspect full transactions &amp; accounting reconciliation, or download the actual original bank statement.</p>
+        </div>
+        <button type="button" class="btn btn-outline" style="padding:0.32rem 0.72rem;font-size:0.78rem;" onclick="refreshDashboard(true)">🔄 Refresh</button>
+      </div>
+
+      ${list.length ? `
+        <div class="dash-scroll-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Tenure</th>
+                <th>Bank &amp; Original File</th>
+                <th>Credits / Debits</th>
+                <th>Reconciliation Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(s => {
+                const rc = s.reconciliation || {};
+                const isSel = s.statementId === BST_SELECTED_ID;
+                const stBadge = rc.status === "Reconciled (Matched)"
+                  ? `<span class="badge" style="background:#dcfce7;color:#166534;font-weight:800;">✅ Matched</span>`
+                  : (rc.hasDiscrepancy
+                    ? `<span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:800;">⚖️ Discrepancy (${Number(rc.unmatchedBankCount || 0) + Number(rc.unmatchedProjectCount || 0)})</span>`
+                    : `<span class="badge" style="background:#fef3c7;color:#92400e;font-weight:800;">${esc(rc.status || "Pending Parse")}</span>`);
+                return `
+                  <tr style="${isSel ? "background:#eff6ff;" : ""}">
+                    <td style="white-space:nowrap;"><b>${esc(s.tenureFrom || "—")}</b><br><small class="muted-text">to ${esc(s.tenureTo || "—")}</small></td>
+                    <td><b>${esc(s.bankName || "Society Bank")}</b> <span class="badge" style="font-size:0.68rem;">${esc(s.source)}</span><br><small class="muted-text">${esc(s.fileName)} (${s.txCount} tx)</small></td>
+                    <td style="white-space:nowrap;"><span style="color:#16a34a;font-weight:800;">+₹${Number(s.totalCredits || 0).toLocaleString("en-IN")}</span><br><span style="color:#dc2626;font-weight:800;">−₹${Number(s.totalDebits || 0).toLocaleString("en-IN")}</span></td>
+                    <td>${stBadge}</td>
+                    <td style="white-space:nowrap;">
+                      <button type="button" class="btn ${isSel ? "btn-success" : "btn-outline"}" style="padding:0.24rem 0.56rem;font-size:0.74rem;" onclick="selectBankStatementForView('${esc(s.statementId)}')">👁️ ${isSel ? "Viewing" : "Inspect"}</button>
+                      <button type="button" class="btn btn-outline" style="padding:0.24rem 0.56rem;font-size:0.74rem;border-color:#0f766e;color:#0f766e;font-weight:800;" onclick="downloadOriginalBankStatementFile('${esc(s.statementId)}')">📥 Original</button>
+                      ${canManage ? `<button type="button" class="btn btn-outline" style="padding:0.24rem 0.5rem;font-size:0.74rem;" title="Re-Compare with Latest Project Accounting" onclick="reconcileBankStatementAction('${esc(s.statementId)}')">⚖️</button>` : ""}
+                      ${hasRight("Head") ? `<button type="button" class="btn btn-danger" style="padding:0.24rem 0.48rem;font-size:0.74rem;" onclick="deleteBankStatementAction('${esc(s.statementId)}')">🗑️</button>` : ""}
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>` : `<p class="muted-text" style="margin:0;">No bank statements uploaded or fetched from email yet.</p>`}
+    </div>
+
+    <div id="bstSelectedDetailSlot">${activeStmt ? renderSelectedBankStatementDetailHtml(activeStmt) : ""}</div>`;
+}
+
+function renderAdminBankStatementVisibilityPanelHtml() {
+  if (STATE.user?.role !== "Admin") return "";
+  const cfg = STATE.dashData?.bankStatementVisibilityConfig || {
+    pageMode: "ALL", pageRoles: [], pageUsers: [],
+    discrepancyMode: "ALL", discrepancyRoles: [], discrepancyUsers: []
+  };
+  const allUsers = getAllPortalTargetUsersV15();
+  const selPageR = new Set((cfg.pageRoles || []).map(x => String(x).toLowerCase()));
+  const selPageU = new Set((cfg.pageUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const selDiscR = new Set((cfg.discrepancyRoles || []).map(x => String(x).toLowerCase()));
+  const selDiscU = new Set((cfg.discrepancyUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const showPageC = cfg.pageMode === "ALLOW_CUSTOM" || cfg.pageMode === "BLOCK_CUSTOM";
+  const showDiscC = cfg.discrepancyMode === "ALLOW_CUSTOM" || cfg.discrepancyMode === "BLOCK_CUSTOM";
+  const roleOptions = [["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]];
+
+  return `
+    <div class="card" style="border-left:5px solid #1e1b4b;background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);margin-bottom:1rem;">
+      <details>
+        <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Visibility Rights — "Society Bank Statement" Page &amp; Dashboard Discrepancy (Admin Control)</strong>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
+              Page: <b>${esc(cfg.pageMode)}</b> • Dashboard Discrepancy: <b>${esc(cfg.discrepancyMode)}</b> • Show or hide for Individual User(s), Portal Role(s), or All
+            </div>
+          </div>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage Visibility ▾</span>
+        </summary>
+
+        <form onsubmit="saveAdminBankStatementVisibilityForm(event)" style="margin-top:0.8rem;padding-top:0.7rem;border-top:1px solid #cbd5e1;">
+          <label for="bstPageModeSel" style="font-weight:800;color:#1e1b4b;">1. Show / Hide "Society Bank Statement" Page (and Original Download)</label>
+          <select id="bstPageModeSel" onchange="onBstVisModeChange()" style="max-width:520px;margin-bottom:0.5rem;">
+            <option value="ALL" ${cfg.pageMode === "ALL" ? "selected" : ""}>🌐 Show Page to All Users (Everyone)</option>
+            <option value="ALLOW_CUSTOM" ${cfg.pageMode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show Page ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${cfg.pageMode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Hide Page from Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${cfg.pageMode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Hide Page from Everyone (Admin Only)</option>
+          </select>
+
+          <div id="bstPageCustomWrap" class="${showPageC ? "" : "hidden"}" style="margin-bottom:0.7rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (Page Visibility):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.28rem;font-size:0.79rem;">
+                  ${roleOptions.map(([v,l]) => `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="bstp-role-chk" value="${v}" ${selPageR.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (Page Visibility):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#bstPageUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.75rem;" />
+                <div id="bstPageUsersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.75rem;cursor:pointer;">
+                      <input type="checkbox" class="bstp-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selPageU.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <label for="bstDiscModeSel" style="font-weight:800;color:#991b1b;margin-top:0.35rem;">2. Show / Hide Bank Statement Discrepancy Alert on Users' Dashboard</label>
+          <select id="bstDiscModeSel" onchange="onBstVisModeChange()" style="max-width:520px;margin-bottom:0.5rem;">
+            <option value="ALL" ${cfg.discrepancyMode === "ALL" ? "selected" : ""}>🌐 Show Discrepancy on Everyone's Dashboard</option>
+            <option value="ALLOW_CUSTOM" ${cfg.discrepancyMode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show Discrepancy ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${cfg.discrepancyMode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Hide Discrepancy from Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${cfg.discrepancyMode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Hide Discrepancy from Everyone (Admin Only)</option>
+          </select>
+
+          <div id="bstDiscCustomWrap" class="${showDiscC ? "" : "hidden"}" style="margin-bottom:0.65rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (Dashboard Discrepancy):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.28rem;font-size:0.79rem;">
+                  ${roleOptions.map(([v,l]) => `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="bstd-role-chk" value="${v}" ${selDiscR.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (Dashboard Discrepancy):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#bstDiscUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.75rem;" />
+                <div id="bstDiscUsersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.75rem;cursor:pointer;">
+                      <input type="checkbox" class="bstd-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selDiscU.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="bstVisSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Page &amp; Discrepancy Visibility Rights</button>
+        </form>
+      </details>
+    </div>`;
+}
+
+function renderBankStatementUploadAndEmailFetchPanelHtml() {
+  const eCfg = STATE.dashData?.bankStatementEmailConfig || {
+    enabled: false, filterMode: "LAST_N_DAYS", lookbackDays: 30, dateFrom: "", dateTo: "",
+    monthlyDayOfMonth: 0, gmailQuery: "has:attachment filename:(pdf OR xlsx OR xls OR csv) (statement OR passbook OR bank)",
+    bankName: "", accountLast4: "", autoScheduleMode: "MANUAL", lastRunAt: "", lastRunSummary: ""
+  };
+  return `
+    <div class="grid grid-2" style="gap:1rem;margin-bottom:1rem;align-items:start;">
+      <div class="card" style="margin:0;border-left:5px solid #0f766e;">
+        <h3 style="margin:0 0 0.25rem;color:#0f766e;">📤 Upload Bank Statement (PDF or Excel)</h3>
+        <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.8rem;">Account, Head &amp; Admin can upload society bank statements (.pdf, .xlsx, .xls, .csv). The system preserves the original file &amp; automatically compares its tenure against Project Accounting.</p>
+        <form onsubmit="submitUploadBankStatementForm(event)">
+          <div class="grid grid-2" style="gap:0.55rem;">
+            <div>
+              <label for="bstUpBankName">Bank Name *</label>
+              <input id="bstUpBankName" required value="${esc(eCfg.bankName || "")}" placeholder="e.g., SBI, HDFC, ICICI" />
+            </div>
+            <div>
+              <label for="bstUpPdfPwd">PDF Password (If Protected)</label>
+              <input id="bstUpPdfPwd" type="password" placeholder="Leave blank if unprotected" />
+            </div>
+            <div style="grid-column:1/-1;">
+              <label for="bstUpFile">Select Bank Statement File (PDF / Excel / CSV) *</label>
+              <input id="bstUpFile" type="file" accept=".pdf,.xlsx,.xls,.csv" required />
+            </div>
+            <div>
+              <label for="bstUpFrom">Tenure From (Optional Override)</label>
+              <input id="bstUpFrom" type="date" />
+            </div>
+            <div>
+              <label for="bstUpTo">Tenure To (Optional Override)</label>
+              <input id="bstUpTo" type="date" />
+            </div>
+          </div>
+          <div id="bstUpProgress" class="muted-text" style="font-size:0.78rem;font-weight:700;margin:0.45rem 0;"></div>
+          <button id="bstUpSubmitBtn" type="submit" class="btn btn-success" style="width:100%;">📤 Upload, Parse &amp; Compare With Accounting</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin:0;border-left:5px solid #2563eb;">
+        <h3 style="margin:0 0 0.25rem;color:#1e3a8a;">📧 Auto-Find Bank Statement from Email</h3>
+        <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.8rem;">Automatically finds attached PDF/Excel bank statements in Gmail for defined dates or last N days, saves the original file, and reconciles with Project Accounting.</p>
+        <form onsubmit="saveBankStatementEmailConfigForm(event)">
+          <div class="grid grid-2" style="gap:0.55rem;">
+            <div>
+              <label for="bstEmFilterMode">Email Search Window *</label>
+              <select id="bstEmFilterMode" onchange="onBstEmFilterModeChange()">
+                <option value="LAST_N_DAYS" ${eCfg.filterMode !== "DATE_RANGE" ? "selected" : ""}>Last N Days</option>
+                <option value="DATE_RANGE" ${eCfg.filterMode === "DATE_RANGE" ? "selected" : ""}>Defined Date Range</option>
+              </select>
+            </div>
+            <div id="bstEmDaysWrap" class="${eCfg.filterMode === "DATE_RANGE" ? "hidden" : ""}">
+              <label for="bstEmDays">Lookback Days (1–365)</label>
+              <input id="bstEmDays" type="number" min="1" max="365" value="${Number(eCfg.lookbackDays || 30)}" />
+            </div>
+            <div id="bstEmFromWrap" class="${eCfg.filterMode === "DATE_RANGE" ? "" : "hidden"}">
+              <label for="bstEmFrom">Email From Date</label>
+              <input id="bstEmFrom" type="date" value="${esc(eCfg.dateFrom || "")}" />
+            </div>
+            <div id="bstEmToWrap" class="${eCfg.filterMode === "DATE_RANGE" ? "" : "hidden"}">
+              <label for="bstEmTo">Email To Date</label>
+              <input id="bstEmTo" type="date" value="${esc(eCfg.dateTo || "")}" />
+            </div>
+            <div>
+              <label for="bstEmBankName">Bank Name</label>
+              <input id="bstEmBankName" value="${esc(eCfg.bankName || "")}" placeholder="e.g., SBI, HDFC" />
+            </div>
+            <div>
+              <label for="bstEmAcct4">Account Last 4 Digits (Optional)</label>
+              <input id="bstEmAcct4" maxlength="4" value="${esc(eCfg.accountLast4 || "")}" placeholder="e.g., 4821" />
+            </div>
+            <div style="grid-column:1/-1;">
+              <label for="bstEmQuery">Gmail Attachment Query</label>
+              <input id="bstEmQuery" value="${esc(eCfg.gmailQuery || "")}" />
+            </div>
+            <div>
+              <label for="bstEmSchedMode">Auto-Fetch Schedule</label>
+              <select id="bstEmSchedMode" onchange="onBstEmFilterModeChange()">
+                <option value="MANUAL" ${eCfg.autoScheduleMode === "MANUAL" ? "selected" : ""}>Manual Click Only</option>
+                <option value="EVERY_6H" ${eCfg.autoScheduleMode === "EVERY_6H" ? "selected" : ""}>Every 6 Hours</option>
+                <option value="DAILY" ${eCfg.autoScheduleMode === "DAILY" ? "selected" : ""}>Daily (7:00 AM IST)</option>
+                <option value="MONTHLY_DAY" ${eCfg.autoScheduleMode === "MONTHLY_DAY" ? "selected" : ""}>Monthly on Specific Day</option>
+              </select>
+            </div>
+            <div id="bstEmMonDayWrap" class="${eCfg.autoScheduleMode === "MONTHLY_DAY" ? "" : "hidden"}">
+              <label for="bstEmMonDay">Day of Month (1–28)</label>
+              <input id="bstEmMonDay" type="number" min="1" max="28" value="${Number(eCfg.monthlyDayOfMonth || 2)}" />
+            </div>
+          </div>
+          ${eCfg.lastRunAt ? `<div class="muted-text" style="font-size:0.75rem;margin-top:0.45rem;">Last Fetch (${esc(eCfg.lastRunAt)}): <b>${esc(eCfg.lastRunSummary || "")}</b></div>` : ""}
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
+            <button id="bstEmFetchNowBtn" type="button" class="btn" style="background:#2563eb;color:#ffffff;font-weight:800;flex:1;" onclick="triggerAutoFetchBankStatementsNow()">📧 Auto-Find &amp; Reconcile Now</button>
+            <button id="bstEmSaveBtn" type="submit" class="btn btn-outline" style="font-weight:800;">💾 Save Schedule</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+}
+
+function renderSelectedBankStatementDetailHtml(stmt) {
+  const rc = stmt.reconciliation || {};
+  const det = BST_DETAILS_CACHE[stmt.statementId] || null;
+  const txs = det?.transactions || null;
+  const isDisc = Boolean(rc.hasDiscrepancy);
+  const canManage = hasRight(["Head", "Account"]);
+  const unmBank = Array.isArray(rc.unmatchedBankEntries) ? rc.unmatchedBankEntries : [];
+  const unmProj = Array.isArray(rc.unmatchedProjectEntries) ? rc.unmatchedProjectEntries : [];
+
+  return `
+    <div class="card" style="border-left:5px solid ${isDisc ? "#dc2626" : "#16a34a"};">
+      <div class="flex-between" style="flex-wrap:wrap;gap:0.6rem;margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin:0;color:#0f172a;">📄 ${esc(stmt.bankName || "Society Bank")} — Statement Details (${esc(stmt.tenureFrom || "—")} to ${esc(stmt.tenureTo || "—")})</h3>
+          <small class="muted-text">Original File: <b>${esc(stmt.fileName)}</b> • Source: ${esc(stmt.source)} • Uploaded by ${esc(stmt.uploadedBy || "—")}</small>
+          ${stmt.notes ? `<div class="muted-text" style="font-size:0.76rem;margin-top:2px;">📝 ${esc(stmt.notes)}</div>` : ""}
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <button id="bstDlOrigBtn" type="button" class="btn btn-success" style="font-weight:800;" onclick="downloadOriginalBankStatementFile('${esc(stmt.statementId)}')">📥 Download Actual Original Statement</button>
+          ${canManage ? `<button type="button" class="btn btn-outline" onclick="reconcileBankStatementAction('${esc(stmt.statementId)}')">⚖️ Re-Compare Accounting</button>` : ""}
+        </div>
+      </div>
+
+      ${canManage && stmt.txCount === 0 && /\.pdf$/i.test(stmt.fileName || "") ? `
+        <div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:0.75rem;margin-bottom:0.85rem;">
+          <strong style="font-size:0.84rem;color:#92400e;display:block;margin-bottom:0.35rem;">🔐 Password-Protected or Unparsed PDF? Unlock &amp; Parse Locally:</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <input id="bstUnlockPdfPwd" type="password" placeholder="Enter Bank PDF Password (if locked)..." style="flex:1;min-width:200px;margin:0;" />
+            <button id="bstUnlockPdfBtn" type="button" class="btn btn-success" onclick="unlockAndReparseDrivePdf('${esc(stmt.statementId)}')">🔓 Unlock &amp; Reconcile PDF</button>
+          </div>
+        </div>` : ""}
+
+      <div class="bst-kpi-strip">
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Opening → Closing Balance</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;">₹${Number(stmt.openingBalance || 0).toLocaleString("en-IN")} → ₹${Number(stmt.closingBalance || 0).toLocaleString("en-IN")}</div>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Bank Credits vs. App Inflow</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;color:#16a34a;">₹${Number(rc.bankTotalCredits || stmt.totalCredits || 0).toLocaleString("en-IN")} vs ₹${Number(rc.projectTotalCredits || 0).toLocaleString("en-IN")}</div>
+          <small style="font-weight:800;color:${Math.abs(rc.creditDiff || 0) >= 1 ? "#dc2626" : "#16a34a"};">Variance: ₹${Number(rc.creditDiff || 0).toLocaleString("en-IN")}</small>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Bank Debits vs. App Outflow</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;color:#dc2626;">₹${Number(rc.bankTotalDebits || stmt.totalDebits || 0).toLocaleString("en-IN")} vs ₹${Number(rc.projectTotalDebits || 0).toLocaleString("en-IN")}</div>
+          <small style="font-weight:800;color:${Math.abs(rc.debitDiff || 0) >= 1 ? "#dc2626" : "#16a34a"};">Variance: ₹${Number(rc.debitDiff || 0).toLocaleString("en-IN")}</small>
+        </div>
+        <div class="bst-kpi-box">
+          <div class="bst-kpi-lbl">Reconciliation Status</div>
+          <div class="bst-kpi-val" style="font-size:0.95rem;color:${isDisc ? "#dc2626" : "#16a34a"};">${esc(rc.status || "—")}</div>
+          <small class="muted-text">${Number(rc.matchedCount || 0)} Matched • ${unmBank.length} Bank-Only • ${unmProj.length} App-Only</small>
+        </div>
+      </div>
+
+      ${(unmBank.length || unmProj.length) ? `
+        <div class="grid grid-2" style="gap:0.85rem;margin:0.85rem 0;">
+          <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:0.75rem;">
+            <strong style="color:#991b1b;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Bank Statement, Missing in Project Accounting (${unmBank.length})</strong>
+            <div class="dash-scroll-table" style="max-height:280px;">
+              <table>
+                <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Narration / Ref</th></tr></thead>
+                <tbody>
+                  ${unmBank.length ? unmBank.map(x => `
+                    <tr>
+                      <td style="white-space:nowrap;">${esc(x.date)}</td>
+                      <td><span class="badge" style="background:${x.direction === "CR" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};">${esc(x.direction)}</span></td>
+                      <td style="font-weight:800;">₹${Number(x.amount || 0).toLocaleString("en-IN")}</td>
+                      <td><small>${esc(x.description || "—")}${x.refNo ? `<br>Ref: ${esc(x.refNo)}` : ""}</small></td>
+                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">None — all bank rows accounted for!</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:0.75rem;">
+            <strong style="color:#92400e;font-size:0.86rem;display:block;margin-bottom:0.45rem;">⚠️ In Project Accounting, Missing in Bank Statement (${unmProj.length})</strong>
+            <div class="dash-scroll-table" style="max-height:280px;">
+              <table>
+                <thead><tr><th>Date</th><th>Source</th><th>Amount</th><th>Details</th></tr></thead>
+                <tbody>
+                  ${unmProj.length ? unmProj.map(x => `
+                    <tr>
+                      <td style="white-space:nowrap;">${esc(x.date)}</td>
+                      <td><span class="badge">${esc(x.source)} (${esc(x.direction)})</span></td>
+                      <td style="font-weight:800;">₹${Number(x.amount || 0).toLocaleString("en-IN")}</td>
+                      <td><small>${esc(x.description || "—")}${x.refNo ? `<br>Ref: ${esc(x.refNo)}` : ""}</small></td>
+                    </tr>`).join("") : `<tr><td colspan="4" class="muted-text" style="text-align:center;">None — all app bank entries match bank statement!</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>` : ""}
+
+      <div style="margin-top:0.85rem;">
+        <div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+          <strong style="font-size:0.9rem;color:#0f172a;">📋 Extracted Bank Statement Transactions (${stmt.txCount})</strong>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <input id="bstTxSearch" placeholder="🔍 Search narration, date, ref..." oninput="renderSelectedStatementTxRows()" style="width:210px;margin:0;font-size:0.8rem;" />
+            <select id="bstTxFilter" onchange="renderSelectedStatementTxRows()" style="width:155px;margin:0;font-size:0.8rem;">
+              <option value="ALL">All Entries</option>
+              <option value="UNMATCHED">Unmatched Only</option>
+              <option value="MATCHED">Matched Only</option>
+              <option value="CR">Credits Only</option>
+              <option value="DR">Debits Only</option>
+            </select>
+          </div>
+        </div>
+        <div class="dash-scroll-table" style="max-height:420px;">
+          <table>
+            <thead><tr><th>Date</th><th>Narration / Particulars</th><th>Ref No.</th><th>Debit (−)</th><th>Credit (+)</th><th>Balance</th><th>Match</th></tr></thead>
+            <tbody id="bstTxTbody">
+              ${txs === null
+                ? `<tr><td colspan="7" style="text-align:center;padding:1.2rem;" class="muted-text">⏳ Loading full bank statement transactions...</td></tr>`
+                : buildSelectedStatementTxRowsHtml(txs)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+function buildSelectedStatementTxRowsHtml(txs) {
+  const q = ($("bstTxSearch")?.value || "").trim().toLowerCase();
+  const f = ($("bstTxFilter")?.value || "ALL").trim().toUpperCase();
+  const filtered = (txs || []).filter(t => {
+    if (f === "UNMATCHED" && t.matchStatus !== "Unmatched") return false;
+    if (f === "MATCHED" && t.matchStatus !== "Matched") return false;
+    if (f === "CR" && !(Number(t.credit || 0) > 0)) return false;
+    if (f === "DR" && !(Number(t.debit || 0) > 0)) return false;
+    if (q) {
+      const hay = `${t.date} ${t.description} ${t.refNo} ${t.debit} ${t.credit} ${t.matchStatus}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  return filtered.length ? filtered.map(t => `
+    <tr style="${t.matchStatus === "Unmatched" ? "background:#fff7ed;" : ""}">
+      <td style="white-space:nowrap;">${esc(t.date)}</td>
+      <td><small>${esc(t.description || "—")}</small></td>
+      <td><small class="muted-text">${esc(t.refNo || "—")}</small></td>
+      <td style="color:#dc2626;font-weight:700;white-space:nowrap;">${t.debit > 0 ? "₹" + Number(t.debit).toLocaleString("en-IN") : "—"}</td>
+      <td style="color:#16a34a;font-weight:700;white-space:nowrap;">${t.credit > 0 ? "₹" + Number(t.credit).toLocaleString("en-IN") : "—"}</td>
+      <td style="font-weight:700;white-space:nowrap;">${t.balance > 0 ? "₹" + Number(t.balance).toLocaleString("en-IN") : "—"}</td>
+      <td><span class="badge" style="background:${t.matchStatus === "Matched" ? "#dcfce7;color:#166534" : "#fee2e2;color:#991b1b"};font-size:0.7rem;">${esc(t.matchStatus || "—")}</span></td>
+    </tr>`).join("") : `<tr><td colspan="7" style="text-align:center;padding:1rem;" class="muted-text">No transactions match your filter.</td></tr>`;
+}
+
+function renderSelectedStatementTxRows() {
+  const tbody = $("bstTxTbody");
+  const det = BST_DETAILS_CACHE[BST_SELECTED_ID];
+  if (!tbody || !det) return;
+  tbody.innerHTML = buildSelectedStatementTxRowsHtml(det.transactions || []);
+}
+
+async function initBankStatementDetailsIfSelected() {
+  if (!BST_SELECTED_ID) return;
+  if (BST_DETAILS_CACHE[BST_SELECTED_ID]) {
+    renderSelectedStatementTxRows();
+    return;
+  }
+  if (BST_LOADING_ID === BST_SELECTED_ID) return;
+  BST_LOADING_ID = BST_SELECTED_ID;
+  const reqId = BST_SELECTED_ID;
+  try {
+    const res = await apiCall({ action: "getSocietyBankStatementDetails", statementId: reqId });
+    if (res && res.ok) {
+      BST_DETAILS_CACHE[reqId] = { transactions: res.transactions || [], reconciliation: res.reconciliation || {} };
+      if (STATE.activeTab === "bankStatements" && BST_SELECTED_ID === reqId) {
+        renderSelectedStatementTxRows();
+      }
+    }
+  } finally {
+    if (BST_LOADING_ID === reqId) BST_LOADING_ID = "";
+  }
+}
+
+function selectBankStatementForView(statementId) {
+  BST_SELECTED_ID = statementId;
+  renderActiveTab();
+}
+
+function onBstVisModeChange() {
+  const pm = $("bstPageModeSel")?.value || "ALL";
+  const dm = $("bstDiscModeSel")?.value || "ALL";
+  $("bstPageCustomWrap")?.classList.toggle("hidden", pm !== "ALLOW_CUSTOM" && pm !== "BLOCK_CUSTOM");
+  $("bstDiscCustomWrap")?.classList.toggle("hidden", dm !== "ALLOW_CUSTOM" && dm !== "BLOCK_CUSTOM");
+}
+
+function onBstEmFilterModeChange() {
+  const fm = $("bstEmFilterMode")?.value || "LAST_N_DAYS";
+  const sm = $("bstEmSchedMode")?.value || "MANUAL";
+  $("bstEmDaysWrap")?.classList.toggle("hidden", fm === "DATE_RANGE");
+  $("bstEmFromWrap")?.classList.toggle("hidden", fm !== "DATE_RANGE");
+  $("bstEmToWrap")?.classList.toggle("hidden", fm !== "DATE_RANGE");
+  $("bstEmMonDayWrap")?.classList.toggle("hidden", sm !== "MONTHLY_DAY");
+}
+
+async function saveAdminBankStatementVisibilityForm(e) {
+  e.preventDefault();
+  const pageMode = ($("bstPageModeSel")?.value || "ALL").trim();
+  const discrepancyMode = ($("bstDiscModeSel")?.value || "ALL").trim();
+  const getVals = s => [...document.querySelectorAll(s)].map(c => c.value);
+  const getUsers = s => [...document.querySelectorAll(s)].map(c => { try { return JSON.parse(c.value); } catch (err) { return null; } }).filter(Boolean);
+
+  const btn = $("bstVisSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveBankStatementVisibilityConfig",
+      pageMode, pageRoles: getVals(".bstp-role-chk:checked"), pageUsers: getUsers(".bstp-user-chk:checked"),
+      discrepancyMode, discrepancyRoles: getVals(".bstd-role-chk:checked"), discrepancyUsers: getUsers(".bstd-user-chk:checked")
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Page & Discrepancy Visibility Rights"; }
+  }
+}
+
+async function saveBankStatementEmailConfigForm(e) {
+  e.preventDefault();
+  const sched = ($("bstEmSchedMode")?.value || "MANUAL").trim();
+  const btn = $("bstEmSaveBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
+  try {
+    const res = await apiCall({
+      action: "saveBankStatementEmailConfig",
+      enabled: sched !== "MANUAL",
+      filterMode: ($("bstEmFilterMode")?.value || "LAST_N_DAYS").trim(),
+      lookbackDays: Number($("bstEmDays")?.value || 30),
+      dateFrom: ($("bstEmFrom")?.value || "").trim(),
+      dateTo: ($("bstEmTo")?.value || "").trim(),
+      monthlyDayOfMonth: Number($("bstEmMonDay")?.value || 2),
+      gmailQuery: ($("bstEmQuery")?.value || "").trim(),
+      bankName: ($("bstEmBankName")?.value || "").trim(),
+      accountLast4: ($("bstEmAcct4")?.value || "").trim(),
+      autoScheduleMode: sched
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) await refreshDashboard(true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "💾 Save Schedule"; }
+  }
+}
+
+async function triggerAutoFetchBankStatementsNow() {
+  const btn = $("bstEmFetchNowBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Searching Email & Reconciling..."; }
+  try {
+    const res = await apiCall({
+      action: "autoFetchBankStatementsFromEmail",
+      filterMode: ($("bstEmFilterMode")?.value || "LAST_N_DAYS").trim(),
+      lookbackDays: Number($("bstEmDays")?.value || 30),
+      dateFrom: ($("bstEmFrom")?.value || "").trim(),
+      dateTo: ($("bstEmTo")?.value || "").trim(),
+      gmailQuery: ($("bstEmQuery")?.value || "").trim(),
+      bankName: ($("bstEmBankName")?.value || "").trim(),
+      accountLast4: ($("bstEmAcct4")?.value || "").trim(),
+      _timeoutMs: 120000
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      BST_DETAILS_CACHE = {};
+      if (res.importedList?.[0]?.statementId) BST_SELECTED_ID = res.importedList[0].statementId;
+      await refreshDashboard(true);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📧 Auto-Find & Reconcile Now"; }
+  }
+}
+
+function parseClientBankDateYmd(rawVal) {
+  if (!rawVal) return "";
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+    const pad = n => String(n).padStart(2, "0");
+    return `${rawVal.getFullYear()}-${pad(rawVal.getMonth() + 1)}-${pad(rawVal.getDate())}`;
+  }
+  if (typeof rawVal === "number" && rawVal > 20000 && rawVal < 80000) {
+    const d = new Date(Math.round((rawVal - 25569) * 86400 * 1000));
+    if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  const s = String(rawVal || "").trim().replace(/\s+/g, " ");
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const monMap = { jan:"01", feb:"02", mar:"03", apr:"04", may:"05", jun:"06", jul:"07", aug:"08", sep:"09", sept:"09", oct:"10", nov:"11", dec:"12" };
+  let m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3,4})[\s\-\/,]+(\d{2,4})/);
+  if (m && monMap[m[2].toLowerCase()]) {
+    let yr = m[3]; if (yr.length === 2) yr = (Number(yr) >= 70 ? "19" : "20") + yr;
+    return `${yr}-${monMap[m[2].toLowerCase()]}-${String(m[1]).padStart(2, "0")}`;
+  }
+  m = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
+  if (m) {
+    const d = Number(m[1]), mo = Number(m[2]);
+    let yr = m[3]; if (yr.length === 2) yr = (Number(yr) >= 70 ? "19" : "20") + yr;
+    if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) return `${yr}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  return "";
+}
+
+function parseClientBankNum(v) {
+  if (typeof v === "number") return isNaN(v) ? 0 : Math.round(Math.abs(v) * 100) / 100;
+  const s = String(v || "").replace(/,/g, "").replace(/(?:rs\.?|inr|₹|\bcr\b|\bdr\b)/gi, "").trim();
+  if (!s || s === "-" || s === "--") return 0;
+  const m = s.match(/-?\d+(?:\.\d+)?/);
+  return m ? Math.round(Math.abs(parseFloat(m[0])) * 100) / 100 : 0;
+}
+
+function parseClientMatrixToBankTx(matrix) {
+  if (!Array.isArray(matrix) || !matrix.length) return [];
+  let hdrIdx = -1, iDate = -1, iDesc = -1, iRef = -1, iDr = -1, iCr = -1, iAmt = -1, iType = -1, iBal = -1;
+  for (let r = 0; r < Math.min(35, matrix.length); r++) {
+    const cells = (matrix[r] || []).map(c => String(c || "").trim().toLowerCase());
+    const dIdx = cells.findIndex(c => /txn\s*date|tran\s*date|value\s*date|posting\s*date|^date$/.test(c) || (c.includes("date") && !c.includes("statement")));
+    const drIdx = cells.findIndex(c => /debit|withdrawal|withdraw|dr\b|paid\s*out/.test(c));
+    const crIdx = cells.findIndex(c => /credit|deposit|cr\b|paid\s*in/.test(c));
+    const amtIdx = cells.findIndex(c => /amount|txn\s*amt/.test(c));
+    if (dIdx > -1 && (drIdx > -1 || crIdx > -1 || amtIdx > -1)) {
+      hdrIdx = r; iDate = dIdx; iDr = drIdx; iCr = crIdx; iAmt = amtIdx;
+      iDesc = cells.findIndex(c => /narration|particular|description|details|remark/.test(c));
+      iRef = cells.findIndex(c => /ref|chq|cheque|utr|instrument|txn\s*id/.test(c));
+      iType = cells.findIndex(c => /dr\/cr|cr\/dr|type|d\/c/.test(c));
+      iBal = cells.findIndex(c => /balance|closing|running/.test(c));
+      break;
+    }
+  }
+  const out = [];
+  if (hdrIdx > -1) {
+    for (let r = hdrIdx + 1; r < matrix.length; r++) {
+      const row = matrix[r] || [];
+      const dt = parseClientBankDateYmd(row[iDate]);
+      if (!dt) continue;
+      let debit = iDr > -1 ? parseClientBankNum(row[iDr]) : 0;
+      let credit = iCr > -1 ? parseClientBankNum(row[iCr]) : 0;
+      if (debit === 0 && credit === 0 && iAmt > -1) {
+        const rawA = String(row[iAmt] || "").trim();
+        const av = parseClientBankNum(rawA);
+        const tv = iType > -1 ? String(row[iType] || "").toLowerCase() : rawA.toLowerCase();
+        if (av > 0) { if (/\bcr\b|credit|dep/.test(tv)) credit = av; else debit = av; }
+      }
+      if (debit <= 0 && credit <= 0) continue;
+      out.push({
+        date: dt,
+        description: String(iDesc > -1 ? (row[iDesc] || "") : "").trim().slice(0, 180),
+        refNo: String(iRef > -1 ? (row[iRef] || "") : "").trim().slice(0, 60),
+        debit, credit,
+        balance: iBal > -1 ? parseClientBankNum(row[iBal]) : 0
+      });
+    }
+  }
+  return out;
+}
+
+function parseClientLinesToBankTx(lines) {
+  const out = [];
+  const dateRx = /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{1,2}[\s\-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-\/,]+\d{2,4}|\d{4}-\d{2}-\d{2})/i;
+  const numRx = /(?:^|\s)((?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2})(?=\s|$|[A-Za-z])/g;
+  let prevBal = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = String(lines[i] || "").trim();
+    const dm = ln.match(dateRx);
+    if (!dm) continue;
+    const dt = parseClientBankDateYmd(dm[1]);
+    if (!dt) continue;
+    let combined = ln;
+    let nums = [], nm;
+    numRx.lastIndex = 0;
+    while ((nm = numRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
+    if (!nums.length && i + 1 < lines.length && !dateRx.test(lines[i + 1])) {
+      combined = ln + " " + lines[i + 1];
+      numRx.lastIndex = 0;
+      while ((nm = numRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
+    }
+    if (!nums.length) continue;
+
+    let debit = 0, credit = 0, bal = 0;
+    if (nums.length >= 2) {
+      bal = nums[nums.length - 1];
+      const txAmt = nums[nums.length - 2];
+      const low = combined.toLowerCase();
+      if (prevBal !== null && Math.abs((prevBal + txAmt) - bal) < 1.5) credit = txAmt;
+      else if (prevBal !== null && Math.abs((prevBal - txAmt) - bal) < 1.5) debit = txAmt;
+      else if (/\bcr\b|credit|neft\s*cr|imps\s*cr|upi\/cr|deposit|by\s+transfer|interest/.test(low)) credit = txAmt;
+      else debit = txAmt;
+      prevBal = bal;
+    } else {
+      const txAmt = nums[0];
+      if (/\bcr\b|credit|deposit|by\s+transfer/i.test(combined)) credit = txAmt;
+      else debit = txAmt;
+    }
+    if (debit <= 0 && credit <= 0) continue;
+    const desc = combined.replace(dateRx, "").replace(/(?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2}/g, "").replace(/\s+/g, " ").trim().slice(0, 180);
+    const refM = combined.match(/\b(?:UTR|REF|CHQ|IMPS|NEFT|UPI)[\/:\-\s]*([A-Z0-9]{6,22})/i);
+    out.push({ date: dt, description: desc || "Bank Entry", refNo: refM ? refM[1] : "", debit, credit, balance: bal });
+  }
+  return out;
+}
+
+async function parsePdfBytesWithPdfJsClient(uint8Bytes, password = "") {
+  if (typeof window.pdfjsLib === "undefined") return [];
+  try {
+    if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+    const task = window.pdfjsLib.getDocument({ data: uint8Bytes, password: password || undefined });
+    const pdf = await task.promise;
+    const allLines = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 60); p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const rowsByY = [];
+      (tc.items || []).forEach(it => {
+        const str = String(it.str || "").trim();
+        if (!str) return;
+        const y = Math.round((it.transform?.[5] || 0) / 3) * 3;
+        const x = it.transform?.[4] || 0;
+        let bucket = rowsByY.find(b => Math.abs(b.y - y) <= 3);
+        if (!bucket) { bucket = { y, parts: [] }; rowsByY.push(bucket); }
+        bucket.parts.push({ x, str });
+      });
+      rowsByY.sort((a, b) => b.y - a.y);
+      rowsByY.forEach(b => {
+        b.parts.sort((a, b2) => a.x - b2.x);
+        allLines.push(b.parts.map(p2 => p2.str).join(" "));
+      });
+    }
+    return parseClientLinesToBankTx(allLines);
+  } catch (err) {
+    if (/password/i.test(String(err?.message || err?.name || ""))) {
+      throw new Error("PDF is password-protected. Please enter the correct PDF password.");
+    }
+    return [];
+  }
+}
+
+async function submitUploadBankStatementForm(e) {
+  e.preventDefault();
+  const file = $("bstUpFile")?.files?.[0];
+  if (!file) return alert("Please select a PDF or Excel (.xlsx / .xls / .csv) bank statement.");
+  if (file.size > 16 * 1024 * 1024) return alert("Statement file must be under 16 MB.");
+
+  const btn = $("bstUpSubmitBtn");
+  const prog = $("bstUpProgress");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Reading & Reconciling..."; }
+  try {
+    const arrBuf = await file.arrayBuffer();
+    const u8 = new Uint8Array(arrBuf);
+    const fnLow = String(file.name || "").toLowerCase();
+    let parsedTx = [];
+
+    if (prog) prog.textContent = "⏳ Extracting transactions from bank statement...";
+    if (fnLow.endsWith(".pdf")) {
+      parsedTx = await parsePdfBytesWithPdfJsClient(u8, ($("bstUpPdfPwd")?.value || "").trim());
+    } else if (typeof window.XLSX !== "undefined") {
+      const wb = window.XLSX.read(u8, { type: "array" });
+      for (const sName of wb.SheetNames) {
+        const mat = window.XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, raw: true });
+        parsedTx = parseClientMatrixToBankTx(mat);
+        if (parsedTx.length) break;
+      }
+    }
+
+    if (prog) prog.textContent = `⏳ Uploading original file & comparing ${parsedTx.length} transactions with Project Accounting...`;
+    const base64 = bufToB64(u8);
+    const res = await apiCall({
+      action: "uploadSocietyBankStatement",
+      bankName: ($("bstUpBankName")?.value || "Society Bank").trim(),
+      fileName: file.name,
+      mimeType: file.type || (fnLow.endsWith(".pdf") ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+      base64,
+      parsedTransactions: parsedTx,
+      tenureFrom: ($("bstUpFrom")?.value || "").trim(),
+      tenureTo: ($("bstUpTo")?.value || "").trim(),
+      _timeoutMs: 120000
+    });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      BST_DETAILS_CACHE = {};
+      if (res.statementId) BST_SELECTED_ID = res.statementId;
+      await refreshDashboard(true);
+    }
+  } catch (err) {
+    alert(err?.message || "Could not process bank statement.");
+  } finally {
+    if (prog) prog.textContent = "";
+    if (btn) { btn.disabled = false; btn.textContent = "📤 Upload, Parse & Compare With Accounting"; }
+  }
+}
+
+async function unlockAndReparseDrivePdf(statementId) {
+  const pwd = ($("bstUnlockPdfPwd")?.value || "").trim();
+  const btn = $("bstUnlockPdfBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Unlocking PDF..."; }
+  try {
+    const dl = await apiCall({ action: "downloadSocietyBankStatementFile", statementId, _timeoutMs: 90000 });
+    if (!dl || !dl.ok || !dl.base64) return alert(dl?.error || "Could not load original PDF.");
+    const txs = await parsePdfBytesWithPdfJsClient(b64ToBuf(dl.base64), pwd);
+    if (!txs.length) return alert("Could not extract transaction rows from this PDF. Check the password or upload the Excel/CSV version from your bank.");
+    const res = await apiCall({ action: "saveReparsedBankStatementTx", statementId, parsedTransactions: txs });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      delete BST_DETAILS_CACHE[statementId];
+      await refreshDashboard(true);
+    }
+  } catch (err) {
+    alert(err?.message || "Could not unlock PDF.");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔓 Unlock & Reconcile PDF"; }
+  }
+}
+
+async function reconcileBankStatementAction(statementId) {
+  const res = await apiCall({ action: "reconcileSocietyBankStatement", statementId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    delete BST_DETAILS_CACHE[statementId];
+    await refreshDashboard(true);
+  }
+}
+
+async function deleteBankStatementAction(statementId) {
+  if (!confirm("Delete this archived bank statement from the portal?")) return;
+  const res = await apiCall({ action: "deleteSocietyBankStatement", statementId });
+  alert(res.ok ? res.message : res.error);
+  if (res.ok) {
+    delete BST_DETAILS_CACHE[statementId];
+    if (BST_SELECTED_ID === statementId) BST_SELECTED_ID = "";
+    await refreshDashboard(true);
+  }
+}
+
+async function downloadOriginalBankStatementFile(statementId) {
+  const btn = $("bstDlOrigBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Preparing Original File..."; }
+  try {
+    const res = await apiCall({ action: "downloadSocietyBankStatementFile", statementId, _timeoutMs: 90000 });
+    if (!res || !res.ok) return alert(res?.error || "Could not download original bank statement.");
+    if (res.base64) {
+      if (isInsideNativeAndroidApp() && typeof window.GvhAndroid.saveBase64File === "function") {
+        window.GvhAndroid.saveBase64File(res.fileName || "Society_Bank_Statement.pdf", res.mimeType || "application/pdf", res.base64);
+        return;
+      }
+      const u8 = b64ToBuf(res.base64);
+      const blobUrl = URL.createObjectURL(new Blob([u8], { type: res.mimeType || "application/octet-stream" }));
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = res.fileName || "Society_Bank_Statement.pdf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      return;
+    }
+    if (res.downloadUrl || res.driveFileUrl) {
+      window.open(res.downloadUrl || res.driveFileUrl, "_blank", "noopener");
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📥 Download Actual Original Statement"; }
+  }
 }

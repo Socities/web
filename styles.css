@@ -10534,3 +10534,51 @@ body.has-festival-garland header {
     justify-content: center !important;
   }
 }
+
+/* ==================== V19.5: SOCIETY BANK STATEMENT PAGE & DASHBOARD DISCREPANCY CARD ==================== */
+.bst-disc-dash-card {
+  border-radius: 15px;
+  padding: 0.95rem 1.05rem;
+  margin-bottom: 1.05rem;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+}
+
+.bst-disc-dash-card.has-disc {
+  background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%);
+  border: 1.5px solid #fca5a5;
+  border-left: 6px solid #dc2626;
+}
+
+.bst-disc-dash-card.is-matched {
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%);
+  border: 1.5px solid #86efac;
+  border-left: 6px solid #16a34a;
+}
+
+.bst-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 0.55rem;
+  margin: 0.7rem 0;
+}
+
+.bst-kpi-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+}
+
+.bst-kpi-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.bst-kpi-val {
+  font-size: 1.05rem;
+  font-weight: 900;
+  margin-top: 2px;
+  color: #0f172a;
+}
