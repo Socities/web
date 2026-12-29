@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.3",
+  "webVersion": "19.5.4",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.3: Added dedicated Cr., Dr., and Both filter controls (segmented pills + dropdown + live Cr./Dr. totals) on the Society Bank Statement view filtering both the Discrepancy tables and Extracted Statement Transactions simultaneously, keeping all v19.5.2 features identical."
+  "releaseNotes": "v19.5.4: Added 'Same Email (Portal Owner Gmail)' vs. 'Different Email Address' option in Auto-Find Bank Statement from Email, supporting both Auto-Forward to Portal Gmail (with 1-click portal email copy & sender scoping) and Direct External Gmail Relay via bundled BankEmailRelay.gs (with ScriptProperties secret vault), keeping all v19.5.3 features identical."
 }

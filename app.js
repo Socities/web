@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzUZPF0TAIkdQCgQDH7tP_Fr4IFXXSHGOfrYE2uRnIETT-KaqkAKw8WICuhAsIvpJ5F/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyFnq5OdjPxD1fdybxRlbAw8obHnyNEupCjyNEKuF9w4McRtdQHj1naT7QxjyT5MYKN/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.3";
+const CLIENT_WEB_VERSION = "19.5.4";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v122")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v123")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v122", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v123", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v122", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v123", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v122", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v123", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -36664,8 +36664,67 @@ function renderBankStatementUploadAndEmailFetchPanelHtml() {
 
       <div class="card" style="margin:0;border-left:5px solid #2563eb;">
         <h3 style="margin:0 0 0.25rem;color:#1e3a8a;">📧 Auto-Find Bank Statement from Email</h3>
-        <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.8rem;">Automatically finds attached PDF/Excel bank statements in Gmail for defined dates or last N days, saves the original file, and reconciles with Project Accounting.</p>
+        <p class="muted-text" style="margin:0 0 0.7rem;font-size:0.8rem;">Automatically finds attached PDF/Excel bank statements from either the <b>Same Portal Gmail</b> or a <b>Different Email Account</b>, saves the original file, and reconciles with Project Accounting.</p>
         <form onsubmit="saveBankStatementEmailConfigForm(event)">
+          <!-- V19.5.4: Same Email vs. Different Statement-Carrying Email Selector -->
+          <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:0.6rem 0.72rem;margin-bottom:0.65rem;">
+            <label for="bstEmAcctMode" style="color:#1e3a8a;font-weight:800;">Statement Carrying Email Account *</label>
+            <select id="bstEmAcctMode" onchange="onBstEmFilterModeChange()" style="margin-bottom:0.35rem;">
+              <option value="SAME" ${eCfg.emailAccountMode !== "DIFFERENT" ? "selected" : ""}>📧 Same Email (Portal Owner Gmail${eCfg.portalOwnerEmail ? ": " + esc(eCfg.portalOwnerEmail) : ""})</option>
+              <option value="DIFFERENT" ${eCfg.emailAccountMode === "DIFFERENT" ? "selected" : ""}>🔀 Different Email Address (Separate Bank / Committee Email)</option>
+            </select>
+
+            <div id="bstEmSameNote" class="${eCfg.emailAccountMode === "DIFFERENT" ? "hidden" : ""}" style="font-size:0.74rem;color:#1e40af;">
+              Searches directly inside this portal's Gmail inbox${eCfg.portalOwnerEmail ? ` (<b>${esc(eCfg.portalOwnerEmail)}</b>)` : ""}.
+            </div>
+
+            <div id="bstEmDiffEmailWrap" class="${eCfg.emailAccountMode === "DIFFERENT" ? "" : "hidden"}" style="margin-top:0.45rem;display:flex;flex-direction:column;gap:0.45rem;">
+              <div class="grid grid-2" style="gap:0.5rem;">
+                <div>
+                  <label for="bstEmCarrierEmail" style="font-size:0.75rem;">Statement Carrying Email Address *</label>
+                  <input id="bstEmCarrierEmail" type="email" value="${esc(eCfg.statementEmail || "")}" placeholder="e.g., society.bank@gmail.com" style="margin:0;" />
+                </div>
+                <div>
+                  <label for="bstEmDiffMethod" style="font-size:0.75rem;">Connection Method *</label>
+                  <select id="bstEmDiffMethod" onchange="onBstEmFilterModeChange()" style="margin:0;">
+                    <option value="FORWARD_TO_PORTAL" ${eCfg.differentEmailMethod !== "DIRECT_RELAY" ? "selected" : ""}>📨 Auto-Forward to Portal Gmail (Gmail / Outlook / Yahoo)</option>
+                    <option value="DIRECT_RELAY" ${eCfg.differentEmailMethod === "DIRECT_RELAY" ? "selected" : ""}>🔗 Direct External Gmail Relay (No Forwarding Needed)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Method 1: Auto-Forward into Portal Gmail -->
+              <div id="bstEmFwdHelpBox" class="${eCfg.differentEmailMethod === "DIRECT_RELAY" ? "hidden" : ""}" style="background:#ffffff;border:1px solid #93c5fd;border-radius:8px;padding:0.55rem 0.65rem;font-size:0.75rem;color:#1e293b;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                  <span>Forward bank statements from the other email to: <b id="bstPortalOwnerEmailTxt">${esc(eCfg.portalOwnerEmail || "Your Portal Apps Script Owner Gmail")}</b></span>
+                  ${eCfg.portalOwnerEmail ? `<button type="button" class="btn btn-outline" style="padding:0.16rem 0.5rem;font-size:0.7rem;" onclick="copyPortalReceiverEmailNow('${esc(eCfg.portalOwnerEmail)}')">📋 Copy</button>` : ""}
+                </div>
+                <label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;font-size:0.75rem;font-weight:700;color:#1e3a8a;">
+                  <input type="checkbox" id="bstEmMatchSenderChk" ${eCfg.matchForwardSenderOnly !== false ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                  Match emails forwarded from / mentioning the Statement Carrying Email above
+                </label>
+              </div>
+
+              <!-- Method 2: Direct External Gmail Relay -->
+              <div id="bstEmRelayBox" class="${eCfg.differentEmailMethod === "DIRECT_RELAY" ? "" : "hidden"}" style="background:#ffffff;border:1px solid #93c5fd;border-radius:8px;padding:0.55rem 0.65rem;">
+                <div class="grid grid-2" style="gap:0.45rem;">
+                  <div style="grid-column:1/-1;">
+                    <label for="bstEmRelayUrl" style="font-size:0.75rem;">External Gmail Relay Web App URL (HTTPS) *</label>
+                    <input id="bstEmRelayUrl" type="url" value="${esc(eCfg.relayUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" style="margin:0;font-size:0.78rem;" />
+                  </div>
+                  <div style="grid-column:1/-1;">
+                    <label for="bstEmRelaySecret" style="font-size:0.75rem;">Shared Relay Secret Key ${eCfg.hasRelaySecret ? "(✓ Saved in Secure Vault — Leave blank to keep)" : "*"}</label>
+                    <input id="bstEmRelaySecret" type="password" placeholder="${eCfg.hasRelaySecret ? "•••••••• (Stored securely in ScriptProperties)" : "Same secret as RELAY_SECRET in BankEmailRelay.gs"}" style="margin:0;font-size:0.78rem;" />
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-top:0.45rem;">
+                  <small class="muted-text" style="font-size:0.71rem;">Deploy <code>BankEmailRelay.gs</code> (included in ZIP) once on the other Gmail account.</small>
+                  <button type="button" class="btn btn-outline" style="padding:0.2rem 0.55rem;font-size:0.71rem;border-color:#1e3a8a;color:#1e3a8a;font-weight:800;" onclick="copyExternalBankRelayScriptNow()">📋 Copy Relay Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="grid grid-2" style="gap:0.55rem;">
             <div>
               <label for="bstEmFilterMode">Email Search Window *</label>
@@ -36984,12 +37043,49 @@ function onBstVisModeChange() {
 }
 
 function onBstEmFilterModeChange() {
+  const acctMode = $("bstEmAcctMode")?.value || "SAME";
+  const diffMethod = $("bstEmDiffMethod")?.value || "FORWARD_TO_PORTAL";
   const fm = $("bstEmFilterMode")?.value || "LAST_N_DAYS";
   const sm = $("bstEmSchedMode")?.value || "MANUAL";
+  $("bstEmSameNote")?.classList.toggle("hidden", acctMode === "DIFFERENT");
+  $("bstEmDiffEmailWrap")?.classList.toggle("hidden", acctMode !== "DIFFERENT");
+  $("bstEmFwdHelpBox")?.classList.toggle("hidden", diffMethod === "DIRECT_RELAY");
+  $("bstEmRelayBox")?.classList.toggle("hidden", diffMethod !== "DIRECT_RELAY");
   $("bstEmDaysWrap")?.classList.toggle("hidden", fm === "DATE_RANGE");
   $("bstEmFromWrap")?.classList.toggle("hidden", fm !== "DATE_RANGE");
   $("bstEmToWrap")?.classList.toggle("hidden", fm !== "DATE_RANGE");
   $("bstEmMonDayWrap")?.classList.toggle("hidden", sm !== "MONTHLY_DAY");
+}
+
+function copyPortalReceiverEmailNow(email) {
+  const txt = String(email || "").trim();
+  if (!txt) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showLiveFlashToast("📋 Copied", `${txt} copied — add it as forwarding address in your Bank Email.`)).catch(() => prompt("Copy Portal Receiver Email:", txt));
+      return;
+    }
+  } catch (e) {}
+  prompt("Copy Portal Receiver Email:", txt);
+}
+
+function copyExternalBankRelayScriptNow() {
+  const typedSec = ($("bstEmRelaySecret")?.value || "").trim() || "CHANGE_ME_STRONG_SECRET_KEY";
+  const safeSec = typedSec.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const scriptSrc = [
+    'const RELAY_SECRET = "' + safeSec + '";',
+    'function doPost(e){try{const p=JSON.parse((e&&e.postData&&e.postData.contents)||"{}");if(!RELAY_SECRET||RELAY_SECRET==="CHANGE_ME_STRONG_SECRET_KEY"||String(p.secret||"").trim()!==RELAY_SECRET){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Unauthorized: Relay Secret Key mismatch."})).setMimeType(ContentService.MimeType.JSON);}const q=String(p.query||"has:attachment filename:(pdf OR xlsx OR xls OR csv) (statement OR passbook OR bank)").trim();const a4=String(p.accountLast4||"").replace(/\\D/g,"").slice(-4);const maxF=Math.max(1,Math.min(5,Number(p.maxFiles||5)));const known=new Set((Array.isArray(p.knownKeys)?p.knownKeys:[]).map(k=>String(k||"").toLowerCase()));const ths=GmailApp.search(q,0,12);const files=[];let skippedCount=0;for(let ti=0;ti<ths.length&&files.length<maxF;ti++){const msgs=ths[ti].getMessages();for(let mi=msgs.length-1;mi>=0&&files.length<maxF;mi--){const m=msgs[mi],mid=m.getId(),subj=String(m.getSubject()||""),plain=String(m.getPlainBody()||"");if(a4&&!(subj+" "+plain).includes(a4))continue;const atts=m.getAttachments({includeInlineImages:false,includeAttachments:true})||[];for(let ai=0;ai<atts.length&&files.length<maxF;ai++){const att=atts[ai],fn=String(att.getName()||"").trim();if(!/\\.(pdf|xlsx|xls|csv)$/i.test(fn))continue;const dk=("ext::"+mid+"::"+fn).toLowerCase();if(known.has(dk)){skippedCount++;continue;}known.add(dk);const b=att.copyBlob(),by=b.getBytes();if(by.length>14*1024*1024)continue;files.push({dedupKey:dk,fileName:fn,mimeType:b.getContentType()||"application/octet-stream",subject:subj.slice(0,120),base64:Utilities.base64Encode(by)});}}}let ownerEmail="";try{ownerEmail=Session.getEffectiveUser().getEmail()||"";}catch(x){}return ContentService.createTextOutput(JSON.stringify({ok:true,ownerEmail,skippedCount,files})).setMimeType(ContentService.MimeType.JSON);}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:"Relay error: "+err.message})).setMimeType(ContentService.MimeType.JSON);}}',
+    'function doGet(){return ContentService.createTextOutput(JSON.stringify({ok:true,status:"READY"})).setMimeType(ContentService.MimeType.JSON);}'
+  ].join("\n");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(scriptSrc).then(() => {
+        alert("✅ External Gmail Relay Script copied!\n\n1. Open https://script.google.com on the DIFFERENT Gmail account.\n2. Create New Project, paste & Save.\n3. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone.\n4. Paste the Web App URL here & click Save Schedule.");
+      }).catch(() => prompt("Copy BankEmailRelay.gs code:", scriptSrc));
+      return;
+    }
+  } catch (e) {}
+  prompt("Copy BankEmailRelay.gs code:", scriptSrc);
 }
 
 async function saveAdminBankStatementVisibilityForm(e) {
@@ -37017,12 +37113,31 @@ async function saveAdminBankStatementVisibilityForm(e) {
 async function saveBankStatementEmailConfigForm(e) {
   e.preventDefault();
   const sched = ($("bstEmSchedMode")?.value || "MANUAL").trim();
+  const emailAccountMode = ($("bstEmAcctMode")?.value || "SAME").trim();
+  const statementEmail = ($("bstEmCarrierEmail")?.value || "").trim();
+  const differentEmailMethod = ($("bstEmDiffMethod")?.value || "FORWARD_TO_PORTAL").trim();
+  const relayUrl = ($("bstEmRelayUrl")?.value || "").trim();
+  const relaySecret = ($("bstEmRelaySecret")?.value || "").trim();
+
+  if (emailAccountMode === "DIFFERENT" && !statementEmail) {
+    return alert("Please enter the Statement Carrying Email Address.");
+  }
+  if (emailAccountMode === "DIFFERENT" && differentEmailMethod === "DIRECT_RELAY" && !/^https:\/\//i.test(relayUrl)) {
+    return alert("Please enter a valid HTTPS External Gmail Relay Web App URL.");
+  }
+
   const btn = $("bstEmSaveBtn");
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Saving..."; }
   try {
     const res = await apiCall({
       action: "saveBankStatementEmailConfig",
       enabled: sched !== "MANUAL",
+      emailAccountMode,
+      statementEmail,
+      differentEmailMethod,
+      matchForwardSenderOnly: $("bstEmMatchSenderChk") ? Boolean($("bstEmMatchSenderChk").checked) : true,
+      relayUrl,
+      relaySecret,
       filterMode: ($("bstEmFilterMode")?.value || "LAST_N_DAYS").trim(),
       lookbackDays: Number($("bstEmDays")?.value || 30),
       dateFrom: ($("bstEmFrom")?.value || "").trim(),
@@ -37041,11 +37156,27 @@ async function saveBankStatementEmailConfigForm(e) {
 }
 
 async function triggerAutoFetchBankStatementsNow() {
+  const emailAccountMode = ($("bstEmAcctMode")?.value || "SAME").trim();
+  const statementEmail = ($("bstEmCarrierEmail")?.value || "").trim();
+  const differentEmailMethod = ($("bstEmDiffMethod")?.value || "FORWARD_TO_PORTAL").trim();
+  const relayUrl = ($("bstEmRelayUrl")?.value || "").trim();
+  const relaySecret = ($("bstEmRelaySecret")?.value || "").trim();
+
+  if (emailAccountMode === "DIFFERENT" && differentEmailMethod === "DIRECT_RELAY" && !/^https:\/\//i.test(relayUrl)) {
+    return alert("Please enter a valid HTTPS External Gmail Relay Web App URL first.");
+  }
+
   const btn = $("bstEmFetchNowBtn");
   if (btn) { btn.disabled = true; btn.textContent = "⏳ Searching Email & Reconciling..."; }
   try {
     const res = await apiCall({
       action: "autoFetchBankStatementsFromEmail",
+      emailAccountMode,
+      statementEmail,
+      differentEmailMethod,
+      matchForwardSenderOnly: $("bstEmMatchSenderChk") ? Boolean($("bstEmMatchSenderChk").checked) : true,
+      relayUrl,
+      relaySecret,
       filterMode: ($("bstEmFilterMode")?.value || "LAST_N_DAYS").trim(),
       lookbackDays: Number($("bstEmDays")?.value || 30),
       dateFrom: ($("bstEmFrom")?.value || "").trim(),
