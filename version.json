@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.1",
+  "webVersion": "19.5.2",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.1: Fixed 'Cannot read properties of undefined (reading includes)' crash when uploading Excel (.xlsx/.xls) bank statements with blank/merged cells by passing defval:'' to SheetJS and converting sparse rows via Array.from, plus smart multi-sheet transaction tab detection."
+  "releaseNotes": "v19.5.2: Fixed inaccurate Credit/Debit parsing (e.g., \u20b917 read from date column when single-column OCR rows aliased all column headers to index 0) by enforcing distinct header column indices, preferring structured multi-column sheets over raw OCR tabs, adding 3-column [DEBITS, CREDITS, BALANCE] + OCR dot-thousands support in PDF/text parsing, and adding a 1-click 'Re-Parse Original' button."
 }

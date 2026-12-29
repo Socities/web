@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzoraD8whWgZN74U6PCr6LbCOJH5c2WRcVQ6X-M-M6P7UqXezAtNOlX_qplW2sQ7UTS/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzDiKjlh93Zply1LubbK9Z8kyt2GySnUiyWuxhhvrnSx2fBiTj8CynIItxQFSYYxsfr/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.1";
+const CLIENT_WEB_VERSION = "19.5.2";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v120")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v121")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v120", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v121", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v120", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v121", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v120", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v121", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -36740,7 +36740,7 @@ function renderSelectedBankStatementDetailHtml(stmt) {
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
           <button id="bstDlOrigBtn" type="button" class="btn btn-success" style="font-weight:800;" onclick="downloadOriginalBankStatementFile('${esc(stmt.statementId)}')">📥 Download Actual Original Statement</button>
-          ${canManage ? `<button type="button" class="btn btn-outline" onclick="reconcileBankStatementAction('${esc(stmt.statementId)}')">⚖️ Re-Compare Accounting</button>` : ""}
+          ${canManage ? `<button type="button" class="btn btn-outline" onclick="reconcileBankStatementAction('${esc(stmt.statementId)}')">⚖️ Re-Compare</button><button id="bstReparseBtn" type="button" class="btn btn-outline" style="border-color:#2563eb;color:#1e40af;font-weight:800;" onclick="reparseOriginalStatementFromDrive('${esc(stmt.statementId)}')">🔄 Re-Parse Original</button>` : ""}
         </div>
       </div>
 
@@ -37032,95 +37032,189 @@ function parseClientMatrixToBankTx(matrix) {
   let hdrIdx = -1, iDate = -1, iDesc = -1, iRef = -1, iDr = -1, iCr = -1, iAmt = -1, iType = -1, iBal = -1;
   for (let r = 0; r < Math.min(45, matrix.length); r++) {
     const rawRow = Array.isArray(matrix[r]) ? matrix[r] : [];
-    // Array.from converts sparse SheetJS holes into dense strings so findIndex never receives undefined!
     const cells = Array.from(rawRow, c => String(c ?? "").replace(/\s+/g, " ").trim().toLowerCase());
     if (!cells.some(Boolean)) continue;
-    const dIdx = cells.findIndex(c => {
-      const s = String(c || "");
-      return /txn\s*date|tran(?:saction)?\s*date|value\s*date|posting\s*date|^date$/.test(s) ||
-        (s.includes("date") && !s.includes("statement") && !s.includes("birth") && !s.includes("generated"));
-    });
-    const drIdx = cells.findIndex(c => /debit|withdrawal|withdraw|\bdr\b|\(dr\)|paid\s*out/.test(String(c || "")));
-    const crIdx = cells.findIndex(c => /credit|deposit|\bcr\b|\(cr\)|paid\s*in/.test(String(c || "")));
-    const amtIdx = cells.findIndex(c => /amount|txn\s*amt|tran\s*amt/.test(String(c || "")));
-    if (dIdx > -1 && (drIdx > -1 || crIdx > -1 || amtIdx > -1)) {
+
+    // Require distinct, short header cells (<=45 chars) so a single-column concatenated OCR row NEVER aliases all columns to index 0!
+    const isHdrCell = (c, rx) => c && c.length <= 45 && rx.test(c);
+    const dIdx = cells.findIndex(c => c && c.length <= 45 && (
+      /txn\s*date|tran(?:saction)?\s*date|value\s*date|posting\s*date|^date$/.test(c) ||
+      (c.includes("date") && !c.includes("statement") && !c.includes("birth") && !c.includes("generated") && !c.includes("period"))
+    ));
+    if (dIdx < 0) continue;
+
+    const findDistinct = (rx, exclude) => cells.findIndex((c, idx) => !exclude.includes(idx) && isHdrCell(c, rx));
+    const drIdx = findDistinct(/debit|withdrawal|withdraw|\bdr\b|\(dr\)|paid\s*out/, [dIdx]);
+    const crIdx = findDistinct(/credit|deposit|\bcr\b|\(cr\)|paid\s*in/, [dIdx, drIdx].filter(x => x >= 0));
+    const amtIdx = findDistinct(/^(?:txn\s*|tran\s*|transaction\s*)?amount$|\bamount\b|txn\s*amt|tran\s*amt/, [dIdx, drIdx, crIdx].filter(x => x >= 0));
+
+    if (drIdx > -1 || crIdx > -1 || amtIdx > -1) {
       hdrIdx = r; iDate = dIdx; iDr = drIdx; iCr = crIdx; iAmt = amtIdx;
-      iDesc = cells.findIndex(c => /narration|particular|description|details|remark|transaction\s*desc/.test(String(c || "")));
-      iRef = cells.findIndex(c => /ref|chq|cheque|utr|instrument|txn\s*id|trans\s*id/.test(String(c || "")));
-      iType = cells.findIndex(c => /dr\/cr|cr\/dr|type|d\/c/.test(String(c || "")));
-      iBal = cells.findIndex(c => /balance|closing|running/.test(String(c || "")));
+      const used = [dIdx, drIdx, crIdx, amtIdx].filter(x => x >= 0);
+      iDesc = findDistinct(/narration|particular|description|details|remark|transaction\s*desc/, used);
+      iRef = findDistinct(/ref|chq|cheque|utr|instrument|txn\s*id|trans\s*id/, [...used, iDesc].filter(x => x >= 0));
+      iType = findDistinct(/dr\/cr|cr\/dr|^type$|d\/c/, [...used, iDesc, iRef].filter(x => x >= 0));
+      iBal = findDistinct(/balance|closing|running/, [...used, iDesc, iRef, iType].filter(x => x >= 0));
       break;
     }
   }
+
   const out = [];
   if (hdrIdx > -1) {
     for (let r = hdrIdx + 1; r < matrix.length; r++) {
       const row = Array.isArray(matrix[r]) ? matrix[r] : [];
       const dt = parseClientBankDateYmd(row[iDate]);
       if (!dt) continue;
+      const descStr = String(iDesc > -1 ? (row[iDesc] ?? "") : "").replace(/\s+/g, " ").trim();
+      if (/^(?:total|grand\s*total|sub\s*total|closing\s*balance|opening\s*balance|b\/f|brought\s*forward|carried\s*forward)\b/i.test(descStr)) {
+        continue;
+      }
       let debit = iDr > -1 ? parseClientBankNum(row[iDr]) : 0;
       let credit = iCr > -1 ? parseClientBankNum(row[iCr]) : 0;
       if (debit === 0 && credit === 0 && iAmt > -1) {
         const rawA = String(row[iAmt] ?? "").trim();
+        const isNeg = /^-/.test(rawA.replace(/[\s₹,]/g, ""));
         const av = parseClientBankNum(rawA);
         const tv = iType > -1 ? String(row[iType] ?? "").toLowerCase() : rawA.toLowerCase();
-        if (av > 0) { if (/\bcr\b|credit|dep/.test(tv)) credit = av; else debit = av; }
+        if (av > 0) {
+          if (/\bcr\b|credit|dep/.test(tv)) credit = av;
+          else if (/\bdr\b|debit|wdl|withdraw/.test(tv) || isNeg) debit = av;
+          else credit = av;
+        }
       }
       if (debit <= 0 && credit <= 0) continue;
+      let refStr = String(iRef > -1 ? (row[iRef] ?? "") : "").replace(/\s+/g, " ").trim();
+      if (!refStr && descStr) {
+        const rm = descStr.match(/\b(?:UPI|UTR|IMPS|NEFT|RTGS|CHQ|REF)[\/:\-\s]*([A-Z0-9]{6,22})/i);
+        if (rm) refStr = rm[1];
+      }
       out.push({
         date: dt,
-        description: String(iDesc > -1 ? (row[iDesc] ?? "") : "").replace(/\s+/g, " ").trim().slice(0, 180),
-        refNo: String(iRef > -1 ? (row[iRef] ?? "") : "").replace(/\s+/g, " ").trim().slice(0, 60),
-        debit, credit,
+        description: descStr.slice(0, 180) || "Bank Entry",
+        refNo: refStr.slice(0, 60),
+        debit,
+        credit,
         balance: iBal > -1 ? parseClientBankNum(row[iBal]) : 0
       });
     }
+    return out;
   }
-  return out;
+
+  // Fallback for single-column / OCR-dumped Excel sheets: parse concatenated lines properly!
+  const textLines = matrix
+    .map(row => (Array.isArray(row) ? Array.from(row, c => String(c ?? "").trim()).filter(Boolean).join(" ") : ""))
+    .filter(Boolean);
+  return parseClientLinesToBankTx(textLines);
 }
 
 function parseClientLinesToBankTx(lines) {
   const out = [];
-  const dateRx = /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{1,2}[\s\-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-\/,]+\d{2,4}|\d{4}-\d{2}-\d{2})/i;
-  const numRx = /(?:^|\s)((?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2})(?=\s|$|[A-Za-z])/g;
-  let prevBal = null;
+  const dateRx = /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{1,2}[\s\-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-\/,]+\d{2,4}|\d{4}[\-\/]\d{2}[\-\/]\d{2})/i;
+  const dateGlobalRx = /(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}|\d{1,2}[\s\-\/](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-\/,]+\d{2,4}|\d{4}[\-\/]\d{2}[\-\/]\d{2})/gi;
+  const decNumRx = /(?:^|[\s,])((?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2})(?=$|[\s,A-Za-z])/g;
 
+  // Detect if header declares separate DEBIT & CREDIT columns (e.g., Yes Bank, SBI, HDFC, ICICI)
+  const fullHead = (lines || []).slice(0, 40).join(" ").toLowerCase();
+  const hasSeparateDrCr = /(?:debit|withdrawal)/.test(fullHead) && /(?:credit|deposit)/.test(fullHead);
+  const crBeforeDr = hasSeparateDrCr && fullHead.search(/(?:credit|deposit)/) < fullHead.search(/(?:debit|withdrawal)/);
+
+  const normalizeOcrAmounts = str => String(str || "")
+    // Fix OCR dots used instead of thousands commas: 13.811.00 -> 13,811.00, 1.25.000.00 -> 1,25,000.00
+    .replace(/(\d{1,3})\.(\d{2,3})\.(\d{3}\.\d{2})\b/g, "$1,$2,$3")
+    .replace(/(\d{1,3})\.(\d{3}\.\d{2})\b/g, "$1,$2")
+    // Fix OCR missing decimal point on trailing balance after two decimals (e.g. "0.00 1,300.00 1231100" -> "0.00 1,300.00 12311.00")
+    .replace(/(\d+\.\d{2})\s+(\d{4,9}00)\s*$/g, (_, prevN, rawBal) => `${prevN} ${(Number(rawBal) / 100).toFixed(2)}`);
+
+  let prevBal = null;
   for (let i = 0; i < lines.length; i++) {
     const ln = String(lines[i] || "").trim();
     const dm = ln.match(dateRx);
     if (!dm) continue;
     const dt = parseClientBankDateYmd(dm[1]);
     if (!dt) continue;
-    let combined = ln;
+
+    let combined = normalizeOcrAmounts(ln);
     let nums = [], nm;
-    numRx.lastIndex = 0;
-    while ((nm = numRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
+    decNumRx.lastIndex = 0;
+    while ((nm = decNumRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
     if (!nums.length && i + 1 < lines.length && !dateRx.test(lines[i + 1])) {
-      combined = ln + " " + lines[i + 1];
-      numRx.lastIndex = 0;
-      while ((nm = numRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
+      combined = normalizeOcrAmounts(ln + " " + lines[i + 1]);
+      decNumRx.lastIndex = 0;
+      while ((nm = decNumRx.exec(combined)) !== null) nums.push(parseFloat(nm[1].replace(/,/g, "")));
     }
     if (!nums.length) continue;
 
+    // Opening / Brought Forward row: seed prevBal and skip as a transaction
+    if (/\b(?:b\/f|brought\s*forward|opening\s*balance)\b/i.test(combined)) {
+      prevBal = nums[nums.length - 1];
+      continue;
+    }
+    if (/\b(?:grand\s*total|closing\s*balance|total\s*debit|total\s*credit)\b/i.test(combined)) {
+      continue;
+    }
+
     let debit = 0, credit = 0, bal = 0;
-    if (nums.length >= 2) {
+    if (nums.length >= 3) {
+      // Standard 3-column [DEBIT, CREDIT, BALANCE] (or [CREDIT, DEBIT, BALANCE])
       bal = nums[nums.length - 1];
-      const txAmt = nums[nums.length - 2];
-      const low = combined.toLowerCase();
-      if (prevBal !== null && Math.abs((prevBal + txAmt) - bal) < 1.5) credit = txAmt;
-      else if (prevBal !== null && Math.abs((prevBal - txAmt) - bal) < 1.5) debit = txAmt;
-      else if (/\bcr\b|credit|neft\s*cr|imps\s*cr|upi\/cr|deposit|by\s+transfer|interest/.test(low)) credit = txAmt;
-      else debit = txAmt;
+      const colA = nums[nums.length - 3];
+      const colB = nums[nums.length - 2];
+      const drCand = crBeforeDr ? colB : colA;
+      const crCand = crBeforeDr ? colA : colB;
+      if (drCand === 0 && crCand > 0) {
+        credit = crCand;
+      } else if (drCand > 0 && crCand === 0) {
+        debit = drCand;
+      } else if (prevBal !== null && Math.abs((prevBal + crCand - drCand) - bal) < 2) {
+        debit = drCand; credit = crCand;
+      } else if (prevBal !== null && Math.abs((prevBal + drCand) - bal) < 2) {
+        credit = drCand;
+      } else if (prevBal !== null && Math.abs((prevBal - crCand) - bal) < 2) {
+        debit = crCand;
+      } else {
+        debit = drCand; credit = crCand;
+      }
       prevBal = bal;
+    } else if (nums.length === 2) {
+      const a0 = nums[0], a1 = nums[1];
+      // If OCR dropped trailing balance & we have [0.00, 1300.00] or [1300.00, 0.00]
+      if (hasSeparateDrCr && ((a0 === 0 && a1 > 0) || (a0 > 0 && a1 === 0))) {
+        debit = crBeforeDr ? a1 : a0;
+        credit = crBeforeDr ? a0 : a1;
+        if (prevBal !== null) prevBal = Math.round((prevBal + credit - debit) * 100) / 100;
+        bal = prevBal || 0;
+      } else {
+        bal = a1;
+        const txAmt = a0;
+        const low = combined.toLowerCase();
+        if (prevBal !== null && Math.abs((prevBal + txAmt) - bal) < 1.5) credit = txAmt;
+        else if (prevBal !== null && Math.abs((prevBal - txAmt) - bal) < 1.5) debit = txAmt;
+        else if (/\bcr\b|credit|neft\s*cr|imps\s*cr|upi\/cr|deposit|by\s+transfer|interest|\bfrom[:\/,\s]/.test(low)) credit = txAmt;
+        else debit = txAmt;
+        prevBal = bal;
+      }
     } else {
       const txAmt = nums[0];
-      if (/\bcr\b|credit|deposit|by\s+transfer/i.test(combined)) credit = txAmt;
+      if (/\bcr\b|credit|deposit|by\s+transfer|\bfrom[:\/,\s]/i.test(combined)) credit = txAmt;
       else debit = txAmt;
     }
+
     if (debit <= 0 && credit <= 0) continue;
-    const desc = combined.replace(dateRx, "").replace(/(?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2}/g, "").replace(/\s+/g, " ").trim().slice(0, 180);
-    const refM = combined.match(/\b(?:UTR|REF|CHQ|IMPS|NEFT|UPI)[\/:\-\s]*([A-Z0-9]{6,22})/i);
-    out.push({ date: dt, description: desc || "Bank Entry", refNo: refM ? refM[1] : "", debit, credit, balance: bal });
+    const desc = combined
+      .replace(dateGlobalRx, "")
+      .replace(/(?:\d{1,3}(?:,\d{2,3})+|\d+)\.\d{2}/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 180);
+    const refM = combined.match(/\b(?:UPI|UP1|UTR|REF|CHQ|IMPS|NEFT|RTGS)[\/:\-\s_]*([A-Z0-9]{6,22})/i);
+    out.push({
+      date: dt,
+      description: desc || "Bank Entry",
+      refNo: refM ? refM[1] : "",
+      debit: Math.round(debit * 100) / 100,
+      credit: Math.round(credit * 100) / 100,
+      balance: Math.round(bal * 100) / 100
+    });
   }
   return out;
 }
@@ -37184,17 +37278,21 @@ async function submitUploadBankStatementForm(e) {
       const wb = window.XLSX.read(u8, { type: "array" });
       let bestTx = [];
       let bestIsSummary = true;
+      let bestScore = -1;
       for (const sName of (wb.SheetNames || [])) {
         const ws = wb.Sheets?.[sName];
         if (!ws) continue;
-        // defval: "" prevents sparse arrays with undefined holes in SheetJS!
         const mat = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
         const cand = parseClientMatrixToBankTx(mat);
         if (!cand.length) continue;
-        const isSum = /summary|overview|dashboard|chart|pivot/i.test(String(sName || ""));
-        if (!bestTx.length || (bestIsSummary && !isSum) || (bestIsSummary === isSum && cand.length > bestTx.length)) {
+        const sLow = String(sName || "").toLowerCase();
+        const isSummary = /summary|overview|dashboard|chart|pivot|audit|cheque/.test(sLow);
+        const isRawOcr = /raw|ocr|text|dump|backup/.test(sLow);
+        const maxCols = mat.slice(0, 25).reduce((mx, r) => Math.max(mx, Array.isArray(r) ? r.filter(c => String(c ?? "").trim()).length : 0), 0);
+        const score = cand.length + (maxCols >= 5 ? 5000 : 0) - (isSummary ? 3000 : 0) - (isRawOcr ? 4000 : 0);
+        if (score > bestScore) {
+          bestScore = score;
           bestTx = cand;
-          bestIsSummary = isSum;
         }
       }
       parsedTx = bestTx;
@@ -37296,5 +37394,48 @@ async function downloadOriginalBankStatementFile(statementId) {
     }
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "📥 Download Actual Original Statement"; }
+  }
+}
+async function reparseOriginalStatementFromDrive(statementId) {
+  const btn = $("bstReparseBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Re-Parsing..."; }
+  try {
+    const dl = await apiCall({ action: "downloadSocietyBankStatementFile", statementId, _timeoutMs: 90000 });
+    if (!dl || !dl.ok || !dl.base64) return alert(dl?.error || "Could not load original file from Drive.");
+    const u8 = b64ToBuf(dl.base64);
+    const fnLow = String(dl.fileName || "").toLowerCase();
+    let txs = [];
+    if (fnLow.endsWith(".pdf")) {
+      const pwd = prompt("If this PDF is password-protected, enter password (otherwise leave blank):", "") || "";
+      txs = await parsePdfBytesWithPdfJsClient(u8, pwd.trim());
+    } else if (typeof window.XLSX !== "undefined") {
+      const wb = window.XLSX.read(u8, { type: "array" });
+      let bestTx = [], bestScore = -1;
+      for (const sName of (wb.SheetNames || [])) {
+        const ws = wb.Sheets?.[sName];
+        if (!ws) continue;
+        const mat = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+        const cand = parseClientMatrixToBankTx(mat);
+        if (!cand.length) continue;
+        const sLow = String(sName || "").toLowerCase();
+        const isSummary = /summary|overview|dashboard|chart|pivot|audit|cheque/.test(sLow);
+        const isRawOcr = /raw|ocr|text|dump|backup/.test(sLow);
+        const maxCols = mat.slice(0, 25).reduce((mx, r) => Math.max(mx, Array.isArray(r) ? r.filter(c => String(c ?? "").trim()).length : 0), 0);
+        const score = cand.length + (maxCols >= 5 ? 5000 : 0) - (isSummary ? 3000 : 0) - (isRawOcr ? 4000 : 0);
+        if (score > bestScore) { bestScore = score; bestTx = cand; }
+      }
+      txs = bestTx;
+    }
+    if (!txs.length) return alert("Could not extract transactions from the original file.");
+    const res = await apiCall({ action: "saveReparsedBankStatementTx", statementId, parsedTransactions: txs, _timeoutMs: 90000 });
+    alert(res.ok ? res.message : res.error);
+    if (res.ok) {
+      delete BST_DETAILS_CACHE[statementId];
+      await refreshDashboard(true);
+    }
+  } catch (err) {
+    alert(err?.message || "Re-parse failed.");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🔄 Re-Parse Original"; }
   }
 }
