@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.14",
+  "webVersion": "19.5.15",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.14: Fixed Society Bank Statement Page & Dashboard Discrepancy Visibility Rights \u2014 upgraded userMatchesTargetCriteria() to check multi-right Committee users (user.rights[]), added Sub-Head (Vice-President) and Maintenance (Ment) roles to the Visibility picker with clear All Committee guidance, normalized Tenant Name::FlatNo & Member Flat login matching, enforced strict non-Admin gating in renderDashboardBankDiscrepancyHtml() and switchPortalTab(), enabled live Staff dashboard visibility refresh, and kept all other v19.5.13 features identical."
+  "releaseNotes": "v19.5.15: Unified 'Society Bank Account' Balance Card & Live Banner visibility directly inside Society Bank Statement -> Manage Visibility (Section 3, synced 1:1 with Account Entries -> Society Bank Balance Visibility Control), displayed the active Bank Account Card visibility rule in the Manage Visibility header, upgraded the Account Entries Bank Balance visibility role list with Sub-Head & Maintenance (Ment), and kept all other v19.5.14 features identical."
 }

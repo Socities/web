@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbyHouBcwfBNv6XAVxn-yCilzxSuzOY55rapUeRMyxS4xqoErN8pFxa6cGgi7qO8-dc/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbzlPuKv7MGtESFvoH1id-y3R9WwQAUIQxoOzH44k7Gnpz1uylRUNvMhBoE94q0sJnOx/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.14";
+const CLIENT_WEB_VERSION = "19.5.15";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v19514_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v19515_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v19515_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v133")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v134")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v133", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v134", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v133", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v134", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v133", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v134", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v19515_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -10954,7 +10954,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19515_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19982,7 +19982,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19515_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -28737,7 +28737,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v19514_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v19515_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -36016,11 +36016,11 @@ function renderAdminLiveBankFeedAndVisibilityPanelHtml() {
               Show or hide Society Bank Balance for <b>Individual User(s)</b>, <b>One or More Portal Role(s)</b>, or <b>All Users</b> (Admin always sees it).
             </div>
           </div>
-          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">Policy: ${esc(vis.mode)} ▾</span>
+          <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">Policy: ${esc(vis.mode === "ALL" ? "Everyone" : (vis.mode === "ADMIN_ONLY" ? "Admin Only" : `${vis.mode === "ALLOW_CUSTOM" ? "Only" : "Hidden from"} ${((vis.roles || []).length ? (vis.roles || []).join(", ") : "")}${((vis.roles || []).length && (vis.users || []).length) ? " + " : ""}${(vis.users || []).length ? (vis.users || []).length + " user(s)" : ""}`))} ▾</span>
         </summary>
 
         <form onsubmit="saveAdminBankVisibilityForm(event)" style="margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid #cbd5e1;">
-          <label for="bvisModeSel">Who Can See Live Society Bank Balance?</label>
+          <label for="bvisModeSel">Who Can See Live Society Bank Balance &amp; Society Bank Account Card?</label>
           <select id="bvisModeSel" onchange="onBvisModeChange()" style="max-width:480px;margin-bottom:0.55rem;">
             <option value="ALL" ${vis.mode === "ALL" ? "selected" : ""}>🌐 Show to Everyone (All Portal Roles)</option>
             <option value="ALLOW_CUSTOM" ${vis.mode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
@@ -36033,7 +36033,7 @@ function renderAdminLiveBankFeedAndVisibilityPanelHtml() {
               <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
                 <strong style="font-size:0.79rem;display:block;margin-bottom:0.35rem;">🛡️ Select Portal Role(s) (1 or More):</strong>
                 <div style="display:flex;flex-direction:column;gap:0.3rem;font-size:0.8rem;">
-                  ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
+                  ${[["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee (Every Position)"],["Head","👑 Head"],["Sub-Head","🎖️ Sub-Head / Vice-President"],["Account","💰 Accounts"],["Ment","🛠️ Maintenance (Ment)"],["Committee","👥 General Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]].map(([v,l]) =>
                     `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="bvis-role-chk" value="${v}" ${selVisRoles.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`
                   ).join("")}
                 </div>
@@ -36054,6 +36054,9 @@ function renderAdminLiveBankFeedAndVisibilityPanelHtml() {
             </div>
           </div>
 
+          <div class="muted-text" style="font-size:0.73rem;margin:0.15rem 0 0.5rem;">
+            ℹ️ Synced with <b>Society Bank Statement → Manage Visibility</b>. Selecting <b>All Committee (Every Position)</b> applies to every committee member (including Head, Sub-Head &amp; Accounts).
+          </div>
           <button id="bvisSaveBtn" type="submit" class="btn btn-success" style="padding:0.4rem 0.9rem;font-size:0.8rem;">✓ Save Bank Balance Visibility Rights</button>
         </form>
       </details>
@@ -36537,13 +36540,17 @@ function renderAdminBankStatementVisibilityPanelHtml() {
     pageMode: "ALL", pageRoles: [], pageUsers: [],
     discrepancyMode: "ALL", discrepancyRoles: [], discrepancyUsers: []
   };
+  const bankVis = STATE.dashData?.bankBalanceVisibilityConfig || { mode: "ALL", roles: [], users: [] };
   const allUsers = getAllPortalTargetUsersV15();
   const selPageR = new Set((cfg.pageRoles || []).map(x => String(x).toLowerCase()));
   const selPageU = new Set((cfg.pageUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
   const selDiscR = new Set((cfg.discrepancyRoles || []).map(x => String(x).toLowerCase()));
   const selDiscU = new Set((cfg.discrepancyUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
+  const selBankR = new Set((bankVis.roles || []).map(x => String(x).toLowerCase()));
+  const selBankU = new Set((bankVis.users || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
   const showPageC = cfg.pageMode === "ALLOW_CUSTOM" || cfg.pageMode === "BLOCK_CUSTOM";
   const showDiscC = cfg.discrepancyMode === "ALLOW_CUSTOM" || cfg.discrepancyMode === "BLOCK_CUSTOM";
+  const showBankC = bankVis.mode === "ALLOW_CUSTOM" || bankVis.mode === "BLOCK_CUSTOM";
   const roleOptions = [
     ["Member","🏠 Members"],
     ["Tenant","🔑 Tenants"],
@@ -36572,9 +36579,9 @@ function renderAdminBankStatementVisibilityPanelHtml() {
       <details>
         <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
           <div>
-            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Visibility Rights — "Society Bank Statement" Page &amp; Dashboard Discrepancy (Admin Control)</strong>
+            <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Visibility Rights — Bank Statement Page, Dashboard Discrepancy &amp; Society Bank Account (Admin Control)</strong>
             <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
-              Page: <b>${esc(describeVisRule(cfg.pageMode, cfg.pageRoles, cfg.pageUsers))}</b> • Dashboard Discrepancy: <b>${esc(describeVisRule(cfg.discrepancyMode, cfg.discrepancyRoles, cfg.discrepancyUsers))}</b>
+              Page: <b>${esc(describeVisRule(cfg.pageMode, cfg.pageRoles, cfg.pageUsers))}</b> • Dashboard Discrepancy: <b>${esc(describeVisRule(cfg.discrepancyMode, cfg.discrepancyRoles, cfg.discrepancyUsers))}</b> • Bank Account Card: <b style="color:${bankVis.mode === "ALL" ? "#166534" : "#b45309"};">${esc(describeVisRule(bankVis.mode, bankVis.roles, bankVis.users))}</b>
             </div>
           </div>
           <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage Visibility ▾</span>
@@ -36645,10 +36652,42 @@ function renderAdminBankStatementVisibilityPanelHtml() {
             </div>
           </div>
 
-          <div class="muted-text" style="font-size:0.74rem;margin:0.2rem 0 0.55rem;">
-            ℹ️ <b>Tip:</b> Selecting <b>All Committee (Every Position)</b> applies to every committee member (including Head, Sub-Head, Accounts &amp; Maintenance). To target specific committee sub-roles only, leave <b>All Committee</b> unchecked and select individual sub-roles.
+          <label for="bstBankModeSel" style="font-weight:800;color:#0f766e;margin-top:0.35rem;">3. Show / Hide "Society Bank Account" Balance Card &amp; Live Banner on Users' Dashboard</label>
+          <select id="bstBankModeSel" onchange="onBstVisModeChange()" style="max-width:520px;margin-bottom:0.5rem;">
+            <option value="ALL" ${bankVis.mode === "ALL" ? "selected" : ""}>🌐 Show Society Bank Account to All Users (Everyone)</option>
+            <option value="ALLOW_CUSTOM" ${bankVis.mode === "ALLOW_CUSTOM" ? "selected" : ""}>✅ Show Society Bank Account ONLY to Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="BLOCK_CUSTOM" ${bankVis.mode === "BLOCK_CUSTOM" ? "selected" : ""}>🚫 Hide Society Bank Account from Selected Portal Role(s) &amp;/or Individual User(s)</option>
+            <option value="ADMIN_ONLY" ${bankVis.mode === "ADMIN_ONLY" ? "selected" : ""}>🔒 Hide Society Bank Account from Everyone (Admin Only)</option>
+          </select>
+
+          <div id="bstBankCustomWrap" class="${showBankC ? "" : "hidden"}" style="margin-bottom:0.65rem;">
+            <div class="grid grid-2" style="gap:0.6rem;">
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.35rem;">🛡️ Portal Roles (Society Bank Account):</strong>
+                <div style="display:flex;flex-direction:column;gap:0.28rem;font-size:0.79rem;">
+                  ${roleOptions.map(([v,l]) => `<label style="display:flex;align-items:center;gap:0.35rem;margin:0;cursor:pointer;"><input type="checkbox" class="bstb-role-chk" value="${v}" ${selBankR.has(v.toLowerCase()) ? "checked" : ""} style="width:15px;height:15px;margin:0;" /> ${l}</label>`).join("")}
+                </div>
+              </div>
+              <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:0.6rem;">
+                <strong style="font-size:0.78rem;display:block;margin-bottom:0.3rem;">👤 Individual User(s) (Society Bank Account):</strong>
+                <input placeholder="🔍 Search user..." oninput="filterV194UserRows('#bstBankUsersList', this.value)" style="margin-bottom:0.35rem;font-size:0.75rem;" />
+                <div id="bstBankUsersList" style="max-height:140px;overflow-y:auto;display:flex;flex-direction:column;gap:0.22rem;">
+                  ${allUsers.map(u => {
+                    const k = `${u.role}|${u.loginId}|${u.name}`.toLowerCase();
+                    return `<label class="v194-u-row" data-hay="${esc((u.label + " " + u.role + " " + u.flatNo).toLowerCase())}" style="display:flex;align-items:center;gap:0.35rem;margin:0;font-size:0.75rem;cursor:pointer;">
+                      <input type="checkbox" class="bstb-user-chk" value="${esc(JSON.stringify({ role: u.role, loginId: u.loginId, flatNo: u.flatNo, name: u.name }))}" ${selBankU.has(k) ? "checked" : ""} style="width:14px;height:14px;margin:0;" />
+                      <span>${esc(u.label)}</span>
+                    </label>`;
+                  }).join("")}
+                </div>
+              </div>
+            </div>
           </div>
-          <button id="bstVisSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Page &amp; Discrepancy Visibility Rights</button>
+
+          <div class="muted-text" style="font-size:0.74rem;margin:0.2rem 0 0.55rem;">
+            ℹ️ <b>Tip:</b> Selecting <b>All Committee (Every Position)</b> applies to every committee member (including Head, Sub-Head, Accounts &amp; Maintenance). To target specific committee sub-roles only, leave <b>All Committee</b> unchecked and select individual sub-roles. Section 3 stays automatically synced with <b>Account Entries → Society Bank Balance Visibility</b>.
+          </div>
+          <button id="bstVisSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Page, Discrepancy &amp; Bank Account Visibility Rights</button>
         </form>
       </details>
     </div>`;
@@ -37079,8 +37118,10 @@ function selectBankStatementForView(statementId) {
 function onBstVisModeChange() {
   const pm = $("bstPageModeSel")?.value || "ALL";
   const dm = $("bstDiscModeSel")?.value || "ALL";
+  const bm = $("bstBankModeSel")?.value || "ALL";
   $("bstPageCustomWrap")?.classList.toggle("hidden", pm !== "ALLOW_CUSTOM" && pm !== "BLOCK_CUSTOM");
   $("bstDiscCustomWrap")?.classList.toggle("hidden", dm !== "ALLOW_CUSTOM" && dm !== "BLOCK_CUSTOM");
+  $("bstBankCustomWrap")?.classList.toggle("hidden", bm !== "ALLOW_CUSTOM" && bm !== "BLOCK_CUSTOM");
 }
 
 function onBstEmFilterModeChange() {
@@ -37133,6 +37174,7 @@ async function saveAdminBankStatementVisibilityForm(e) {
   e.preventDefault();
   const pageMode = ($("bstPageModeSel")?.value || "ALL").trim();
   const discrepancyMode = ($("bstDiscModeSel")?.value || "ALL").trim();
+  const bankBalanceMode = ($("bstBankModeSel")?.value || "ALL").trim();
   const getVals = s => [...document.querySelectorAll(s)].map(c => c.value);
   const getUsers = s => [...document.querySelectorAll(s)].map(c => { try { return JSON.parse(c.value); } catch (err) { return null; } }).filter(Boolean);
 
@@ -37142,12 +37184,13 @@ async function saveAdminBankStatementVisibilityForm(e) {
     const res = await apiCall({
       action: "saveBankStatementVisibilityConfig",
       pageMode, pageRoles: getVals(".bstp-role-chk:checked"), pageUsers: getUsers(".bstp-user-chk:checked"),
-      discrepancyMode, discrepancyRoles: getVals(".bstd-role-chk:checked"), discrepancyUsers: getUsers(".bstd-user-chk:checked")
+      discrepancyMode, discrepancyRoles: getVals(".bstd-role-chk:checked"), discrepancyUsers: getUsers(".bstd-user-chk:checked"),
+      bankBalanceMode, bankBalanceRoles: getVals(".bstb-role-chk:checked"), bankBalanceUsers: getUsers(".bstb-user-chk:checked")
     });
     alert(res.ok ? res.message : res.error);
     if (res.ok) await refreshDashboard(true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Page & Discrepancy Visibility Rights"; }
+    if (btn) { btn.disabled = false; btn.textContent = "✓ Save Page, Discrepancy & Bank Account Visibility Rights"; }
   }
 }
 
