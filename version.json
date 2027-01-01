@@ -1,5 +1,5 @@
 {
-  "webVersion": "19.5.13",
+  "webVersion": "19.5.14",
   "androidVersion": "2.1.9",
   "androidVersionCode": 40,
   "iosVersion": "2.1.9",
@@ -7,5 +7,5 @@
   "androidApkUrl": "https://github.com/socities/web/releases/latest/download/SOCITIES-by-Dixit.apk",
   "iosUpdateUrl": "",
   "enforceMandatoryUpdate": true,
-  "releaseNotes": "v19.5.13: Matched Dashboard Bank Statement Discrepancy KPI text color combination to the Statement Details view \u2014 green (#16a34a) for Bank Credits (Cr.) vs. App Inflow and red (#dc2626) for Bank Debits (Dr.) vs. App Outflow, keeping all v19.5.12 features identical."
+  "releaseNotes": "v19.5.14: Fixed Society Bank Statement Page & Dashboard Discrepancy Visibility Rights \u2014 upgraded userMatchesTargetCriteria() to check multi-right Committee users (user.rights[]), added Sub-Head (Vice-President) and Maintenance (Ment) roles to the Visibility picker with clear All Committee guidance, normalized Tenant Name::FlatNo & Member Flat login matching, enforced strict non-Admin gating in renderDashboardBankDiscrepancyHtml() and switchPortalTab(), enabled live Staff dashboard visibility refresh, and kept all other v19.5.13 features identical."
 }

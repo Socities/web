@@ -1,5 +1,5 @@
 /* ==================== CONFIGURATION ==================== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzVivPs5Q4QghLQudhEQhFC_oxuiWETYsVHVd_2OU_UsER-YQA_22qc22WoFS2MpvV9/exec"; // Deployed Apps Script Web App URL
+const API_URL = "https://script.google.com/macros/s/AKfycbyHouBcwfBNv6XAVxn-yCilzxSuzOY55rapUeRMyxS4xqoErN8pFxa6cGgi7qO8-dc/exec"; // Deployed Apps Script Web App URL
 
 let CHARTS_READY = false;
 let CHARTS_LOADING = false;
@@ -24,7 +24,7 @@ let LAST_TAB_BADGE_SIG = "";
 const SESSION_DURATION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days persistent login
 
 // Mobile App Download Links (Auto-prompted when opened on Android / iOS browsers)
-const CLIENT_WEB_VERSION = "19.5.13";
+const CLIENT_WEB_VERSION = "19.5.14";
 const CLIENT_NATIVE_FALLBACK_VER = "2.1.9";
 const CLIENT_NATIVE_FALLBACK_CODE = 40;
 let BOOT_URL_APP_VER = "";
@@ -1345,7 +1345,7 @@ async function enterPortal() {
   initMobileAppDownloadPrompt();
 
   const isMemberOrTenant = STATE.user.role === "Member" || STATE.user.role === "Tenant";
-  const cacheKey = "gvh_dash_v19512_" + STATE.user.role + "_" + STATE.user.loginId;
+  const cacheKey = "gvh_dash_v19514_" + STATE.user.role + "_" + STATE.user.loginId;
   const cachedStr = localStorage.getItem(cacheKey) || sessionStorage.getItem(cacheKey);
   let cachedObj = null;
   if (cachedStr) {
@@ -1624,7 +1624,7 @@ async function refreshDashboard(forceRefresh = false, btnEl = null) {
     return await _DASH_REFRESH_IN_FLIGHT;
   }
   const btn = btnEl || $("refreshDataBtn");
-  const key = "gvh_dash_v19512_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+  const key = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
 
   if (forceRefresh) {
     clearClientApiRamCache();
@@ -7486,15 +7486,15 @@ function registerServiceWorker() {
   const hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController) return;
-    if (sessionStorage.getItem("gvh_sw_reloaded_v132")) return;
+    if (sessionStorage.getItem("gvh_sw_reloaded_v133")) return;
     // Never reload mid-QR-scan or while Vehicle QR Result / Login modal is visible (eliminates flickering reloads!)
     if (sessionStorage.getItem("gvh_pending_veh_qr") || document.documentElement.classList.contains("qr-fast-boot")) return;
     const qrModalOpen = $("scannedVehicleModal") && !$("scannedVehicleModal").classList.contains("hidden");
     if (qrModalOpen) return;
-    sessionStorage.setItem("gvh_sw_reloaded_v132", "1");
+    sessionStorage.setItem("gvh_sw_reloaded_v133", "1");
     window.location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v=20261219v132", { updateViaCache: "none" })
+  navigator.serviceWorker.register("sw.js?v=20261219v133", { updateViaCache: "none" })
     .then(reg => { try { reg.update(); } catch (e) {} })
     .catch(() => {});
 }
@@ -7582,7 +7582,7 @@ async function enableMobilePushNotifications(silent = false) {
   try {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_WEB_CONFIG);
     const messaging = firebase.messaging();
-    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v132", { updateViaCache: "none" });
+    const swReg = await navigator.serviceWorker.register("sw.js?v=20261219v133", { updateViaCache: "none" });
     const fcmToken = await messaging.getToken({ vapidKey: FIREBASE_VAPID_KEY, serviceWorkerRegistration: swReg });
     if (!fcmToken) {
       if (!silent) alert("Could not obtain push token from Firebase.");
@@ -9582,7 +9582,7 @@ async function refreshGateEntriesReport(btnEl, includeCleared = false, silent = 
     STATE.dashData.visitorClearedBeforeIso = res.visitorClearedBeforeIso || "";
     STATE.dashData.gateVisitorEntries = res.gateVisitorEntries || [];
     STATE.dashData.gateGuestEntries = res.gateGuestEntries || [];
-    const k = "gvh_dash_v19512_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+    const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
     try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
     buildTabs();
     if (STATE.activeTab === "gateEntriesReport") {
@@ -9932,6 +9932,9 @@ function closeIosInstallModal() {
 /* ==================== INSTANT TAB HISTORY & ANDROID HARDWARE BACK HANDLER ==================== */
 
 function switchPortalTab(tabId) {
+  if (tabId === "bankStatements" && STATE.user?.role !== "Admin" && !STATE.dashData?.canViewBankStatementPage) {
+    tabId = STATE.user?.role === "Securities" ? "secEntry" : (STATE.user?.role === "Staff" ? "staffHub" : "overview");
+  }
   if (tabId !== "electionPortal" && typeof stopElectionTimers === "function") stopElectionTimers();
   if (tabId !== "secureComm") {
     document.body.classList.remove("dc-mobile-lock");
@@ -10951,7 +10954,7 @@ async function refreshContactDirectory(btnEl = null, silent = false) {
     if (res && res.ok && Array.isArray(res.contactDirectory)) {
       STATE.dashData = STATE.dashData || {};
       STATE.dashData.contactDirectory = res.contactDirectory;
-      const k = "gvh_dash_v19512_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(STATE.dashData)); } catch (e) {}
       if (STATE.activeTab === "contactDirectory") {
         updateContactCountsUI();
@@ -19973,10 +19976,13 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
         }
         return;
       }
+      const prevBstVisKey = `${STATE.dashData?.canViewBankStatementPage ? 1 : 0}:${STATE.dashData?.canViewBankDiscrepancy ? 1 : 0}`;
+      const nextBstVisKey = `${res.canViewBankStatementPage ? 1 : 0}:${res.canViewBankDiscrepancy ? 1 : 0}`;
+      const bstVisChanged = prevBstVisKey !== nextBstVisKey;
       const nextSig = computeDashLiveSig(res);
       const changed = nextSig !== LAST_DASH_LIVE_SIG;
       STATE.dashData = res; syncUserRightsFromDash(res);
-      const k = "gvh_dash_v19512_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
+      const k = "gvh_dash_v19514_" + (STATE.user?.role || "") + "_" + (STATE.user?.loginId || "");
       try { localStorage.setItem(k, JSON.stringify(res)); } catch (e) {}
       updatePortalUserAvatarUI();
       updateNotifBellUI(true);
@@ -19989,7 +19995,7 @@ async function runSilentLiveDashboardSync(forceBypassRev = false) {
         }
         buildTabs();
         if (typeof initFestivalDecorationEngine === "function") initFestivalDecorationEngine();
-        if (!FORM_HEAVY_TABS.has(STATE.activeTab)) {
+        if (!FORM_HEAVY_TABS.has(STATE.activeTab) || (bstVisChanged && STATE.activeTab === "staffHub")) {
           const scrollY = window.scrollY;
           renderActiveTab();
           try { window.scrollTo(0, scrollY); } catch (e) {}
@@ -28731,7 +28737,7 @@ function initGlobalCopyAndScreenshotProtection() {
   try {
     const savedU = JSON.parse(localStorage.getItem("gvh_user") || "null");
     if (savedU && savedU.role && savedU.role !== "Admin") {
-      const cKey = "gvh_dash_v19512_" + savedU.role + "_" + savedU.loginId;
+      const cKey = "gvh_dash_v19514_" + savedU.role + "_" + savedU.loginId;
       const cRaw = localStorage.getItem(cKey) || sessionStorage.getItem(cKey);
       if (cRaw) {
         const cObj = JSON.parse(cRaw);
@@ -36402,7 +36408,7 @@ let BST_LOADING_ID = "";
 let BST_TX_TYPE_FILTER = "BOTH"; // "BOTH" | "CR" | "DR"
 
 function renderDashboardBankDiscrepancyHtml() {
-  if (STATE.dashData?.canViewBankDiscrepancy === false) return "";
+  if (STATE.user?.role !== "Admin" && !STATE.dashData?.canViewBankDiscrepancy) return "";
   const d = STATE.dashData?.latestBankDiscrepancy;
   if (!d || !d.statementId) return "";
   const isDisc = Boolean(d.hasDiscrepancy);
@@ -36538,7 +36544,28 @@ function renderAdminBankStatementVisibilityPanelHtml() {
   const selDiscU = new Set((cfg.discrepancyUsers || []).map(u => `${u.role}|${u.loginId}|${u.name}`.toLowerCase()));
   const showPageC = cfg.pageMode === "ALLOW_CUSTOM" || cfg.pageMode === "BLOCK_CUSTOM";
   const showDiscC = cfg.discrepancyMode === "ALLOW_CUSTOM" || cfg.discrepancyMode === "BLOCK_CUSTOM";
-  const roleOptions = [["Member","🏠 Members"],["Tenant","🔑 Tenants"],["Society","🏛️ All Committee"],["Head","👑 Head"],["Account","💰 Accounts"],["Committee","👥 Committee"],["Securities","🛡️ Securities"],["Staff","👷 Staff"]];
+  const roleOptions = [
+    ["Member","🏠 Members"],
+    ["Tenant","🔑 Tenants"],
+    ["Society","🏛️ All Committee (Every Position)"],
+    ["Head","👑 Head"],
+    ["Sub-Head","🎖️ Sub-Head / Vice-President"],
+    ["Account","💰 Accounts"],
+    ["Ment","🛠️ Maintenance (Ment)"],
+    ["Committee","👥 General Committee"],
+    ["Securities","🛡️ Securities"],
+    ["Staff","👷 Staff"]
+  ];
+  const describeVisRule = (mode, roles, users) => {
+    if (mode === "ALL") return "Everyone";
+    if (mode === "ADMIN_ONLY") return "Admin Only";
+    const rCnt = (roles || []).length;
+    const uCnt = (users || []).length;
+    const parts = [];
+    if (rCnt) parts.push(`${rCnt} role(s): ${(roles || []).join(", ")}`);
+    if (uCnt) parts.push(`${uCnt} user(s)`);
+    return `${mode === "ALLOW_CUSTOM" ? "Only" : "Hidden from"} ${parts.join(" + ") || "None"}`;
+  };
 
   return `
     <div class="card" style="border-left:5px solid #1e1b4b;background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);margin-bottom:1rem;">
@@ -36547,7 +36574,7 @@ function renderAdminBankStatementVisibilityPanelHtml() {
           <div>
             <strong style="font-size:0.95rem;color:#1e1b4b;">🔐 Visibility Rights — "Society Bank Statement" Page &amp; Dashboard Discrepancy (Admin Control)</strong>
             <div class="muted-text" style="font-size:0.78rem;margin-top:2px;">
-              Page: <b>${esc(cfg.pageMode)}</b> • Dashboard Discrepancy: <b>${esc(cfg.discrepancyMode)}</b> • Show or hide for Individual User(s), Portal Role(s), or All
+              Page: <b>${esc(describeVisRule(cfg.pageMode, cfg.pageRoles, cfg.pageUsers))}</b> • Dashboard Discrepancy: <b>${esc(describeVisRule(cfg.discrepancyMode, cfg.discrepancyRoles, cfg.discrepancyUsers))}</b>
             </div>
           </div>
           <span class="badge" style="background:#e0e7ff;color:#312e81;font-weight:800;">⚙️ Manage Visibility ▾</span>
@@ -36618,6 +36645,9 @@ function renderAdminBankStatementVisibilityPanelHtml() {
             </div>
           </div>
 
+          <div class="muted-text" style="font-size:0.74rem;margin:0.2rem 0 0.55rem;">
+            ℹ️ <b>Tip:</b> Selecting <b>All Committee (Every Position)</b> applies to every committee member (including Head, Sub-Head, Accounts &amp; Maintenance). To target specific committee sub-roles only, leave <b>All Committee</b> unchecked and select individual sub-roles.
+          </div>
           <button id="bstVisSaveBtn" type="submit" class="btn btn-success" style="padding:0.42rem 0.95rem;font-size:0.82rem;">✓ Save Page &amp; Discrepancy Visibility Rights</button>
         </form>
       </details>
